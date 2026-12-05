@@ -5946,6 +5946,8 @@
   "settings.provider.xuelang.no_api_key": "目前帳號沒有可同步的 API 金鑰。",
   "settings.provider.xuelang.open_portal": "前往 Cowork 後台",
   "settings.provider.xuelang.portal_failed": "無法開啟 Cowork 後台。",
+  "settings.provider.xuelang.preparing": "正在準備模型設定，就緒後將自動同步。",
+  "settings.provider.xuelang.preparing_timeout": "模型設定準備時間較長，請稍後重試同步。",
   "settings.proxy.address": "代理伺服器位址",
   "settings.proxy.bypass": "代理略過規則",
   "settings.proxy.mode.custom": "自訂代理伺服器",

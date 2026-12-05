@@ -5821,6 +5821,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Mostra o nascondi l'e-mail del client",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Mostra o nascondi la chiave privata",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Mostra o nascondi l'ID del progetto",
+  "settings.provider.xuelang.preparing": "Preparazione della configurazione dei modelli. Verrà sincronizzata automaticamente quando sarà pronta.",
+  "settings.provider.xuelang.preparing_timeout": "La preparazione della configurazione dei modelli sta richiedendo più tempo del previsto. Riprova la sincronizzazione tra poco.",
   "settings.proxy.address": "Indirizzo del proxy",
   "settings.proxy.bypass": "Regole di esclusione",
   "settings.proxy.mode.custom": "Proxy personalizzato",

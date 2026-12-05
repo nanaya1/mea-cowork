@@ -5821,6 +5821,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "สลับการมองเห็น client email",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "สลับการมองเห็น private key",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "สลับการมองเห็น project ID",
+  "settings.provider.xuelang.preparing": "กำลังเตรียมการตั้งค่าโมเดล ระบบจะซิงค์โดยอัตโนมัติเมื่อพร้อม",
+  "settings.provider.xuelang.preparing_timeout": "การเตรียมการตั้งค่าโมเดลใช้เวลานานกว่าที่คาด โปรดลองซิงค์อีกครั้งในอีกสักครู่",
   "settings.proxy.address": "ที่อยู่ Proxy",
   "settings.proxy.bypass": "กฎบายพาส",
   "settings.proxy.mode.custom": "Proxy ที่กำหนดเอง",

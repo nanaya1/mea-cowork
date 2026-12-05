@@ -5924,6 +5924,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Chuyển đổi hiển thị email của khách hàng",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Chuyển đổi hiển thị khóa riêng tư",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Chuyển đổi hiển thị ID dự án",
+  "settings.provider.xuelang.preparing": "Đang chuẩn bị cấu hình mô hình. Cấu hình sẽ tự động đồng bộ khi sẵn sàng.",
+  "settings.provider.xuelang.preparing_timeout": "Quá trình chuẩn bị cấu hình mô hình lâu hơn dự kiến. Vui lòng thử đồng bộ lại sau ít phút.",
   "settings.proxy.address": "Địa chỉ Proxy",
   "settings.proxy.bypass": "Bỏ qua các quy tắc",
   "settings.proxy.mode.custom": "Proxy Tùy chỉnh",

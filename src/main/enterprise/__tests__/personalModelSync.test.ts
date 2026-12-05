@@ -67,6 +67,23 @@ describe('personal Xuelang model sync', () => {
     expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(false)
   })
 
+  it('preserves credentials, model availability and the default while preparation is incomplete', async () => {
+    await applyPersonalModelSnapshot({ ...snapshot, status: 'READY' }, identity)
+    const preferences = application.get('PreferenceService')
+    const keysBefore = providerService.getApiKeys('xuelang')
+    const defaultBefore = preferences.get('chat.default_model_id')
+    await expect(
+      applyPersonalModelSnapshot({ ...snapshot, status: 'PREPARING', providers: [] }, identity)
+    ).rejects.toThrow('still preparing')
+    expect(providerService.getApiKeys('xuelang')).toEqual(keysBefore)
+    expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(true)
+    expect(preferences.get('chat.default_model_id')).toBe(defaultBefore)
+    for (const status of ['UNKNOWN', null]) {
+      await expect(applyPersonalModelSnapshot({ ...snapshot, status, providers: [] }, identity)).rejects.toThrow()
+      expect(providerService.getApiKeys('xuelang')).toEqual(keysBefore)
+    }
+  })
+
   it('uses registry defaults for assigned models and preserves local tuning on refresh', async () => {
     const known = {
       ...snapshot,

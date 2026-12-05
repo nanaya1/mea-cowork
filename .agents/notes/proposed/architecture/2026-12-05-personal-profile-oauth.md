@@ -18,6 +18,8 @@ Keep OAuth credentials in protected main-process storage. Serialize refresh and 
 
 After authentication and before opening a new account workspace, offer local migration when the account has no user-created content and the installed legacy source has yet to be claimed. Skipping allows entry and the offer recurs while the eligibility conditions hold. Provide manual import in settings. Defaults and model sync do not count as user-created content. Copy from the installed local directory through staging and validate before activating the result. Keep the source intact and record the target account after success. Migrate business data, files, settings, credentials stored in the source, and compatible account-owned browser data. Preserve external file references. A recoverable migration failure offers retry or entry without migration. An incompatible website session requires that website to sign in again.
 
+Model configuration distinguishes `PREPARING`, `READY`, and `UNCONFIGURED`. After sign-in or an explicit model sync, only `PREPARING` starts read-only polling every two seconds, with a sixty-second budget including network waits. Pending snapshots never replace local credentials or models. The workspace remains usable and shows preparation or a retryable timeout. Logout cancels the request and polling before changing account storage. Older servers without the status field retain their existing snapshot semantics; malformed or unknown statuses fail without changing local configuration. This uses the existing backend key lifecycle and requires no database migration.
+
 ## Alternatives considered
 
 The child-view shell lets the entire Chromium session move between spaces. A fixed app renderer session with account-owned storage keeps the normal BrowserWindow delivery path and separates embedded web sessions. Automatically claiming old data for the first authenticated account gives the user no opportunity to confirm its destination.
@@ -31,6 +33,7 @@ The child-view shell lets the entire Chromium session move between spaces. A fix
 - AC5 — Active work continues after canceling logout. After confirmation, generation and uploads stop before the old account loses access and sign-in becomes available (verification: Electron)
 - AC6 — Eligible users see local import before starting work. Skipping leaves the offer eligible only while no user content exists and the source is unclaimed. Retrying is safe and successful import claims the source once (verification: Electron)
 - AC7 — OAuth profile and model configuration work with the registered default enterprise and live membership checks. Windows, macOS, and Linux packaged sign-in round trips complete using a registered redirect (verification: packaged artifact)
+- AC8 — A newly registered account automatically receives its model configuration after a pending key becomes ready; waiting is bounded, timeout supports retry, and cancellation or invalid responses cannot overwrite existing account configuration (verification: unit | renderer)
 
 Implementation maintainers own Electron verification. Release verifiers own packaged OAuth round trips.
 

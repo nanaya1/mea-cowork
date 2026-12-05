@@ -5924,6 +5924,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "クライアントのメールアドレスの表示を切り替える",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "秘密鍵の表示を切り替える",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "プロジェクトIDの表示を切り替える",
+  "settings.provider.xuelang.preparing": "モデル設定を準備中です。準備ができ次第、自動で同期します。",
+  "settings.provider.xuelang.preparing_timeout": "モデル設定の準備に時間がかかっています。しばらくしてから同期を再試行してください。",
   "settings.proxy.address": "プロキシアドレス",
   "settings.proxy.bypass": "バイパスルール",
   "settings.proxy.mode.custom": "カスタムプロキシ",

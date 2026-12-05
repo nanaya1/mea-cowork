@@ -5926,6 +5926,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Переключить видимость электронной почты клиента",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Переключить видимость приватного ключа",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Переключить видимость идентификатора проекта",
+  "settings.provider.xuelang.preparing": "Подготовка конфигурации моделей. После завершения она синхронизируется автоматически.",
+  "settings.provider.xuelang.preparing_timeout": "Подготовка конфигурации моделей занимает больше времени. Повторите синхронизацию немного позже.",
   "settings.proxy.address": "Адрес прокси",
   "settings.proxy.bypass": "Правила обхода",
   "settings.proxy.mode.custom": "Пользовательский прокси",

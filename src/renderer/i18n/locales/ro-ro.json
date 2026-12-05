@@ -5925,6 +5925,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Comută vizibilitatea e-mailului clientului",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Comută vizibilitatea cheii private",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Comută vizibilitatea ID-ului proiectului",
+  "settings.provider.xuelang.preparing": "Se pregătește configurația modelelor. Va fi sincronizată automat când este gata.",
+  "settings.provider.xuelang.preparing_timeout": "Pregătirea configurației modelelor durează mai mult decât se aștepta. Încercați din nou sincronizarea în câteva momente.",
   "settings.proxy.address": "Adresă proxy",
   "settings.proxy.bypass": "Reguli de ocolire",
   "settings.proxy.mode.custom": "Proxy personalizat",

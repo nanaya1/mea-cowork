@@ -51,7 +51,8 @@ const orgConnectorItemSchema = z.strictObject({
 export const enterpriseRequestSchemas = {
   'enterprise.personal.model_setup_status': defineRoute({
     input: z.void(),
-    output: z.enum(['not_synced', 'sync_failed', 'no_keys', 'no_models', 'ready'])
+    // output: z.enum(['not_synced', 'sync_failed', 'no_keys', 'no_models', 'ready'])
+    output: z.enum(['not_synced', 'preparing', 'preparing_timeout', 'sync_failed', 'no_keys', 'no_models', 'ready'])
   }),
   'enterprise.personal.open_model_portal': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.personal.sync_models': defineRoute({ input: z.void(), output: z.number().int().nullable() }),

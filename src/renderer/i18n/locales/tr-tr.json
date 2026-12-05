@@ -5924,6 +5924,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "İstemci e-postasının görünürlüğünü değiştir",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Özel anahtarın görünürlüğünü değiştir",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Proje kimliğinin görünürlüğünü değiştir",
+  "settings.provider.xuelang.preparing": "Model yapılandırması hazırlanıyor. Hazır olduğunda otomatik olarak eşitlenecek.",
+  "settings.provider.xuelang.preparing_timeout": "Model yapılandırmasının hazırlanması beklenenden uzun sürüyor. Kısa bir süre sonra eşitlemeyi yeniden deneyin.",
   "settings.proxy.address": "Proxy Adresi",
   "settings.proxy.bypass": "Atlama Kuralları",
   "settings.proxy.mode.custom": "Özel Proxy",

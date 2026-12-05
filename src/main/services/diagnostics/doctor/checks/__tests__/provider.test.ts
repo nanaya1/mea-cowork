@@ -68,6 +68,8 @@ describe('provider-default-model', () => {
     ['expired', 'not_synced', 'cowork_expired'],
     ['unavailable', 'not_synced', 'cowork_unavailable'],
     ['valid', 'not_synced', 'cowork_not_synced'],
+    ['valid', 'preparing', 'cowork_not_synced'],
+    ['valid', 'preparing_timeout', 'cowork_sync_failed'],
     ['valid', 'sync_failed', 'cowork_sync_failed'],
     ['valid', 'no_models', 'cowork_no_models']
   ])('reports %s / %s as %s for a managed provider', async (credential, sync, variant) => {

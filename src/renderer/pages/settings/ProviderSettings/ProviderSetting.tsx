@@ -44,7 +44,11 @@ function ProviderSettingSections({
   const { data: setupStatus, mutate: refreshSetupStatus } = useSWR(
     readOnly ? 'enterprise.personal.model_setup_status' : null,
     () => ipcApi.request('enterprise.personal.model_setup_status'),
-    { refreshInterval: (status) => (status === 'not_synced' ? 1000 : 0), shouldRetryOnError: false }
+    // { refreshInterval: (status) => (status === 'not_synced' ? 1000 : 0), shouldRetryOnError: false }
+    {
+      refreshInterval: (status) => (status === 'not_synced' || status === 'preparing' ? 1000 : 0),
+      shouldRetryOnError: false
+    }
   )
   const [retrying, setRetrying] = useState(false)
   const retrySync = async () => {
@@ -76,10 +80,18 @@ function ProviderSettingSections({
         className="min-h-0 flex-1"
         viewportProps={{ ref: setScrollElement, className: providerDetailColumnClasses.scrollViewport }}>
         <div className={cn(providerDetailColumnClasses.sectionStack, isLoginBased && 'gap-3')}>
-          {readOnly && (noKeys || setupStatus === 'sync_failed') && (
+          {/* {readOnly && (noKeys || setupStatus === 'sync_failed') && ( */}
+          {readOnly && (noKeys || setupStatus === 'sync_failed' || setupStatus === 'preparing_timeout') && (
             <section className="space-y-3 rounded-lg border p-4">
               <p role="status" className="text-sm">
-                {t(noKeys ? 'settings.provider.xuelang.no_api_key' : 'settings.models.manage.sync_pull_failed')}
+                {/* {t(noKeys ? 'settings.provider.xuelang.no_api_key' : 'settings.models.manage.sync_pull_failed')} */}
+                {t(
+                  noKeys
+                    ? 'settings.provider.xuelang.no_api_key'
+                    : setupStatus === 'preparing_timeout'
+                      ? 'settings.provider.xuelang.preparing_timeout'
+                      : 'settings.models.manage.sync_pull_failed'
+                )}
               </p>
               <div className="flex flex-wrap gap-2">
                 {noKeys && (

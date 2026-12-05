@@ -30,6 +30,7 @@ import {
   revokePersonalOAuthCredential
 } from './personalAccountOAuth'
 import { canImportPersonalLegacyData, stagePersonalLegacyData } from './personalLegacyImport'
+import { PersonalModelPreparationTimeoutError, waitForPersonalModelConfig } from './personalModelConfig'
 import { applyPersonalModelSnapshot } from './personalModelSync'
 
 const logger = loggerService.withContext('PersonalAccountRuntime')
@@ -37,7 +38,9 @@ const logger = loggerService.withContext('PersonalAccountRuntime')
 let busy = false
 let stoppedRuntime = false
 let modelSync: { controller: AbortController; promise: Promise<number | null> } | undefined
-let modelSyncStatus: 'not_synced' | 'sync_failed' | 'no_models' | 'ready' = 'not_synced'
+// let modelSyncStatus: 'not_synced' | 'sync_failed' | 'no_models' | 'ready' = 'not_synced'
+let modelSyncStatus: 'not_synced' | 'preparing' | 'preparing_timeout' | 'sync_failed' | 'no_models' | 'ready' =
+  'not_synced'
 
 export function getPersonalModelSyncStatus() {
   return modelSyncStatus
@@ -64,6 +67,7 @@ export async function checkPersonalAccountCredential(
 export function syncPersonalModelConfig(): Promise<number | null> {
   if (stoppedRuntime) return Promise.resolve(null)
   if (!modelSync) {
+    modelSyncStatus = 'not_synced'
     const controller = new AbortController()
     const promise = syncActivePersonalModels(controller.signal)
       .then(
@@ -73,7 +77,8 @@ export function syncPersonalModelConfig(): Promise<number | null> {
         },
         (error: unknown) => {
           if (controller.signal.aborted) return null
-          modelSyncStatus = 'sync_failed'
+          // modelSyncStatus = 'sync_failed'
+          modelSyncStatus = error instanceof PersonalModelPreparationTimeoutError ? 'preparing_timeout' : 'sync_failed'
           throw error
         }
       )
@@ -158,6 +163,7 @@ async function syncActivePersonalModels(signal: AbortSignal): Promise<number | n
   const root = getPersonalDataRoot()
   const profile = readPersonalProfileSelection(root)
   if (profile.kind !== 'account' || stoppedRuntime) return null
+  /*
   const snapshot = await readPersonalAccountData(
     await accountRequest(
       root,
@@ -165,6 +171,24 @@ async function syncActivePersonalModels(signal: AbortSignal): Promise<number | n
       '/api/v1/client/model/config',
       AbortSignal.any([signal, AbortSignal.timeout(30_000)])
     )
+  )
+  */
+  // MEA:personal-profile-startup 登录不等待远端建Key；只读配置在当前账号生命周期内限时收敛。
+  const snapshot = await waitForPersonalModelConfig(
+    async (requestSignal) =>
+      readPersonalAccountData(
+        await accountRequest(
+          root,
+          profile,
+          '/api/v1/client/model/config',
+          AbortSignal.any([requestSignal, AbortSignal.timeout(30_000)])
+        )
+      ),
+    profile,
+    signal,
+    () => {
+      modelSyncStatus = 'preparing'
+    }
   )
   const current = readPersonalProfileSelection(root)
   if (

@@ -5822,6 +5822,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Přepnout zobrazení e-mailu klienta",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Přepnout zobrazení privátního klíče",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Přepnout zobrazení ID projektu",
+  "settings.provider.xuelang.preparing": "Připravuje se konfigurace modelů. Po dokončení se automaticky synchronizuje.",
+  "settings.provider.xuelang.preparing_timeout": "Příprava konfigurace modelů trvá déle. Za chvíli zkuste synchronizaci znovu.",
   "settings.proxy.address": "Adresa proxy",
   "settings.proxy.bypass": "Pravidla obcházení proxy",
   "settings.proxy.mode.custom": "Vlastní proxy",

@@ -17,6 +17,7 @@ import { AppShell } from '@renderer/components/layout/AppShell'
 import { TabsProvider } from '@renderer/components/layout/TabsProvider'
 import { MandatoryGateProvider } from '@renderer/components/MandatoryGateProvider'
 import { McpInteractionHost } from '@renderer/components/McpInteractionHost'
+import { PersonalModelPreparationNotice } from '@renderer/components/PersonalModelPreparationNotice'
 import { PersonalOAuthLogin } from '@renderer/components/PersonalOAuthLogin'
 import { PopupHost } from '@renderer/components/PopupHost'
 import { ResourceEditDialogEventHost } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
@@ -174,6 +175,7 @@ export function MainWindowContent(): React.ReactElement {
 
   return (
     <TabsProvider initialDefaultTab={initialDefaultTab}>
+      <PersonalModelPreparationNotice />
       <SidebarShortcutRegistryProvider registry={sidebarShortcutRegistry}>
         <MandatoryGateProvider open={privacyGateOpen}>
           <AppShell />

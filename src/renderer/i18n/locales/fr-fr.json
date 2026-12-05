@@ -5924,6 +5924,8 @@
   "settings.provider.vertex_ai.service_account.toggle_client_email_visibility": "Basculer la visibilité de l'e-mail du client",
   "settings.provider.vertex_ai.service_account.toggle_private_key_visibility": "Basculer la visibilité de la clé privée",
   "settings.provider.vertex_ai.service_account.toggle_project_id_visibility": "Basculer la visibilité de l'ID du projet",
+  "settings.provider.xuelang.preparing": "Préparation de la configuration des modèles. Elle sera synchronisée automatiquement dès qu’elle sera prête.",
+  "settings.provider.xuelang.preparing_timeout": "La préparation de la configuration des modèles prend plus de temps que prévu. Réessayez la synchronisation dans un instant.",
   "settings.proxy.address": "Adresse du proxy",
   "settings.proxy.bypass": "Règles de contournement",
   "settings.proxy.mode.custom": "Proxy personnalisé",
