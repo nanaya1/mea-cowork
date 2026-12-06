@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   show: vi.fn(),
   loading: vi.fn(() => 'sign-out'),
-  closeToast: vi.fn(),
   info: vi.fn(),
   error: vi.fn()
 }))
@@ -53,8 +52,9 @@ describe('SidebarAccountMenu', () => {
     expect(mocks.show).toHaveBeenLastCalledWith({ loginOnly: true })
   })
 
-  it('requests the logout confirmation after closing the menu', async () => {
-    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockResolvedValueOnce('cancelled')
+  it('keeps the logout confirmation and cancellation free of progress toasts', async () => {
+    const result = Promise.withResolvers<string>()
+    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockReturnValueOnce(result.promise)
     const close = vi.fn()
     render(
       <SWRConfig value={{ provider: () => new Map() }}>
@@ -72,7 +72,10 @@ describe('SidebarAccountMenu', () => {
         confirmation: expect.objectContaining({ proceed: 'settings.provider.org_service.logout' })
       })
     )
-    await screen.findByRole('button', { name: 'settings.provider.org_service.logout', busy: false })
+    expect(mocks.loading).not.toHaveBeenCalled()
+    await act(async () => result.resolve('cancelled'))
+    expect(logout).toBeEnabled()
+    expect(mocks.loading).not.toHaveBeenCalled()
     expect(mocks.error).not.toHaveBeenCalled()
   })
 
@@ -93,10 +96,8 @@ describe('SidebarAccountMenu', () => {
     expect(actions[1]).toBeDisabled()
     fireEvent.click(actions[1])
     expect(mocks.request.mock.calls.filter(([route]) => route === 'enterprise.personal.change_account')).toHaveLength(1)
-    expect(mocks.loading).toHaveBeenCalledWith({ title: 'settings.provider.org_service.logout_pending' })
 
     await act(async () => result.resolve('stop_failed'))
-    expect(mocks.closeToast).toHaveBeenCalledWith('sign-out')
     expect(mocks.error).toHaveBeenCalledWith('settings.provider.org_service.logout_stop_failed')
     expect(actions[0]).toBeEnabled()
     expect(actions[1]).toBeEnabled()

@@ -24,7 +24,6 @@ export function usePersonalSignOut() {
   async function signOut(onStart?: () => void) {
     if (signingOut) return undefined
     setSigningOut(true)
-    const progress = toast.loading({ title: t('settings.provider.org_service.logout_pending') })
     try {
       onStart?.()
       const result = await ipcApi.request('enterprise.personal.change_account', {
@@ -43,7 +42,6 @@ export function usePersonalSignOut() {
       toast.error(t('settings.provider.org_service.logout_failed'))
       return undefined
     } finally {
-      toast.closeToast(progress)
       setSigningOut(false)
     }
   }
