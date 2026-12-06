@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "При смене пространства данных текущая генерация остановится.",
   "dialog.personal_profile.confirm_signout": "Выйти из MEA Cowork?",
   "dialog.personal_profile.confirm_upload": "При смене пространства данных текущая загрузка остановится.",
+  "dialog.personal_profile.import_restart": "Не удалось переместить папку аккаунта. Перезапустите MEA Cowork, снова войдите в аккаунт и запустите перенос данных.",
   "dialog.personal_profile.recovery_failed": "Не удалось открыть прежнее пространство данных. Повторите попытку или перезапустите MEA Cowork.",
   "dialog.personal_profile.restart": "Перезапустить",
   "dialog.personal_profile.restored": "Переключение не удалось. Прежнее пространство данных восстановлено.",

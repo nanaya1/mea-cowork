@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Beim Wechsel des Datenbereichs wird die laufende Generierung beendet.",
   "dialog.personal_profile.confirm_signout": "Von MEA Cowork abmelden?",
   "dialog.personal_profile.confirm_upload": "Beim Wechsel des Datenbereichs wird der laufende Upload beendet.",
+  "dialog.personal_profile.import_restart": "Der Kontoordner konnte nicht verschoben werden. Starten Sie MEA Cowork neu, melden Sie sich erneut an und starten Sie die Migration.",
   "dialog.personal_profile.recovery_failed": "Der vorherige Datenbereich konnte nicht geöffnet werden. Versuchen Sie es erneut oder starten Sie MEA Cowork neu.",
   "dialog.personal_profile.restart": "Neu starten",
   "dialog.personal_profile.restored": "Der Wechsel ist fehlgeschlagen. Der vorherige Datenbereich wurde wiederhergestellt.",

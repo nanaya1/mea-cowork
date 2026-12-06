@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "データスペースを切り替えると、実行中の生成が停止します。",
   "dialog.personal_profile.confirm_signout": "MEA Cowork からログアウトしますか？",
   "dialog.personal_profile.confirm_upload": "データスペースを切り替えると、実行中のアップロードが停止します。",
+  "dialog.personal_profile.import_restart": "アカウントのフォルダーを移動できませんでした。MEA Cowork を再起動し、ログインし直してから移行を開始してください。",
   "dialog.personal_profile.recovery_failed": "元のデータスペースを開けませんでした。再試行するか、MEA Cowork を再起動してください。",
   "dialog.personal_profile.restart": "再起動",
   "dialog.personal_profile.restored": "切り替えに失敗したため、元のデータスペースに戻りました。",

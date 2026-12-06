@@ -178,6 +178,7 @@
   "dialog.personal_profile.confirm_generation": "Zmiana przestrzeni danych zatrzyma trwające generowanie.",
   "dialog.personal_profile.confirm_signout": "Wylogować się z MEA Cowork?",
   "dialog.personal_profile.confirm_upload": "Zmiana przestrzeni danych zatrzyma trwające przesyłanie.",
+  "dialog.personal_profile.import_restart": "Nie udało się przenieść folderu konta. Uruchom ponownie MEA Cowork, zaloguj się ponownie i rozpocznij migrację.",
   "dialog.personal_profile.recovery_failed": "Nie udało się otworzyć poprzedniej przestrzeni danych. Spróbuj ponownie lub uruchom ponownie MEA Cowork.",
   "dialog.personal_profile.restart": "Uruchom ponownie",
   "dialog.personal_profile.restored": "Przełączenie nie powiodło się. Przywrócono poprzednią przestrzeń danych.",

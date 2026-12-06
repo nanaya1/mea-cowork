@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Veri alanını değiştirmek devam eden üretimi durdurur.",
   "dialog.personal_profile.confirm_signout": "MEA Cowork oturumu kapatılsın mı?",
   "dialog.personal_profile.confirm_upload": "Veri alanını değiştirmek devam eden yüklemeyi durdurur.",
+  "dialog.personal_profile.import_restart": "Hesap klasörü taşınamadı. MEA Cowork’u yeniden başlatın, tekrar oturum açın ve veri taşıma işlemini başlatın.",
   "dialog.personal_profile.recovery_failed": "Önceki veri alanı açılamadı. Yeniden deneyin veya MEA Cowork’u yeniden başlatın.",
   "dialog.personal_profile.restart": "Yeniden başlat",
   "dialog.personal_profile.restored": "Geçiş başarısız oldu. Önceki veri alanı geri yüklendi.",

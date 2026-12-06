@@ -1,14 +1,23 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
 import { setupTestDatabase } from '@test-helpers/db'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { agentTable } from '@data/db/schemas/agent'
 import { resolvePersonalProfileLocation } from '@main/core/preboot/personalProfileLocation'
 
-import { canImportPersonalLegacyData, stagePersonalLegacyData } from '../personalLegacyImport'
+import {
+  canImportPersonalLegacyData,
+  PersonalLegacyDestinationBusyError,
+  stagePersonalLegacyData
+} from '../personalLegacyImport'
+
+vi.mock(import('node:fs/promises'), async (importOriginal) => {
+  const original = await importOriginal()
+  return { ...original, rename: vi.fn(original.rename) }
+})
 
 describe('local legacy import', () => {
   const database = setupTestDatabase()
@@ -37,6 +46,13 @@ describe('local legacy import', () => {
       await database.sqlite.backup(path.join(target, 'Data', 'cherrystudio.sqlite'))
 
       expect(canImportPersonalLegacyData(root, a)).toBe(true)
+      await writeFile(path.join(target, 'Data', 'account.txt'), 'existing account content')
+      const locked = Object.assign(new Error('Directory is in use'), { code: 'EPERM' })
+      vi.mocked(rename).mockRejectedValueOnce(locked)
+      await expect(stagePersonalLegacyData(root, a)).rejects.toBeInstanceOf(PersonalLegacyDestinationBusyError)
+      await expect(readFile(path.join(target, 'Data', 'account.txt'), 'utf8')).resolves.toBe('existing account content')
+      expect(canImportPersonalLegacyData(root, a)).toBe(true)
+
       const interrupted = await stagePersonalLegacyData(root, a)
       await interrupted.rollback()
       expect(canImportPersonalLegacyData(root, a)).toBe(true)

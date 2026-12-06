@@ -5,6 +5,7 @@ import * as z from 'zod'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { isWin } from '@main/core/platform'
 import {
   type PersonalProfile,
   resolvePersonalProfileLocation,
@@ -31,7 +32,11 @@ import {
   revokePersonalOAuthCredential,
   startPersonalOAuth
 } from './personalAccountOAuth'
-import { canImportPersonalLegacyData, stagePersonalLegacyData } from './personalLegacyImport'
+import {
+  canImportPersonalLegacyData,
+  PersonalLegacyDestinationBusyError,
+  stagePersonalLegacyData
+} from './personalLegacyImport'
 import { PersonalModelPreparationTimeoutError, waitForPersonalModelConfig } from './personalModelConfig'
 import { applyPersonalModelSnapshot } from './personalModelSync'
 
@@ -348,8 +353,24 @@ export async function changePersonalAccount(
             migration = await stagePersonalLegacyData(root, target)
             break
           } catch (error) {
+            const destinationBusy = error instanceof PersonalLegacyDestinationBusyError
+            logger.warn('Could not prepare the local data migration', (destinationBusy ? error.cause : error) as Error)
+            // MEA:personal-profile-startup Chromium can retain Windows file handles after sign-out.
+            if (isWin && destinationBusy) {
+              const { response } = await dialog.showMessageBox({
+                type: 'warning',
+                message: t('dialog.personal_profile.import_restart'),
+                buttons: [t('dialog.legacy_upgrade.cancel'), t('dialog.personal_profile.restart')],
+                defaultId: 1,
+                cancelId: 0,
+                noLink: true
+              })
+              if (response === 1) {
+                application.relaunch()
+                return 'relaunching'
+              }
+            }
             pending.phase = 'failed'
-            logger.warn('Could not prepare the local data migration', error as Error)
           }
         }
       } finally {

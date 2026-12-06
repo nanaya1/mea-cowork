@@ -14,6 +14,12 @@ import { type PersonalProfile, resolvePersonalProfileLocation } from '@main/core
 
 const databaseRelativePath = path.join('Data', 'cherrystudio.sqlite')
 
+export class PersonalLegacyDestinationBusyError extends Error {
+  constructor(cause: unknown) {
+    super('Could not move the existing account directory', { cause })
+  }
+}
+
 function hasUserContent(root: string): boolean {
   const file = path.join(root, databaseRelativePath)
   if (!existsSync(file)) return false
@@ -100,7 +106,15 @@ export async function stagePersonalLegacyData(root: string, target: PersonalProf
     await link(pending, marker)
     recorded = true
     await rm(pending)
-    if (journal.hadDestination) await rename(destination, backup)
+    if (journal.hadDestination) {
+      try {
+        await rename(destination, backup)
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code === 'EPERM' || code === 'EBUSY') throw new PersonalLegacyDestinationBusyError(error)
+        throw error
+      }
+    }
     await rename(stage, destination)
     return {
       rollback,

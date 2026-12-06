@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Chuyển không gian dữ liệu sẽ dừng quá trình tạo đang diễn ra.",
   "dialog.personal_profile.confirm_signout": "Đăng xuất khỏi MEA Cowork?",
   "dialog.personal_profile.confirm_upload": "Chuyển không gian dữ liệu sẽ dừng quá trình tải lên đang diễn ra.",
+  "dialog.personal_profile.import_restart": "Không thể di chuyển thư mục tài khoản. Hãy khởi động lại MEA Cowork, đăng nhập lại rồi bắt đầu di chuyển dữ liệu.",
   "dialog.personal_profile.recovery_failed": "Không thể mở không gian dữ liệu trước đó. Hãy thử lại hoặc khởi động lại MEA Cowork.",
   "dialog.personal_profile.restart": "Khởi động lại",
   "dialog.personal_profile.restored": "Chuyển không thành công. Đã khôi phục không gian dữ liệu trước đó.",

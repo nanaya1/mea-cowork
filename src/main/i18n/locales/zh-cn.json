@@ -185,6 +185,7 @@
   "dialog.personal_profile.confirm_generation": "切换数据空间将停止当前生成。",
   "dialog.personal_profile.confirm_signout": "退出 MEA Cowork 登录？",
   "dialog.personal_profile.confirm_upload": "切换数据空间将中止当前上传。",
+  "dialog.personal_profile.import_restart": "无法移动账号文件夹。请重启 MEA Cowork，重新登录后再开始迁移。",
   "dialog.personal_profile.recovery_failed": "无法打开原数据空间。请重试或重启 MEA Cowork。",
   "dialog.personal_profile.restart": "重启",
   "dialog.personal_profile.restored": "切换失败，已恢复原数据空间。",

@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Η αλλαγή χώρου δεδομένων θα διακόψει την τρέχουσα δημιουργία.",
   "dialog.personal_profile.confirm_signout": "Αποσύνδεση από το MEA Cowork;",
   "dialog.personal_profile.confirm_upload": "Η αλλαγή χώρου δεδομένων θα διακόψει την τρέχουσα μεταφόρτωση.",
+  "dialog.personal_profile.import_restart": "Δεν ήταν δυνατή η μετακίνηση του φακέλου λογαριασμού. Επανεκκινήστε το MEA Cowork, συνδεθείτε ξανά και ξεκινήστε τη μετεγκατάσταση.",
   "dialog.personal_profile.recovery_failed": "Δεν ήταν δυνατό να ανοίξει ο προηγούμενος χώρος δεδομένων. Δοκιμάστε ξανά ή επανεκκινήστε το MEA Cowork.",
   "dialog.personal_profile.restart": "Επανεκκίνηση",
   "dialog.personal_profile.restored": "Η αλλαγή απέτυχε. Ο προηγούμενος χώρος δεδομένων αποκαταστάθηκε.",

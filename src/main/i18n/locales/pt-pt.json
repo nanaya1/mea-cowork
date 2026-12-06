@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Mudar de espaço de dados interrompe a geração em curso.",
   "dialog.personal_profile.confirm_signout": "Terminar sessão no MEA Cowork?",
   "dialog.personal_profile.confirm_upload": "Mudar de espaço de dados interrompe o carregamento em curso.",
+  "dialog.personal_profile.import_restart": "Não foi possível mover a pasta da conta. Reinicie o MEA Cowork, inicie sessão novamente e volte a iniciar a migração.",
   "dialog.personal_profile.recovery_failed": "Não foi possível abrir o espaço de dados anterior. Tente novamente ou reinicie o MEA Cowork.",
   "dialog.personal_profile.restart": "Reiniciar",
   "dialog.personal_profile.restored": "A mudança falhou. O espaço de dados anterior foi restaurado.",

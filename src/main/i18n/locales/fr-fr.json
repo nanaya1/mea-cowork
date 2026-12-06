@@ -180,6 +180,7 @@
   "dialog.personal_profile.confirm_generation": "Le changement d’espace de données arrêtera la génération en cours.",
   "dialog.personal_profile.confirm_signout": "Se déconnecter de MEA Cowork ?",
   "dialog.personal_profile.confirm_upload": "Le changement d’espace de données arrêtera le transfert en cours.",
+  "dialog.personal_profile.import_restart": "Le dossier du compte n’a pas pu être déplacé. Redémarrez MEA Cowork, reconnectez-vous et relancez la migration.",
   "dialog.personal_profile.recovery_failed": "Impossible d’ouvrir l’espace de données précédent. Réessayez ou redémarrez MEA Cowork.",
   "dialog.personal_profile.restart": "Redémarrer",
   "dialog.personal_profile.restored": "Le changement a échoué. L’espace de données précédent a été rétabli.",

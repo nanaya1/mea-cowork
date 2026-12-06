@@ -178,6 +178,7 @@
   "dialog.personal_profile.confirm_generation": "การสลับพื้นที่ข้อมูลจะหยุดการสร้างที่กำลังดำเนินการ",
   "dialog.personal_profile.confirm_signout": "ออกจากระบบ MEA Cowork หรือไม่",
   "dialog.personal_profile.confirm_upload": "การสลับพื้นที่ข้อมูลจะหยุดการอัปโหลดที่กำลังดำเนินการ",
+  "dialog.personal_profile.import_restart": "ไม่สามารถย้ายโฟลเดอร์บัญชีได้ โปรดรีสตาร์ต MEA Cowork จากนั้นเข้าสู่ระบบและเริ่มย้ายข้อมูลอีกครั้ง",
   "dialog.personal_profile.recovery_failed": "เปิดพื้นที่ข้อมูลเดิมไม่ได้ โปรดลองอีกครั้งหรือเริ่ม MEA Cowork ใหม่",
   "dialog.personal_profile.restart": "เริ่มใหม่",
   "dialog.personal_profile.restored": "สลับพื้นที่ไม่สำเร็จ กู้คืนพื้นที่ข้อมูลเดิมแล้ว",

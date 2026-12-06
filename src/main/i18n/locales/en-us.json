@@ -185,6 +185,7 @@
   "dialog.personal_profile.confirm_generation": "Switching data spaces will stop the current generation.",
   "dialog.personal_profile.confirm_signout": "Sign out of MEA Cowork?",
   "dialog.personal_profile.confirm_upload": "Switching data spaces will stop the current upload.",
+  "dialog.personal_profile.import_restart": "The account folder could not be moved. Restart MEA Cowork, then sign in and start the migration again.",
   "dialog.personal_profile.recovery_failed": "The previous data space could not be opened. Retry or restart MEA Cowork.",
   "dialog.personal_profile.restart": "Restart",
   "dialog.personal_profile.restored": "The switch failed. The previous data space was restored.",
