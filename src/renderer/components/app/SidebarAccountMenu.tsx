@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
 import { Button } from '@cherrystudio/ui'
+import { usePersonalSignOut } from '@renderer/hooks/usePersonalSignOut'
 import { ipcApi } from '@renderer/ipc'
-import { toast } from '@renderer/services/toast'
 
 import UserPopup from '../UserPopup'
 
@@ -13,6 +13,7 @@ export function SidebarAccountMenu({ close, profile = false }: { close?: () => v
   const { data: status } = useSWR('enterprise.personal.status', () => ipcApi.request('enterprise.personal.status'), {
     shouldRetryOnError: false
   })
+  const { pending, signOut } = usePersonalSignOut()
   const signedIn = status?.signedIn === true
   const ActionIcon = signedIn ? LogOut : LogIn
 
@@ -21,33 +22,15 @@ export function SidebarAccountMenu({ close, profile = false }: { close?: () => v
     void UserPopup.show({ loginOnly: true })
   }
 
-  const logout = async () => {
-    close?.()
-    try {
-      const result = await ipcApi.request('enterprise.personal.change_account', {
-        credentials: null,
-        confirmation: {
-          title: t('settings.provider.org_service.logout'),
-          message: t('settings.provider.org_service.logout_local_space'),
-          cancel: t('common.cancel'),
-          proceed: t('settings.provider.org_service.logout')
-        }
-      })
-      if (result === 'busy') toast.error(t('settings.provider.org_service.logout_failed'))
-    } catch {
-      toast.error(t('settings.provider.org_service.logout_failed'))
-    }
-  }
-
   if (!status) return null
 
   const label = t(signedIn ? 'settings.provider.org_service.logout' : 'settings.provider.org_service.login')
-  const onClick = signedIn ? () => void logout() : login
+  const onClick = signedIn ? () => void signOut(close) : login
 
   if (profile) {
     return (
       <div className="flex justify-center pt-3">
-        <Button variant="ghost" onClick={onClick}>
+        <Button variant="ghost" loading={pending} onClick={onClick}>
           <ActionIcon aria-hidden />
           {label}
         </Button>
@@ -59,6 +42,7 @@ export function SidebarAccountMenu({ close, profile = false }: { close?: () => v
     <Button
       type="button"
       variant="ghost"
+      loading={pending}
       size="sm"
       onClick={onClick}
       className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5">

@@ -10,6 +10,12 @@ interface ProfileSwitchDependencies {
 
 type ProfileSwitchResult = 'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching'
 
+export class PersonalProfileStopError extends Error {
+  constructor() {
+    super('Current profile did not stop cleanly')
+  }
+}
+
 // MEA:personal-profile-startup Only commit after the previous runtime has stopped.
 export class PersonalProfileSwitch {
   private switching = false
@@ -23,7 +29,7 @@ export class PersonalProfileSwitch {
       if (!(await this.dependencies.confirmSwitch())) return 'cancelled'
 
       const stopped = await this.dependencies.stopCurrentProfile()
-      if (!stopped.clean) throw new Error('Current profile did not stop cleanly')
+      if (!stopped.clean) throw new PersonalProfileStopError()
 
       try {
         await this.dependencies.activateProfile(target, () => this.dependencies.commitSelection(target))

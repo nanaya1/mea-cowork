@@ -25,6 +25,7 @@ import useAvatar from '@renderer/hooks/useAvatar'
 // [enterprise] T0 企业登录入口
 import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
+import { usePersonalSignOut } from '@renderer/hooks/usePersonalSignOut'
 import { ipcApi } from '@renderer/ipc'
 import { createPopup, type PopupInjectedProps } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
@@ -45,7 +46,7 @@ type AvatarPopoverView = 'menu' | 'emoji'
 function PersonalAccountActions({ editing, setEditing }: { editing: boolean; setEditing: (editing: boolean) => void }) {
   const { t } = useTranslation()
   const [signedIn, setSignedIn] = useState<boolean>()
-  const [busy, setBusy] = useState(false)
+  const { pending: busy, signOut } = usePersonalSignOut()
   const [failed, setFailed] = useState(false)
   const { data: personalAccount } = usePersonalAccountDetails(signedIn === true)
 
@@ -64,27 +65,8 @@ function PersonalAccountActions({ editing, setEditing }: { editing: boolean; set
     }
   }, [])
 
-  const signOut = async () => {
-    setBusy(true)
-    setFailed(false)
-    try {
-      const result = await ipcApi.request('enterprise.personal.change_account', {
-        credentials: null,
-        confirmation: {
-          title: t('settings.doctor.actions.relaunch'),
-          message: t('settings.general.common.menu.presentation_mode.restart.title'),
-          cancel: t('common.cancel'),
-          proceed: t('common.confirm')
-        }
-      })
-      if (result === 'updated') {
-        setEditing(false)
-      }
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
+  const logout = async () => {
+    if ((await signOut()) === 'updated') setEditing(false)
   }
 
   if (signedIn === undefined && !failed) return null
@@ -108,7 +90,7 @@ function PersonalAccountActions({ editing, setEditing }: { editing: boolean; set
               {t('settings.provider.org_service.login')}
             </Button>
             {signedIn && (
-              <Button variant="ghost" loading={busy} onClick={() => void signOut()}>
+              <Button variant="ghost" loading={busy} onClick={() => void logout()}>
                 {t('settings.provider.org_service.logout')}
               </Button>
             )}

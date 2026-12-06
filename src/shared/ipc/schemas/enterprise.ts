@@ -109,7 +109,7 @@ export const enterpriseRequestSchemas = {
         proceed: z.string().max(80)
       })
     }),
-    output: z.enum(['updated', 'cancelled', 'busy', 'recovered', 'relaunching'])
+    output: z.enum(['updated', 'cancelled', 'busy', 'recovered', 'relaunching', 'stop_failed'])
   }),
   'enterprise.status.get': defineRoute({ input: z.void(), output: enterpriseStatusSchema }),
   'enterprise.login.start': defineRoute({

@@ -17,7 +17,7 @@ import {
   writePersonalCredential,
   writePersonalProfileSelection
 } from '@main/core/preboot/personalProfileSelection'
-import { PersonalProfileSwitch } from '@main/core/preboot/personalProfileSwitch'
+import { PersonalProfileStopError, PersonalProfileSwitch } from '@main/core/preboot/personalProfileSwitch'
 import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
 import { t } from '@main/i18n'
 
@@ -287,7 +287,7 @@ export async function changePersonalAccount(
   input: PersonalOAuthSession | null,
   confirmation: { cancel: string; proceed: string },
   expired = false
-): Promise<'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching'> {
+): Promise<'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching' | 'stop_failed'> {
   if (busy || stoppedRuntime) return 'busy'
   busy = true
   let releaseWorkAdmission: (() => void) | undefined
@@ -437,6 +437,10 @@ export async function changePersonalAccount(
     const result = await coordinator.switchTo(target).catch(async (error) => {
       if (application.isQuitting) return recoverSource(error)
       await migration?.rollback()
+      if (error instanceof PersonalProfileStopError && !input && !expired) {
+        logger.warn('Could not stop the current data space for sign-out', error)
+        return 'stop_failed' as const
+      }
       throw error
     })
     if (result === 'updated') {
