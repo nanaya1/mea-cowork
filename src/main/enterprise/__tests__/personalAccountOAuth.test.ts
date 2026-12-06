@@ -28,12 +28,9 @@ describe('personal account OAuth', () => {
     expect(new URL(authorizationUrl).searchParams.get('client_id')).toBe('mea-cowork-desktop')
   })
 
-  it('requests display-name write access only during explicit reauthorization', async () => {
+  it('requests display-name write access during normal sign-in', async () => {
     const login = await startPersonalOAuth(async () => true)
-    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('profile client:model:read')
-
-    const edit = await startPersonalOAuth(async () => true, true)
-    expect(new URL(edit.authorizationUrl).searchParams.get('scope')).toBe('profile client:model:read profile:write')
+    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('profile client:model:read profile:write')
   })
 
   it('ignores replaced callback state and verifies the user before activating a workspace', async () => {

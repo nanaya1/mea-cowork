@@ -46,7 +46,7 @@ export interface PersonalOAuthSession {
   serverInstanceId: string
   userId: string
   username: string
-  displayName: string
+  displayName?: string
 }
 
 export class PersonalOAuthExpiredError extends Error {}
@@ -153,10 +153,7 @@ export function cancelPersonalOAuth(attemptId: string): boolean {
   return true
 }
 
-export async function startPersonalOAuth(
-  activate: (session: PersonalOAuthSession) => Promise<boolean>,
-  editDisplayName = false
-) {
+export async function startPersonalOAuth(activate: (session: PersonalOAuthSession) => Promise<boolean>) {
   if (attempt?.phase === 'activating') throw new Error('Cowork account is activating')
   if (attempt) cancelPersonalOAuth(attempt.id)
 
@@ -166,7 +163,9 @@ export async function startPersonalOAuth(
     authorizeUrl: `${config.origin}/oauth2/authorize`,
     tokenUrl: `${config.origin}/oauth2/token`,
     redirectUri: callbackUri,
-    scope: editDisplayName ? 'profile client:model:read profile:write' : 'profile client:model:read'
+    // scope: editDisplayName ? 'profile client:model:read profile:write' : 'profile client:model:read'
+    // MEA:personal-profile-startup Request display-name write access during sign-in.
+    scope: 'profile client:model:read profile:write'
   })
   const request = client.createAuthorizationRequest()
   const active: Attempt = {
@@ -227,7 +226,7 @@ async function finishPersonalOAuth(
       serverInstanceId: account.serverInstanceId,
       userId: String(account.id),
       username: account.username,
-      displayName: account.showName?.trim() || account.username
+      displayName: account.showName?.trim() || undefined
     })
     if (!activated) lastError = 'failed'
   } catch (error) {

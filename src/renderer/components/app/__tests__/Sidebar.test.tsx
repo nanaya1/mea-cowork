@@ -67,7 +67,7 @@ const mocks = vi.hoisted(() => ({
   setSidebarFavorites: vi.fn(() => Promise.resolve()),
   reorderMiniAppsByStatus: vi.fn(() => Promise.resolve()),
   showUserPopup: vi.fn(),
-  personalAccount: vi.fn<() => { data?: { username: string; displayName: string } }>(() => ({})),
+  personalAccount: vi.fn<() => { data?: { username: string; displayName: string | null } }>(() => ({})),
   personalAccountStatus: vi.fn<() => { data?: { signedIn: boolean } }>(() => ({ data: { signedIn: false } })),
   showSearchPopup: vi.fn(),
   sidebarWidth: 50,
@@ -605,8 +605,8 @@ describe('app Sidebar', () => {
     expect(getSidebarProps().user).toMatchObject({ name: 'Alice Chen', description: 'alice' })
   })
 
-  it('shows the username once when it is also the personal account display name', () => {
-    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName: 'alice' } })
+  it.each([null, 'alice'])('shows the username once when the personal display name is %j', (displayName) => {
+    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName } })
     render(<Sidebar />)
     expect(getSidebarProps().user).toMatchObject({ name: 'alice', description: undefined })
   })

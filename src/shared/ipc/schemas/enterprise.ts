@@ -72,7 +72,7 @@ export const enterpriseRequestSchemas = {
   }),
   'enterprise.personal.details': defineRoute({
     input: z.void(),
-    output: z.strictObject({ username: z.string(), displayName: z.string() }).nullable()
+    output: z.strictObject({ username: z.string(), displayName: z.string().nullable() }).nullable()
   }),
   'enterprise.personal.status': defineRoute({
     input: z.void(),

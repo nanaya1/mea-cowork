@@ -213,10 +213,10 @@ async function syncActivePersonalModels(signal: AbortSignal): Promise<number | n
   return applyPersonalModelSnapshot(snapshot, profile)
 }
 
-export async function getPersonalAccountDetails(): Promise<{ username: string; displayName: string } | null> {
+export async function getPersonalAccountDetails(): Promise<{ username: string; displayName: string | null } | null> {
   const profile = readPersonalProfileSelection(getPersonalDataRoot())
   if (profile.kind !== 'account' || stoppedRuntime || !profile.username) return null
-  return { username: profile.username, displayName: profile.displayName || profile.username }
+  return { username: profile.username, displayName: profile.displayName ?? null }
 }
 
 export async function updatePersonalDisplayName(showName: string) {
@@ -262,7 +262,7 @@ export async function authorizePersonalDisplayNameEditing() {
       return false
     }
     return (await changePersonalAccount(session, { cancel: '', proceed: '' })) === 'updated'
-  }, true)
+  })
 }
 
 let legacyImport:

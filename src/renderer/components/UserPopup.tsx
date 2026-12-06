@@ -79,8 +79,10 @@ function PersonalAccountActions({ editing, setEditing }: { editing: boolean; set
         <div className="flex flex-col gap-3">
           {personalAccount && (
             <div className="min-w-0">
-              <div className="truncate font-medium text-sm">{personalAccount.displayName}</div>
-              {personalAccount.displayName !== personalAccount.username && (
+              <div className="truncate font-medium text-sm">
+                {personalAccount.displayName ?? personalAccount.username}
+              </div>
+              {personalAccount.displayName && personalAccount.displayName !== personalAccount.username && (
                 <div className="truncate text-muted-foreground text-xs">{personalAccount.username}</div>
               )}
             </div>

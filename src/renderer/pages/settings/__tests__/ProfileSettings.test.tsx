@@ -49,6 +49,23 @@ describe('ProfileSettings', () => {
     expect(screen.getByText('test-user')).toBeInTheDocument()
   })
 
+  it('keeps the login account visible and starts with an empty draft when the display name is unset', async () => {
+    useSWR.mockReturnValue({ data: { signedIn: true } })
+    usePersonalAccountDetails.mockReturnValue({ data: { displayName: null, username: 'account' } })
+    const user = userEvent.setup()
+    render(<ProfileSettings />)
+
+    expect(screen.getByText('settings.profile.display_name_unset')).toBeVisible()
+    expect(screen.getByText('settings.profile.login_account')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'settings.profile.edit_display_name' }))
+
+    expect(screen.getByRole('textbox', { name: 'settings.profile.display_name' })).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'common.save' })).toBeDisabled()
+    expect(screen.getByText('account')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'common.cancel' }))
+    expect(screen.getByText('settings.profile.display_name_unset')).toBeVisible()
+  })
+
   it('refreshes shared account details from the saved display name', async () => {
     const mutate = vi.fn()
     useSWR.mockReturnValue({ data: { signedIn: true } })
@@ -58,7 +75,7 @@ describe('ProfileSettings', () => {
     render(<ProfileSettings />)
 
     await user.click(screen.getByRole('button', { name: 'settings.profile.edit_display_name' }))
-    const input = screen.getByRole('textbox', { name: 'settings.profile.edit_display_name' })
+    const input = screen.getByRole('textbox', { name: 'settings.profile.display_name' })
     await user.clear(input)
     await user.type(input, '  After  ')
     await user.click(screen.getByRole('button', { name: 'common.save' }))
@@ -78,7 +95,7 @@ describe('ProfileSettings', () => {
     render(<ProfileSettings />)
 
     await user.click(screen.getByRole('button', { name: 'settings.profile.edit_display_name' }))
-    const input = screen.getByRole('textbox', { name: 'settings.profile.edit_display_name' })
+    const input = screen.getByRole('textbox', { name: 'settings.profile.display_name' })
     await user.clear(input)
     await user.type(input, 'Draft')
     await user.click(screen.getByRole('button', { name: 'common.save' }))
@@ -97,7 +114,7 @@ describe('ProfileSettings', () => {
     render(<ProfileSettings />)
 
     await user.click(screen.getByRole('button', { name: 'settings.profile.edit_display_name' }))
-    const input = screen.getByRole('textbox', { name: 'settings.profile.edit_display_name' })
+    const input = screen.getByRole('textbox', { name: 'settings.profile.display_name' })
     await user.clear(input)
     await user.type(input, 'Unsaved name')
     await user.click(screen.getByRole('button', { name: 'common.save' }))

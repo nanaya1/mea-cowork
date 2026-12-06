@@ -166,6 +166,7 @@ export default function Sidebar({
   const isLocalUser = accountStatus?.signedIn === false && !personalAccount
   const sidebarDisplayName =
     personalAccount?.displayName ||
+    personalAccount?.username ||
     (isLocalUser ? userName : undefined) ||
     t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) })
   // MEA:personal-profile-startup The username can already be the display name.

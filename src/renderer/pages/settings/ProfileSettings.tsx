@@ -1,8 +1,9 @@
+import { Check, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
-import { Button, Input } from '@cherrystudio/ui'
+import { Button, Input, Tooltip } from '@cherrystudio/ui'
 import { SidebarAccountMenu } from '@renderer/components/app/SidebarAccountMenu'
 import { SettingsContentColumn } from '@renderer/components/SettingsPrimitives'
 import { UserProfileEditor } from '@renderer/components/UserProfileEditor'
@@ -82,68 +83,103 @@ export function ProfileSettings() {
         <div id="setting-profile-profile">
           <UserProfileEditor showNameEditor={status?.signedIn === false} />
           {status?.signedIn && account ? (
-            <div className="min-w-0 break-words text-center">
-              {draft === undefined ? (
-                <>
-                  <div className="font-semibold text-lg">{account.displayName}</div>
-                  {account.username !== account.displayName && (
-                    <div className="text-muted-foreground text-sm">{account.username}</div>
+            <dl className="mx-auto my-4 grid max-w-sm grid-cols-[minmax(0,1fr)_minmax(0,2fr)] divide-y divide-border-subtle text-sm">
+              <div className="col-span-full grid grid-cols-subgrid items-start gap-x-3 py-3">
+                <dt
+                  className="flex min-h-8 items-center break-words font-medium text-muted-foreground"
+                  id="personal-display-name-label">
+                  {t('settings.profile.display_name')}
+                </dt>
+                <dd className="min-w-0">
+                  {draft === undefined ? (
+                    <div className="flex min-h-8 items-center justify-between gap-2">
+                      {account.displayName ? (
+                        <span className="min-w-0 break-words">{account.displayName}</span>
+                      ) : (
+                        <span className="text-muted-foreground">{t('settings.profile.display_name_unset')}</span>
+                      )}
+                      <Tooltip content={t('settings.profile.edit_display_name')}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t('settings.profile.edit_display_name')}
+                          onClick={() => setDraft(account.displayName ?? '')}>
+                          <Pencil aria-hidden />
+                        </Button>
+                      </Tooltip>
+                    </div>
+                  ) : (
+                    <form
+                      className="space-y-2"
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        if (canSave) void save()
+                      }}>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          autoFocus
+                          aria-labelledby="personal-display-name-label"
+                          value={draft}
+                          maxLength={100}
+                          className="h-8 min-w-0 flex-1"
+                          onChange={(event) => setDraft(event.target.value)}
+                          disabled={requestPending || waiting}
+                        />
+                        <Tooltip content={t('common.save')}>
+                          <Button type="submit" size="icon-sm" aria-label={t('common.save')} disabled={!canSave}>
+                            <Check aria-hidden />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content={t('common.cancel')}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('common.cancel')}
+                            disabled={requestPending}
+                            onClick={() => void cancel()}>
+                            <X aria-hidden />
+                          </Button>
+                        </Tooltip>
+                      </div>
+                      {result === 'authorization_required' && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={requestPending}
+                          onClick={() => void authorize()}>
+                          {t('settings.profile.authorize_display_name')}
+                        </Button>
+                      )}
+                      {waiting && attempt && (
+                        <>
+                          <p role="status">{t('onboarding.personal.waiting')}</p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                              void navigator.clipboard
+                                .writeText(attempt.authorizationUrl)
+                                .catch(() => setResult('failed'))
+                            }}>
+                            {t('onboarding.personal.copy_link')}
+                          </Button>
+                        </>
+                      )}
+                      {result === 'unsupported' && <p role="alert">{t('settings.profile.display_name_unsupported')}</p>}
+                      {(result === 'failed' || (attempt && !waiting && authorization?.error)) && (
+                        <p role="alert">{t('common.save_failed')}</p>
+                      )}
+                    </form>
                   )}
-                  <Button variant="ghost" onClick={() => setDraft(account.displayName)}>
-                    {t('settings.profile.edit_display_name')}
-                  </Button>
-                </>
-              ) : (
-                <form
-                  className="mx-auto flex max-w-xs flex-col gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    if (canSave) void save()
-                  }}>
-                  <Input
-                    aria-label={t('settings.profile.edit_display_name')}
-                    value={draft}
-                    maxLength={100}
-                    onChange={(event) => setDraft(event.target.value)}
-                    disabled={requestPending || waiting}
-                  />
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Button type="submit" disabled={!canSave}>
-                      {t('common.save')}
-                    </Button>
-                    {result === 'authorization_required' && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={requestPending}
-                        onClick={() => void authorize()}>
-                        {t('settings.profile.authorize_display_name')}
-                      </Button>
-                    )}
-                    <Button type="button" variant="ghost" disabled={requestPending} onClick={() => void cancel()}>
-                      {t('common.cancel')}
-                    </Button>
-                  </div>
-                  {waiting && attempt && (
-                    <>
-                      <p role="status">{t('onboarding.personal.waiting')}</p>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(attempt.authorizationUrl).catch(() => setResult('failed'))
-                        }}>
-                        {t('onboarding.personal.copy_link')}
-                      </Button>
-                    </>
-                  )}
-                  {result === 'unsupported' && <p role="alert">{t('settings.profile.display_name_unsupported')}</p>}
-                  {(result === 'failed' || (attempt && !waiting && authorization?.error)) && (
-                    <p role="alert">{t('common.save_failed')}</p>
-                  )}
-                </form>
-              )}
-            </div>
+                </dd>
+              </div>
+              <div className="col-span-full grid min-h-8 grid-cols-subgrid items-center gap-x-3 py-3">
+                <dt className="break-words font-medium text-muted-foreground">{t('settings.profile.login_account')}</dt>
+                <dd className="min-w-0 break-words">{account.username}</dd>
+              </div>
+            </dl>
           ) : status?.signedIn === false ? (
             <div className="text-center text-muted-foreground text-sm">{t('workspace.localUser')}</div>
           ) : null}

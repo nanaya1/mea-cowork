@@ -181,7 +181,7 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
           <div className="mt-7 flex w-full flex-col items-start gap-4 lg:mt-11">
             <Button
               variant={waiting ? 'secondary' : 'default'}
-              className={`h-auto min-h-13 w-full max-w-[292px] whitespace-normal rounded-full px-6 py-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring sm:min-h-[clamp(48px,7.5vh,60px)] sm:max-w-[clamp(208px,23vw,292px)] sm:px-8 ${waiting ? 'bg-muted text-muted-foreground disabled:opacity-100' : 'justify-between sm:text-2xl'}`}
+              className={`h-auto min-h-13 whitespace-normal rounded-full py-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring sm:min-h-[clamp(48px,7.5vh,60px)] ${waiting ? 'w-fit max-w-full bg-muted px-4 text-muted-foreground disabled:opacity-100' : 'w-full max-w-[292px] justify-between px-6 sm:max-w-[clamp(208px,23vw,292px)] sm:px-8 sm:text-2xl'}`}
               onClick={() => void start()}
               disabled={Boolean(waiting)}
               loading={busy}>
@@ -218,15 +218,14 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
                     onClick={() => void start()}>
                     {t('onboarding.personal.restart')}
                   </Button>
+                  <Button
+                    variant="secondary"
+                    className="rounded-full"
+                    disabled={busy || activating}
+                    onClick={() => void cancel()}>
+                    {t('common.cancel')}
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-muted-foreground"
-                  disabled={busy || activating}
-                  onClick={() => void cancel()}>
-                  {t('common.cancel')}
-                </Button>
               </section>
             )}
             {errorKey && (
