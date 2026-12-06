@@ -1,11 +1,13 @@
-import { LoaderCircle } from 'lucide-react'
+import { ArrowRight, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
 import { Button } from '@cherrystudio/ui'
 import AppLogo from '@renderer/assets/images/logo.png'
+import LoginHero from '@renderer/assets/images/personal-login-hero.webp'
 import { ipcApi } from '@renderer/ipc'
+import { isMac } from '@renderer/utils/platform'
 
 interface Attempt {
   attemptId: string
@@ -91,7 +93,9 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
   if (migration) {
     const migrating = migration.phase === 'migrating'
     return (
-      <section aria-labelledby="personal-migration-title" className="nodrag m-auto w-full max-w-[420px] text-center">
+      <section
+        aria-labelledby="personal-migration-title"
+        className="nodrag mx-auto my-auto w-[calc(100%-3rem)] max-w-[420px] text-center">
         <img src={AppLogo} alt="MEA Cowork" className="mx-auto size-16 rounded-xl" />
         <h1 id="personal-migration-title" className="mt-5 font-semibold text-2xl">
           {t(migrating ? 'onboarding.personal.migration.progress' : 'onboarding.personal.migration.title')}
@@ -156,67 +160,91 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
               : undefined
 
   return (
-    <div className="nodrag m-auto flex w-full max-w-lg flex-col items-center gap-7 text-center sm:gap-9">
-      <img src={AppLogo} alt="" className="size-[clamp(7rem,18vh,11rem)]" />
-      <h1 className="font-semibold text-[clamp(2rem,4vw,3rem)] leading-tight tracking-tight">MEA Cowork</h1>
-      <div className="flex w-full flex-col items-center gap-5">
-        <Button
-          variant={waiting ? 'secondary' : 'default'}
-          className={`h-12 w-full max-w-56 rounded-full ${waiting ? 'bg-muted text-muted-foreground disabled:opacity-100' : 'bg-foreground text-background hover:bg-foreground/85'}`}
-          onClick={() => void start()}
-          disabled={Boolean(waiting)}
-          loading={busy}>
-          {waiting && !busy && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
-          {t(
-            activating
-              ? 'onboarding.personal.migration.continuing'
-              : waiting
-                ? 'onboarding.personal.waiting'
-                : 'settings.provider.org_service.login'
-          )}
-        </Button>
-        {waiting && !activating && (
-          <section
-            aria-labelledby="personal-oauth-browser-help"
-            className="mt-2 flex flex-col items-center gap-3 sm:mt-4">
-            <h2 id="personal-oauth-browser-help" className="font-medium text-sm">
-              {t('onboarding.personal.browser_help')}
-            </h2>
-            <p className="max-w-96 text-muted-foreground text-sm leading-relaxed">
-              {t('settings.provider.org_service.login_browser_hint')}
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button
-                variant="secondary"
-                className="rounded-full"
-                disabled={busy || activating}
-                onClick={() => void copy()}>
-                {t(copied ? 'common.copied' : 'onboarding.personal.copy_link')}
-              </Button>
-              <Button
-                variant="secondary"
-                className="rounded-full"
-                disabled={busy || activating}
-                onClick={() => void start()}>
-                {t('onboarding.personal.restart')}
-              </Button>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              disabled={busy || activating}
-              onClick={() => void cancel()}>
-              {t('common.cancel')}
-            </Button>
-          </section>
-        )}
-        {errorKey && (
-          <p role="alert" className="text-error-subtle-foreground text-sm">
-            {t(errorKey)}
+    <>
+      <header
+        className={`absolute top-4 flex items-center gap-2.5 font-bold text-xl ${isMac ? 'left-24' : 'left-[clamp(1.25rem,2.75vw,2.25rem)]'}`}>
+        <img src={AppLogo} alt="" className="size-9 rounded-lg" />
+        <span>MEA Cowork</span>
+      </header>
+      <div className="mx-auto grid w-full max-w-[90rem] items-center gap-5 px-6 py-4 sm:grid-cols-[minmax(0,36fr)_minmax(0,64fr)] sm:gap-0 sm:py-0 sm:pr-[2.5vw] sm:pl-[9vw]">
+        <section className="nodrag flex min-w-0 flex-col items-start" aria-labelledby="personal-login-title">
+          <h1
+            id="personal-login-title"
+            className="font-bold text-[clamp(2.25rem,5.2vw,4.5rem)] leading-[1.18] tracking-tight">
+            {t('onboarding.personal.greeting')}
+            <br />
+            {t('onboarding.personal.introduction')}
+          </h1>
+          <p className="mt-4 text-[clamp(1rem,2vw,1.625rem)] text-muted-foreground">
+            {t('onboarding.personal.tagline')}
           </p>
-        )}
+          <div className="mt-7 flex w-full flex-col items-start gap-4 lg:mt-11">
+            <Button
+              variant={waiting ? 'secondary' : 'default'}
+              className={`h-auto min-h-13 w-full max-w-[292px] whitespace-normal rounded-full px-6 py-3 text-lg focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring sm:min-h-[clamp(48px,7.5vh,60px)] sm:max-w-[clamp(208px,23vw,292px)] sm:px-8 ${waiting ? 'bg-muted text-muted-foreground disabled:opacity-100' : 'justify-between sm:text-2xl'}`}
+              onClick={() => void start()}
+              disabled={Boolean(waiting)}
+              loading={busy}>
+              {waiting && !busy && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
+              {t(
+                activating
+                  ? 'onboarding.personal.migration.continuing'
+                  : waiting
+                    ? 'onboarding.personal.waiting'
+                    : 'settings.provider.org_service.login'
+              )}
+              {!waiting && !busy && <ArrowRight aria-hidden className="size-6" />}
+            </Button>
+            {waiting && !activating && (
+              <section aria-labelledby="personal-oauth-browser-help" className="flex flex-col items-start gap-3">
+                <h2 id="personal-oauth-browser-help" className="font-medium text-sm">
+                  {t('onboarding.personal.browser_help')}
+                </h2>
+                <p className="max-w-96 text-muted-foreground text-sm leading-relaxed">
+                  {t('settings.provider.org_service.login_browser_hint')}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    className="rounded-full"
+                    disabled={busy || activating}
+                    onClick={() => void copy()}>
+                    {t(copied ? 'common.copied' : 'onboarding.personal.copy_link')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="rounded-full"
+                    disabled={busy || activating}
+                    onClick={() => void start()}>
+                    {t('onboarding.personal.restart')}
+                  </Button>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  disabled={busy || activating}
+                  onClick={() => void cancel()}>
+                  {t('common.cancel')}
+                </Button>
+              </section>
+            )}
+            {errorKey && (
+              <p role="alert" className="text-error-subtle-foreground text-sm">
+                {t(errorKey)}
+              </p>
+            )}
+          </div>
+        </section>
+        <img
+          src={LoginHero}
+          alt=""
+          draggable={false}
+          width={738}
+          height={692}
+          className="pointer-events-none mx-auto w-full max-w-[46.125rem] select-none object-contain sm:max-h-[calc(100dvh-7rem)] dark:brightness-90"
+        />
       </div>
-    </div>
+    </>
   )
 }

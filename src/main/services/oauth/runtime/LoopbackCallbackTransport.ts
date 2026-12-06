@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import { t } from '@main/i18n'
 
+import brandLogo from '../../../../../build/logo.png?inline'
 import { OAuthServiceError } from '../errors'
 import type { LoopbackCallbackConfig } from './types'
 
@@ -90,7 +91,7 @@ export class LoopbackCallbackTransport {
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
             'Content-Security-Policy':
-              "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+              "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
           })
           res.end(`<!doctype html>
 <html lang="zh-CN">
@@ -106,7 +107,6 @@ export class LoopbackCallbackTransport {
             --reference-line: #eaeaea;
             --reference-text: #171717;
             --reference-muted: #696969;
-            --reference-green: #37ad62;
             --reference-green-dark: #237943;
             --reference-green-soft: #e2fbeb;
             --reference-error: #c9372c;
@@ -122,7 +122,6 @@ export class LoopbackCallbackTransport {
         main { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
         .callback-card { width: 100%; max-width: 480px; border: 1px solid var(--reference-line); border-radius: 16px; background: var(--reference-surface); }
         .brand { display: flex; align-items: center; gap: 10px; padding: 20px 28px; border-bottom: 1px solid var(--reference-line); font-size: 16px; font-weight: 600; }
-        .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--reference-surface); background: var(--reference-green); font-size: 18px; }
         .result { padding: 40px 28px 44px; text-align: center; }
         .status-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 24px; border-radius: 50%; color: var(--reference-green-dark); background: var(--reference-green-soft); }
         .status-icon::before { content: ""; width: 12px; height: 24px; margin-top: -6px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); }
@@ -141,7 +140,8 @@ export class LoopbackCallbackTransport {
 <body>
     <main>
         <section class="callback-card ${success ? 'success' : 'failure'}" aria-labelledby="callback-title">
-            <header class="brand"><span class="brand-mark" aria-hidden="true">C</span>MEA Cowork</header>
+            <!-- <header class="brand"><span class="brand-mark" aria-hidden="true">C</span>MEA Cowork</header> -->
+            <header class="brand"><img src="${brandLogo}" width="28" height="28" alt="">MEA Cowork</header>
             <div class="result">
                 <div class="status-icon" aria-hidden="true"></div>
                 <h1 id="callback-title">${title}</h1>

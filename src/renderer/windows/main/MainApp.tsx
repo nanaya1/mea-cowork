@@ -164,7 +164,7 @@ export function MainWindowContent(): React.ReactElement {
   if (!account) return <BootFallback />
   if (!account.signedIn) {
     return (
-      <main className="drag fixed inset-0 grid place-items-center overflow-y-auto bg-background px-6 py-14 text-foreground">
+      <main className="drag fixed inset-0 grid place-items-center overflow-y-auto bg-[#fbf7f8] pt-16 pb-12 text-foreground dark:bg-background">
         <div className="absolute top-0 right-0">
           <WindowControls />
         </div>

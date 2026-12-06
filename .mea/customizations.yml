@@ -183,12 +183,13 @@ customizations:
     title: MEA OAuth callback and repository identity
     owner: main
     # behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork.
-    behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork. Loopback callback results use Simplified Chinese and the management frontend's neutral card and green success styling, with self-contained resources and no callback credentials rendered.
+    behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork. Loopback callback results use Simplified Chinese and the management frontend's neutral card and green success styling, with an embedded MEA Cowork logo and no callback credentials rendered.
     markers:
       - MEA:oauth-branding
     touchpoints:
       - src/main/services/oauth/CherryInOAuthConfig.ts
       - src/main/services/oauth/runtime/LoopbackCallbackTransport.ts
+      - build/logo.png
       - src/main/ai/mcp/oauth/provider.ts
       - src/main/services/MainWindowService.ts
     tests:

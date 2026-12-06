@@ -56,6 +56,8 @@ describe('LoopbackCallbackTransport', () => {
 
     const res = await fetch(`http://127.0.0.1:${port}/callback?code=the-code&state=expected`)
     expect(res.status).toBe(200)
+    expect(res.headers.get('content-security-policy')).toContain('img-src data:')
+    expect(await res.text()).toMatch(/<img src="data:image\/png;base64,iVBORw0KGgo[^"]+"/)
     await expect(promise).resolves.toBe('the-code')
   })
 

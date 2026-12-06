@@ -86,7 +86,7 @@ describe('MainWindowContent', () => {
     appendBootSpinner()
     render(<MainWindowContent />)
 
-    expect(await screen.findByRole('heading', { name: 'MEA Cowork' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '登录' })).toBeInTheDocument()
     expect(screen.queryByTestId('tabs-provider')).not.toBeInTheDocument()
     expect(screen.queryByTestId('app-shell')).not.toBeInTheDocument()
     expect(screen.queryByTestId('privacy-policy-gate')).not.toBeInTheDocument()
@@ -113,7 +113,7 @@ describe('MainWindowContent', () => {
     )
 
     const migrate = await screen.findByRole('button', { name: '迁移数据' })
-    expect(screen.queryByRole('heading', { name: 'MEA Cowork' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '登录' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('app-shell')).not.toBeInTheDocument()
     fireEvent.click(migrate)
 
