@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 
 import { BrowserWindow, dialog, type MessageBoxOptions, net, safeStorage } from 'electron'
+import * as z from 'zod'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -27,7 +28,8 @@ import {
   PersonalOAuthExpiredError,
   type PersonalOAuthSession,
   refreshPersonalOAuthCredential,
-  revokePersonalOAuthCredential
+  revokePersonalOAuthCredential,
+  startPersonalOAuth
 } from './personalAccountOAuth'
 import { canImportPersonalLegacyData, stagePersonalLegacyData } from './personalLegacyImport'
 import { PersonalModelPreparationTimeoutError, waitForPersonalModelConfig } from './personalModelConfig'
@@ -129,12 +131,23 @@ function refreshAccount(root: string, profile: PersonalProfile, file: string, cr
   return promise
 }
 
-async function accountRequest(root: string, profile: PersonalProfile, path: string, signal: AbortSignal) {
+async function accountRequest(
+  root: string,
+  profile: PersonalProfile,
+  path: string,
+  signal: AbortSignal,
+  json?: { showName: string }
+) {
   const file = personalCredentialPath(root, profile)
   const request = (credential: PersonalOAuthCredential) =>
     fetch(`${credential.origin}${path}`, {
       redirect: 'error',
-      headers: { Authorization: `Bearer ${credential.accessToken}` },
+      method: json ? 'POST' : 'GET',
+      headers: {
+        Authorization: `Bearer ${credential.accessToken}`,
+        ...(json ? { 'Content-Type': 'application/json' } : {})
+      },
+      body: json ? JSON.stringify(json) : undefined,
       signal
     })
   try {
@@ -204,6 +217,52 @@ export async function getPersonalAccountDetails(): Promise<{ username: string; d
   const profile = readPersonalProfileSelection(getPersonalDataRoot())
   if (profile.kind !== 'account' || stoppedRuntime || !profile.username) return null
   return { username: profile.username, displayName: profile.displayName || profile.username }
+}
+
+export async function updatePersonalDisplayName(showName: string) {
+  if (busy || stoppedRuntime) throw new Error('Cowork account is changing')
+  const root = getPersonalDataRoot()
+  const profile = readPersonalProfileSelection(root)
+  if (profile.kind !== 'account' || !profile.username) throw new Error('Sign in to edit the Cowork display name')
+
+  busy = true
+  try {
+    const response = await accountRequest(root, profile, '/api/user/self/display-name', AbortSignal.timeout(10_000), {
+      showName
+    })
+    if (response.status === 403 && response.headers.get('WWW-Authenticate')?.includes('error="insufficient_scope"')) {
+      return { status: 'authorization_required' } as const
+    }
+    if (response.status === 404 || response.status === 405) return { status: 'unsupported' } as const
+    if (!response.ok) throw new Error('Cowork display name update failed')
+    const body = await response.json()
+    // Older Cowork builds report unknown routes with the business error envelope.
+    if (body?.code === 10001) return { status: 'unsupported' } as const
+    const { showName: displayName } = z.object({ showName: z.string().trim().min(1).max(100) }).parse(body)
+    writePersonalProfileSelection(root, { ...profile, displayName })
+    return { status: 'updated', account: { username: profile.username, displayName } } as const
+  } finally {
+    busy = false
+  }
+}
+
+export async function authorizePersonalDisplayNameEditing() {
+  const root = getPersonalDataRoot()
+  const profile = readPersonalProfileSelection(root)
+  if (profile.kind !== 'account' || busy || stoppedRuntime) throw new Error('Cowork account is unavailable')
+  return startPersonalOAuth(async (session) => {
+    const current = readPersonalProfileSelection(root)
+    if (
+      current.kind !== 'account' ||
+      current.serverInstanceId !== profile.serverInstanceId ||
+      current.userId !== profile.userId ||
+      session.serverInstanceId !== profile.serverInstanceId ||
+      session.userId !== profile.userId
+    ) {
+      return false
+    }
+    return (await changePersonalAccount(session, { cancel: '', proceed: '' })) === 'updated'
+  }, true)
 }
 
 let legacyImport:

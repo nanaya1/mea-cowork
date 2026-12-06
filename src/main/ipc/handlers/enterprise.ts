@@ -11,12 +11,14 @@ import {
   startPersonalOAuth
 } from '@main/enterprise/personalAccountOAuth'
 import {
+  authorizePersonalDisplayNameEditing,
   changePersonalAccount,
   choosePersonalLegacyImport,
   getPersonalAccountDetails,
   getPersonalLegacyImportStatus,
   getPersonalModelSyncStatus,
   syncPersonalModelConfig,
+  updatePersonalDisplayName,
   wasPersonalLoginExpired
 } from '@main/enterprise/personalAccountRuntime'
 import { t } from '@main/i18n'
@@ -36,6 +38,8 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     await shell.openExternal(new URL('/model/keys', personalAccountEndpoint()).href)
   },
   'enterprise.personal.sync_models': async () => syncPersonalModelConfig(),
+  'enterprise.personal.update_display_name': async ({ showName }) => updatePersonalDisplayName(showName),
+  'enterprise.personal.authorize_display_name': async () => authorizePersonalDisplayNameEditing(),
   'enterprise.personal.details': async () => getPersonalAccountDetails(),
   'enterprise.personal.status': async () => ({
     signedIn: readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account',

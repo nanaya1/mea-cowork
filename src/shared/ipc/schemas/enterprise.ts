@@ -56,6 +56,20 @@ export const enterpriseRequestSchemas = {
   }),
   'enterprise.personal.open_model_portal': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.personal.sync_models': defineRoute({ input: z.void(), output: z.number().int().nullable() }),
+  'enterprise.personal.update_display_name': defineRoute({
+    input: z.strictObject({ showName: z.string().trim().min(1).max(100) }),
+    output: z.discriminatedUnion('status', [
+      z.strictObject({
+        status: z.literal('updated'),
+        account: z.strictObject({ username: z.string(), displayName: z.string() })
+      }),
+      z.strictObject({ status: z.enum(['authorization_required', 'unsupported']) })
+    ])
+  }),
+  'enterprise.personal.authorize_display_name': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ attemptId: z.string(), authorizationUrl: z.string() })
+  }),
   'enterprise.personal.details': defineRoute({
     input: z.void(),
     output: z.strictObject({ username: z.string(), displayName: z.string() }).nullable()

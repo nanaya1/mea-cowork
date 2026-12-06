@@ -153,7 +153,10 @@ export function cancelPersonalOAuth(attemptId: string): boolean {
   return true
 }
 
-export async function startPersonalOAuth(activate: (session: PersonalOAuthSession) => Promise<boolean>) {
+export async function startPersonalOAuth(
+  activate: (session: PersonalOAuthSession) => Promise<boolean>,
+  editDisplayName = false
+) {
   if (attempt?.phase === 'activating') throw new Error('Cowork account is activating')
   if (attempt) cancelPersonalOAuth(attempt.id)
 
@@ -163,7 +166,7 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
     authorizeUrl: `${config.origin}/oauth2/authorize`,
     tokenUrl: `${config.origin}/oauth2/token`,
     redirectUri: callbackUri,
-    scope: 'profile client:model:read'
+    scope: editDisplayName ? 'profile client:model:read profile:write' : 'profile client:model:read'
   })
   const request = client.createAuthorizationRequest()
   const active: Attempt = {
