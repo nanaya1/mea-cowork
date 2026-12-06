@@ -13,10 +13,12 @@ import { AppearanceMenu } from './layout/AppearanceMenu'
 import { NotificationCenterButton } from './NotificationCenter'
 
 export function UserAccountPanel({
+  displayName,
   onRequestClose,
   onNotificationsOpen,
   children
 }: {
+  displayName?: string
   onRequestClose?: () => void
   onNotificationsOpen?: () => void
   children?: ReactNode
@@ -24,7 +26,8 @@ export function UserAccountPanel({
   const [userName] = usePreference('app.user.name')
   const { t } = useTranslation()
   const avatar = useAvatar()
-  const accountDisplayName = userName || t('settings.profile.title')
+  // MEA:personal-profile-startup Prefer the active account over the imported local nickname.
+  const accountDisplayName = displayName || userName || t('settings.profile.title')
 
   const handleOpenAccountDetails = () => {
     onRequestClose?.()

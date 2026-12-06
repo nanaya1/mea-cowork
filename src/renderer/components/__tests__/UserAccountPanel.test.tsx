@@ -17,6 +17,14 @@ beforeEach(async () => {
 })
 
 describe('UserAccountPanel', () => {
+  it('shows the signed-in account name over the migrated local nickname', () => {
+    MockUsePreferenceUtils.setPreferenceValue('app.user.name', 'MEA local profile')
+    render(<UserAccountPanel displayName="Alice Chen" />)
+
+    expect(screen.getByRole('button', { name: '用户名' })).toHaveTextContent('Alice Chen')
+    expect(screen.queryByText('MEA local profile')).not.toBeInTheDocument()
+  })
+
   it('opens profile settings from the saved local nickname without requesting a cloud account', async () => {
     MockUsePreferenceUtils.setPreferenceValue('app.user.name', 'MEA local profile')
     render(<UserAccountPanel />)
