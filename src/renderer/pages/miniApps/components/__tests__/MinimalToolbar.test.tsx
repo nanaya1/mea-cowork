@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -51,7 +52,7 @@ const localApp = {
 } as unknown as MiniAppType
 const site = { appId: 'google', kind: 'site', name: 'Google', url: 'https://google.com' } as unknown as MiniAppType
 
-const renderToolbar = (app: MiniAppType) =>
+const renderToolbar = (app: MiniAppType, onRestart = vi.fn()) =>
   render(
     <MinimalToolbar
       app={app}
@@ -60,7 +61,7 @@ const renderToolbar = (app: MiniAppType) =>
       currentUrl={null}
       isWebviewReady
       onReload={vi.fn()}
-      onRestart={vi.fn()}
+      onRestart={onRestart}
       onOpenDevTools={vi.fn()}
       splitMode="open"
       onSplit={vi.fn()}
@@ -70,6 +71,20 @@ const renderToolbar = (app: MiniAppType) =>
 afterEach(cleanup)
 
 describe('MinimalToolbar', () => {
+  it('does not expose the split action in the application toolbar', () => {
+    renderToolbar(site)
+    expect(screen.queryByRole('button', { name: /split view|分屏|分割/i })).not.toBeInTheDocument()
+  })
+
+  it('keeps the restart application action connected to the existing restart handler', async () => {
+    const user = userEvent.setup()
+    const onRestart = vi.fn()
+    renderToolbar(site, onRestart)
+    await user.click(screen.getByRole('button', { name: /more|更多/i }))
+    await user.click(screen.getByRole('menuitem', { name: /restart|重启应用/i }))
+    expect(onRestart).toHaveBeenCalledTimes(1)
+  })
+
   it('does not schedule attachment polling while no concrete webview exists', () => {
     vi.useFakeTimers()
     try {

@@ -6634,5 +6634,12 @@
   "workspace.skillhub.previous": "Indietro",
   "workspace.skillhub.unconfigured": "SkillHub non è configurato per questo ambiente.",
   "workspace.skillhub.unreachable": "Impossibile raggiungere SkillHub.",
-  "workspace.skillhub.version_available": "Versione disponibile: {{version}}"
+  "workspace.skillhub.version_available": "Versione disponibile: {{version}}",
+  "workspace.toolbox.open_app": "Apri applicazione",
+  "workspace.toolbox.products.meo.description": "Coordina sviluppo congiunto tra persone e IA, riuso delle risorse, rilasci isolati e accesso multidispositivo per collegare l’intero flusso dall’assemblaggio intelligente alla consegna in produzione.",
+  "workspace.toolbox.products.meo.name": "MEO",
+  "workspace.toolbox.products.meo.tagline": "Collega pianificazione, operazioni di fabbrica e validazione tramite simulazione",
+  "workspace.toolbox.products.metav.description": "Genera un gemello digitale industriale interattivo con una frase. Integra dati operativi, apparecchiature e meccanismi di processo per ricostruire i flussi dai disegni. Passa dalla panoramica dello stabilimento alla singola apparecchiatura, comprendi ogni linea e usa l’esperienza del settore per valutare le condizioni operative e risalire alle anomalie.",
+  "workspace.toolbox.products.metav.name": "Gemello digitale",
+  "workspace.toolbox.products.metav.tagline": "MetaV: gemelli digitali industriali e visualizzazione"
 }

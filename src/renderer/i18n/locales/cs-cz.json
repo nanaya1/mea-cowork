@@ -6635,5 +6635,12 @@
   "workspace.skillhub.previous": "Předchozí",
   "workspace.skillhub.unconfigured": "SkillHub není v tomto prostředí nakonfigurován.",
   "workspace.skillhub.unreachable": "Nelze se připojit ke SkillHubu.",
-  "workspace.skillhub.version_available": "Dostupná verze: {{version}}"
+  "workspace.skillhub.version_available": "Dostupná verze: {{version}}",
+  "workspace.toolbox.open_app": "Otevřít aplikaci",
+  "workspace.toolbox.products.meo.description": "Koordinace společného vývoje lidí a AI, opětovného využití aktiv, izolovaného vydávání a přístupu z více zařízení propojuje celý řetězec od inteligentní montáže po dodání výroby.",
+  "workspace.toolbox.products.meo.name": "MEO",
+  "workspace.toolbox.products.meo.tagline": "Propojení plánování výroby, provozu a simulačního ověřování",
+  "workspace.toolbox.products.metav.description": "Vytvořte interaktivní průmyslové digitální dvojče jedinou větou. Propojte provozní data, zařízení a mechanismy procesů a obnovte procesní toky podle výkresů. Přejděte od přehledu závodu k jednotlivým zařízením, pochopte chod každé linky a využijte oborové zkušenosti k posouzení provozních podmínek a dohledání anomálií.",
+  "workspace.toolbox.products.metav.name": "Digitální dvojče",
+  "workspace.toolbox.products.metav.tagline": "MetaV: průmyslová digitální dvojčata a vizualizace"
 }

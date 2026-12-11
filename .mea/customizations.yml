@@ -8,6 +8,27 @@ policy:
   require_tests: true
   preserve_original_code_by_comment: true
 customizations:
+  - id: mini-app-toolbar-actions
+    title: 应用工具栏操作精简
+    owner: renderer
+    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。
+    touchpoints:
+      - src/renderer/pages/miniApps/components/MinimalToolbar.tsx
+      - src/renderer/i18n/locales/zh-cn.json
+    tests:
+      - src/renderer/pages/miniApps/components/__tests__/MinimalToolbar.test.tsx
+
+  - id: toolbox-product-cards
+    title: 工具箱紧凑封面卡片与独立操作
+    owner: renderer
+    behavior: 保留原八项产品字段、顺序与外部浏览器地址，末尾新增数字孪生（MetaV）为第九项、MEO 为第十项；MEO 暂不配置地址，显示即将推出并禁用内外部打开，按可用宽度自动换行为 1 至 5 列，常规最小列宽 320px、窄屏不超出容器，网格最大宽度 1864px、居中、间距 16px，末行保持同列宽不拉伸，封面区域随卡片宽度保持 16:9 比例，雪浪虎符/AI应用搭建/本体/MetaM/MDO/系统工程/运维/数字孪生/RTO/MEO使用随包静态图片且完整等比展示，其他产品保留示意图；页面顶部留白 16px、标题区底部 12px，卡片信息区顶部 12px，标题区统一最小高度 54px，首字图标为 28px 中性色，描述上间距 8px；描述采用 13px 高对比正文色、22px 行高，默认两行（44px），仅溢出时提供独立展开和折叠，不触发跳转，底部打开应用入口常显并突出，外部打开为带提示和可访问名称的图标按钮；标题区与网格同宽居中，卡片顶部对齐，单卡展开不拉伸同排其他卡片。默认复用临时网页型小程序标签页，以 toolbox-产品ID 标识且不写入小程序目录；保留显式外部浏览器备用入口，无标签宿主时复用现有外部打开回退。
+    markers:
+      - MEA:toolbox-product-cards
+    touchpoints:
+      - src/renderer/pages/workspace/ToolboxPage.tsx
+    tests:
+      - src/renderer/pages/workspace/ToolboxPage.test.tsx
+
   - id: api-gateway-listener-isolation
     title: 对外网关与 Agent 内部网关独立
     owner: main

@@ -6634,5 +6634,12 @@
   "workspace.skillhub.previous": "ก่อนหน้า",
   "workspace.skillhub.unconfigured": "ยังไม่ได้กำหนดค่า SkillHub สำหรับสภาพแวดล้อมนี้",
   "workspace.skillhub.unreachable": "ไม่สามารถเชื่อมต่อกับ SkillHub ได้",
-  "workspace.skillhub.version_available": "เวอร์ชันที่พร้อมใช้: {{version}}"
+  "workspace.skillhub.version_available": "เวอร์ชันที่พร้อมใช้: {{version}}",
+  "workspace.toolbox.open_app": "เปิดแอป",
+  "workspace.toolbox.products.meo.description": "ประสานการพัฒนาร่วมระหว่างคนกับ AI การนำสินทรัพย์กลับมาใช้ การเผยแพร่แบบแยกส่วน และการเข้าถึงหลายอุปกรณ์ เพื่อเชื่อมทุกขั้นตอนตั้งแต่การประกอบอัจฉริยะจนถึงการส่งมอบการผลิต",
+  "workspace.toolbox.products.meo.name": "MEO",
+  "workspace.toolbox.products.meo.tagline": "เชื่อมแผนการผลิต งานหน้างาน และการตรวจสอบด้วยแบบจำลอง",
+  "workspace.toolbox.products.metav.description": "สร้างดิจิทัลทวินอุตสาหกรรมแบบโต้ตอบได้ด้วยประโยคเดียว ผสานข้อมูลการเดินระบบ สินทรัพย์อุปกรณ์ และกลไกกระบวนการ เพื่อจำลองลำดับกระบวนการจากแบบแปลน สำรวจตั้งแต่ภาพรวมโรงงานถึงอุปกรณ์แต่ละชิ้น เข้าใจการทำงานของทุกสายการผลิต และใช้ประสบการณ์ในอุตสาหกรรมประเมินสภาวะการทำงานและสืบหาความผิดปกติ",
+  "workspace.toolbox.products.metav.name": "ดิจิทัลทวิน",
+  "workspace.toolbox.products.metav.tagline": "MetaV ดิจิทัลทวินอุตสาหกรรมและการแสดงผลข้อมูล"
 }
