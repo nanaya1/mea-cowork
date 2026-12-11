@@ -1,127 +1,123 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { MockCacheUtils, mockCacheService } from '@test-mocks/renderer/CacheService'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const openExternal = vi.fn()
-
-vi.mock('@cherrystudio/ui', () => ({
-  ScrollArea: ({ children, className }: { children: ReactNode; className?: string }) => (
-    <div className={className}>{children}</div>
-  )
-}))
-
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) =>
-      (key.match(/^workspace\.toolbox\.products\.(hufu|gonggong|suanpan)\./)
-        ? zhCN[key as keyof typeof zhCN]
-        : undefined) ??
-      {
-        'workspace.toolbox.title': '工具箱',
-        'workspace.toolbox.subtitle': '工具箱说明',
-        'workspace.toolbox.products.hufu.name': '虎符',
-        'workspace.toolbox.products.hufu.tagline': '虎符副标题',
-        'workspace.toolbox.products.hufu.description': '虎符说明',
-        'workspace.toolbox.products.gonggong.name': '共工',
-        'workspace.toolbox.products.gonggong.tagline': '共工副标题',
-        'workspace.toolbox.products.gonggong.description': '共工说明',
-        'workspace.toolbox.products.suanpan.name': '算盘',
-        'workspace.toolbox.products.suanpan.tagline': '算盘副标题',
-        'workspace.toolbox.products.suanpan.description': '算盘说明',
-        'workspace.toolbox.products.mdo.name': 'MDO',
-        'workspace.toolbox.products.mdo.tagline': 'MDO 副标题',
-        'workspace.toolbox.products.mdo.description': 'MDO 说明',
-        'workspace.toolbox.products.metam.name': 'MetaM',
-        'workspace.toolbox.products.metam.tagline': 'MetaM 副标题',
-        'workspace.toolbox.products.metam.description': 'MetaM 说明',
-        'workspace.toolbox.products.rto.name': 'RTO',
-        'workspace.toolbox.products.rto.tagline': 'RTO 副标题',
-        'workspace.toolbox.products.rto.description': 'RTO 说明',
-        'workspace.toolbox.products.ontology.name': '本体',
-        'workspace.toolbox.products.ontology.tagline': '本体副标题',
-        'workspace.toolbox.products.ontology.description': '本体说明',
-        'workspace.toolbox.products.aiops.name': '运维',
-        'workspace.toolbox.products.aiops.tagline': '运维副标题',
-        'workspace.toolbox.products.aiops.description': '运维说明',
-        'agent.channels.comingSoon': '即将推出'
-      }[key] ??
-      key
-  })
-}))
 
 import zhCN from '../../i18n/locales/zh-cn.json'
 import ToolboxPage from './ToolboxPage'
 
+const openExternal = vi.fn()
+const navigation = vi.hoisted(() => ({ openTab: vi.fn(), request: vi.fn(), hasContext: true }))
+
+vi.mock('@renderer/hooks/tab', () => ({
+  useOptionalTabsContext: () => (navigation.hasContext ? { openTab: navigation.openTab } : null)
+}))
+vi.mock('@renderer/ipc', () => ({ ipcApi: { request: navigation.request } }))
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => zhCN[key as keyof typeof zhCN] ?? key })
+}))
+
 beforeEach(() => {
-  ;(window as any).api = {
-    shell: { openExternal }
-  }
+  Object.assign(window.api, { shell: { openExternal } })
+  navigation.hasContext = true
+  MockCacheUtils.resetMocks()
 })
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.clearAllMocks()
 })
 
 describe('ToolboxPage', () => {
-  it('renders the product grid with the same page hierarchy as other workspace catalogs', () => {
+  it('opens MEO in the external browser using its configured address', async () => {
+    const user = userEvent.setup()
     render(<ToolboxPage />)
-
-    expect(screen.getAllByRole('heading', { name: '工具箱' })).toHaveLength(1)
-    expect(screen.getByRole('list')).toBeVisible()
-    expect(screen.getAllByRole('button')).toHaveLength(8)
-    expect(screen.queryByText('8')).not.toBeInTheDocument()
+    const card = screen.getByRole('article', { name: 'MEO' })
+    await user.click(within(card).getByRole('button', { name: '在外部浏览器中打开' }))
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('http://osdev.xuelangyun.com:30080/ggc/meo-agent/')
+    expect(navigation.openTab).not.toHaveBeenCalled()
   })
 
+  // Catches product URL loss and accidental external launches during in-app navigation.
   it.each([
-    [
-      '系统工程',
-      '工业混合建模与联合计算系统',
-      '沉淀标准化业务组件与行业模板、可视化拖拽搭建、将专家经验转化为企业数字资产'
-    ],
-    [
-      '雪浪虎符',
-      '工业数据要素与语料资产平台',
-      '构建企业级工业数据资产与要素化平台,打通产品研发、设备运行、生产经营中的多源异构数据，统一开展数据治理,实现工业数据的资产化、要素化、语料化，为智能化应用提供可信的数据要素支撑。'
-    ],
-    ['AI应用搭建', 'AI应用搭建平台', '以对话定义业务，AI 生成资产，可视化组装，快速交付可用 AI 应用']
-  ])('shows the supplied product name, subtitle and description for %s', (name, tagline, description) => {
-    render(<ToolboxPage />)
-
-    expect(screen.getByRole('button', { name: new RegExp(name) })).toBeEnabled()
-    expect(screen.getByText(name)).toBeVisible()
-    expect(screen.getByText(tagline)).toBeVisible()
-    expect(screen.getByText(description)).toBeVisible()
-  })
-
-  it('opens an available product in the external browser', async () => {
+    ['雪浪虎符', 'https://xlos.xuelangyun.com/web/hufu/0'],
+    ['AI应用搭建', 'https://xlos.xuelangyun.com/web/gonggong/0'],
+    ['系统工程', 'https://xlos.xuelangyun.com/web/service/predict'],
+    ['本体', 'http://121.36.244.169:30009/?open_in_browser=true#/auth/login'],
+    ['MDO', 'http://mdo.xuelangyun.com/'],
+    ['MetaM', 'http://metam.xuelangyun.com/'],
+    ['RTO', 'http://rto.xuelangyun.com'],
+    ['运维', 'https://mro.xuelangyun.com/'],
+    ['数字孪生', 'https://metav.xuelangyun.com/metaV/'],
+    ['MEO', 'http://osdev.xuelangyun.com:30080/ggc/meo-agent/']
+  ])('opens %s in an internal mini-app tab using its unchanged URL', async (name, url) => {
     const user = userEvent.setup()
     render(<ToolboxPage />)
-
-    await user.click(screen.getByRole('button', { name: /虎符/ }))
-
-    expect(openExternal).toHaveBeenCalledWith('https://xlos.xuelangyun.com/web/hufu/0')
+    const card = screen.getByRole('article', { name })
+    await user.click(within(card).getByRole('button', { name: new RegExp(name) }))
+    expect(navigation.openTab).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^\/app\/mini-app\/toolbox-/),
+      expect.objectContaining({ title: name, metadata: { transientMiniApp: true } })
+    )
+    const appId = navigation.openTab.mock.calls[0][0].split('/').pop()
+    expect(mockCacheService.getShared(`mini_app.transient_descriptor.${appId}`)).toMatchObject({ name, url })
+    expect(openExternal).not.toHaveBeenCalled()
   })
 
-  it('opens every product in the new roster with its own URL', async () => {
+  it('keeps an explicit external browser fallback without opening an internal tab', async () => {
     const user = userEvent.setup()
     render(<ToolboxPage />)
+    const card = screen.getByRole('article', { name: '雪浪虎符' })
+    await user.click(within(card).getByRole('button', { name: '在外部浏览器中打开' }))
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://xlos.xuelangyun.com/web/hufu/0')
+    expect(navigation.openTab).not.toHaveBeenCalled()
+  })
 
-    for (const [name, url] of [
-      [/AI应用搭建/, 'https://xlos.xuelangyun.com/web/gonggong/0'],
-      [/系统工程/, 'https://xlos.xuelangyun.com/web/service/predict'],
-      [/本体/, 'http://121.36.244.169:30009/?open_in_browser=true#/auth/login'],
-      [/MDO/, 'http://mdo.xuelangyun.com/'],
-      [/MetaM/, 'http://metam.xuelangyun.com/'],
-      [/RTO/, 'http://rto.xuelangyun.com'],
-      [/运维/, 'https://mro.xuelangyun.com/']
-    ]) {
-      openExternal.mockClear()
-      await user.click(screen.getByRole('button', { name }))
-      expect(openExternal).toHaveBeenCalledWith(url)
-    }
+  it('falls back to the external opener when no tab host is available', async () => {
+    navigation.hasContext = false
+    const user = userEvent.setup()
+    render(<ToolboxPage />)
+    await user.click(
+      within(screen.getByRole('article', { name: '雪浪虎符' })).getByRole('button', { name: '打开 雪浪虎符' })
+    )
+    expect(navigation.request).toHaveBeenCalledWith(
+      'system.shell.open_external_website',
+      'https://xlos.xuelangyun.com/web/hufu/0'
+    )
+    expect(navigation.openTab).not.toHaveBeenCalled()
+  })
+
+  // Catches inaccessible truncated content, cross-card expansion and accidental browser launches.
+  it('expands only the selected overflowing description and supports keyboard collapse', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60)
+    const user = userEvent.setup()
+    render(<ToolboxPage />)
+    const card = screen.getByRole('article', { name: '雪浪虎符' })
+    const expand = within(card).getByRole('button', { name: '展开' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await user.click(expand)
+    expect(within(card).getByRole('button', { name: '折叠' })).toHaveAttribute('aria-expanded', 'true')
+    const description = document.getElementById(expand.getAttribute('aria-controls')!)
+    expect(description).toHaveTextContent(zhCN['workspace.toolbox.products.hufu.description'])
+    expect(within(screen.getByRole('article', { name: 'MDO' })).getByRole('button', { name: '展开' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
+    await user.keyboard('{Enter}')
+    expect(within(card).getByRole('button', { name: '展开' })).toHaveAttribute('aria-expanded', 'false')
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(navigation.openTab).not.toHaveBeenCalled()
+  })
+
+  // Catches unnecessary expand controls when all of the description already fits.
+  it('does not offer expansion for descriptions that fit', () => {
+    render(<ToolboxPage />)
+    expect(screen.queryByRole('button', { name: '展开' })).not.toBeInTheDocument()
+    expect(screen.getByText(zhCN['workspace.toolbox.products.hufu.description'])).toBeVisible()
   })
 })

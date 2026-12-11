@@ -134,7 +134,9 @@ function stubFs(opts: FsStubOptions = {}) {
         writeFile: vi.fn(),
         mkdir: vi.fn()
       },
-      readFileSync: vi.fn(),
+      readFileSync: vi.fn(() => {
+        throw Object.assign(new Error('File not found'), { code: 'ENOENT' })
+      }),
       writeFileSync: vi.fn(),
       mkdirSync
     }

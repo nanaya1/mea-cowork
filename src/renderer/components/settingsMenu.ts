@@ -3,28 +3,28 @@ import {
   Archive,
   AudioLines,
   Bell,
-  Cloud,
-  Command,
+  CloudCog,
+  Keyboard,
   Crop,
-  Database,
   FileBox,
   FileCode,
   Globe,
   HardDrive,
   Info,
   // MonitorSmartphone, // 设备连接入口已下线（见下方注释项）
-  MousePointer2,
+  MousePointer,
   Package,
   Palette,
   PictureInPicture2,
-  Radio,
+  RadioTower,
   ScanText,
   Search,
   Settings2,
   Terminal,
   TextCursorInput,
+  TextSearch,
   ToolCase,
-  UserRound,
+  UserRoundCog,
   Zap
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -60,7 +60,9 @@ export interface SettingsMenuEntry {
 export const MEA_HIDDEN_SETTINGS_ROUTES: readonly string[] = [
   '/settings/mcp',
   '/settings/skills',
-  '/settings/scheduled-tasks'
+  '/settings/scheduled-tasks',
+  '/settings/selection-assistant',
+  '/settings/screenshot'
 ]
 export const BUILTIN_TOOLS_GROUP_KEY = 'settings.menuGroups.builtinTools'
 
@@ -71,8 +73,8 @@ export const BUILTIN_TOOLS_GROUP_KEY = 'settings.menuGroups.builtinTools'
  * title searchable — the settings search baseline is structural, not manual.
  */
 export const settingsMenu: readonly SettingsMenuEntry[] = [
-  { route: '/settings/profile', titleKey: 'settings.profile.title', icon: createElement(UserRound) },
-  { route: '/settings/provider', titleKey: 'settings.provider.title', icon: createElement(Cloud) },
+  { route: '/settings/profile', titleKey: 'settings.profile.title', icon: createElement(UserRoundCog) },
+  { route: '/settings/provider', titleKey: 'settings.provider.title', icon: createElement(CloudCog) },
   { route: '/settings/model', titleKey: 'settings.model', icon: createElement(Package) },
   {
     route: '/settings/local-models',
@@ -80,11 +82,11 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
     icon: createElement(FileBox)
   },
   { route: '/settings/api-gateway', titleKey: 'apiGateway.title', icon: createElement(GatewayIcon) },
-  // MEA：远端服务从「工具」分组提升为设置侧栏顶部无分组入口（改名「远端服务」）。
+  // MEA：远端知识从「工具」分组提升为设置侧栏顶部无分组入口（改名「远端知识」）。
   {
     route: '/settings/remote-knowledge',
     titleKey: 'settings.remoteKnowledge.title',
-    icon: createElement(Database)
+    icon: createElement(TextSearch)
   },
   {
     route: '/settings/mcp',
@@ -114,7 +116,7 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
   {
     route: '/settings/computer-use',
     titleKey: 'settings.computerUse.title',
-    icon: createElement(MousePointer2),
+    icon: createElement(MousePointer),
     groupKey: BUILTIN_TOOLS_GROUP_KEY
   },
   {
@@ -186,7 +188,7 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
   {
     route: '/settings/channels',
     titleKey: 'settings.channels.title',
-    icon: createElement(Radio),
+    icon: createElement(RadioTower),
     groupKey: 'settings.menuGroups.automation'
   },
   // {
@@ -198,7 +200,7 @@ export const settingsMenu: readonly SettingsMenuEntry[] = [
   {
     route: '/settings/shortcut',
     titleKey: 'settings.shortcuts.title',
-    icon: createElement(Command),
+    icon: createElement(Keyboard),
     groupKey: 'settings.menuGroups.automation'
   },
   {

@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Code,
-  Columns2,
   Ellipsis,
   ExternalLink,
   Info,
@@ -287,18 +286,20 @@ const MinimalToolbar: FC<Props> = ({
       <MiniAppDebuggingIndicator appId={app.appId} />
       <div className="ml-auto flex shrink-0 items-center">
         <div className="flex items-center gap-0.5">
-          <Tooltip content={t(splitLabelKey)} placement="bottom">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onSplit}
-              className={toolbarButtonClassName({ active: splitActive })}
-              aria-label={t(splitLabelKey)}
-              aria-pressed={splitMode === 'open' ? splitActive : undefined}>
-              {splitMode === 'open' ? <Columns2 size={14} /> : <X size={14} />}
-            </Button>
-          </Tooltip>
+          {(splitMode === 'close' || splitActive) && (
+            <Tooltip content={t(splitLabelKey)} placement="bottom">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onSplit}
+                className={toolbarButtonClassName({ active: splitActive })}
+                aria-label={t(splitLabelKey)}
+                aria-pressed={splitMode === 'open' ? splitActive : undefined}>
+                <X size={14} />
+              </Button>
+            </Tooltip>
+          )}
 
           {canOpenExternalLink && (
             <Tooltip content={t('miniApp.popup.openExternal')} placement="bottom">
