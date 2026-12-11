@@ -248,7 +248,7 @@ it('普通二次启动仍由主窗服务恢复业务主窗', () => {
   }
 })
 
-it('业务主窗口显式使用账号 sessionData 路径', () => {
+it('企业业务主窗口使用固定的内存 Session', () => {
   setProfileLaunchContext({
     mode: 'business',
     kind: 'authenticated',
@@ -260,11 +260,11 @@ it('业务主窗口显式使用账号 sessionData 路径', () => {
   try {
     const service = new MainWindowService()
     service.showMainWindow()
-    expect(session.fromPath).toHaveBeenCalledWith('/data/profiles/account/sessionData')
+    expect(session.fromPartition).toHaveBeenCalledWith('enterprise-main-window')
     expect(windowManagerMock.open).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        options: expect.objectContaining({ webPreferences: expect.objectContaining({ session: defaultSessionMock }) })
+        options: expect.objectContaining({ webPreferences: expect.objectContaining({ session: previewSessionMock }) })
       })
     )
   } finally {

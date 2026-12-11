@@ -4,6 +4,9 @@ import { protocol } from 'electron'
 
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+// eslint-disable-next-line barrel/closed -- Avoid loading the bootstrap window through the profiles barrel.
+import { getProfileLaunchContext } from '@main/core/profiles/ProfileRuntimeContext'
+import { getProfileMainWindowSession } from '@main/core/window/ProfileMainWindow'
 
 import { CHERRY_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
 
@@ -31,8 +34,13 @@ export class MediaProtocolService extends BaseService {
 
   protected async onInit(): Promise<void> {
     // `protocol.handle` requires an app-ready process, hence Phase.WhenReady.
-    protocol.handle(CHERRY_MEDIA_SCHEME, (request) => this.handleRequest(request))
-    this.registerDisposable(() => protocol.unhandle(CHERRY_MEDIA_SCHEME))
+    const handler = (request: Request) => this.handleRequest(request)
+    const registries = [protocol]
+    if (getProfileLaunchContext()?.mode === 'business') registries.push(getProfileMainWindowSession().protocol)
+    for (const registry of registries) {
+      registry.handle(CHERRY_MEDIA_SCHEME, handler)
+      this.registerDisposable(() => registry.unhandle(CHERRY_MEDIA_SCHEME))
+    }
     this.registerDisposable(() => this.stores.clear())
     logger.info('Media protocol handler registered', { scheme: CHERRY_MEDIA_SCHEME })
   }

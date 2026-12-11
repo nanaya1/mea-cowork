@@ -17,9 +17,18 @@ import {
   ServicePhase
 } from '@main/core/lifecycle'
 import { isDev, isMac } from '@main/core/platform'
+// eslint-disable-next-line barrel/closed -- Avoid loading the bootstrap window through the profiles barrel.
+import { getProfileLaunchContext } from '@main/core/profiles/ProfileRuntimeContext'
 import { applyWindowBehavior, BehaviorController } from '@main/core/window/behavior'
+import {
+  activateProfileMainWindow,
+  getProfileMainWindowSession,
+  prepareProfileMainWindow,
+  retainProfileMainWindow,
+  takeProfileMainWindow
+} from '@main/core/window/ProfileMainWindow'
 import { applyWindowQuirks } from '@main/core/window/quirks'
-import type { WindowType } from '@main/core/window/types'
+import { WindowType } from '@main/core/window/types'
 import {
   type ManagedWindow,
   type OpenWindowArgs,
@@ -97,6 +106,7 @@ function defaultWarmup(cfg: PoolConfig): 'eager' | 'lazy' {
 export class WindowManager extends BaseService {
   /** All managed windows keyed by UUID */
   private windows = new Map<string, ManagedWindow>()
+  public profileMainWindowReady?: Promise<void>
 
   /** Window IDs indexed by type for fast lookups */
   private windowsByType = new Map<WindowType, Set<string>>()
@@ -261,7 +271,7 @@ export class WindowManager extends BaseService {
     return normalized === retentionTime ? cfg : { ...cfg, retentionTime: normalized }
   }
 
-  protected override onStop(): void {
+  protected override async onStop(): Promise<void> {
     // Persist bounds for any window still alive at shutdown — the SIGINT/SIGTERM
     // path, where neither the native 'close' event nor destroyWindow runs before
     // teardown. onStop executes in the stopAll pass (reverse init order), so
@@ -271,7 +281,17 @@ export class WindowManager extends BaseService {
     // persistBoundsFor is gated, so non-remember windows no-op.
     for (const managed of this.windows.values()) {
       this.persistBoundsFor(managed.window, managed.type)
+      if (this.shouldRetainProfileWindow(managed)) await prepareProfileMainWindow(managed.window)
     }
+  }
+
+  private shouldRetainProfileWindow(managed: ManagedWindow): boolean {
+    return (
+      managed.type === WindowType.Main &&
+      application.isPreparingProfileSwitch &&
+      getProfileLaunchContext()?.mode === 'business' &&
+      !managed.window.isDestroyed()
+    )
   }
 
   protected override onDestroy(): void {
@@ -289,7 +309,8 @@ export class WindowManager extends BaseService {
     this.initDataStore.clear()
 
     for (const managed of this.windows.values()) {
-      this.destroyWindow(managed.window)
+      if (this.shouldRetainProfileWindow(managed)) retainProfileMainWindow(managed.window)
+      else this.destroyWindow(managed.window)
     }
     this.windows.clear()
     this.windowsByType.clear()
@@ -1363,14 +1384,25 @@ export class WindowManager extends BaseService {
     const preloadPath = preloadName ? join(__dirname, '../preload/', preloadName) : undefined
 
     // 1. Create BrowserWindow
-    const window = new BrowserWindow({
-      ...config,
-      show: showMode === 'immediate',
-      webPreferences: {
-        ...(preloadPath ? { preload: preloadPath } : {}),
-        ...config.webPreferences
-      }
-    })
+    const profileMain = type === WindowType.Main && getProfileLaunchContext()?.mode === 'business'
+    const retained = profileMain ? takeProfileMainWindow() : undefined
+    const window =
+      retained ??
+      new BrowserWindow({
+        ...config,
+        show: showMode === 'immediate',
+        webPreferences: {
+          ...(preloadPath ? { preload: preloadPath } : {}),
+          ...config.webPreferences,
+          ...(profileMain
+            ? { session: getProfileMainWindowSession(), additionalArguments: ['--enterprise-shared-main-window'] }
+            : {})
+        }
+      })
+    if (retained) activateProfileMainWindow(retained)
+    if (retained && config.minWidth && config.minHeight) {
+      retained.setMinimumSize(config.minWidth, config.minHeight)
+    }
 
     // Domain services may route denied popups after onWindowCreated.
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -1448,9 +1480,11 @@ export class WindowManager extends BaseService {
     // wrappers then transparently apply around any subsequent hide()/show()/close().
     // Also runs AFTER applyWindowBehavior so the behavior layer's initial setter
     // calls do not trigger the monkey-patched show/showInactive.
-    applyWindowQuirks(managedWindow.window, managedWindow.metadata.quirks, managedWindow.metadata.behavior, () =>
-      this.behavior.getAlwaysOnTopLevelOverride(windowId)
-    )
+    if (!retained) {
+      applyWindowQuirks(managedWindow.window, managedWindow.metadata.quirks, managedWindow.metadata.behavior, () =>
+        this.behavior.getAlwaysOnTopLevelOverride(windowId)
+      )
+    }
 
     // 4c. Persist bounds on native close for singletons (GUI quit and
     // hide-to-tray, where the window is still alive). Attached to every singleton
@@ -1474,7 +1508,20 @@ export class WindowManager extends BaseService {
 
     // 6. Load content (skip if htmlPath is empty — domain service handles loading)
     if (metadata.htmlPath) {
-      this.loadWindowContent(windowId, window, metadata.htmlPath)
+      const load = this.loadWindowContent(windowId, window, metadata.htmlPath)
+      if (retained) {
+        this.profileMainWindowReady = load.then(() => {
+          if (window.isDestroyed()) throw new Error('Profile main window closed during activation')
+          window.emit('ready-to-show')
+        })
+        void this.profileMainWindowReady.catch((error: unknown) => {
+          logger.error('Failed to activate main window', { windowId, error: String(error) })
+        })
+      } else {
+        void load.catch((error: unknown) => {
+          logger.error('Failed to load window content', { windowId, error: String(error) })
+        })
+      }
     }
 
     // 7. Reconcile macOS Dock visibility. A fresh window added to `this.windows`
@@ -1702,20 +1749,15 @@ export class WindowManager extends BaseService {
 
   // ─── Content loading ──────────────────────────────────────────
 
-  private loadWindowContent(windowId: string, window: BrowserWindow, htmlPath: string): void {
+  private loadWindowContent(windowId: string, window: BrowserWindow, htmlPath: string): Promise<void> {
     if (isDev && process.env.ELECTRON_RENDERER_URL) {
       const url = `${process.env.ELECTRON_RENDERER_URL}/${htmlPath}`
       logger.debug('Loading dev server', { windowId, url })
-      window.loadURL(url).catch((err) => {
-        logger.error('Failed to load window content', { windowId, url, error: String(err) })
-      })
-    } else {
-      const filePath = join(__dirname, `../renderer/${htmlPath}`)
-      logger.debug('Loading production build', { windowId, filePath })
-      window.loadFile(filePath).catch((err) => {
-        logger.error('Failed to load window content', { windowId, filePath, error: String(err) })
-      })
+      return window.loadURL(url)
     }
+    const filePath = join(__dirname, `../renderer/${htmlPath}`)
+    logger.debug('Loading production build', { windowId, filePath })
+    return window.loadFile(filePath)
   }
 
   // ─── macOS Dock visibility ────────────────────────────────────

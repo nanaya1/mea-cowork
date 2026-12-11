@@ -3,7 +3,7 @@ import path from 'path'
 
 import { optimizer } from '@electron-toolkit/utils'
 import type { BrowserWindow } from 'electron'
-import { app, dialog, nativeImage, nativeTheme, session, shell } from 'electron'
+import { app, dialog, nativeImage, nativeTheme, shell } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -11,6 +11,7 @@ import { installDevtoolsExtensions } from '@main/core/devtools'
 import { BaseService, Emitter, type Event, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isLinux, isMac, isWin } from '@main/core/platform'
 import { isAppRendererUrl } from '@main/core/security/validateSender'
+import { isReusedProfileMainWindow } from '@main/core/window/ProfileMainWindow'
 import { WindowType } from '@main/core/window/types'
 import { isMiniAppPartition } from '@main/features/miniApp/runtime/partition'
 import { t } from '@main/i18n'
@@ -33,7 +34,7 @@ import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/utils/window'
 import iconPath from '../../../build/icon.png?asset'
 import { isSafeExternalUrl } from '../utils/externalUrlSafety'
 import { contextMenu } from './ContextMenu'
-import { getBusinessSession } from './profileSession'
+import { getMainRendererSession, getProfilePartitionSession, getScopedProfilePartitionSession } from './profileSession'
 
 const logger = loggerService.withContext('MainWindowService')
 
@@ -73,7 +74,7 @@ export class MainWindowService extends BaseService {
    */
   // 原命名 partition 改为显式账号 sessionData 路径，避免 Electron 缓存登录前的存储根。
   private getMainWindowSession(): Electron.Session {
-    return getBusinessSession()
+    return getMainRendererSession()
   }
 
   constructor() {
@@ -294,7 +295,7 @@ export class MainWindowService extends BaseService {
     // re-apply the saved maximized state here, on our own show schedule (tray
     // launch defers it to first show — see setupMaximize).
     const saved = application.get('WindowManager').peekWindowBounds(WindowType.Main)
-    this.setupMaximize(mainWindow, saved?.isMaximized ?? false)
+    if (!isReusedProfileMainWindow(mainWindow)) this.setupMaximize(mainWindow, saved?.isMaximized ?? false)
 
     this.setupWebviewSecurityProfiles(mainWindow)
     this.setupWindowEvents(mainWindow)
@@ -316,7 +317,7 @@ export class MainWindowService extends BaseService {
       try {
         const enabled = preferenceService.get('app.spell_check.enabled')
         const languages = preferenceService.get('app.spell_check.languages')
-        const sessions = [this.getMainWindowSession()]
+        const sessions = [this.mainWindow?.webContents.session ?? this.getMainWindowSession()]
         for (const target of sessions) {
           target.setSpellCheckerEnabled(enabled)
           if (enabled && languages.length > 0) {
@@ -398,7 +399,7 @@ export class MainWindowService extends BaseService {
     clearPolicy?: () => void,
     allowDownloads = false
   ) {
-    const restrictedSession = session.fromPartition(partition)
+    const restrictedSession = getProfilePartitionSession(partition)
     const handleWillDownload = (event: Electron.Event) => event.preventDefault()
     const userAgent = restrictedSession
       .getUserAgent()
@@ -444,12 +445,18 @@ export class MainWindowService extends BaseService {
   }
 
   private setupWebviewSecurityProfiles(mainWindow: BrowserWindow) {
-    const previewSession = session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION)
-    const agentBrowserSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
-    const agentDevSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview))
-    const agentArtifactSession = session.fromPartition(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
+    const previewSession = getProfilePartitionSession(HTML_ARTIFACT_PREVIEW_PARTITION)
+    const agentBrowserSession = getProfilePartitionSession(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+    const agentDevSession = getProfilePartitionSession(getWebviewPartition(WebviewSecurityProfile.AgentDevPreview))
+    const agentArtifactSession = getProfilePartitionSession(
+      getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact)
+    )
 
     mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+      if (params.partition) {
+        const scopedSession = getScopedProfilePartitionSession(params.partition)
+        if (scopedSession) webPreferences.session = scopedSession
+      }
       const securityProfile = getWebviewSecurityProfile(params.partition ?? '')
       // Mini app partitions carry their own gate (installMiniAppWebviewHost) and the
       // shared `persist:webview` lockdown lives in WebviewService.attachWebviewPreload.

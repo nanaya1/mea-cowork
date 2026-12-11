@@ -7,6 +7,15 @@ import { v4 as uuidv4 } from 'uuid'
 import { application } from '@application'
 import { adoptLegacyProfile } from '@main/core/preboot/profileIsolationRuntime'
 import { deferWindowReveal } from '@main/core/preboot/singleInstance'
+import {
+  getProfileMainWindowSession,
+  prepareProfileMainWindow,
+  restrictProfileLoginWindow,
+  retainProfileMainWindow,
+  takeProfileMainWindow
+} from '@main/core/window/ProfileMainWindow'
+import { WindowType } from '@main/core/window/types'
+import { mergeWindowOptions } from '@main/core/window/windowRegistry'
 // import { ORG_SERVER_BASE_URL } from '@main/enterprise/OrgApiClient'
 import { ORG_AUTH_MODE, ORG_SERVER_BASE_URL } from '@main/enterprise/OrgApiClient'
 import { OrgAuthManager } from '@main/enterprise/OrgAuthManager'
@@ -26,11 +35,7 @@ import { ProfileInstallation } from './ProfileInstallation'
 import { createProfilePaths, validateExistingProfilePath } from './ProfilePaths'
 import type { ProfileLaunchContext } from './ProfilePrebootCoordinator'
 import { ProfileRegistry } from './ProfileRegistry'
-import {
-  getProfileLaunchContext,
-  getLastBusinessIdentityDigest,
-  shouldActivateInProcess
-} from './ProfileRuntimeContext'
+import { getProfileLaunchContext } from './ProfileRuntimeContext'
 import { ProfileSessionService } from './ProfileSessionService'
 import { ProfileSwitchCoordinator, showProfileRecoveryChoice } from './ProfileSwitchCoordinator'
 import { ProfileSwitchJournal } from './ProfileSwitchJournal'
@@ -48,6 +53,7 @@ let activeBootstrap:
       ready: boolean
       superseded: boolean
       onReady: Set<() => void>
+      releaseAuthListeners?: () => void
     }
   | undefined
 
@@ -230,27 +236,49 @@ export function createProfileBootstrapWindow(
   const isLogin = context.mode === 'signed-out'
   // const isBusinessStartup = context.mode === 'business'
   const isBusinessStartup = false
-  const window = new BrowserWindow({
-    // 原恢复窗口尺寸保留，登录页使用服务端双栏布局。
-    width: isLogin ? 1100 : isBusinessStartup ? 620 : 520,
-    height: isLogin ? 760 : isBusinessStartup ? 460 : 360,
-    minWidth: isLogin ? 480 : isBusinessStartup ? 620 : 520,
-    minHeight: isLogin ? 640 : isBusinessStartup ? 460 : 360,
-    resizable: isLogin,
-    // show: !isBusinessStartup,
-    show: false, // MEA:profile-online-login 认证窗口也必须等待首帧。
-    // title: 'MEACowork Profile',
-    title: 'MEA Cowork 企业版',
-    webPreferences: {
-      preload: path.join(__dirname, '../preload/profileBootstrap.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      // MEA:profile-online-login Recovery UI must not reuse the candidate business session.
-      partition: 'profile-bootstrap'
-    }
-  })
-  const state = { window, contextKey, ready: false, superseded: false, onReady: new Set<() => void>() }
+  const retained = isLogin ? takeProfileMainWindow() : undefined
+  const mainOptions = isLogin ? mergeWindowOptions(WindowType.Main) : undefined
+  const window =
+    retained ??
+    new BrowserWindow({
+      ...mainOptions,
+      // 原恢复窗口尺寸保留，登录页使用服务端双栏布局。
+      width: isLogin ? 1100 : isBusinessStartup ? 620 : 520,
+      height: isLogin ? 760 : isBusinessStartup ? 460 : 360,
+      minWidth: isLogin ? 480 : isBusinessStartup ? 620 : 520,
+      minHeight: isLogin ? 640 : isBusinessStartup ? 460 : 360,
+      resizable: isLogin,
+      // show: !isBusinessStartup,
+      show: false, // MEA:profile-online-login 认证窗口也必须等待首帧。
+      // title: 'MEACowork Profile',
+      title: 'MEA Cowork 企业版',
+      webPreferences: isLogin
+        ? {
+            ...mainOptions?.webPreferences,
+            preload: path.join(__dirname, '../preload/preload.js'),
+            session: getProfileMainWindowSession(),
+            additionalArguments: ['--enterprise-shared-main-window']
+          }
+        : {
+            preload: path.join(__dirname, '../preload/profileBootstrap.js'),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            // MEA:profile-online-login Recovery UI must not reuse the candidate business session.
+            partition: 'profile-bootstrap'
+          }
+    })
+  if (isLogin) {
+    window.setMinimumSize(480, 640)
+    restrictProfileLoginWindow(window)
+  }
+  const state: NonNullable<typeof activeBootstrap> = {
+    window,
+    contextKey,
+    ready: false,
+    superseded: false,
+    onReady: new Set()
+  }
   if (options.onReady) state.onReady.add(options.onReady)
   activeBootstrap = state
   profileBootstrapWindows.add(window)
@@ -260,8 +288,8 @@ export function createProfileBootstrapWindow(
   })
   const allowWindowReveal = deferWindowReveal(window)
   let loadFailed = false
-  window.once('ready-to-show', () => {
-    if (activeBootstrap !== state || loadFailed || window.isDestroyed()) return
+  const showWhenReady = () => {
+    if (state.ready || activeBootstrap !== state || loadFailed || window.isDestroyed()) return
     state.ready = true
     allowWindowReveal()
     window.show()
@@ -270,7 +298,9 @@ export function createProfileBootstrapWindow(
       callback()
     }
     state.onReady.clear()
-  })
+  }
+  if (retained) window.webContents.once('did-finish-load', showWhenReady)
+  else window.once('ready-to-show', showWhenReady)
   const closeOnLoadFailure = () => {
     if (loadFailed || activeBootstrap !== state || window.isDestroyed()) return
     loadFailed = true
@@ -492,14 +522,24 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
       // 业务 fence 在登出后保持关闭；登录窗口拥有独立的切换周期。
       fence: loginFence,
       application,
-      // Same-process activation is reserved for the last business identity.
-      // First login and different accounts fall through to a clean relaunch.
       activateAuthenticated: async (record) => {
-        if (!shouldActivateInProcess(record, getLastBusinessIdentityDigest())) return false
+        const bootstrap = activeBootstrap
+        if (bootstrap?.window !== window || window.isDestroyed()) return false
+        bootstrap.superseded = true
+        activeBootstrap = undefined
+        profileBootstrapWindows.delete(window)
+        bootstrap.releaseAuthListeners?.()
+        for (const [channel, owner] of handlerOwners) {
+          if (owner !== window) continue
+          ipcMain.removeHandler(channel)
+          handlerOwners.delete(channel)
+        }
+        await prepareProfileMainWindow(window)
+        retainProfileMainWindow(window)
         const { buildBusinessLaunchContext, startBusinessRuntime } = await import('./businessStartup')
         const businessContext = buildBusinessLaunchContext(context.dataRoot, record)
         await startBusinessRuntime(businessContext, { rebuildRuntime: true, onVerifyFailure: 'throw' })
-        if (!window.isDestroyed()) window.close()
+        await application.get('WindowManager').profileMainWindowReady
         return true
       }
     }),
@@ -541,7 +581,9 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
     fence: loginFence
   })
   const handleAuthError = (error: unknown) => {
-    if (!window.isDestroyed()) window.webContents.send('profile-bootstrap:auth-error', String(error))
+    if (activeBootstrap?.window === window && !window.isDestroyed()) {
+      window.webContents.send('profile-bootstrap:auth-error', String(error))
+    }
   }
   const handleAuthUrl = (value: string) => {
     let url: URL
@@ -565,9 +607,13 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
   }
   app.on('open-url', openUrlHandler)
   app.on('second-instance', secondInstanceHandler)
-  window.once('closed', () => {
+  const releaseAuthListeners = () => {
     app.removeListener('open-url', openUrlHandler)
     app.removeListener('second-instance', secondInstanceHandler)
+  }
+  if (activeBootstrap?.window === window) activeBootstrap.releaseAuthListeners = releaseAuthListeners
+  window.once('closed', () => {
+    releaseAuthListeners()
     // ipcMain.removeHandler(ENTERPRISE_LOGIN)
     // ipcMain.removeHandler(PASSWORD_LOGIN)
     passwordLogin?.cancel()

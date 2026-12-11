@@ -323,6 +323,8 @@ export class Application {
    * Unlike ordinary shutdown, this keeps logging available and returns every
    * failed/timed-out service so the coordinator can refuse the pointer commit.
    */
+  public isPreparingProfileSwitch = false
+
   private returningToLogin = false
   private completedProfileTeardown?: ShutdownResult
 
@@ -354,9 +356,17 @@ export class Application {
       logger.warn('bootConfig flush error:', e as Error)
     }
 
-    const result = await this.teardownServices()
-    this.completedProfileTeardown = result
-    return result
+    this.isPreparingProfileSwitch = true
+    try {
+      if (profileSwitchFence.state.kind === 'switching') {
+        await profileSwitchFence.drainRequests(SHUTDOWN_TIMEOUT_MS)
+      }
+      const result = await this.teardownServices()
+      this.completedProfileTeardown = result
+      return result
+    } finally {
+      this.isPreparingProfileSwitch = false
+    }
   }
 
   /**

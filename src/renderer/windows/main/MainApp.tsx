@@ -50,8 +50,10 @@ const ONBOARDING_PREFERENCE_KEYS = {
 // screen needs its own stand-in or the window goes blank. Mirrors main/index.html's `#spinner`.
 function BootFallback(): React.ReactElement {
   return (
-    <div className="fixed inset-0 flex items-center justify-center">
-      <img src={AppLogo} alt="" className="w-25 rounded-full" />
+    <div className="boot-loading" role="status" aria-label="正在加载工作空间">
+      <div className="boot-loading-ring">
+        <img src={AppLogo} alt="" />
+      </div>
     </div>
   )
 }

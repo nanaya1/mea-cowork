@@ -1,13 +1,13 @@
 import path from 'node:path'
 
-import { type Session, session } from 'electron'
+import { type Session } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import type { CacheCleanupGroupResult, CacheCleanupSizeSnapshot } from '@shared/types/cacheCleanupIpc'
 import { HTML_ARTIFACT_PREVIEW_PARTITION } from '@shared/utils/htmlArtifact'
 
-import { getBusinessSession } from '../profileSession'
+import { getBusinessSession, getMainRendererSession, getProfilePartitionSession } from '../profileSession'
 import {
   captureStep,
   type CleanupStepResult,
@@ -46,7 +46,8 @@ function getCleanupPaths() {
     // defaultSession: application.getPath('app.session'),
     defaultSession: getBusinessSession().storagePath ?? application.getPath('app.session'),
     // webviewSession: application.getPath('app.session.webview'),
-    webviewSession: session.fromPartition('persist:webview').storagePath ?? application.getPath('app.session.webview'),
+    webviewSession:
+      getProfilePartitionSession('persist:webview').storagePath ?? application.getPath('app.session.webview'),
     trace: application.getPath('feature.trace'),
     legacyTrace: application.getPath('v1.trace')
   }
@@ -74,11 +75,11 @@ export async function inspectNormalCache(): Promise<CacheCleanupSizeSnapshot> {
   const paths = getCleanupPaths()
   const sessions = [
     { item: 'default_session', root: paths.defaultSession, value: getBusinessSession() },
-    { item: 'webview_session', root: paths.webviewSession, value: session.fromPartition('persist:webview') }
+    { item: 'webview_session', root: paths.webviewSession, value: getProfilePartitionSession('persist:webview') }
   ]
   const previewSession = {
     item: 'html_artifact_preview_session',
-    value: session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION)
+    value: getProfilePartitionSession(HTML_ARTIFACT_PREVIEW_PARTITION)
   }
 
   const electronMeasurements = await Promise.all(
@@ -128,11 +129,19 @@ export async function inspectSiteData(): Promise<CacheCleanupSizeSnapshot> {
 
 export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
   const paths = getCleanupPaths()
+  const business = getBusinessSession()
+  const renderer = getMainRendererSession()
   const [defaultSessionSteps, webviewSessionSteps, previewSessionSteps, traceStep, legacyTraceStep] = await Promise.all(
     [
-      clearSessionNormalCache(getBusinessSession(), 'default_session'),
-      clearSessionNormalCache(session.fromPartition('persist:webview'), 'webview_session'),
-      clearSessionNormalCache(session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION), 'html_artifact_preview_session'),
+      Promise.all([
+        clearSessionNormalCache(business, 'default_session'),
+        ...(renderer === business ? [] : [clearSessionNormalCache(renderer, 'main_window_session')])
+      ]).then((steps) => steps.flat()),
+      clearSessionNormalCache(getProfilePartitionSession('persist:webview'), 'webview_session'),
+      clearSessionNormalCache(
+        getProfilePartitionSession(HTML_ARTIFACT_PREVIEW_PARTITION),
+        'html_artifact_preview_session'
+      ),
       captureStep('trace', () => application.get('TraceStorageService').cleanLocalData()),
       removeCleanupTarget({ item: 'legacy_trace', path: paths.legacyTrace, kind: 'directory' })
     ]
@@ -147,17 +156,26 @@ export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
 }
 
 export async function clearSiteData(): Promise<CacheCleanupGroupResult> {
+  const business = getBusinessSession()
+  const renderer = getMainRendererSession()
   const steps = await Promise.all([
     captureStep('default_session_cookies', () =>
-      getBusinessSession().clearData({ dataTypes: ['cookies'], avoidClosingConnections: true })
+      business.clearData({ dataTypes: ['cookies'], avoidClosingConnections: true })
     ),
+    ...(renderer === business
+      ? []
+      : [
+          captureStep('main_window_cookies', () =>
+            renderer.clearData({ dataTypes: ['cookies'], avoidClosingConnections: true })
+          )
+        ]),
     captureStep('webview_site_data', () =>
-      session.fromPartition('persist:webview').clearData({
+      getProfilePartitionSession('persist:webview').clearData({
         dataTypes: ['cookies', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL']
       })
     ),
     captureStep('html_artifact_preview_site_data', () =>
-      session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION).clearData({
+      getProfilePartitionSession(HTML_ARTIFACT_PREVIEW_PARTITION).clearData({
         dataTypes: ['cookies', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL']
       })
     )

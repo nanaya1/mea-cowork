@@ -32,15 +32,17 @@ const {
 }))
 
 vi.mock('electron', () => ({
+  session: { fromPartition: vi.fn(() => ({ partition: 'enterprise-main-window' })) },
   app: { getLocale: () => 'zh-CN', on: appOnMock, removeListener: vi.fn() },
   BrowserWindow: class {
-    webContents = { mainFrame: {}, once: vi.fn(), on: vi.fn() }
+    webContents = { mainFrame: {}, once: vi.fn(), on: vi.fn(), setWindowOpenHandler: vi.fn() }
     webPreferences: unknown = undefined
     constructor(opts: unknown) {
       this.webPreferences = opts
     }
     loadURL = vi.fn(() => Promise.resolve())
     loadFile = loadFileMock
+    setMinimumSize = vi.fn()
     hide = vi.fn()
     focus = vi.fn()
     isMinimized = vi.fn(() => false)
@@ -441,9 +443,23 @@ describe('createProfileBootstrapWindow', () => {
     expect(window.webPreferences).toMatchObject({
       width: 1100,
       height: 760,
-      webPreferences: { partition: 'profile-bootstrap', contextIsolation: true, nodeIntegration: false, sandbox: true }
+      webPreferences: {
+        session: { partition: 'enterprise-main-window' },
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+        webSecurity: false
+      }
     })
     expect(ipcMainHandleMock).not.toHaveBeenCalledWith('profile-bootstrap:enter-local', expect.any(Function))
+    for (const name of ['will-navigate', 'will-frame-navigate', 'will-redirect', 'will-attach-webview']) {
+      const listener = window.webContents.on.mock.calls.find(([event]: [string]) => name === event)?.[1]
+      const preventDefault = vi.fn()
+      listener({ preventDefault })
+      expect(preventDefault).toHaveBeenCalledOnce()
+    }
+    const [windowOpenHandler] = window.webContents.setWindowOpenHandler.mock.calls[0]
+    expect(windowOpenHandler()).toEqual({ action: 'deny' })
   })
 
   /* 原独立启动恢复页面不再提供运行入口。

@@ -6,6 +6,33 @@ export type SwitchFenceState =
 
 export class SwitchFence {
   private currentState: SwitchFenceState = { kind: 'open' }
+  private readonly requests = new Set<Promise<unknown>>()
+
+  public async runRequest<T>(request: () => Promise<T>): Promise<T> {
+    this.assertTaskStartAllowed()
+    const pending = request()
+    this.requests.add(pending)
+    try {
+      return await pending
+    } finally {
+      this.requests.delete(pending)
+    }
+  }
+
+  public async drainRequests(timeoutMs: number): Promise<void> {
+    if (this.requests.size === 0) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([
+        Promise.allSettled(this.requests),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Profile IPC requests did not finish before teardown')), timeoutMs)
+        })
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
 
   get state(): SwitchFenceState {
     return { ...this.currentState }

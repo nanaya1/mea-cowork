@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { SwitchFence } from '../SwitchFence'
 
@@ -19,6 +19,21 @@ describe('SwitchFence', () => {
     expect(fence.state).toEqual({ kind: 'switching', operationId: '550e8400-e29b-41d4-a716-446655440000' })
     expect(() => fence.assertWritable()).toThrow(/profile switch/i)
     expect(() => fence.assertTaskStartAllowed()).toThrow(/profile switch/i)
+  })
+
+  it('finishes admitted IPC before switching and rejects new requests', async () => {
+    const fence = new SwitchFence()
+    const result = Promise.withResolvers<string>()
+    const accepted = fence.runRequest(() => result.promise)
+    fence.beginSwitch('profile-switch')
+    const rejected = vi.fn(async () => 'unexpected')
+    await expect(fence.runRequest(rejected)).rejects.toThrow(/profile switch/i)
+    expect(rejected).not.toHaveBeenCalled()
+
+    const drained = fence.drainRequests(1_000)
+    result.resolve('original account')
+    await expect(accepted).resolves.toBe('original account')
+    await drained
   })
 
   it('keeps the fence closed with an explicit failure state', () => {

@@ -1,5 +1,5 @@
 import type { ProxyConfig } from 'electron'
-import { app, session } from 'electron'
+import { app } from 'electron'
 import { getSystemProxy } from 'os-proxy-config'
 
 import { application } from '@application'
@@ -9,7 +9,7 @@ import { BaseService, type Disposable, Injectable, Phase, ServicePhase } from '@
 import type { ProxyMode, UnifiedPreferenceKeyType } from '@shared/data/preference/preferenceTypes'
 import { WEBVIEW_SECURITY_PARTITIONS } from '@shared/utils/webviewSecurity'
 
-import { getBusinessSession } from '../profileSession'
+import { getBusinessSession, getMainRendererSession, getProfilePartitionSession } from '../profileSession'
 import { NodeProxyController } from './NodeProxyController'
 
 const logger = loggerService.withContext('ProxyService')
@@ -195,12 +195,13 @@ export class ProxyService extends BaseService {
   private async setSessionsProxy(config: ProxyConfig): Promise<void> {
     // `persist:miniapp:*` is deliberately absent: those partitions run a constant deny-all PAC
     // (features/miniApp/runtime/network.ts) that a user proxy change must never overwrite.
-    const sessions = [
+    const sessions = new Set([
       getBusinessSession(),
-      ...Object.values(WEBVIEW_SECURITY_PARTITIONS).map((partition) => session.fromPartition(partition))
-    ]
+      getMainRendererSession(),
+      ...Object.values(WEBVIEW_SECURITY_PARTITIONS).map((partition) => getProfilePartitionSession(partition))
+    ])
     // Drain every write even on failure so the next apply cannot race stale session writes.
-    const outcomes = await Promise.allSettled([...sessions.map((s) => s.setProxy(config)), app.setProxy(config)])
+    const outcomes = await Promise.allSettled([...[...sessions].map((s) => s.setProxy(config)), app.setProxy(config)])
     const failed = outcomes.find((outcome) => outcome.status === 'rejected')
     if (failed) throw failed.reason
   }

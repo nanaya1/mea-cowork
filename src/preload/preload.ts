@@ -299,7 +299,25 @@ const api = {
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
 // just add to the DOM global.
-if (process.contextIsolated) {
+const sharedEnterpriseMain = process.argv.includes('--enterprise-shared-main-window')
+const pathname = globalThis.location.pathname
+if (sharedEnterpriseMain && pathname.endsWith('/windows/profileBootstrap/index.html')) {
+  contextBridge.exposeInMainWorld('profileBootstrap', {
+    // enterLocal: () => ipcRenderer.invoke('profile-bootstrap:enter-local'),
+    passwordLogin: (input: { identifier: string; password: string }) =>
+      ipcRenderer.invoke('profile-bootstrap:password-login', input),
+    enterpriseLogin: () => ipcRenderer.invoke('profile-bootstrap:enterprise-login'),
+    adoptLegacy: () => ipcRenderer.invoke('profile-bootstrap:adopt-legacy'),
+    // startupState: () => ipcRenderer.invoke('profile-bootstrap:startup-state'),
+    // retryRecovery: () => ipcRenderer.invoke('profile-bootstrap:retry-recovery'),
+    cancelSwitch: () => ipcRenderer.invoke('profile-bootstrap:cancel-switch'),
+    // selectSignedOut: () => ipcRenderer.invoke('profile-bootstrap:select-signed-out'),
+    // selectLocal: () => ipcRenderer.invoke('profile-bootstrap:select-local'),
+    exportDiagnostics: () => ipcRenderer.invoke('profile-bootstrap:export-diagnostics')
+  })
+} else if (sharedEnterpriseMain && !pathname.endsWith('/windows/main/index.html')) {
+  // The transition document receives no bridge.
+} else if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)
     contextBridge.exposeInMainWorld('api', api)

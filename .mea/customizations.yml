@@ -376,6 +376,44 @@ customizations:
       - src/renderer/pages/knowledge/hooks/__tests__/useOrgKnowledgeResource.test.ts
       - src/renderer/pages/knowledge/utils/__tests__/sharing.test.ts
 
+  - id: enterprise-single-layer-window
+    title: 在同一个主窗口切换企业账号
+    owner: main
+    behavior: 企业登录与业务页面复用同一个 BrowserWindow 和 webContents。主文档使用固定的内存 Session，离开原页面后清理该 Session，再进入目标页面。登录阶段仅开放既有登录桥接，拦截渲染器自行导航、弹窗和 WebView。业务子视图使用账号独立 Session。认证接口、登录页面及 Profile 切换事务沿用既有契约。
+    markers:
+      - MEA:enterprise-single-layer-window
+    touchpoints:
+      - src/main/core/window/ProfileMainWindow.ts
+      - src/main/core/window/WindowManager.ts
+      - src/main/core/profiles/ProfileBootstrapWindow.ts
+      - src/main/core/application/Application.ts
+      - src/main/services/profileSession.ts
+      - src/main/services/MainWindowService.ts
+      - src/main/core/profiles/SwitchFence.ts
+      - src/main/core/security/validateSender.ts
+      - src/main/ipc/IpcApiService.ts
+      - src/main/data/api/core/adapters/IpcAdapter.ts
+      - src/preload/preload.ts
+      - src/main/services/proxy/ProxyService.ts
+      - src/main/services/mediaProtocol/MediaProtocolService.ts
+      - src/main/services/cacheCleanup/sessionData.ts
+      - src/main/services/dataReset.ts
+      - src/main/services/webview/WebviewService.ts
+      - src/main/features/browser/BrowserSessionService.ts
+      - src/main/features/browser/BrowserGuestRegistry.ts
+      - src/main/features/browser/import/importBrowserData.ts
+      - src/main/features/miniApp/runtime/MiniAppRuntimeService.ts
+      - src/main/features/miniApp/runtime/partition.ts
+      - src/main/features/miniApp/runtime/webviewHost.ts
+      - src/renderer/windows/main/boot-loading.css
+      - src/renderer/windows/main/index.html
+      - src/renderer/windows/main/MainApp.tsx
+    tests:
+      - src/main/core/profiles/__tests__/SwitchFence.test.ts
+      - src/main/core/profiles/__tests__/ProfileBootstrapWindow.test.ts
+      - src/main/core/window/__tests__/ProfileMainWindow.test.ts
+      - src/main/services/__tests__/MainWindowService.test.ts
+
   - id: profile-online-login
     title: Require online management identity before profile business startup
     owner: main

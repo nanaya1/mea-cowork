@@ -1,0 +1,44 @@
+.boot-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color-scheme: light dark;
+  background: Canvas;
+}
+
+.boot-loading-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+}
+
+.boot-loading-ring img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+.boot-loading-ring::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #635bff30;
+  border-top-color: #635bff;
+  border-radius: 50%;
+  content: '';
+  animation: boot-loading-spin 0.9s linear infinite;
+}
+
+@keyframes boot-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-loading-ring::after {
+    animation: none;
+  }
+}

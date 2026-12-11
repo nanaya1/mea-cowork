@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 import type { AppEdition } from '@shared/types/appEdition'
 
 declare global {

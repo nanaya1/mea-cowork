@@ -10,32 +10,17 @@
     <!-- <title>MEA Cowork</title> -->
     <title>MEA Cowork 企业版</title>
     <style>
-      html,
       body {
         margin: 0;
       }
-
-      #spinner {
-        position: fixed;
-        width: 100vw;
-        height: 100vh;
-        flex-direction: row;
-        justify-content: center;
-        align-items: center;
-        display: flex;
-      }
-
-      #spinner img {
-        width: 100px;
-        border-radius: 50px;
-      }
     </style>
+    <link rel="stylesheet" href="./boot-loading.css" />
   </head>
 
   <body>
     <div id="root"></div>
-    <div id="spinner">
-      <img src="/assets/images/logo.png" />
+    <div id="spinner" class="boot-loading" role="status" aria-label="正在加载工作空间">
+      <div class="boot-loading-ring"><img src="/assets/images/logo.png" alt="" /></div>
     </div>
     <script>
       console.time('init')

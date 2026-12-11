@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { dialog, session } from 'electron'
+import { dialog } from 'electron'
 import * as z from 'zod'
 
 import { application } from '@application'
@@ -12,7 +12,7 @@ import { getProfileLaunchContext } from '@main/core/profiles'
 // Preboot dialogs cannot use PreferenceService-backed translations.
 import { t } from '@main/i18n'
 
-import { getBusinessSession } from './profileSession'
+import { getBusinessSession, getMainRendererSession, getProfilePartitionSession } from './profileSession'
 
 const logger = loggerService.withContext('DataReset')
 
@@ -580,10 +580,13 @@ async function clearChromiumState(): Promise<void> {
 
   let timeout: NodeJS.Timeout | undefined
   try {
+    const business = getBusinessSession()
+    const mainRenderer = getMainRendererSession()
     await Promise.race([
       Promise.all([
-        clearSession('default', getBusinessSession()),
-        clearSession('persist:webview', session.fromPartition('persist:webview'))
+        clearSession('default', business),
+        ...(mainRenderer === business ? [] : [clearSession('main-window', mainRenderer)]),
+        clearSession('persist:webview', getProfilePartitionSession('persist:webview'))
       ]),
       new Promise<void>((resolve) => {
         timeout = setTimeout(() => {

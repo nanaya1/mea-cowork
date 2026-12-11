@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
 import { application } from '@application'
+import { isProfileMainWindowInactive } from '@main/core/window/ProfileMainWindow'
 
 /** Whether `childPath` is `parentDir` itself or nested inside it (no prefix-only matches). */
 function isPathInside(childPath: string, parentDir: string): boolean {
@@ -136,7 +137,7 @@ export function validateSender(
   appRootDir: string = application.getPath('app.root')
 ): boolean {
   // Embedded <webview> guests arrive as their own WebContents — never let them reach IpcApi.
-  if (event.sender.getType() === 'webview') return false
+  if (event.sender.getType() === 'webview' || isProfileMainWindowInactive(event.sender)) return false
 
   const frame = event.senderFrame
   if (!frame) return false

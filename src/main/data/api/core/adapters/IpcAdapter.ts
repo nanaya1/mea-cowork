@@ -76,7 +76,7 @@ export class IpcAdapter implements Disposable {
             )
           }
         }
-        const response = await this.apiServer.handleRequest(request)
+        const response = await profileSwitchFence.runRequest(() => this.apiServer.handleRequest(request))
         this.assertBusinessAccess()
 
         return response
