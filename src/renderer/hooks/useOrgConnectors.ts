@@ -7,6 +7,7 @@ const logger = loggerService.withContext('useOrgConnectors')
 
 // [enterprise] T0 组织连接器 hook：登录态下拉取企业下发的连接器列表 + 安装
 export interface OrgConnectorItem {
+  resourceId?: string
   slug: string
   name: string
   description: string
@@ -14,6 +15,8 @@ export interface OrgConnectorItem {
   type: 'stdio' | 'sse' | 'streamableHttp'
   baseUrl: string
   config: Record<string, unknown>
+  iconUrl?: string | null
+  installed?: boolean
 }
 
 function orgConnectorErrorMessage(error: unknown): string {
@@ -83,6 +86,9 @@ export function useOrgConnectors(enabled: boolean) {
     setInstalling((current) => new Set(current).add(slug))
     try {
       await ipcApi.request('enterprise.connectors.install', { slug })
+      setConnectors((current) =>
+        current.map((connector) => (connector.resourceId === slug ? { ...connector, installed: true } : connector))
+      )
     } finally {
       setInstalling((current) => {
         const next = new Set(current)

@@ -275,4 +275,8 @@ Note: no `meacowork` organization exists on GitHub; the public repo URL is `http
 
 ## Local Instructions
 
+### Cowork model preparation
+
+The backend model configuration status is `PREPARING`, `READY`, or `UNCONFIGURED`. Preserve local model configuration while preparing; the main process owns read-only polling every two seconds with a sixty-second total budget. Logout cancels the entire flight before changing account storage. A terminal empty snapshot still disables removed configuration. Keep the work-surface notice, retry action, IPC status schema, diagnostics mapping, and focused tests aligned. See the AC8 addition in the [personal OAuth Spec](.agents/notes/proposed/architecture/2026-12-05-personal-profile-oauth.md).
+
 If `CLAUDE.local.md` exists in the repository root (gitignored, may be absent), read it in full before acting on anything in this file — it holds the developer's private instructions and **OVERRIDES this file wherever they conflict**. Tools that auto-load it (e.g. Claude Code) need not re-read it.

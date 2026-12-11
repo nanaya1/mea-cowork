@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { orgSessionMock } = vi.hoisted(() => ({
-  orgSessionMock: { authMode: 'management-oauth' }
+const { personalSession } = vi.hoisted(() => ({
+  personalSession: { signedIn: false }
 }))
 
 const skillsCatalogMock = vi.hoisted(() => ({
@@ -72,8 +72,8 @@ vi.mock('@renderer/components/resourceCatalog/catalog', () => ({
   )
 }))
 
-vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
-  useOrgAccountSession: () => ({ status: { authMode: orgSessionMock.authMode } })
+vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
+  usePersonalAccountDetails: () => ({ data: personalSession.signedIn ? { username: 'cowork-test' } : null })
 }))
 
 vi.mock('@renderer/hooks/useOrgSkills', () => ({
@@ -118,13 +118,12 @@ import SkillsConnectorsPage from './SkillsConnectorsPage'
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
-  orgSessionMock.authMode = 'management-oauth'
+  personalSession.signedIn = false
   skillsCatalogMock.available = true
 })
 
 describe('SkillsConnectorsPage', () => {
-  it('shows SkillHub without a management session and shares the current search', async () => {
-    orgSessionMock.authMode = 'official-direct'
+  it('keeps SkillHub and search available to signed-out users', async () => {
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
     await userEvent.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
@@ -133,21 +132,13 @@ describe('SkillsConnectorsPage', () => {
     expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
   })
 
-  it('hides the public skill tab even when the management directory is available', () => {
-    orgSessionMock.authMode = 'management-oauth'
-    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
-
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/^org skills:/)).not.toBeInTheDocument()
-  })
-
-  // [enterprise] 公共 tab 仅在组织目录实际请求成功后（available）展示；初始失败隐藏，即使账号模式为 management-oauth
-  it('does not show the public skill tab until the org directory request succeeds', () => {
-    orgSessionMock.authMode = 'management-oauth'
+  it('opens the Cowork directory for a signed-in account before data has loaded', async () => {
+    personalSession.signedIn = true
     skillsCatalogMock.available = false
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Organization' }))
+    expect(screen.getByText('org skills:')).toBeVisible()
   })
 
   it('shows recommended skills by default and preserves access to installed skills', async () => {

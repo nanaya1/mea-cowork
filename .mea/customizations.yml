@@ -269,14 +269,20 @@ customizations:
   - id: oauth-branding
     title: MEA OAuth callback and repository identity
     owner: main
-    behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork.
+    # behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork.
+    behavior: Keep the meacowork:// OAuth callback and DCR client_uri pointing to https://github.com/nanaya1/mea-cowork. Loopback callback results use Simplified Chinese and the management frontend's neutral card and green success styling, with an embedded MEA Cowork logo and no callback credentials rendered.
+    markers:
+      - MEA:oauth-branding
     touchpoints:
       - src/main/services/oauth/CherryInOAuthConfig.ts
+      - src/main/services/oauth/runtime/LoopbackCallbackTransport.ts
+      - build/logo.png
       - src/main/ai/mcp/oauth/provider.ts
       - src/main/services/MainWindowService.ts
     tests:
       - src/main/services/oauth/__tests__/GatewayOAuthConfigs.test.ts
       - src/main/services/oauth/runtime/__tests__/DeepLinkCallbackTransport.test.ts
+      - src/main/services/oauth/runtime/__tests__/LoopbackCallbackTransport.test.ts
 
   - id: cherry-service-access
     title: Disable upstream Cherry service entry points
@@ -551,7 +557,10 @@ customizations:
   - id: personal-profile-startup
     title: Load the selected personal data space before startup
     owner: preboot
-    behavior: Lock and relocate the app data root before selecting a profile. Guests use the base data root. Accounts isolate Electron and Chromium data. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy integration data reserved for guests. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization.
+    # behavior: Lock and relocate the app data root before selecting a profile. Electron userData and sessionData remain at the base root. The signed-out window uses an isolated runtime directory. Accounts use their profile directory for business data and persistent web partitions. Browser OAuth with PKCE and sign-out switch spaces within the current process. The native main window and its fixed Chromium session remain in place as the app document reloads. Account-private renderer storage uses the active account namespace. Eligible accounts can adopt a validated local legacy snapshot before the workspace opens. Clipboard writes are allowed from the active app main frame in that renderer. Idle sign-in skips confirmation. Sign-out and switching with active generation or uploads require confirmation. Confirmed switches interrupt active generation and uploads. A failed target activation reopens the previous space, and a failed recovery exposes retry and restart. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy data retained as an import source. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization.
+    behavior: Lock and relocate the app data root before selecting a profile. Electron userData and sessionData remain at the base root. The signed-out window uses an isolated runtime directory. Accounts use their profile directory for business data and persistent web partitions. Browser OAuth with PKCE and sign-out switch spaces within the current process. The native main window and its fixed Chromium session remain in place as the app document reloads. Account-private renderer storage uses the active account namespace. Eligible accounts can adopt a validated local legacy snapshot before the workspace opens. Clipboard writes are allowed from the active app main frame in that renderer. Idle sign-in skips confirmation. Sign-out and switching with active generation or uploads require confirmation. Confirmed switches interrupt active generation and uploads. A failed target activation reopens the previous space, and a failed recovery exposes retry and restart. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy data retained as an import source. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization. Request profile:write during desktop OAuth sign-in so users can edit their display name. Offer reauthorization for existing sessions without the write grant. Label the display name and login account separately in personal settings and use icon buttons to edit, save, and cancel. Show an unset display name independently of the account username. Size the browser authorization status button to fit its label within the login column. Only PREPARING triggers two-second read-only polling, bounded to sixty seconds including requests. Keep existing configuration until a final snapshot, cancel on logout, and expose a work-surface notice and timeout retry. Show the active account display name in both the sidebar and its account menu, and omit the sidebar username subtitle when it duplicates that name. Show the local nickname only once sign-out is confirmed. Automatic teardown stops only the OVMS process tree launched by the current runtime, without scanning system processes. On Windows a blocked rename of the existing account directory rolls back the import and offers to restart before signing in and retrying. No database migration.
+    markers:
+      - MEA:personal-profile-startup
     touchpoints:
       - src/main/main.ts
       - src/main/core/preboot/userDataLocation.ts
@@ -560,15 +569,29 @@ customizations:
       - src/main/core/preboot/personalProfileSwitch.ts
       - src/main/core/logger/LoggerService.ts
       - src/main/core/paths/pathRegistry.ts
+      - src/main/core/window/dataSpaceSession.ts
+      - src/main/core/window/MainWindowContent.ts
+      - src/main/ai/voice/VoiceSessionService.ts
+      - src/main/core/window/WindowManager.ts
       - src/main/services/userDataRelocation/request.ts
       - src/main/services/userDataRelocation/execution.ts
       - src/main/services/dataReset.ts
       - src/main/services/LegacyBackupManager.ts
+      - src/main/services/OvmsManager.ts
       - src/main/core/application/Application.ts
+      - src/main/core/security/dataSpaceSenders.ts
+      - src/main/core/lifecycle/LifecycleManager.ts
+      - src/main/services/file/FileIntakeService.ts
+      - src/main/ai/streamManager/AiStreamManager.ts
       - src/main/data/db/DbService.ts
+      - src/main/data/api/core/ApiServer.ts
       - src/main/enterprise/personalAccountLogin.ts
       - src/main/enterprise/personalAccountRuntime.ts
       - src/main/enterprise/personalModelSync.ts
+      - src/main/enterprise/personalModelConfig.ts
+      - src/renderer/components/PersonalModelPreparationNotice.tsx
+      - src/renderer/pages/settings/ProviderSettings/ProviderSetting.tsx
+      - src/main/services/diagnostics/doctor/checks/provider.ts
       - src/renderer/pages/settings/ProviderSettings/ModelList/ModelListItem.tsx
       - src/renderer/pages/settings/ProviderSettings/ModelList/ProviderModelList.tsx
       - src/main/data/api/handlers/assertProviderEditable.ts
@@ -591,17 +614,41 @@ customizations:
       - src/renderer/components/UserPopup.tsx
       - src/renderer/components/app/Sidebar.tsx
       - src/renderer/hooks/usePersonalAccountDetails.ts
+      - src/renderer/pages/settings/ProfileSettings.tsx
+      - src/renderer/i18n/locales/en-us.json
+      - src/renderer/i18n/locales/zh-cn.json
+      - src/renderer/i18n/locales/zh-tw.json
+      - src/renderer/components/UserAccountPanel.tsx
       - src/renderer/components/app/SidebarAccountMenu.tsx
       - src/renderer/components/Sidebar/SidebarFooter.tsx
       - src/renderer/components/Sidebar/types.ts
       - src/renderer/windows/main/onboarding/OnboardingPage.tsx
       - src/renderer/windows/main/MainApp.tsx
+      - src/main/core/preboot/personalLegacyImportState.ts
+      - src/main/enterprise/personalAccountOAuth.ts
+      - src/main/enterprise/personalLegacyImport.ts
+      - src/main/i18n/locales
+      - src/renderer/components/PersonalOAuthLogin.tsx
+      - src/renderer/data/personalStorageKey.ts
+      - src/main/services/mediaProtocol/MediaProtocolService.ts
+      - src/main/services/proxy/ProxyService.ts
     tests:
+      - src/main/ai/voice/__tests__/VoiceSessionService.test.ts
       - src/main/core/preboot/__tests__/personalProfileLocation.test.ts
       - src/main/core/preboot/__tests__/personalProfileSelection.test.ts
       - src/main/core/preboot/__tests__/personalProfileSwitch.test.ts
+      - src/main/core/application/__tests__/Application.shutdown.test.ts
+      - src/main/services/__tests__/OvmsManager.test.ts
+      - src/main/data/api/core/__tests__/ApiServer.test.ts
+      - src/main/services/file/__tests__/fileIntake.test.ts
       - src/main/enterprise/__tests__/personalAccountLogin.test.ts
+      - src/main/enterprise/__tests__/personalAccountOAuth.test.ts
+      - src/main/enterprise/__tests__/personalLegacyImport.test.ts
       - src/main/enterprise/__tests__/personalModelSync.test.ts
+      - src/main/enterprise/__tests__/personalModelConfig.test.ts
+      - src/renderer/components/__tests__/PersonalModelPreparationNotice.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/__tests__/ProviderSetting.test.tsx
+      - src/main/services/diagnostics/doctor/checks/__tests__/provider.test.ts
       - src/renderer/pages/settings/ProviderSettings/ModelList/__tests__/ModelListSyncDrawer.test.tsx
       - src/renderer/pages/settings/ProviderSettings/ModelList/__tests__/ModelListItem.test.tsx
       - src/main/data/api/handlers/__tests__/providers.test.ts
@@ -610,12 +657,15 @@ customizations:
       - src/renderer/windows/main/onboarding/__tests__/OnboardingPage.test.tsx
       - src/renderer/windows/main/__tests__/MainApp.test.tsx
       - src/renderer/components/app/__tests__/Sidebar.test.tsx
+      - src/renderer/components/__tests__/UserAccountPanel.test.tsx
+      - src/renderer/pages/settings/__tests__/ProfileSettings.test.tsx
       - src/main/core/preboot/__tests__/userDataLocation.test.ts
+      - src/main/core/window/__tests__/dataSpaceSession.test.ts
 
   - id: skillhub-catalog
     title: Browse and install SkillHub skills in Cowork
     owner: renderer
-    behavior: Show the anonymous SkillHub catalog under Skills with combined filters and install validated packages and dependencies into My Installs. Prefer the directory title for explicitly selected SkillHub installs when available.
+    behavior: Show the anonymous SkillHub catalog under Skills with combined filters and automatic loading in batches of 48 and install validated packages and dependencies into My Installs. Preserve the configured URL path prefix for market requests and skill icons. Prefer the directory title for explicitly selected SkillHub installs when available.
     touchpoints:
       - src/renderer/pages/workspace/SkillsConnectorsPage.tsx
       - src/renderer/components/resourceCatalog/catalog/SkillHubCatalogView.tsx

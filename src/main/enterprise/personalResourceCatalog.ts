@@ -1,0 +1,224 @@
+import { createHash, randomUUID } from 'node:crypto'
+
+import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
+import { mcpServerService } from '@data/services/McpServerService'
+import { loggerService } from '@logger'
+import { MAX_SKILL_SIZE } from '@main/ai/skills/skillArchive'
+import { UpdateMcpServerSchema } from '@shared/data/api/schemas/mcpServers'
+
+import { orgStateStore } from './OrgStateStore'
+import { requirePersonalResourceSession } from './personalAccountRuntime'
+import { type PersonalConnector, PersonalResourceClient, personalConnectorType } from './PersonalResourceClient'
+
+const logger = loggerService.withContext('PersonalResourceCatalog')
+const mcpSourcePattern = /^cowork-resource:mcp:[a-f0-9]{64}:([1-9][0-9]*)$/
+const installRequests = new Map<string, Promise<void>>()
+const connectorConfig = UpdateMcpServerSchema.pick({
+  args: true,
+  command: true,
+  env: true,
+  headers: true,
+  longRunning: true,
+  timeout: true,
+  disabledTools: true
+}).strip()
+
+function sessionClient() {
+  const session = requirePersonalResourceSession()
+  const source = createHash('sha256').update(session.serverInstanceId).digest('hex')
+  return {
+    client: new PersonalResourceClient(session),
+    userId: session.userId,
+    assertCurrent: session.assertCurrent,
+    key: (type: 'skill' | 'mcp', id: string | number) => ['cowork-resource', type, source, id].join(':')
+  }
+}
+
+async function reportSkill(
+  client: PersonalResourceClient,
+  id: number,
+  event: 'install' | 'exec',
+  version: string,
+  hash: string
+) {
+  try {
+    await client.reportSkill(id, randomUUID().replaceAll('-', ''), event, version, hash)
+  } catch {
+    logger.warn('Cowork 技能生命周期上报失败', { event })
+  }
+}
+
+async function withIcons<T, R>(items: T[], load: (item: T) => Promise<R>): Promise<R[]> {
+  const result: R[] = []
+  for (let offset = 0; offset < items.length; offset += 8) {
+    result.push(...(await Promise.all(items.slice(offset, offset + 8).map(load))))
+  }
+  return result
+}
+
+export async function listPersonalSkills() {
+  const { client, key, assertCurrent } = sessionClient()
+  const items = await client.listSkills()
+  const installed = new Set(agentGlobalSkillService.listAll().map((item) => item.sourceUrl))
+  const skills = await withIcons(items, async (item) => ({
+    resourceId: String(item.id),
+    slug: item.slug,
+    name: item.displayName?.trim() || item.name || item.slug,
+    description: item.description ?? '',
+    version: item.version,
+    contentHash: item.contentHash,
+    downloadUrl: '',
+    categories: item.categories ?? [],
+    tags: item.tagItems ?? [],
+    iconUrl: await client.readIcon(item.iconFileCode)
+  }))
+  assertCurrent()
+  return {
+    skills,
+    installedSlugs: items.filter((item) => installed.has(key('skill', item.id))).map((item) => String(item.id))
+  }
+}
+
+export function installPersonalSkill(id: string): Promise<void> {
+  const { client, key, assertCurrent, userId } = sessionClient()
+  const sourceKey = key('skill', id)
+  const requestKey = userId + ':' + sourceKey
+  const existing = installRequests.get(requestKey)
+  if (existing) return existing
+
+  const task = (async () => {
+    const item = await client.getSkill(id)
+    const state = orgStateStore.get(sourceKey)
+    if (
+      state?.version === item.version &&
+      state.contentHash === item.contentHash &&
+      agentGlobalSkillService.getById(state.skillId)?.sourceUrl === sourceKey
+    )
+      return
+    const { bytes } = await client.readFile(item.packageFileCode, MAX_SKILL_SIZE)
+    // 摘要来自同一次受授权的详情查询，客户端只安装经过核对的文件。
+    if (createHash('sha256').update(bytes).digest('hex') !== item.contentHash) {
+      throw new Error('Cowork 技能包摘要校验失败')
+    }
+
+    const { skillService } = await import('@main/ai/skills/SkillService')
+    const installed = await skillService.installCoworkSkill(
+      bytes,
+      sourceKey,
+      {
+        displayName: item.displayName?.trim() || item.name || item.slug,
+        displayNameEn: '',
+        description: item.description ?? '',
+        descriptionEn: ''
+      },
+      assertCurrent
+    )
+    assertCurrent()
+    orgStateStore.upsert(sourceKey, {
+      skillId: installed.id,
+      folderName: installed.folderName,
+      version: item.version,
+      contentHash: item.contentHash
+    })
+    await reportSkill(client, item.id, 'install', item.version, item.contentHash)
+  })().finally(() => installRequests.delete(requestKey))
+  installRequests.set(requestKey, task)
+  return task
+}
+
+export async function reportPersonalSkillExecution(id: string) {
+  const { client, key, assertCurrent } = sessionClient()
+  const source = key('skill', id)
+  const state = orgStateStore.get(source)
+  if (!state || agentGlobalSkillService.getById(state.skillId)?.sourceUrl !== source) return
+  const item = await client.getSkill(id)
+  assertCurrent()
+  await reportSkill(client, item.id, 'exec', state.version, state.contentHash)
+}
+
+export async function listPersonalConnectors() {
+  const { client, key, assertCurrent } = sessionClient()
+  const items = await client.listConnectors()
+  const installed = new Set(mcpServerService.list({}).items.map((item) => item.reference))
+  const supported = items.flatMap((item) => {
+    const type = personalConnectorType(item.transportType)
+    return type ? [{ item, type }] : []
+  })
+  // 列表只返回展示字段，完整连接参数留在主进程。
+  const connectors = await withIcons(supported, async ({ item, type }) => ({
+    resourceId: String(item.id),
+    slug: item.slug,
+    name: item.displayName?.trim() || item.name || item.slug,
+    description: item.description ?? '',
+    type,
+    baseUrl: '',
+    config: {},
+    iconUrl: await client.readIcon(item.iconFileCode),
+    installed: installed.has(key('mcp', item.id))
+  }))
+  assertCurrent()
+  return { connectors }
+}
+
+function normalizeConnector(item: PersonalConnector) {
+  const type = personalConnectorType(item.transportType)
+  let config: unknown
+  try {
+    config = JSON.parse(item.configJson || '{}')
+  } catch {
+    throw new Error('Cowork 连接器配置不可用')
+  }
+  const parsed = connectorConfig.safeParse(config)
+  if (!parsed.success || !type) throw new Error('Cowork 连接器配置不可用')
+
+  let baseUrl: string | undefined
+  if (type === 'stdio') {
+    if (!parsed.data.command?.trim()) throw new Error('Cowork 连接器缺少命令')
+  } else {
+    const url = URL.parse(item.baseUrl ?? '')
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+      throw new Error('Cowork 连接器地址无效')
+    }
+    baseUrl = url.href
+  }
+  return { ...parsed.data, type, baseUrl }
+}
+
+export async function installPersonalConnector(id: string) {
+  const { client, key, assertCurrent } = sessionClient()
+  const item = await client.getConnector(id)
+  const target = normalizeConnector(item)
+  assertCurrent()
+  const source = key('mcp', item.id)
+  const localServers = mcpServerService.list({}).items
+  if (localServers.some((server) => server.reference === source)) return
+  const displayName = item.displayName?.trim() || item.name || item.slug
+  const name = localServers.some((server) => server.name === displayName)
+    ? displayName + ' (Cowork ' + item.id + ')'
+    : displayName
+
+  // 安装只保存连接器。用户显式启用后，才允许连接目标或启动命令。
+  mcpServerService.create({
+    ...target,
+    name,
+    description: item.description ?? '',
+    reference: source,
+    tags: ['org'],
+    installSource: 'manual',
+    isActive: false,
+    isTrusted: false
+  })
+}
+
+export async function assertPersonalConnectorAccess(source: string | undefined) {
+  if (!source?.startsWith('cowork-resource:mcp:')) return
+  const id = mcpSourcePattern.exec(source)?.[1]
+  const { client, key } = sessionClient()
+  if (!id || source !== key('mcp', id)) throw new Error('Cowork 连接器不属于当前账号服务')
+  await client.getConnector(id)
+}
+
+export async function listAuthorizedPersonalSkillKeys(): Promise<Set<string>> {
+  const { client, key } = sessionClient()
+  return new Set((await client.listSkills()).map((item) => key('skill', item.id)))
+}

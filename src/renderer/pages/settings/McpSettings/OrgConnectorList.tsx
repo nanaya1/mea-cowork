@@ -78,7 +78,14 @@ const OrgConnectorListContent: FC<{
 
   // [enterprise] 首次失败（无任何数据）才整屏报错；刷新失败（已有旧卡片）转为非阻塞提示，保留旧列表
   if (error && !hasStaleData) {
-    return <div className="py-10 text-center text-muted-foreground text-sm">{error}</div>
+    return (
+      <div role="alert" className="flex flex-col items-center gap-2 py-10 text-muted-foreground text-sm">
+        {error}
+        <Button variant="outline" size="sm" onClick={() => void refetch()}>
+          {t('common.refresh')}
+        </Button>
+      </div>
+    )
   }
 
   return (
@@ -115,11 +122,16 @@ const OrgConnectorListContent: FC<{
       ) : (
         <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
           {filteredConnectors.map((connector) => {
-            const installed = isInstalled(connector.name)
-            const logoUrl = typeof connector.config.logoUrl === 'string' ? connector.config.logoUrl : ''
+            const id = connector.resourceId ?? connector.slug
+            const installed = connector.installed ?? isInstalled(connector.name)
+            const logoUrl = connector.resourceId
+              ? connector.iconUrl
+              : typeof connector.config.logoUrl === 'string'
+                ? connector.config.logoUrl
+                : ''
             return (
               <div
-                key={connector.slug}
+                key={id}
                 className={cn(
                   'group relative flex min-h-28 min-w-0 flex-col rounded-lg border border-border-subtle bg-card p-3.5 transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
                   // 已安装状态由右上角勾选表达，不再覆盖卡片背景色。
@@ -171,11 +183,11 @@ const OrgConnectorListContent: FC<{
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      disabled={installing.has(connector.slug)}
+                      disabled={installing.has(id)}
                       aria-label={t('settings.mcp.install')}
                       className="size-7 rounded-md text-muted-foreground shadow-none hover:bg-muted hover:text-foreground hover:shadow-none"
-                      onClick={() => void handleInstall(connector.slug)}>
-                      {installing.has(connector.slug) ? (
+                      onClick={() => void handleInstall(id)}>
+                      {installing.has(id) ? (
                         <LoaderCircle size={14} className="animate-spin" />
                       ) : (
                         <Download size={14} />

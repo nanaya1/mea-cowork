@@ -1,5 +1,6 @@
 import type { InstalledSkill } from '@shared/data/api/schemas/skills'
 
+import { isCoworkSkillSource } from './coworkSkillAccess'
 import { normalizeFolderKey } from './skillPaths'
 
 /** Bundled skills whose tools only exist inside MEA Cowork; never project them to ~/.agents/skills. */
@@ -12,8 +13,11 @@ const RUNTIME_ONLY = new Set<string>([
   'cherry-tool-guide'
 ])
 
-/** Only trusted builtins with an exact case-insensitive folder name are withheld from external export. */
-export function isSkillExternallyExportable(skill: Pick<InstalledSkill, 'source' | 'folderName'>): boolean {
+export function isSkillExternallyExportable(
+  skill: Pick<InstalledSkill, 'source' | 'folderName'> & Partial<Pick<InstalledSkill, 'sourceUrl'>>
+): boolean {
+  // Cowork 技能需要在应用内复核资源权限，不能投影到外部运行时。
+  if (isCoworkSkillSource(skill.sourceUrl)) return false
   if (skill.source !== 'builtin') return true
   return !RUNTIME_ONLY.has(normalizeFolderKey(skill.folderName))
 }

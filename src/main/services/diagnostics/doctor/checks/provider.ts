@@ -84,7 +84,11 @@ export const providerModel = defineDoctorCheck({
           return {
             status: 'warn',
             attribution: 'user-fixable',
-            detail: { variant: `cowork_${sync}` as const },
+            // detail: { variant: `cowork_${sync}` as const },
+            detail: {
+              variant:
+                `cowork_${sync === 'preparing' ? 'not_synced' : sync === 'preparing_timeout' ? 'sync_failed' : sync}` as const
+            },
             actions: sync === 'no_models' ? [] : XUELANG_SETTINGS_ACTION
           }
         }

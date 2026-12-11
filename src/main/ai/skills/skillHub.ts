@@ -5,9 +5,9 @@ import path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-import { net } from 'electron'
 import * as z from 'zod'
 
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { skillHubFilters, skillHubItem, skillHubPage, skillHubSelection } from '@shared/types/skillHub'
 
 import { validatePortableArchive } from './cherrySkillMarketplace'
@@ -38,11 +38,14 @@ function marketUrl(endpoint: string): URL | null {
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) {
     throw new Error('Invalid SkillHub service address')
   }
-  return new URL(`/api/v1/public/market/${endpoint}`, base)
+  // return new URL(`/api/v1/public/market/${endpoint}`, base)
+  // MEA:skillhub-catalog Keep the reverse proxy's path prefix.
+  base.pathname = `${base.pathname.replace(/\/+$/, '')}/`
+  return new URL(`api/v1/public/market/${endpoint}`, base)
 }
 
 async function request(url: URL, options: RequestInit = {}) {
-  const response = await net.fetch(url.href, {
+  const response = await fetchFromDataSpace(url.href, {
     ...options,
     credentials: 'omit',
     redirect: 'error',
@@ -74,13 +77,17 @@ export async function getSkillHubFilters() {
 export async function listSkillHub(query: Record<string, string | number>) {
   const url = marketUrl('skills')
   if (!url) return null
-  url.searchParams.set('pageSize', '12')
+  url.searchParams.set('pageSize', '48')
   for (const [key, value] of Object.entries(query)) if (value) url.searchParams.set(key, String(value))
   const page = skillHubPage.parse(await readJson(await request(url)))
+  const iconDirectory = new URL('../skill-icons/', url)
   for (const item of page.records) {
     const icon = item.iconUrl && new URL(item.iconUrl, url)
     item.iconUrl =
-      icon && icon.origin === url.origin && /^\/api\/v1\/public\/skill-icons\/[a-f0-9]{32}$/.test(icon.pathname)
+      icon &&
+      icon.origin === iconDirectory.origin &&
+      icon.pathname.startsWith(iconDirectory.pathname) &&
+      /^[a-f0-9]{32}$/.test(icon.pathname.slice(iconDirectory.pathname.length))
         ? icon.href
         : undefined
   }

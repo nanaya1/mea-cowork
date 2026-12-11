@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { orgSessionMock } = vi.hoisted(() => ({
-  orgSessionMock: { authMode: 'management-oauth' }
+const { personalSession } = vi.hoisted(() => ({
+  personalSession: { signedIn: false }
 }))
 
 const connectorsCatalogMock = vi.hoisted(() => ({
@@ -19,8 +19,8 @@ const connectorsCatalogMock = vi.hoisted(() => ({
   refetch: vi.fn()
 }))
 
-vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
-  useOrgAccountSession: () => ({ status: { authMode: orgSessionMock.authMode } })
+vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
+  usePersonalAccountDetails: () => ({ data: personalSession.signedIn ? { username: 'cowork-test' } : null })
 }))
 
 vi.mock('@renderer/hooks/useOrgConnectors', () => ({
@@ -109,34 +109,25 @@ import McpCatalog from '../McpCatalog'
 
 afterEach(() => {
   cleanup()
-  orgSessionMock.authMode = 'management-oauth'
+  personalSession.signedIn = false
   connectorsCatalogMock.available = true
 })
 
 describe('McpCatalog', () => {
-  it('hides the public connector tab when no management server is configured', () => {
-    orgSessionMock.authMode = 'official-direct'
+  it('keeps discovery available to signed-out users', () => {
     render(<McpCatalog />)
 
     expect(screen.getByRole('tab', { name: 'Discover' })).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
   })
 
-  it('hides the public connector tab even when the management directory is available', () => {
-    orgSessionMock.authMode = 'management-oauth'
-    render(<McpCatalog />)
-
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
-    expect(screen.queryByText('organization catalog')).not.toBeInTheDocument()
-  })
-
-  // [enterprise] 公共 tab 仅在组织连接器目录实际请求成功后（available）展示；初始失败隐藏，即使账号模式为 management-oauth
-  it('does not show the public connector tab until the org directory request succeeds', () => {
-    orgSessionMock.authMode = 'management-oauth'
+  it('opens the Cowork directory for a signed-in account before data has loaded', async () => {
+    personalSession.signedIn = true
     connectorsCatalogMock.available = false
     render(<McpCatalog />)
 
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Organization' }))
+    expect(screen.getByText('organization catalog')).toBeVisible()
   })
 
   it('presents discovery, provider, and installed MCP views from the settings sources', async () => {

@@ -4,32 +4,39 @@ interface ProfileSwitchDependencies {
   confirmSwitch(): Promise<boolean>
   stopCurrentProfile(): Promise<{ clean: boolean }>
   commitSelection(target: PersonalProfile): void
-  relaunch(): void
+  activateProfile(profile: PersonalProfile, commit: () => void): Promise<void>
+  recoverSource(error: unknown): Promise<'recovered' | 'relaunching'>
 }
 
-type ProfileSwitchResult = 'cancelled' | 'busy' | 'relaunching'
+type ProfileSwitchResult = 'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching'
+
+export class PersonalProfileStopError extends Error {
+  constructor() {
+    super('Current profile did not stop cleanly')
+  }
+}
 
 // MEA:personal-profile-startup Only commit after the previous runtime has stopped.
 export class PersonalProfileSwitch {
   private switching = false
-  private restartRequired = false
 
   constructor(private readonly dependencies: ProfileSwitchDependencies) {}
 
   async switchTo(target: PersonalProfile): Promise<ProfileSwitchResult> {
-    if (this.switching || this.restartRequired) return 'busy'
+    if (this.switching) return 'busy'
     this.switching = true
     try {
       if (!(await this.dependencies.confirmSwitch())) return 'cancelled'
 
-      // After teardown begins, this process cannot safely serve either profile again.
-      this.restartRequired = true
       const stopped = await this.dependencies.stopCurrentProfile()
-      if (!stopped.clean) throw new Error('Current profile did not stop cleanly')
+      if (!stopped.clean) throw new PersonalProfileStopError()
 
-      this.dependencies.commitSelection(target)
-      this.dependencies.relaunch()
-      return 'relaunching'
+      try {
+        await this.dependencies.activateProfile(target, () => this.dependencies.commitSelection(target))
+        return 'updated'
+      } catch (error) {
+        return await this.dependencies.recoverSource(error)
+      }
     } finally {
       this.switching = false
     }

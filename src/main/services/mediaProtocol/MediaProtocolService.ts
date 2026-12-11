@@ -6,6 +6,7 @@ import parseRange from 'range-parser'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isAppRendererUrl } from '@main/core/security/validateSender'
+import { getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
 import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
 import { CHERRY_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
@@ -34,8 +35,19 @@ export class MediaProtocolService extends BaseService {
 
   protected async onInit(): Promise<void> {
     // `protocol.handle` requires an app-ready process, hence Phase.WhenReady.
-    protocol.handle(CHERRY_MEDIA_SCHEME, (request) => this.handleRequest(request))
-    session.defaultSession.webRequest.onBeforeRequest(
+    const scopedSession = getScopedDataSpaceSession()
+    this.registerMediaSession(protocol, session.defaultSession)
+    if (scopedSession && scopedSession !== session.defaultSession) {
+      this.registerMediaSession(scopedSession.protocol, scopedSession)
+    }
+    this.registerDisposable(() => this.stores.clear())
+    logger.info('Media protocol handler registered', { scheme: CHERRY_MEDIA_SCHEME })
+  }
+
+  private registerMediaSession(mediaProtocol: Electron.Protocol, browserSession: Electron.Session): void {
+    mediaProtocol.handle(CHERRY_MEDIA_SCHEME, (request) => this.handleRequest(request))
+    this.registerDisposable(() => mediaProtocol.unhandle(CHERRY_MEDIA_SCHEME))
+    browserSession.webRequest.onBeforeRequest(
       { urls: [`${CHERRY_MEDIA_SCHEME}://*/*`, 'http://*/*', 'https://*/*'] },
       (details, callback) => {
         const url = new URL(details.url)
@@ -56,10 +68,7 @@ export class MediaProtocolService extends BaseService {
         })
       }
     )
-    this.registerDisposable(() => session.defaultSession.webRequest.onBeforeRequest(null))
-    this.registerDisposable(() => protocol.unhandle(CHERRY_MEDIA_SCHEME))
-    this.registerDisposable(() => this.stores.clear())
-    logger.info('Media protocol handler registered', { scheme: CHERRY_MEDIA_SCHEME })
+    this.registerDisposable(() => browserSession.webRequest.onBeforeRequest(null))
   }
 
   /**
