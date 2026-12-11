@@ -14,8 +14,8 @@ import {
 } from '@renderer/components/resourceCatalog/catalog'
 import { ResourceCatalogSearchInput } from '@renderer/components/resourceCatalog/ResourceCatalogSearchInput'
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
-import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
+import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
 
 interface SkillsConnectorsPageProps {
   connectorView: ReactNode
@@ -44,16 +44,10 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'skill')
   const [skillView, setSkillView] = useState<SkillView>('recommended')
   const [recommendedSearch, setRecommendedSearch] = useState('')
-  const { status: accountStatus } = useOrgAccountSession()
-  // const showPublicCatalog = accountStatus?.authMode === 'management-exchange' // [MEA] 已删除旧认证模式
-  const orgMode = accountStatus?.authMode === 'management-oauth'
-  // [enterprise] 提升组织技能目录 hook 到页面：enabled 仅当 management-oauth 账号模式
-  const skillsCatalog = useOrgSkills(orgMode)
-  // 隐藏公共入口，保留目录能力与原显隐条件，便于恢复。
-  // const showPublicCatalog = orgMode && skillsCatalog.available
-  const showPublicCatalog = false
-  // [enterprise] 「推荐」一级视图内的二级 tab 状态
+  const { data: account } = usePersonalAccountDetails()
   const [orgSubTab, setOrgSubTab] = useState<OrgSubTab>('recommended')
+  const showPublicCatalog = !!account
+  const skillsCatalog = useOrgSkills(showPublicCatalog && activeTab === 'skill' && orgSubTab === 'org')
   const skillController = useResourceCatalogController('skill', { clientSideSkillSearch: true })
   const installedCount = skillController.gridProps.allResources.filter((resource) => resource.type === 'skill').length
 

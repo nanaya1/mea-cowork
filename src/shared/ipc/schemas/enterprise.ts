@@ -27,6 +27,7 @@ const orgSkillFacetSchema = z.strictObject({
 })
 
 const orgSkillItemSchema = z.strictObject({
+  resourceId: z.string().optional(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),
@@ -39,34 +40,72 @@ const orgSkillItemSchema = z.strictObject({
 })
 
 const orgConnectorItemSchema = z.strictObject({
+  resourceId: z.string().optional(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),
   // 目录 v2 与管理台快速创建对齐：stdio/sse/streamableHttp（旧服务端恒为 sse）
   type: z.enum(['stdio', 'sse', 'streamableHttp']),
   baseUrl: z.string(),
-  config: z.record(z.string(), z.unknown())
+  config: z.record(z.string(), z.unknown()),
+  iconUrl: z.string().nullable().optional(),
+  installed: z.boolean().optional()
 })
 
 export const enterpriseRequestSchemas = {
+  'enterprise.personal.model_setup_status': defineRoute({
+    input: z.void(),
+    // output: z.enum(['not_synced', 'sync_failed', 'no_keys', 'no_models', 'ready'])
+    output: z.enum(['not_synced', 'preparing', 'preparing_timeout', 'sync_failed', 'no_keys', 'no_models', 'ready'])
+  }),
+  'enterprise.personal.open_model_portal': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.personal.sync_models': defineRoute({ input: z.void(), output: z.number().int().nullable() }),
+  'enterprise.personal.update_display_name': defineRoute({
+    input: z.strictObject({ showName: z.string().trim().min(1).max(100) }),
+    output: z.discriminatedUnion('status', [
+      z.strictObject({
+        status: z.literal('updated'),
+        account: z.strictObject({ username: z.string(), displayName: z.string() })
+      }),
+      z.strictObject({ status: z.enum(['authorization_required', 'unsupported']) })
+    ])
+  }),
+  'enterprise.personal.authorize_display_name': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ attemptId: z.string(), authorizationUrl: z.string() })
+  }),
   'enterprise.personal.details': defineRoute({
     input: z.void(),
-    output: z.strictObject({ username: z.string(), displayName: z.string() }).nullable()
+    output: z.strictObject({ username: z.string(), displayName: z.string().nullable() }).nullable()
   }),
   'enterprise.personal.status': defineRoute({
     input: z.void(),
-    output: z.strictObject({ signedIn: z.boolean() })
+    output: z.strictObject({ signedIn: z.boolean(), expired: z.boolean().optional() })
+  }),
+  'enterprise.personal.oauth_start': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ attemptId: z.string(), authorizationUrl: z.string() })
+  }),
+  'enterprise.personal.oauth_cancel': defineRoute({
+    input: z.strictObject({ attemptId: z.string() }),
+    output: z.boolean()
+  }),
+  'enterprise.personal.legacy_import': defineRoute({
+    input: z.strictObject({ attemptId: z.string(), migrate: z.boolean() }),
+    output: z.boolean()
+  }),
+  'enterprise.personal.oauth_status': defineRoute({
+    input: z.void(),
+    output: z.strictObject({
+      attemptId: z.string().nullable(),
+      phase: z.enum(['idle', 'waiting', 'authorizing', 'activating']),
+      error: z.enum(['failed', 'denied', 'timeout']).nullable(),
+      migration: z.strictObject({ username: z.string(), phase: z.enum(['prompt', 'migrating', 'failed']) }).nullable()
+    })
   }),
   'enterprise.personal.change_account': defineRoute({
     input: z.strictObject({
-      credentials: z
-        .strictObject({
-          username: z.string().trim().min(1).max(60),
-          password: z.string().min(1).max(72),
-          captcha: z.strictObject({ token: z.string().length(32), code: z.string().min(1).max(20) }).optional()
-        })
-        .nullable(),
+      credentials: z.null(),
       confirmation: z.strictObject({
         title: z.string().max(120),
         message: z.string().max(400),
@@ -74,7 +113,7 @@ export const enterpriseRequestSchemas = {
         proceed: z.string().max(80)
       })
     }),
-    output: z.enum(['updated', 'cancelled', 'busy', 'relaunching'])
+    output: z.enum(['updated', 'cancelled', 'busy', 'recovered', 'relaunching', 'stop_failed'])
   }),
   'enterprise.status.get': defineRoute({ input: z.void(), output: enterpriseStatusSchema }),
   'enterprise.login.start': defineRoute({

@@ -46,6 +46,7 @@ import { isBuiltinSkillDisabledByDefault } from './builtinSkillDefaults'
 import { downloadMarketplaceSkill, downloadSkillPackage, getMarketplaceSkill } from './cherrySkillMarketplace'
 import {
   assertSkillDirectoryWithinLimits,
+  MAX_SKILL_SIZE,
   exportSkillArchive,
   extractZip,
   resolveSkillDirectory,
@@ -504,6 +505,42 @@ export class SkillService {
 
     const canonicalPath = await fs.promises.realpath(directoryPath)
     return this.installSkillDir(canonicalPath, 'local', pathToFileURL(canonicalPath).href)
+  }
+
+  async installCoworkSkill(
+    bytes: Buffer,
+    sourceKey: string,
+    metadata: CatalogDisplayMetadata,
+    assertCurrent: () => void
+  ): Promise<InstalledSkill> {
+    const workDir = await createTempDir('cowork-skill-install')
+    try {
+      const archive = path.join(workDir, 'skill.zip')
+      const extracted = path.join(workDir, 'skill')
+      await fs.promises.mkdir(extracted)
+      await fs.promises.writeFile(archive, bytes)
+      await extractZip(archive, extracted, MAX_SKILL_SIZE)
+      const entries = await fs.promises.readdir(extracted, { withFileTypes: true, recursive: true })
+      if (
+        entries.some((entry) => entry.isSymbolicLink()) ||
+        entries.filter((entry) => entry.isFile() && entry.name.toLowerCase() === 'skill.md').length !== 1
+      ) {
+        throw new Error('Cowork 技能包必须包含一个 SKILL.md，且不能包含符号链接')
+      }
+      const skillDir = await resolveSkillDirectory(extracted, null, null)
+      await assertSkillDirectoryWithinLimits(skillDir)
+      // 同名技能用服务与资源的稳定键隔离，解包目录名不参与本地归属。
+      const folderName = 'cowork-' + createHash('sha256').update(sourceKey).digest('hex').slice(0, 32)
+      const isolatedDir = path.join(workDir, folderName)
+      await fs.promises.rename(skillDir, isolatedDir)
+      return await this.mutationLock.runExclusive(() => {
+        // 安装提交前复核账号，避免旧账号下载完成后进入另一个数据空间。
+        assertCurrent()
+        return this.installSkillDirLocked(isolatedDir, 'local', sourceKey, { catalogDisplayMetadata: metadata })
+      })
+    } finally {
+      await safeRemoveDirectory(workDir)
+    }
   }
 
   async installFromCatalog(

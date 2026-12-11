@@ -67,7 +67,8 @@ const mocks = vi.hoisted(() => ({
   setSidebarFavorites: vi.fn(() => Promise.resolve()),
   reorderMiniAppsByStatus: vi.fn(() => Promise.resolve()),
   showUserPopup: vi.fn(),
-  personalAccount: vi.fn<() => { data?: { username: string; displayName: string } }>(() => ({})),
+  personalAccount: vi.fn<() => { data?: { username: string; displayName: string | null } }>(() => ({})),
+  personalAccountStatus: vi.fn<() => { data?: { signedIn: boolean } }>(() => ({ data: { signedIn: false } })),
   showSearchPopup: vi.fn(),
   sidebarWidth: 50,
   tabs: [] as FakeTab[],
@@ -161,7 +162,7 @@ vi.mock('swr', async (importOriginal) => {
     ...actual,
     default: (key: unknown, ...args: unknown[]) =>
       key === 'enterprise.personal.status'
-        ? { data: { signedIn: false } }
+        ? mocks.personalAccountStatus()
         : Reflect.apply(actual.default, undefined, [key, ...args])
   }
 })
@@ -604,6 +605,21 @@ describe('app Sidebar', () => {
     render(<Sidebar />)
     expect(getSidebarProps().user).toMatchObject({ name: 'Alice Chen', description: 'alice' })
   })
+
+  it.each([null, 'alice'])('shows the username once when the personal display name is %j', (displayName) => {
+    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName } })
+    render(<Sidebar />)
+    expect(getSidebarProps().user).toMatchObject({ name: 'alice', description: undefined })
+  })
+
+  it.each([undefined, { signedIn: true }])(
+    'hides the local nickname while account details are unavailable (%j)',
+    (data) => {
+      mocks.personalAccountStatus.mockReturnValueOnce({ data })
+      render(<Sidebar />)
+      expect(getSidebarProps().user).toMatchObject({ name: 'User', description: undefined })
+    }
+  )
 
   it('keeps the local profile name and avatar when the org account is signed in', () => {
     mocks.orgStatus = {

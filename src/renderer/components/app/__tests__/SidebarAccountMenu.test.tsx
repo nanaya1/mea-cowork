@@ -1,15 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { SWRConfig } from 'swr'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SidebarAccountMenu } from '../SidebarAccountMenu'
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), show: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  show: vi.fn(),
+  loading: vi.fn(() => 'sign-out'),
+  info: vi.fn(),
+  error: vi.fn()
+}))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.request } }))
+vi.mock('@renderer/services/toast', () => ({ toast: mocks }))
 vi.mock('../../UserPopup', () => ({ default: { show: mocks.show } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 describe('SidebarAccountMenu', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   it.each([false, true])('shows only the relevant profile action (signedIn=%s)', async (signedIn) => {
     mocks.request.mockResolvedValue({ signedIn })
     render(
@@ -41,8 +52,9 @@ describe('SidebarAccountMenu', () => {
     expect(mocks.show).toHaveBeenLastCalledWith({ loginOnly: true })
   })
 
-  it('requests the logout confirmation after closing the menu', async () => {
-    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockResolvedValueOnce('cancelled')
+  it('keeps the logout confirmation and cancellation free of progress toasts', async () => {
+    const result = Promise.withResolvers<string>()
+    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockReturnValueOnce(result.promise)
     const close = vi.fn()
     render(
       <SWRConfig value={{ provider: () => new Map() }}>
@@ -60,5 +72,48 @@ describe('SidebarAccountMenu', () => {
         confirmation: expect.objectContaining({ proceed: 'settings.provider.org_service.logout' })
       })
     )
+    expect(mocks.loading).not.toHaveBeenCalled()
+    await act(async () => result.resolve('cancelled'))
+    expect(logout).toBeEnabled()
+    expect(mocks.loading).not.toHaveBeenCalled()
+    expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it('keeps a single sign-out request pending across both account actions', async () => {
+    const result = Promise.withResolvers<string>()
+    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockReturnValueOnce(result.promise)
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <SidebarAccountMenu />
+        <SidebarAccountMenu profile />
+      </SWRConfig>
+    )
+
+    const actions = await screen.findAllByRole('button', { name: 'settings.provider.org_service.logout' })
+    expect(actions).toHaveLength(2)
+    fireEvent.click(actions[0])
+    expect(actions[0]).toBeDisabled()
+    expect(actions[1]).toBeDisabled()
+    fireEvent.click(actions[1])
+    expect(mocks.request.mock.calls.filter(([route]) => route === 'enterprise.personal.change_account')).toHaveLength(1)
+
+    await act(async () => result.resolve('stop_failed'))
+    expect(mocks.error).toHaveBeenCalledWith('settings.provider.org_service.logout_stop_failed')
+    expect(actions[0]).toBeEnabled()
+    expect(actions[1]).toBeEnabled()
+  })
+
+  it('treats a switch already in progress as informational', async () => {
+    mocks.request.mockResolvedValueOnce({ signedIn: true }).mockResolvedValueOnce('busy')
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <SidebarAccountMenu />
+      </SWRConfig>
+    )
+    const action = await screen.findByRole('button', { name: 'settings.provider.org_service.logout' })
+    await act(async () => fireEvent.click(action))
+    expect(mocks.info).toHaveBeenCalledWith('settings.provider.org_service.logout_busy')
+    expect(mocks.error).not.toHaveBeenCalled()
+    expect(action).toBeEnabled()
   })
 })

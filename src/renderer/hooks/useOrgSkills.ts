@@ -13,6 +13,7 @@ export interface OrgSkillFacet {
 }
 
 export interface OrgSkillItem {
+  resourceId?: string
   slug: string
   name: string
   description: string

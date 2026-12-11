@@ -185,6 +185,45 @@ describe('managed file intake publication', () => {
     await intake._doStop()
   })
 
+  it('holds new upload admission during switch confirmation and allows existing writes', async () => {
+    Object.assign(application.get('FileManager'), { intakes: manager.intakes })
+    const intake = new FileIntakeService()
+    await intake._doInit()
+    const owner = { ownerId: 'phone', quotaKey: 'phone' }
+    const metadata = { uploadId: 'partial', filename: 'a.txt', mediaType: 'text/plain', byteLength: 4 }
+    expect(intake.hasActiveUploads()).toBe(false)
+    const prepared = intake.prepare(owner, metadata)
+    const hold = intake.pauseNewUploads()
+    expect(intake.hasActiveUploads()).toBe(true)
+    const pending = await prepared
+    await expect(intake.prepare(owner, { ...metadata, uploadId: 'second' })).rejects.toThrow('paused')
+    await expect(
+      intake.write(owner, {
+        uploadId: 'partial',
+        writerEpoch: pending.writerEpoch,
+        offset: '0',
+        bytes: Buffer.from('ab')
+      })
+    ).resolves.toMatchObject({ committedOffset: '2' })
+    hold.dispose()
+    await expect(intake.prepare(owner, { ...metadata, uploadId: 'second' })).resolves.toMatchObject({
+      state: 'receiving'
+    })
+    await intake._doStop()
+  })
+
+  it('cancels a partial upload when leaving its data space', async () => {
+    Object.assign(application.get('FileManager'), { intakes: manager.intakes })
+    const intake = new FileIntakeService()
+    await intake._doInit()
+    const owner = { ownerId: 'phone', quotaKey: 'phone' }
+    await intake.prepare(owner, { uploadId: 'partial', filename: 'a.txt', mediaType: 'text/plain', byteLength: 4 })
+
+    await intake.cancelActiveUploads()
+    await expect(intake.get(owner, 'partial')).rejects.toThrow('not found')
+    await intake._doStop()
+  })
+
   it('rejects corrupt bytes before exposing a FileEntry', async () => {
     const input = await source()
     const reservation = { entryId: input.entryId }

@@ -2,6 +2,8 @@
 
 Lifecycle-managed service for creating, tracking, and reusing application windows. Provides three lifecycle modes (default / singleton / pooled), inter-service events, IPC broadcast, and elastic pool reuse.
 
+Account switches retain the native main BrowserWindow and its default Chromium session. The old app document unloads before teardown, and the new document uses account-scoped renderer storage. WebViews, including local mini apps, open under the active account’s persistent sessions. Media and proxy configuration cover the main session and the active account sessions.
+
 **For the full guide, see [docs/dev/references/window-manager/](../../../../docs/dev/references/window-manager/).**
 
 Quick jumps:

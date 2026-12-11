@@ -15,6 +15,7 @@ import {
   resolveLinkedNotifyChannel
 } from '@main/ai/runtime/agentMcpServers'
 import { isAutomationSkillAvailable } from '@main/ai/skills/automationSkills'
+import { filterUsablePersonalSkills } from '@main/ai/skills/coworkSkillAccess'
 import { skillService } from '@main/ai/skills/SkillService'
 import { getEffectiveAgentLanguage } from '@main/ai/utils/agentLanguage'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
@@ -89,7 +90,9 @@ export async function capturePiConnectionSnapshot(
     browserEnabled: application.get('PreferenceService').get('app.browser.agent_control.enabled'),
     computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled')
   })
-  const enabledSkills = skills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
+  const enabledSkills = await filterUsablePersonalSkills(
+    skills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
+  )
   const mcpServerSnapshots = new Map<string, ReturnType<typeof mcpServerService.findByIdOrName>>()
   const mcpServers = (agent.mcps ?? []).map((idOrName) => {
     const server = mcpServerService.findByIdOrName(idOrName)

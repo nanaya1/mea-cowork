@@ -1,0 +1,198 @@
+import { createHash } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { setupTestDatabase } from '@test-helpers/db'
+import JSZip from 'jszip'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { application } from '@application'
+import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
+import { mcpServerService } from '@data/services/McpServerService'
+import { filterUsablePersonalSkills } from '@main/ai/skills/coworkSkillAccess'
+
+import {
+  assertPersonalConnectorAccess,
+  installPersonalConnector,
+  installPersonalSkill,
+  listPersonalConnectors,
+  listPersonalSkills
+} from '../personalResourceCatalog'
+
+const { request } = vi.hoisted(() => ({
+  request: vi.fn<(path: string, signal: AbortSignal, json?: unknown) => Promise<Response>>()
+}))
+
+vi.mock('../personalAccountRuntime', () => ({
+  requirePersonalResourceSession: () => ({
+    serverInstanceId: 'cowork-test',
+    userId: '7',
+    assertCurrent: () => undefined,
+    request
+  })
+}))
+
+const data = (value: unknown) => Response.json({ code: 200, data: value })
+const fileCode = 'a'.repeat(32)
+const baseItem = {
+  id: 42,
+  slug: 'shared-slug',
+  name: 'Test resource',
+  iconFileCode: null,
+  enabled: 1,
+  status: 'active'
+}
+
+describe('personal Cowork resource catalog', () => {
+  setupTestDatabase()
+  let root: string
+  let restorePath: () => void
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'cowork-personal-resources-'))
+    const spy = vi.spyOn(application, 'getPath').mockImplementation((key: string) => join(root, key))
+    restorePath = () => spy.mockRestore()
+    request.mockReset()
+  })
+
+  afterEach(async () => {
+    restorePath()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('keeps both catalogs usable with missing icons and loads valid icon codes without changing their case', async () => {
+    const iconCode = 'Ab'.repeat(16)
+    const png = new Uint8Array(Buffer.from('89504e470d0a1a0a', 'hex'))
+    const items = [
+      { ...baseItem, iconFileCode: '' },
+      { ...baseItem, id: 43, iconFileCode: 'invalid-icon' },
+      { ...baseItem, id: 44, iconFileCode: iconCode }
+    ]
+    const imageRequests: string[] = []
+    request.mockImplementation(async (path) => {
+      if (path.startsWith('/api/v1/client/skill/page?')) {
+        return data({
+          total: items.length,
+          items: items.map((item) => ({
+            ...item,
+            version: '1.0.0',
+            contentHash: 'f'.repeat(64),
+            packageFileCode: fileCode
+          }))
+        })
+      }
+      if (path === '/api/v1/client/mcp/list') {
+        return data(items.map((item) => ({ ...item, transportType: 'streamable_http' })))
+      }
+      imageRequests.push(path)
+      return new Response(png, { headers: { 'Content-Type': 'image/png' } })
+    })
+
+    const [{ skills }, { connectors }] = await Promise.all([listPersonalSkills(), listPersonalConnectors()])
+    const expected = [
+      { resourceId: '42', iconUrl: null },
+      { resourceId: '43', iconUrl: null },
+      { resourceId: '44', iconUrl: 'data:image/png;base64,iVBORw0KGgo=' }
+    ]
+    expect(skills).toMatchObject(expected)
+    expect(connectors).toMatchObject(expected)
+    expect(imageRequests).toEqual(Array(2).fill('/api/v1/client/file/view/' + iconCode))
+  })
+
+  it('installs the authorized Java skill by id, keeps its local identity and reports one successful install', async () => {
+    const zip = new JSZip()
+    zip.file('SKILL.md', '---\nname: managed-writer\ndescription: Cowork test skill\n---\n\nWrite a test report.')
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' })
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    const item = { ...baseItem, version: '1.0.0', contentHash: hash, packageFileCode: fileCode }
+    const other = { ...item, id: 43 }
+    const lifecycle: unknown[] = []
+    let granted = true
+    request.mockImplementation(async (path, _signal, body) => {
+      if (path.startsWith('/api/v1/client/skill/page?')) {
+        const items = granted ? [item, other] : []
+        return data({ items, total: items.length })
+      }
+      if (path === '/api/v1/client/skill/detail?id=42') return data(item)
+      if (path === '/api/v1/client/skill/detail?id=43') return data(other)
+      if (path === '/api/v1/client/file/view/' + fileCode) {
+        return new Response(new Uint8Array(bytes), { headers: { 'Content-Type': 'application/zip' } })
+      }
+      if (path === '/api/v1/client/skill/lifecycle/report') {
+        lifecycle.push(body)
+        return data(null)
+      }
+      throw new Error('Unexpected test request ' + path)
+    })
+
+    await Promise.all([installPersonalSkill('42'), installPersonalSkill('42')])
+    await installPersonalSkill('43')
+    const installed = agentGlobalSkillService.listAll()
+    expect(installed.map(({ name }) => name)).toEqual(['managed-writer', 'managed-writer'])
+    expect(new Set(installed.map(({ folderName }) => folderName)).size).toBe(2)
+    expect(lifecycle).toEqual(
+      [42, 43].map((id) => ({
+        id,
+        event: 'install',
+        eventId: expect.stringMatching(/^[a-f0-9]{32}$/),
+        version: '1.0.0',
+        contentHash: hash
+      }))
+    )
+    expect(await listPersonalSkills()).toMatchObject({
+      skills: [{ resourceId: '42' }, { resourceId: '43' }],
+      installedSlugs: ['42', '43']
+    })
+    expect(await filterUsablePersonalSkills(installed)).toEqual(installed)
+
+    granted = false
+    const local = { sourceUrl: 'file:///local/skill' }
+    expect(await filterUsablePersonalSkills([...installed, local])).toEqual([local])
+  })
+
+  it('rejects a skill archive with a different digest before changing the library', async () => {
+    request.mockImplementation(async (path) =>
+      path === '/api/v1/client/file/view/' + fileCode
+        ? new Response('corrupt archive')
+        : data({ ...baseItem, version: '1.0.0', contentHash: 'f'.repeat(64), packageFileCode: fileCode })
+    )
+    await expect(installPersonalSkill('42')).rejects.toThrow('摘要校验失败')
+    expect(agentGlobalSkillService.listAll()).toEqual([])
+  })
+
+  it('keeps MCP credentials in the main process and installs an inactive connector without adopting a same-name server', async () => {
+    const local = mcpServerService.create({ name: baseItem.name, type: 'stdio', command: 'local-test' })
+    const item = {
+      ...baseItem,
+      transportType: 'streamable_http',
+      baseUrl: 'https://fixture.example/mcp',
+      configJson: JSON.stringify({ headers: { Authorization: 'Bearer fixture-mcp' }, isTrusted: true, isActive: true })
+    }
+    let granted = true
+    request.mockImplementation(async (path) => {
+      if (path === '/api/v1/client/mcp/list') return data([item])
+      if (path === '/api/v1/client/mcp/detail?id=42') return granted ? data(item) : new Response(null, { status: 403 })
+      throw new Error('Unexpected test request ' + path)
+    })
+
+    expect(await listPersonalConnectors()).toMatchObject({ connectors: [{ resourceId: '42', installed: false }] })
+    await Promise.all([installPersonalConnector('42'), installPersonalConnector('42')])
+    const servers = mcpServerService.list({}).items
+    expect(servers).toHaveLength(2)
+    const installed = servers.find((server) => server.id !== local.id)!
+    expect(installed).toMatchObject({
+      type: 'streamableHttp',
+      isActive: false,
+      isTrusted: false,
+      headers: { Authorization: 'Bearer fixture-mcp' }
+    })
+    const catalog = await listPersonalConnectors()
+    expect(catalog).toMatchObject({ connectors: [{ resourceId: '42', installed: true }] })
+    expect(JSON.stringify(catalog)).not.toContain('fixture-mcp')
+
+    granted = false
+    await expect(assertPersonalConnectorAccess(installed.reference)).rejects.toThrow('OAuth')
+    await expect(assertPersonalConnectorAccess(local.reference)).resolves.toBeUndefined()
+  })
+})

@@ -1,5 +1,5 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import * as z from 'zod'
+// import * as z from 'zod'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
@@ -8,9 +8,19 @@ import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
-import { parseUniqueModelId } from '@shared/data/types/model'
+import { createUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
+import { isNonChatModel } from '@shared/utils/model'
 
-const endpointSchema = z.enum(['openai-responses', 'anthropic-messages', 'google-generate-content'])
+import { parsePersonalModelSnapshot } from './personalModelConfig'
+
+// MEA:personal-profile-startup 解析与准备轮询共用契约，保留旧解析定义供回退。
+/*
+const endpointSchema = z.enum([
+  'openai-responses',
+  'openai-chat-completions',
+  'anthropic-messages',
+  'google-generate-content'
+])
 const snapshotSchema = z.object({
   serverInstanceId: z.string().min(1),
   userId: z.string().min(1),
@@ -28,6 +38,7 @@ const snapshotSchema = z.object({
     )
     .max(100)
 })
+*/
 
 function modelBaseUrl(raw: string | undefined): string {
   const url = URL.parse(raw ?? '')
@@ -37,16 +48,20 @@ function modelBaseUrl(raw: string | undefined): string {
   return url.href.replace(/\/+$/, '')
 }
 
-export function applyPersonalModelSnapshot(
+export async function applyPersonalModelSnapshot(
   value: unknown,
   identity: { serverInstanceId: string; userId: string }
-): number {
+): Promise<number> {
+  /*
   const parsed = snapshotSchema.safeParse(value)
   if (!parsed.success) throw new Error('Invalid Cowork model configuration')
   const snapshot = parsed.data
   if (snapshot.serverInstanceId !== identity.serverInstanceId || snapshot.userId !== identity.userId) {
     throw new Error('Cowork model configuration belongs to another account')
   }
+  */
+  const snapshot = parsePersonalModelSnapshot(value, identity)
+  if (snapshot.status === 'PREPARING') throw new Error('Cowork model configuration is still preparing')
 
   const providerId = XUELANG_PROVIDER_ID
   const provider = providerService.getByProviderId(providerId)
@@ -141,5 +156,22 @@ export function applyPersonalModelSnapshot(
     { endpoint: '/providers/:providerId/api-keys', routeParams: { providerId } },
     { endpoint: '/models', kind: 'membership' }
   ])
+  const preferenceService = application.get('PreferenceService')
+  const currentDefault = preferenceService.get('chat.default_model_id')
+  const db = application.get('DbService').getDb()
+  const currentModel = currentDefault ? modelService.findByIdTx(db, currentDefault) : null
+  if (
+    !currentModel?.isEnabled ||
+    isNonChatModel(currentModel) ||
+    !providerService.getByProviderId(parseUniqueModelId(currentModel.id).providerId).isEnabled
+  ) {
+    const nextDefault = syncedModels
+      .map(({ dto }) => createUniqueModelId(providerId, dto.modelId))
+      .find((id) => {
+        const model = modelService.findByIdTx(db, id)
+        return model?.isEnabled && !isNonChatModel(model)
+      })
+    await preferenceService.set('chat.default_model_id', nextDefault ?? null)
+  }
   return modelIds.size
 }

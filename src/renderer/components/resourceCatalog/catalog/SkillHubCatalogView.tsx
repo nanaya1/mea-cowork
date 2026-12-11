@@ -1,13 +1,15 @@
 import { Check, Download, LoaderCircle } from 'lucide-react'
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
+import useSWRInfinite from 'swr/infinite'
+import type * as z from 'zod'
 
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, ScrollArea } from '@cherrystudio/ui'
 import { useInstalledSkills, useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
-import { skillHubSource } from '@shared/types/skillHub'
+import { type skillHubPage, skillHubSource } from '@shared/types/skillHub'
 
 import { SkillInitialAvatar } from './SkillInitialAvatar'
 
@@ -18,18 +20,49 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   const keyword = useDeferredValue(search.trim().slice(0, 200))
   const [industryId, setIndustry] = useState('')
   const [domainId, setDomain] = useState('')
-  const [page, setPage] = useState({ keyword, number: 1 })
-  if (page.keyword !== keyword) setPage({ keyword, number: 1 })
-  const pageNum = page.keyword === keyword ? page.number : 1
   const [selected, setSelected] = useState<string | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
   const filters = useSWR('skill.skillhub.filters', () => ipcApi.request('skill.skillhub.filters', {}), requestOptions)
-  const catalog = useSWR(
-    ['skill.skillhub.list', keyword, industryId, domainId, pageNum] as const,
+  const catalog = useSWRInfinite(
+    (index: number, previous: z.infer<typeof skillHubPage> | null) =>
+      previous && index >= previous.pages
+        ? null
+        : (['skill.skillhub.list', keyword, industryId, domainId, index + 1] as const),
     ([, keyword, industryId, domainId, pageNum]) =>
       ipcApi.request('skill.skillhub.list', { keyword, industryId, domainId, pageNum }),
-    requestOptions
+    { ...requestOptions, revalidateFirstPage: false }
   )
+  const { data, error, isValidating, setSize } = catalog
+  const firstPage = data?.[0]
+  const pageCount = data?.length ?? 0
+  const hasMore = (firstPage?.pages ?? 0) > pageCount
+  const content = useRef<HTMLDivElement>(null)
+  const sentinel = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    content.current?.closest('[data-slot="scroll-area-viewport"]')?.scrollTo({ top: 0 })
+    void setSize(1).catch(() => {})
+  }, [keyword, industryId, domainId, setSize])
+
+  useEffect(() => {
+    const target = sentinel.current
+    if (!target || !hasMore || error || isValidating) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect()
+          void setSize(pageCount + 1).catch(() => {})
+        }
+      },
+      {
+        root: target.closest('[data-slot="scroll-area-viewport"]'),
+        rootMargin: '0px 0px 300px 0px'
+      }
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [error, hasMore, isValidating, pageCount, setSize])
+
   const detail = useSWR(
     selected ? (['skill.skillhub.detail', selected] as const) : null,
     ([, id]) => ipcApi.request('skill.skillhub.detail', { id }),
@@ -71,10 +104,10 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   }
 
   const retry = () => void Promise.allSettled([filters.mutate(), catalog.mutate()])
-  if (filters.data === null || catalog.data === null) {
+  if (filters.data === null || firstPage === null) {
     return <p className="p-6 text-muted-foreground">{t('workspace.skillhub.unconfigured')}</p>
   }
-  if (filters.error || catalog.error) {
+  if (filters.error || (catalog.error && !firstPage)) {
     return (
       <div className="flex items-center gap-3 p-6">
         <p>{t('workspace.skillhub.unreachable')}</p>
@@ -89,12 +122,13 @@ export function SkillHubCatalogView({ search }: { search: string }) {
     { label: t('workspace.skillhub.industry'), items: filters.data?.industries, value: industryId, set: setIndustry },
     { label: t('workspace.skillhub.domain'), items: filters.data?.domains, value: domainId, set: setDomain }
   ]
-  const records = catalog.data?.records ?? []
-  const goToPage = (number: number) => setPage({ keyword, number })
+  const records = [
+    ...new Map(catalog.data?.flatMap((page) => page?.records.map((item) => [item.id, item]) ?? [])).values()
+  ]
 
   return (
     <ScrollArea className="h-full">
-      <div className="px-6 py-2">
+      <div ref={content} className="px-6 py-2">
         {filters.data &&
           groups.map(({ label, items, value, set }) => (
             <div key={label} role="group" aria-label={label} className="mb-2 flex flex-wrap items-center gap-1">
@@ -106,10 +140,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
                   size="sm"
                   aria-pressed={value === id}
                   className={value === id ? 'h-7 bg-muted px-2.5 text-xs' : 'h-7 px-2.5 text-muted-foreground text-xs'}
-                  onClick={() => {
-                    set(id)
-                    goToPage(1)
-                  }}>
+                  onClick={() => set(id)}>
                   {name}
                 </Button>
               ))}
@@ -183,21 +214,17 @@ export function SkillHubCatalogView({ search }: { search: string }) {
             })}
           </div>
         )}
-        {(catalog.data?.pages ?? 0) > 1 && (
-          <div className="mt-4 flex items-center justify-center gap-3">
-            <Button size="sm" variant="outline" disabled={pageNum <= 1} onClick={() => goToPage(pageNum - 1)}>
-              {t('workspace.skillhub.previous')}
-            </Button>
-            <span aria-live="polite">
-              {pageNum} / {catalog.data?.pages}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pageNum >= (catalog.data?.pages ?? 0)}
-              onClick={() => goToPage(pageNum + 1)}>
-              {t('workspace.skillhub.next')}
-            </Button>
+        {hasMore && (
+          <div ref={sentinel} className="flex h-12 items-center justify-center">
+            {catalog.error ? (
+              <Button size="sm" variant="outline" onClick={() => void catalog.mutate().catch(() => {})}>
+                {t('common.retry')}
+              </Button>
+            ) : (
+              <span role="status" className="text-muted-foreground text-xs">
+                {isValidating && t('common.loading')}
+              </span>
+            )}
           </div>
         )}
       </div>
