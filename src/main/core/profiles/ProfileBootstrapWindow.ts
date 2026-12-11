@@ -13,6 +13,7 @@ import { OrgAuthManager } from '@main/enterprise/OrgAuthManager'
 import { OrgCredentialStore } from '@main/enterprise/OrgCredentialStore'
 import { createPasswordProfileLogin } from '@main/enterprise/passwordLoginRuntime'
 import { resolveSystemLanguage, t } from '@main/i18n'
+import { APP_PROTOCOL_SCHEME } from '@shared/utils/constants'
 
 import { validateSqliteIntegrity } from './LegacyProfileAdoption'
 import { ProfileActivePointer } from './ProfileActivePointer'
@@ -552,7 +553,7 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
     }
     // MEA:profile-online-login 旧窗口迟到关闭期间不能消费新登录的回调。
     if (activeBootstrap?.window !== window || window.isDestroyed()) return
-    if (url.protocol !== 'meacowork:' || url.hostname.toLowerCase() !== 'auth') return
+    if (url.protocol !== `${APP_PROTOCOL_SCHEME}:` || url.hostname.toLowerCase() !== 'auth') return
     void auth.handleAuthCallback(url).catch(handleAuthError)
   }
   const openUrlHandler = (event: Electron.Event, value: string) => {
@@ -560,7 +561,7 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
     handleAuthUrl(value)
   }
   const secondInstanceHandler = (_event: Electron.Event, argv: string[]) => {
-    const value = argv.find((argument) => argument.startsWith('meacowork://auth'))
+    const value = argv.find((argument) => argument.startsWith(`${APP_PROTOCOL_SCHEME}://auth`))
     if (value) handleAuthUrl(value)
   }
   app.on('open-url', openUrlHandler)

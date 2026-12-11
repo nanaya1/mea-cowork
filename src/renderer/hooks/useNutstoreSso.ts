@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 
 import { loggerService } from '@logger'
 import { ipcApi } from '@renderer/ipc'
+import { APP_PROTOCOL_SCHEME } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('useNutstoreSso')
 const NUTSTORE_SSO_TIMEOUT_MS = 5 * 60 * 1000
@@ -56,10 +57,10 @@ export function useNutstoreSso() {
 
         const encryptedToken = url.searchParams.get('s')
         const isSchemeRoot = url.hostname === '' && (url.pathname === '' || url.pathname === '/')
-        // MEA 使用 meacowork:// scheme；保留上游对 nutstore-sync/sso 回调路径的兼容。
+        // 保留上游对 nutstore-sync/sso 回调路径的兼容。
         const isNutstoreSso = url.hostname === 'nutstore-sync' && url.pathname === '/sso'
         // if (url.protocol !== 'meacowork:' || !(isSchemeRoot || isNutstoreSso) || !encryptedToken) return
-        if (url.protocol !== 'meacowork:' || !(isSchemeRoot || isNutstoreSso) || !encryptedToken) return
+        if (url.protocol !== `${APP_PROTOCOL_SCHEME}:` || !(isSchemeRoot || isNutstoreSso) || !encryptedToken) return
         finish(encryptedToken)
       }
 

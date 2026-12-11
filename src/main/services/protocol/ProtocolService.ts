@@ -15,14 +15,17 @@ import { WindowType } from '@main/core/window/types'
 import { openSettingsInMainWindow } from '@main/services/mainWindowNavigation'
 import type { ProtocolMcpInstallRequest } from '@shared/data/types/mcpProtocolInstall'
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { APP_PROTOCOL_SCHEME } from '@shared/utils/constants'
 
 import { parseMcpInstallProtocolUrl } from './handlers/mcpInstall'
 import { handleNavigateProtocolUrl } from './handlers/navigate'
 import { handleProvidersProtocolUrl } from './handlers/providersImport'
 
-export const CHERRY_STUDIO_PROTOCOL = 'meacowork'
+// export const CHERRY_STUDIO_PROTOCOL = 'meacowork'
+export const CHERRY_STUDIO_PROTOCOL = APP_PROTOCOL_SCHEME
 
-const DESKTOP_FILE_NAME = 'meacowork-url-handler.desktop'
+// const DESKTOP_FILE_NAME = 'meacowork-url-handler.desktop'
+const DESKTOP_FILE_NAME = `${CHERRY_STUDIO_PROTOCOL}-url-handler.desktop`
 const execAsync = promisify(exec)
 const logger = loggerService.withContext('ProtocolService')
 
@@ -69,7 +72,7 @@ export class ProtocolService extends BaseService {
     this.registerDisposable(() => app.removeListener('open-url', openUrlHandler))
 
     // 3) Windows/Linux second-instance: sole owner.
-    //    - argv carries `meacowork://...` → dispatch to URL handler; each handler
+    //    - argv carries `meacowork-enterprise://...` → dispatch to URL handler; each handler
     //      self-routes focus (mcp / navigate raise Main, providers / oauth do not),
     //      so we never raise Main behind their backs.
     //    - argv carries no URL → plain re-launch (user double-clicked the icon while
@@ -183,6 +186,7 @@ export class ProtocolService extends BaseService {
   private dispatchProtocolUrl(url: string) {
     try {
       const urlObj = new URL(url)
+      if (urlObj.protocol !== `${CHERRY_STUDIO_PROTOCOL}:`) return
       const params = new URLSearchParams(urlObj.search)
 
       switch (urlObj.hostname.toLowerCase()) {

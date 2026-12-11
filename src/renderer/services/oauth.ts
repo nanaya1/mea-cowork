@@ -3,6 +3,7 @@ import i18n, { getLanguageCode } from '@renderer/i18n/resolver'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
+import { APP_PROTOCOL_SCHEME } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('oauth')
 
@@ -68,7 +69,8 @@ export const oauthWithAihubmix = async (setKey) => {
 }
 
 export const oauthWithPPIO = async (setKey) => {
-  const redirectUri = 'meacowork://'
+  // const redirectUri = 'meacowork://'
+  const redirectUri = `${APP_PROTOCOL_SCHEME}://`
   const authUrl = `https://ppio.com/oauth/authorize?invited_by=JYT9GD&client_id=${PPIO_CLIENT_ID}&scope=api%20openid&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}`
 
   void openExternalWebsite(authUrl)

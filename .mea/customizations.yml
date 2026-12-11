@@ -558,6 +558,8 @@ customizations:
       - scripts/build-enterprise.js
       - .env.example
       - src/main/services/protocol/ProtocolService.ts
+      - src/main/core/profiles/ProfileBootstrapWindow.ts
+      - src/main/enterprise/types.ts
       - src/main/services/OpenClawService.ts
       - src/shared/data/preference/preferenceSchemas.ts
       - src/main/core/paths/constants.ts
@@ -585,6 +587,8 @@ customizations:
       - scripts/data-classify/data/classification.json
     tests:
       - src/main/services/protocol/__tests__/ProtocolService.test.ts
+      - src/main/core/profiles/__tests__/ProfileBootstrapWindow.test.ts
+      - src/main/enterprise/__tests__/OrgAuthCallback.test.ts
       - src/main/services/__tests__/OpenClawService.test.ts
       - src/main/core/paths/__tests__/constants.test.ts
       - src/main/core/preboot/__tests__/profileIsolationPreboot.test.ts
@@ -623,7 +627,11 @@ customizations:
       - src/main/services/oauth/CherryInOAuthConfig.ts
       - src/main/ai/mcp/oauth/provider.ts
       - src/main/services/MainWindowService.ts
+      - src/renderer/services/oauth.ts
+      - src/renderer/hooks/useNutstoreSso.ts
     tests:
+      - src/renderer/services/__tests__/oauth.test.ts
+      - src/renderer/hooks/__tests__/useNutstoreSso.test.tsx
       - src/main/services/oauth/__tests__/GatewayOAuthConfigs.test.ts
       - src/main/services/oauth/runtime/__tests__/DeepLinkCallbackTransport.test.ts
 

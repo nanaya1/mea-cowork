@@ -364,11 +364,11 @@ describe('createProfileBootstrapWindow', () => {
     createProfileBootstrapWindow(loginContext)
     createProfileBootstrapWindow({ ...loginContext, legacyRoot: '/legacy' })
     for (const [event, handler] of appOnMock.mock.calls) {
-      if (event === 'open-url') handler({ preventDefault: vi.fn() }, 'meacowork://auth?code=test')
+      if (event === 'open-url') handler({ preventDefault: vi.fn() }, 'meacowork-enterprise://auth?code=test')
     }
     expect(authCallbackMock).toHaveBeenCalledOnce()
     for (const [event, handler] of appOnMock.mock.calls) {
-      if (event === 'second-instance') handler({}, ['app', 'meacowork://auth?code=test'])
+      if (event === 'second-instance') handler({}, ['app', 'meacowork-enterprise://auth?code=test'])
     }
     expect(authCallbackMock).toHaveBeenCalledTimes(2)
   })

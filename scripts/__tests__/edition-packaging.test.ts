@@ -100,7 +100,8 @@ describe('edition packaging', () => {
       edition: config.extraMetadata?.cherryEdition,
       nsisGuid: config.nsis.guid,
       productName: config.productName,
-      protocol: config.protocols[0].schemes[0],
+      protocols: config.protocols[0].schemes,
+      linuxMimeTypes: config.linux.mimeTypes,
       publish: config.publish,
       windowsArtifactName: config.win.artifactName
     }).toEqual({
@@ -108,7 +109,8 @@ describe('edition packaging', () => {
       edition: GLOBAL_EDITION,
       nsisGuid: '652956ab-a934-4b3f-8318-2fda9a583666',
       productName: 'MEA Cowork 企业版',
-      protocol: 'meacowork-enterprise',
+      protocols: ['meacowork-enterprise'],
+      linuxMimeTypes: ['x-scheme-handler/meacowork-enterprise'],
       publish: null,
       windowsArtifactName: 'MEA-Cowork-Enterprise-${version}-win-${arch}-setup.${ext}'
     })

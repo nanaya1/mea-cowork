@@ -1,4 +1,5 @@
 import type { EndpointType } from '@shared/data/types/model'
+import { APP_PROTOCOL_SCHEME } from '@shared/utils/constants'
 
 /**
  * [enterprise] T0 企业扩展 - 客户端主进程侧类型定义
@@ -89,7 +90,7 @@ export type OrgAuthCallback = { token: string } | { code: string; state: string 
 
 /** [enterprise] 解析官网 SSO token 或管理端 OAuth code 回调。 */
 export function parseOrgAuthCallback(url: URL): OrgAuthCallback | null {
-  if (url.protocol !== 'meacowork:' || url.hostname.toLowerCase() !== 'auth') return null
+  if (url.protocol !== `${APP_PROTOCOL_SCHEME}:` || url.hostname.toLowerCase() !== 'auth') return null
 
   const params = new URLSearchParams(url.search)
   if (url.pathname === '/sso/callback') {
