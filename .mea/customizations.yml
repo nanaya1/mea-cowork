@@ -561,7 +561,7 @@ customizations:
   - id: skillhub-catalog
     title: Browse and install SkillHub skills in Cowork
     owner: renderer
-    behavior: Show the anonymous SkillHub catalog under Skills with combined filters and install validated packages and dependencies into My Installs. Prefer the directory title for explicitly selected SkillHub installs when available.
+    behavior: Show the anonymous SkillHub catalog under Skills with combined filters and automatic loading in batches of 48 and install validated packages and dependencies into My Installs. Preserve the configured URL path prefix for market requests and skill icons. Prefer the directory title for explicitly selected SkillHub installs when available.
     touchpoints:
       - src/renderer/pages/workspace/SkillsConnectorsPage.tsx
       - src/renderer/components/resourceCatalog/catalog/SkillHubCatalogView.tsx
