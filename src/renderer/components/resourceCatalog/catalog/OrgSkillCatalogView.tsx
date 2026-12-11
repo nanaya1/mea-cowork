@@ -90,9 +90,10 @@ export function OrgSkillCatalogViewContent({
   }, [skills, categoryFilter, search])
 
   const handleInstall = async (skill: OrgSkillItem) => {
-    if (installing.has(skill.slug) || installedSlugs.has(skill.slug)) return
+    const id = skill.resourceId ?? skill.slug
+    if (installing.has(id) || installedSlugs.has(id)) return
     try {
-      await install(skill.slug)
+      await install(id)
       toast.success(t('library.org_skill.install_success', { name: skill.name }))
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : String(cause))
@@ -100,9 +101,10 @@ export function OrgSkillCatalogViewContent({
   }
 
   const handleRemove = async (skill: OrgSkillItem) => {
-    setRemoving((current) => new Set(current).add(skill.slug))
+    const id = skill.resourceId ?? skill.slug
+    setRemoving((current) => new Set(current).add(id))
     try {
-      await remove(skill.slug)
+      await remove(id)
       toast.success(t('library.org_skill.remove_success', { name: skill.name }))
       await refetch()
     } catch (cause) {
@@ -110,7 +112,7 @@ export function OrgSkillCatalogViewContent({
     } finally {
       setRemoving((current) => {
         const next = new Set(current)
-        next.delete(skill.slug)
+        next.delete(id)
         return next
       })
     }
@@ -200,14 +202,15 @@ export function OrgSkillCatalogViewContent({
       ) : (
         <div className="grid grid-cols-1 gap-3 overflow-y-auto pb-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {visibleSkills.map((skill, index) => {
-            const busy = installing.has(skill.slug)
-            const isInstalled = installedSlugs.has(skill.slug)
-            const isDisabled = disabledSlugs.includes(skill.slug)
-            const isRemoving = removing.has(skill.slug)
+            const id = skill.resourceId ?? skill.slug
+            const busy = installing.has(id)
+            const isInstalled = installedSlugs.has(id)
+            const isDisabled = disabledSlugs.includes(id)
+            const isRemoving = removing.has(id)
             const [bg, fg] = FALLBACK_COLORS[index % FALLBACK_COLORS.length]
             return (
               <article
-                key={skill.slug}
+                key={id}
                 className="group relative flex min-w-0 flex-col rounded-lg border bg-background p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent/30">
                 {isDisabled ? (
                   <Tooltip
@@ -255,13 +258,13 @@ export function OrgSkillCatalogViewContent({
                   <span
                     className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-sm"
                     style={{ backgroundColor: bg, color: fg }}>
-                    {skill.iconUrl && !failedIcons.has(skill.slug) ? (
+                    {skill.iconUrl && !failedIcons.has(id) ? (
                       <img
                         src={skill.iconUrl}
                         alt=""
                         className="size-full object-cover"
                         draggable={false}
-                        onError={() => setFailedIcons((current) => new Set(current).add(skill.slug))}
+                        onError={() => setFailedIcons((current) => new Set(current).add(id))}
                       />
                     ) : (
                       (Array.from(skill.name.trim())[0]?.toLocaleUpperCase() ?? '?')

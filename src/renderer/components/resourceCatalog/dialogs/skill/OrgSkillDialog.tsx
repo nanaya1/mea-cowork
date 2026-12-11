@@ -24,10 +24,11 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
 
   const handleRemove = useCallback(
     async (skill: OrgSkillItem) => {
+      const id = skill.resourceId ?? skill.slug
       setLastError(null)
-      setRemoving((current) => new Set(current).add(skill.slug))
+      setRemoving((current) => new Set(current).add(id))
       try {
-        await remove(skill.slug)
+        await remove(id)
         toast.success(t('library.org_skill.remove_success', { name: skill.name }))
         await refetch()
       } catch (cause) {
@@ -37,7 +38,7 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
       } finally {
         setRemoving((current) => {
           const next = new Set(current)
-          next.delete(skill.slug)
+          next.delete(id)
           return next
         })
       }
@@ -57,7 +58,7 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
     async (skill: OrgSkillItem) => {
       setLastError(null)
       try {
-        await install(skill.slug)
+        await install(skill.resourceId ?? skill.slug)
         toast.success(t('library.org_skill.install_success', { name: skill.name }))
       } catch (cause) {
         const message = cause instanceof Error ? cause.message : String(cause)
@@ -111,20 +112,22 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
             <EmptyState title={t('common.no_results')} className="min-h-0 flex-1" />
           ) : (
             <div role="list" className="min-h-0 flex-1 overflow-y-auto px-6 py-1">
-              {visibleSkills.map((skill) => (
-                <OrgSkillRow
-                  key={skill.slug}
-                  skill={skill}
-                  installing={installing.has(skill.slug)}
-                  error={lastError}
-                  disabled={disabledSlugs.includes(skill.slug)}
-                  // [enterprise] 已安装标记：state 中有记录即视为已装
-                  installed={installedSlugs.has(skill.slug)}
-                  removing={removing.has(skill.slug)}
-                  onInstall={() => void handleInstall(skill)}
-                  onRemove={() => void handleRemove(skill)}
-                />
-              ))}
+              {visibleSkills.map((skill) => {
+                const id = skill.resourceId ?? skill.slug
+                return (
+                  <OrgSkillRow
+                    key={id}
+                    skill={skill}
+                    installing={installing.has(id)}
+                    error={lastError}
+                    disabled={disabledSlugs.includes(id)}
+                    installed={installedSlugs.has(id)}
+                    removing={removing.has(id)}
+                    onInstall={() => void handleInstall(skill)}
+                    onRemove={() => void handleRemove(skill)}
+                  />
+                )
+              })}
             </div>
           )}
         </div>

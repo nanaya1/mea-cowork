@@ -163,9 +163,7 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
     authorizeUrl: `${config.origin}/oauth2/authorize`,
     tokenUrl: `${config.origin}/oauth2/token`,
     redirectUri: callbackUri,
-    // scope: editDisplayName ? 'profile client:model:read profile:write' : 'profile client:model:read'
-    // MEA:personal-profile-startup Request display-name write access during sign-in.
-    scope: 'profile client:model:read profile:write'
+    scope: 'client:access'
   })
   const request = client.createAuthorizationRequest()
   const active: Attempt = {
@@ -212,7 +210,7 @@ async function finishPersonalOAuth(
       { grant_type: 'authorization_code', code, code_verifier: active.verifier, redirect_uri: callbackUri },
       signal
     )
-    const response = await fetch(`${active.config.origin}/api/user/self`, {
+    const response = await fetch(`${active.config.origin}/api/v1/client/user/self`, {
       redirect: 'error',
       headers: { Authorization: `Bearer ${credential.accessToken}` },
       signal: AbortSignal.any([signal, AbortSignal.timeout(networkTimeout)])

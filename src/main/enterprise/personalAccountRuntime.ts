@@ -60,7 +60,7 @@ export async function checkPersonalAccountCredential(
   const profile = readPersonalProfileSelection(root)
   if (profile.kind !== 'account' || stoppedRuntime) return 'unavailable'
   try {
-    const response = await accountRequest(root, profile, '/api/user/self', signal)
+    const response = await accountRequest(root, profile, '/api/v1/client/user/self', signal)
     if (!response.ok) return 'unavailable'
     const body = await response.json()
     return body?.serverInstanceId === profile.serverInstanceId && String(body.id) === profile.userId
@@ -141,18 +141,19 @@ async function accountRequest(
   profile: PersonalProfile,
   path: string,
   signal: AbortSignal,
-  json?: { showName: string }
+  json?: unknown
 ) {
   const file = personalCredentialPath(root, profile)
   const request = (credential: PersonalOAuthCredential) =>
     fetch(`${credential.origin}${path}`, {
+      credentials: 'omit',
       redirect: 'error',
-      method: json ? 'POST' : 'GET',
+      method: json === undefined ? 'GET' : 'POST',
       headers: {
         Authorization: `Bearer ${credential.accessToken}`,
-        ...(json ? { 'Content-Type': 'application/json' } : {})
+        ...(json === undefined ? {} : { 'Content-Type': 'application/json' })
       },
-      body: json ? JSON.stringify(json) : undefined,
+      body: json === undefined ? undefined : JSON.stringify(json),
       signal
     })
   try {
@@ -174,6 +175,37 @@ async function accountRequest(
       })
     }
     throw error
+  }
+}
+
+/** 主进程资源请求复用个人 OAuth 刷新流程，调用方只接触账号身份与响应。 */
+export function requirePersonalResourceSession() {
+  const root = getPersonalDataRoot()
+  const profile = readPersonalProfileSelection(root)
+  if (profile.kind !== 'account' || stoppedRuntime) throw new Error('请先登录 Cowork 账号')
+
+  const assertCurrent = () => {
+    const current = readPersonalProfileSelection(root)
+    if (
+      stoppedRuntime ||
+      current.kind !== 'account' ||
+      current.serverInstanceId !== profile.serverInstanceId ||
+      current.userId !== profile.userId
+    ) {
+      throw new Error('Cowork 账号已切换，请重新打开资源目录')
+    }
+  }
+
+  return {
+    serverInstanceId: profile.serverInstanceId,
+    userId: profile.userId,
+    assertCurrent,
+    request: async (path: `/api/v1/client/${string}`, signal: AbortSignal, json?: unknown) => {
+      assertCurrent()
+      const response = await accountRequest(root, profile, path, signal, json)
+      assertCurrent()
+      return response
+    }
   }
 }
 
@@ -232,9 +264,15 @@ export async function updatePersonalDisplayName(showName: string) {
 
   busy = true
   try {
-    const response = await accountRequest(root, profile, '/api/user/self/display-name', AbortSignal.timeout(10_000), {
-      showName
-    })
+    const response = await accountRequest(
+      root,
+      profile,
+      '/api/v1/client/user/editDisplayName',
+      AbortSignal.timeout(10_000),
+      {
+        showName
+      }
+    )
     if (response.status === 403 && response.headers.get('WWW-Authenticate')?.includes('error="insufficient_scope"')) {
       return { status: 'authorization_required' } as const
     }

@@ -475,6 +475,11 @@ export class McpRuntimeService extends BaseService {
       this.setServerStatus(server.id, 'disabled')
       throw new McpConfigurationError(`MCP server ${server.name} is disabled`)
     }
+    if (server.reference?.startsWith('cowork-resource:mcp:')) {
+      const { assertPersonalConnectorAccess } = await import('@main/enterprise/personalResourceCatalog')
+      await assertPersonalConnectorAccess(server.reference)
+      signal?.throwIfAborted()
+    }
 
     const serverKey = this.getServerKey(server)
     const pending = this.pendingConnections.get(serverKey)

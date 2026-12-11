@@ -21,10 +21,19 @@ import {
   updatePersonalDisplayName,
   wasPersonalLoginExpired
 } from '@main/enterprise/personalAccountRuntime'
+import {
+  installPersonalConnector,
+  installPersonalSkill,
+  listPersonalConnectors,
+  listPersonalSkills,
+  reportPersonalSkillExecution
+} from '@main/enterprise/personalResourceCatalog'
 import { t } from '@main/i18n'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { enterpriseRequestSchemas } from '@shared/ipc/schemas/enterprise'
 import type { IpcHandlersFor } from '@shared/ipc/types'
+
+const isPersonalAccount = () => readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account'
 
 // [enterprise] T0 企业扩展 IPC 处理器。实现主体在 @main/enterprise/*。
 export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas> = {
@@ -71,15 +80,18 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   // [enterprise] installedSlugs：随目录返回已装状态（对话框据此标记「已安装」）
   // force：UI 手动刷新穿透目录 TTL 缓存
   'enterprise.skills.list': async ({ force }) => {
+    if (isPersonalAccount()) return listPersonalSkills()
     const plugin = application.get('EnterprisePlugin')
     return { skills: await plugin.skills.list(force === true), installedSlugs: plugin.skills.installedSlugs() }
   },
   'enterprise.skills.install': async ({ slug }) => {
-    await application.get('EnterprisePlugin').skills.install(slug)
+    if (isPersonalAccount()) await installPersonalSkill(slug)
+    else await application.get('EnterprisePlugin').skills.install(slug)
     return { ok: true }
   },
   'enterprise.skills.reportExec': async ({ slug, detail }) => {
-    void application.get('EnterprisePlugin').skills.reportExec(slug, detail)
+    if (isPersonalAccount()) await reportPersonalSkillExecution(slug)
+    else void application.get('EnterprisePlugin').skills.reportExec(slug, detail)
     return { ok: true }
   },
   // [enterprise] copy 模式：已安装副本不受目录停用影响。
@@ -99,11 +111,13 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   //   return { unavailable: orgStateStore.snapshotUnavailable() }
   // },
   'enterprise.status.orgUnavailable': async () => ({ unavailable: false }),
-  'enterprise.connectors.list': async () => ({
-    connectors: await application.get('EnterprisePlugin').connectors.list()
-  }),
+  'enterprise.connectors.list': async () =>
+    isPersonalAccount()
+      ? listPersonalConnectors()
+      : { connectors: await application.get('EnterprisePlugin').connectors.list() },
   'enterprise.connectors.install': async ({ slug }) => {
-    await application.get('EnterprisePlugin').connectors.install(slug)
+    if (isPersonalAccount()) await installPersonalConnector(slug)
+    else await application.get('EnterprisePlugin').connectors.install(slug)
     return { ok: true }
   }
 }

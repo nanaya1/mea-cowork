@@ -27,6 +27,7 @@ const orgSkillFacetSchema = z.strictObject({
 })
 
 const orgSkillItemSchema = z.strictObject({
+  resourceId: z.string().optional(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),
@@ -39,13 +40,16 @@ const orgSkillItemSchema = z.strictObject({
 })
 
 const orgConnectorItemSchema = z.strictObject({
+  resourceId: z.string().optional(),
   slug: z.string(),
   name: z.string(),
   description: z.string(),
   // 目录 v2 与管理台快速创建对齐：stdio/sse/streamableHttp（旧服务端恒为 sse）
   type: z.enum(['stdio', 'sse', 'streamableHttp']),
   baseUrl: z.string(),
-  config: z.record(z.string(), z.unknown())
+  config: z.record(z.string(), z.unknown()),
+  iconUrl: z.string().nullable().optional(),
+  installed: z.boolean().optional()
 })
 
 export const enterpriseRequestSchemas = {

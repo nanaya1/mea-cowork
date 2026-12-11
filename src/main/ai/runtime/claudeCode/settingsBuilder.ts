@@ -44,6 +44,7 @@ import {
 } from '@main/ai/runtime/agentSessionWorkspace'
 import { buildCitationsGuidance } from '@main/ai/runtime/citationsGuidance'
 import { isAutomationSkillAvailable } from '@main/ai/skills/automationSkills'
+import { filterUsablePersonalSkills } from '@main/ai/skills/coworkSkillAccess'
 import { skillService } from '@main/ai/skills/SkillService'
 import {
   findBuiltinToolPolicy,
@@ -437,9 +438,8 @@ export async function buildSkillWhitelist(
       browserEnabled: application.get('PreferenceService').get('app.browser.agent_control.enabled'),
       computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled')
     })
-    const enabledNames = installedSkills
-      .filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
-      .map((skill) => skill.folderName)
+    const enabled = installedSkills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
+    const enabledNames = (await filterUsablePersonalSkills(enabled)).map((skill) => skill.folderName)
     names = [...enabledNames, ...workspaceNames, ...bundledNames]
   }
 

@@ -30,7 +30,7 @@ describe('personal account OAuth', () => {
 
   it('requests display-name write access during normal sign-in', async () => {
     const login = await startPersonalOAuth(async () => true)
-    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('profile client:model:read profile:write')
+    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('client:access')
   })
 
   it('ignores replaced callback state and verifies the user before activating a workspace', async () => {
@@ -60,7 +60,7 @@ describe('personal account OAuth', () => {
         })
       })
       .mockImplementationOnce(async (url, config) => {
-        expect(url).toBe(`${baseUrl}/api/user/self`)
+        expect(url).toBe(`${baseUrl}/api/v1/client/user/self`)
         expect(new Headers(config?.headers).get('Authorization')).toBe('Bearer access')
         return Response.json({ id: 7, serverInstanceId: 'instance', username: 'user', showName: 'Person' })
       })
