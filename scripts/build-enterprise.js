@@ -41,6 +41,20 @@ function runEnterpriseBuild({ projectRoot, company, builderArgs, spawn = spawnSy
     MEA_ENTERPRISE_COMPANY: company
   }
 
+  // MEA:product-identity Prefer the selected file and pin the edition and artifact identity.
+  const dotenvArgs = [
+    'exec',
+    'dotenv',
+    '-e',
+    environmentFile,
+    '--override',
+    '-v',
+    'CHERRY_EDITION=global',
+    '-v',
+    `MEA_ENTERPRISE_COMPANY=${company}`,
+    '--'
+  ]
+
   const typecheck = spawn(command, [...commandPrefix, 'run', 'typecheck'], {
     cwd: projectRoot,
     env: environment,
@@ -49,15 +63,11 @@ function runEnterpriseBuild({ projectRoot, company, builderArgs, spawn = spawnSy
   if (typecheck.error) throw typecheck.error
   if (typecheck.status !== 0) return typecheck.status ?? 1
 
-  const build = spawn(
-    command,
-    [...commandPrefix, 'exec', 'dotenv', '-e', environmentFile, '--', 'electron-vite', 'build'],
-    {
-      cwd: projectRoot,
-      env: environment,
-      stdio: 'inherit'
-    }
-  )
+  const build = spawn(command, [...commandPrefix, ...dotenvArgs, 'electron-vite', 'build'], {
+    cwd: projectRoot,
+    env: environment,
+    stdio: 'inherit'
+  })
   if (build.error) throw build.error
   if (build.status !== 0) return build.status ?? 1
 
@@ -73,11 +83,7 @@ function runEnterpriseBuild({ projectRoot, company, builderArgs, spawn = spawnSy
     command,
     [
       ...commandPrefix,
-      'exec',
-      'dotenv',
-      '-e',
-      environmentFile,
-      '--',
+      ...dotenvArgs,
       'electron-builder',
       '--config',
       'electron-builder.enterprise.config.cjs',
