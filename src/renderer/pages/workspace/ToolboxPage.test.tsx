@@ -45,7 +45,7 @@ describe('ToolboxPage', () => {
   // Catches product URL loss and accidental external launches during in-app navigation.
   it.each([
     ['雪浪虎符', 'https://xlos.xuelangyun.com/web/hufu/0'],
-    ['AI应用搭建', 'https://xlos.xuelangyun.com/web/gonggong/0'],
+    ['应用生成', 'https://xlos.xuelangyun.com/web/gonggong/0'],
     ['系统工程', 'https://xlos.xuelangyun.com/web/service/predict'],
     ['本体', 'http://121.36.244.169:30009/?open_in_browser=true#/auth/login'],
     ['MDO', 'http://mdo.xuelangyun.com/'],
