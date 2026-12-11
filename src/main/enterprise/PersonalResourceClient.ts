@@ -3,7 +3,7 @@ import * as z from 'zod'
 import type { requirePersonalResourceSession } from './personalAccountRuntime'
 
 const identifier = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
-const fileCode = z.string().regex(/^[a-f0-9]{32}$/)
+const fileCode = z.string().regex(/^[a-f0-9]{32}$/i)
 const facet = z.object({ code: z.string(), name: z.string() })
 const resource = z.object({
   id: identifier,
@@ -11,7 +11,8 @@ const resource = z.object({
   name: z.string(),
   displayName: z.string().nullish(),
   description: z.string().nullish(),
-  iconFileCode: fileCode.nullish(),
+  // Java 无图标时可返回空字符串，异常图标字段也回退默认图标。
+  iconFileCode: fileCode.nullish().catch(null),
   status: z.string(),
   enabled: z.number()
 })

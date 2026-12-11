@@ -61,6 +61,45 @@ describe('personal Cowork resource catalog', () => {
     await rm(root, { recursive: true, force: true })
   })
 
+  it('keeps both catalogs usable with missing icons and loads valid icon codes without changing their case', async () => {
+    const iconCode = 'Ab'.repeat(16)
+    const png = new Uint8Array(Buffer.from('89504e470d0a1a0a', 'hex'))
+    const items = [
+      { ...baseItem, iconFileCode: '' },
+      { ...baseItem, id: 43, iconFileCode: 'invalid-icon' },
+      { ...baseItem, id: 44, iconFileCode: iconCode }
+    ]
+    const imageRequests: string[] = []
+    request.mockImplementation(async (path) => {
+      if (path.startsWith('/api/v1/client/skill/page?')) {
+        return data({
+          total: items.length,
+          items: items.map((item) => ({
+            ...item,
+            version: '1.0.0',
+            contentHash: 'f'.repeat(64),
+            packageFileCode: fileCode
+          }))
+        })
+      }
+      if (path === '/api/v1/client/mcp/list') {
+        return data(items.map((item) => ({ ...item, transportType: 'streamable_http' })))
+      }
+      imageRequests.push(path)
+      return new Response(png, { headers: { 'Content-Type': 'image/png' } })
+    })
+
+    const [{ skills }, { connectors }] = await Promise.all([listPersonalSkills(), listPersonalConnectors()])
+    const expected = [
+      { resourceId: '42', iconUrl: null },
+      { resourceId: '43', iconUrl: null },
+      { resourceId: '44', iconUrl: 'data:image/png;base64,iVBORw0KGgo=' }
+    ]
+    expect(skills).toMatchObject(expected)
+    expect(connectors).toMatchObject(expected)
+    expect(imageRequests).toEqual(Array(2).fill('/api/v1/client/file/view/' + iconCode))
+  })
+
   it('installs the authorized Java skill by id, keeps its local identity and reports one successful install', async () => {
     const zip = new JSZip()
     zip.file('SKILL.md', '---\nname: managed-writer\ndescription: Cowork test skill\n---\n\nWrite a test report.')
