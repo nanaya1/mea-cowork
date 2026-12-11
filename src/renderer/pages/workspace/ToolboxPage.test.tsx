@@ -33,19 +33,13 @@ afterEach(() => {
 })
 
 describe('ToolboxPage', () => {
-  it('prevents launching MEO before an address is configured', async () => {
+  it('opens MEO in the external browser using its configured address', async () => {
     const user = userEvent.setup()
     render(<ToolboxPage />)
     const card = screen.getByRole('article', { name: 'MEO' })
-    const buttons = within(card).getAllByRole('button')
-    const launch = buttons.find((button) => button.textContent?.includes(zhCN['agent.channels.comingSoon']))!
-    expect(launch).toBeDisabled()
-    const external = within(card).getByRole('button', { name: '在外部浏览器中打开' })
-    expect(external).toBeDisabled()
-    await user.click(launch)
-    await user.click(external)
+    await user.click(within(card).getByRole('button', { name: '在外部浏览器中打开' }))
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('http://osdev.xuelangyun.com:30080/ggc/meo-agent/')
     expect(navigation.openTab).not.toHaveBeenCalled()
-    expect(openExternal).not.toHaveBeenCalled()
   })
 
   // Catches product URL loss and accidental external launches during in-app navigation.
@@ -58,7 +52,8 @@ describe('ToolboxPage', () => {
     ['MetaM', 'http://metam.xuelangyun.com/'],
     ['RTO', 'http://rto.xuelangyun.com'],
     ['运维', 'https://mro.xuelangyun.com/'],
-    ['数字孪生', 'https://metav.xuelangyun.com/metaV/']
+    ['数字孪生', 'https://metav.xuelangyun.com/metaV/'],
+    ['MEO', 'http://osdev.xuelangyun.com:30080/ggc/meo-agent/']
   ])('opens %s in an internal mini-app tab using its unchanged URL', async (name, url) => {
     const user = userEvent.setup()
     render(<ToolboxPage />)

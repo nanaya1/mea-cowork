@@ -124,6 +124,7 @@ const PRODUCTS: ToolboxProduct[] = [
     nameKey: 'workspace.toolbox.products.meo.name',
     taglineKey: 'workspace.toolbox.products.meo.tagline',
     descriptionKey: 'workspace.toolbox.products.meo.description',
+    url: 'http://osdev.xuelangyun.com:30080/ggc/meo-agent/',
     toneClass: 'bg-info-subtle text-info-subtle-foreground'
   }
 ]
