@@ -122,6 +122,15 @@ export default function NewTaskPage() {
   const { updateModel } = useUpdateAgent()
   const { updateSession } = useUpdateSession()
   const [defaultModelId] = usePreference('chat.default_model_id')
+  const { assistant: chatAssistant, setModel: setChatModel } = chatContext
+  const shouldProvisionChatModel =
+    taskMode === 'chat' &&
+    chatAssistant?.id === chatAssistantId &&
+    chatAssistant.builtinRole === 'assistant' &&
+    !chatAssistant.modelId &&
+    !!defaultModelId &&
+    defaultModelId !== CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+  const { model: defaultChatModel } = useModelById(shouldProvisionChatModel ? (defaultModelId as UniqueModelId) : null)
   const [draftModel, setDraftModel] = useState<{ agentId: string; modelId: UniqueModelId }>()
   const draftModelId = draftModel?.agentId === agentId ? draftModel.modelId : undefined
   const { model: agentModel, isLoading: agentModelLoading } = useModelById(draftModelId ?? agent?.model)
@@ -310,6 +319,20 @@ export default function NewTaskPage() {
     agentSelectionInitializedRef.current = true
     setAgentId(defaultAgentId)
   }, [agentsData, agentsLoading, agentsRefreshing, defaultAgentId])
+
+  // MEA:new-task-chat-default-model Persist the default so the first message uses the selected model.
+  const chatModelProvisioning = useRef(false)
+  useEffect(() => {
+    if (!shouldProvisionChatModel || !defaultChatModel?.isEnabled || chatModelProvisioning.current) return
+    const update = setChatModel(defaultChatModel)
+    if (!update) return
+    chatModelProvisioning.current = true
+    void update
+      .catch((error: unknown) => logger.error('Failed to set the builtin chat assistant model', error as Error))
+      .finally(() => {
+        chatModelProvisioning.current = false
+      })
+  }, [defaultChatModel, setChatModel, shouldProvisionChatModel])
 
   // The builtin craftsman agent is seeded with model: null (the managed CherryAI
   // default cannot drive the agent runtime), so a fresh install lands here with

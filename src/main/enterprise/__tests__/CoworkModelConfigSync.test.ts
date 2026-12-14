@@ -121,10 +121,11 @@ describe('CoworkModelConfigSync', () => {
     vi.spyOn(dbService, 'withWriteTx').mockImplementation((fn) => dbh.db.transaction(fn))
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     setXuelangSyncContext(() => undefined, 'idle')
+    await application.get('PreferenceService').set('chat.default_model_id', null)
     MockMainCacheServiceUtils.resetMocks()
   })
 
@@ -438,6 +439,34 @@ describe('CoworkModelConfigSync', () => {
       isDeprecated: true
     })
     expect(modelService.getByKey(XUELANG_PROVIDER_ID, 'new-model').isEnabled).toBe(true)
+  })
+
+  it('同步后选取可用的默认聊天模型，保留有效选择并替换已撤权模型', async () => {
+    seedXuelangProvider()
+    const data = snapshot()
+    data.providers[0].endpointConfigs[embeddings] = { baseUrl: 'https://models.test/v1' }
+    data.providers[0].models = [
+      { id: 'embedding-model', endpointTypes: [embeddings] },
+      { id: 'z-chat', endpointTypes: [chat] },
+      { id: 'a-chat', endpointTypes: [chat] }
+    ]
+    serve(data)
+    const { auth } = createAuth()
+    const preferences = application.get('PreferenceService')
+    await sync.sync(auth)
+    expect(preferences.get('chat.default_model_id')).toBe('xuelang::z-chat')
+
+    await preferences.set('chat.default_model_id', 'xuelang::a-chat')
+    await sync.sync(auth)
+    expect(preferences.get('chat.default_model_id')).toBe('xuelang::a-chat')
+
+    data.providers[0].models.pop()
+    await sync.sync(auth)
+    expect(preferences.get('chat.default_model_id')).toBe('xuelang::z-chat')
+
+    data.providers[0].models.pop()
+    await sync.sync(auth)
+    expect(preferences.get('chat.default_model_id')).toBeNull()
   })
 
   it('OAuth 遗留 token 与 Key 在同步后被 api-key 凭据替换', async () => {

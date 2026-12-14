@@ -27,10 +27,15 @@ const mocks = vi.hoisted(() => ({
   closeConversationTabs: vi.fn(),
   toastError: vi.fn(),
   updateModel: vi.fn(),
+  setChatModel: vi.fn(),
   updateSession: vi.fn(),
   preferenceValues: {} as Record<string, unknown>,
   agentModel: null as string | null,
-  assistants: [{ id: 'assistant-1' }, { id: 'assistant-2' }],
+  assistants: [{ id: 'assistant-1' }, { id: 'assistant-2' }] as {
+    id: string
+    builtinRole?: 'assistant' | null
+    modelId?: string | null
+  }[],
   agents: [
     { id: 'agent-1', name: 'Custom agent', configuration: {} },
     { id: 'craftsman-agent', name: 'User-renamed builtin', configuration: { builtin_role: 'assistant' } }
@@ -258,7 +263,14 @@ vi.mock('@renderer/hooks/useAgentSessionParts', () => ({
 }))
 
 vi.mock('@renderer/hooks/useAssistant', () => ({
-  useAssistant: () => ({ assistant: undefined, model: undefined }),
+  useAssistant: (id: string | null) => {
+    const assistant = mocks.assistants.find((candidate) => candidate.id === id)
+    return {
+      assistant,
+      model: assistant?.modelId ? { id: assistant.modelId } : undefined,
+      setModel: mocks.setChatModel
+    }
+  },
   useAssistants: () => ({
     assistants: mocks.assistants,
     hasLoaded: true,
@@ -268,7 +280,7 @@ vi.mock('@renderer/hooks/useAssistant', () => ({
 }))
 
 vi.mock('@renderer/hooks/useModel', () => ({
-  useModelById: () => ({ model: { id: 'model' }, isLoading: false })
+  useModelById: (id?: string | null) => ({ model: { id: id ?? 'model', isEnabled: true }, isLoading: false })
 }))
 
 vi.mock('@renderer/hooks/useProvider', () => ({
@@ -442,6 +454,43 @@ describe('NewTaskPage', () => {
     render(<NewTaskPage />)
 
     expect(mocks.chatProps?.assistantId).toBe('assistant-2')
+  })
+
+  it('uses the default chat model once it becomes available for the unconfigured built-in assistant', async () => {
+    mocks.routeSearch = { mode: 'chat' }
+    const assistant = { id: 'assistant-2', builtinRole: 'assistant' as const, modelId: null as string | null }
+    mocks.assistants = [assistant]
+    mocks.preferenceValues = {}
+    mocks.setChatModel.mockImplementation(async (model: { id: string }) => {
+      assistant.modelId = model.id
+    })
+    const { rerender } = render(<NewTaskPage />)
+    expect(assistant.modelId).toBeNull()
+
+    mocks.preferenceValues = { 'chat.default_model_id': 'xuelang::default-model' }
+    rerender(<NewTaskPage />)
+
+    await waitFor(() => expect(assistant.modelId).toBe('xuelang::default-model'))
+    rerender(<NewTaskPage />)
+    expect(mocks.chatProps?.resolvedContext).toMatchObject({ model: { id: 'xuelang::default-model' } })
+  })
+
+  it.each([
+    { builtinRole: null, modelId: null, defaultModelId: 'xuelang::default-model' },
+    { builtinRole: 'assistant' as const, modelId: 'xuelang::existing', defaultModelId: 'xuelang::default-model' },
+    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryai::qwen' }
+  ])('preserves the chat model binding for %j', ({ builtinRole, modelId, defaultModelId }) => {
+    mocks.routeSearch = { mode: 'chat' }
+    const assistant = { id: 'assistant-2', builtinRole, modelId }
+    mocks.assistants = [assistant]
+    mocks.preferenceValues = { 'chat.default_model_id': defaultModelId }
+    mocks.setChatModel.mockImplementation(async (model: { id: string }) => {
+      assistant.modelId = model.id
+    })
+
+    render(<NewTaskPage />)
+
+    expect(assistant.modelId).toBe(modelId)
   })
 
   it('selects the builtin craftsman agent by role for new agent tasks', async () => {

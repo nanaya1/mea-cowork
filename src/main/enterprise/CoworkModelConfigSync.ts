@@ -12,11 +12,14 @@ import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService, setXuelangSyncContext, XUELANG_SNAPSHOT_OWNER } from '@data/services/ProviderService'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import {
+  createUniqueModelId,
   endpointImpliedCapability,
   MODEL_CAPABILITY,
+  type Model,
   type ModelCapability,
   parseUniqueModelId
 } from '@shared/data/types/model'
+import { isNonChatModel } from '@shared/utils/model'
 
 import { parseJavaModelConfigEnvelope } from './JavaModelConfigClient'
 import type { OrgAuthManager } from './OrgAuthManager'
@@ -172,6 +175,7 @@ export class CoworkModelConfigSync {
       })
       setXuelangSyncContext(currentScope, 'success')
       notifyModelChanges()
+      await this.reconcileDefaultChatModel(models)
       return { providerId: XUELANG_PROVIDER_ID, keyCount: snapshot.providers.length, modelCount: models.length }
     } catch (error) {
       if (currentScope()) {
@@ -185,6 +189,26 @@ export class CoworkModelConfigSync {
       }
       throw error
     }
+  }
+
+  // MEA:enterprise-model-binding Choose a usable chat model after applying the verified snapshot.
+  private async reconcileDefaultChatModel(models: JavaModelConfigModel[]): Promise<void> {
+    const preferences = application.get('PreferenceService')
+    const currentId = preferences.get('chat.default_model_id')
+    const db = application.get('DbService').getDb()
+    const isUsableChatModel = (model: Model | null): model is Model => {
+      if (!model?.isEnabled || isNonChatModel(model)) return false
+      if (model.providerId !== XUELANG_PROVIDER_ID) return providerService.getByProviderId(model.providerId).isEnabled
+      const { modelId } = parseUniqueModelId(model.id)
+      return !!model.endpointTypes?.some((endpoint) => providerService.getXuelangApiKeys(modelId, endpoint).length > 0)
+    }
+    if (currentId && isUsableChatModel(modelService.findByIdTx(db, currentId))) return
+
+    const next = models
+      .map(({ id }) => modelService.findByIdTx(db, createUniqueModelId(XUELANG_PROVIDER_ID, id)))
+      .find(isUsableChatModel)
+    const nextId = next?.id ?? null
+    if (currentId !== nextId) await preferences.set('chat.default_model_id', nextId)
   }
 
   private canEncrypt(): boolean {
