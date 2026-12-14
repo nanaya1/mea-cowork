@@ -9,6 +9,7 @@ import { SWRConfig } from 'swr'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
+import { OPEN_MAIN_ROUTE_EVENT, type OpenMainRouteEvent } from '@renderer/services/mainWindowNavigation'
 
 import { OrgSkillCatalogViewContent } from '../OrgSkillCatalogView'
 import { SkillHubCatalogView } from '../SkillHubCatalogView'
@@ -37,6 +38,29 @@ it('opens a featured skill without installing it and shows its version even when
     categories: [{ code: 'office', name: 'Office' }],
     tags: [{ code: 'writing', name: 'Writing' }]
   }
+  MockUseDataApiUtils.mockQueryData('/skills', [
+    {
+      id: 'local-report',
+      name: skill.name,
+      folderName: skill.slug,
+      sourceUrl: 'org-skill:report',
+      source: 'local',
+      displayName: null,
+      displayNameEn: null,
+      description: skill.description,
+      descriptionEn: null,
+      namespace: null,
+      author: null,
+      version: skill.version,
+      sourceTags: [],
+      contentHash: skill.contentHash,
+      isGlobalEnabled: true,
+      isEnabled: true,
+      mirrorEnabled: false,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01'
+    }
+  ])
   const install = vi.fn()
   render(
     <OrgSkillCatalogViewContent
@@ -53,6 +77,19 @@ it('opens a featured skill without installing it and shows its version even when
       }}
     />
   )
+  let target = ''
+  const onRoute = (event: Event) => {
+    event.preventDefault()
+    target = (event as OpenMainRouteEvent).detail.path
+  }
+  window.addEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+  try {
+    await user.click(screen.getByRole('button', { name: '去试试' }))
+    expect(target).toBe('/app/new-task?mode=agent&skillId=local-report')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  } finally {
+    window.removeEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+  }
   const cardColor = getComputedStyle(screen.getByText('D')).backgroundColor
   expect(cardColor).not.toBe(getComputedStyle(screen.getByText('N')).backgroundColor)
   await user.click(screen.getByRole('button', { name: skill.name }))

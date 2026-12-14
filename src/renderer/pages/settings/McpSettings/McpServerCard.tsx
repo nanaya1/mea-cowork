@@ -10,7 +10,10 @@ import { Alert, Badge, Button, Switch, Tooltip } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import DeleteIcon from '@renderer/components/icons/DeleteIcon'
+import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import ContentPopup from '@renderer/components/popups/ContentPopup'
+import { CatalogCardContent, catalogCardClass } from '@renderer/components/resourceCatalog/CatalogCard'
+import { CatalogTryButton } from '@renderer/components/resourceCatalog/CatalogCardAction'
 import { useMcpRuntimeStatus } from '@renderer/hooks/useMcpRuntimeStatus'
 import { useMcpServerMutations } from '@renderer/hooks/useMcpServer'
 import { getMcpTypeLabelKey } from '@renderer/i18n/label'
@@ -23,8 +26,7 @@ import { cn } from '@renderer/utils/style'
 import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
-import { getConnectorFallbackStyle, getConnectorInitial } from './connectorAvatar'
-import { useMcpServerTrust } from './useMcpServerTrust'
+import { ConnectorMetadata } from './ConnectorMetadata'
 
 const logger = loggerService.withContext('McpServerCard')
 
@@ -38,6 +40,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
   const { updateMcpServer, removeMcpServer } = useMcpServerMutations(server.id)
   const [loading, setLoading] = useState(false)
   const [version, setVersion] = useState<string | null>(null)
+  const isCatalog = variant === 'catalog'
   const runtimeStatus = useMcpRuntimeStatus(server.id, server.isActive)
 
   const updateServerBody = useCallback((body: UpdateMcpServerDto) => updateMcpServer({ body }), [updateMcpServer])
@@ -57,13 +60,14 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
   }, [])
 
   useEffect(() => {
+    if (isCatalog) return
     if (server.isActive) {
       void fetchServerVersion(server)
     } else {
       setVersion(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.isActive, server.id, runtimeStatus.state, fetchServerVersion])
+  }, [isCatalog, server.isActive, server.id, runtimeStatus.state, fetchServerVersion])
 
   const handleToggleActive = useCallback(
     async (active: boolean) => {
@@ -156,7 +160,6 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
   )
 
   const isLoading = loading
-  const isCatalog = variant === 'catalog'
   const isOrg = server.installSource === 'org' || server.tags?.includes('org') === true
 
   const Fallback = useCallback(
@@ -225,66 +228,45 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
           tabIndex={0}
           aria-label={server.name}
           data-slot="mcp-server-row">
-          <div className="flex min-w-0 items-center gap-2.5 pr-16">
-            <div
-              className={cn(
-                'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-sm',
-                !server.logoUrl && getConnectorFallbackStyle(server.name)
-              )}>
-              {server.logoUrl ? (
-                <img src={server.logoUrl} alt="" className="size-full object-cover" draggable={false} />
-              ) : (
-                getConnectorInitial(server.name)
-              )}
-            </div>
-            <h3 className="min-w-0 truncate font-semibold text-base leading-5">{server.name}</h3>
-            {/* [enterprise] 组织来源 tag：与 OrgConnectorList 目录卡片同款样式 */}
-            {isOrg ? (
-              <Badge
-                variant="outline"
-                className="h-5 shrink-0 rounded-md border-primary/30 bg-primary/10 px-1.5 text-[11px] text-primary leading-none">
-                {t('workspace.skillsConnectors.sources.org')}
-              </Badge>
-            ) : null}
-            <ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />
-          </div>
-
-          <p className="mt-3 line-clamp-2 text-muted-foreground text-sm leading-5">
-            {server.description || t('settings.mcp.noDescriptionAvailable')}
-          </p>
-
-          <div className="mt-auto flex w-full items-center justify-between gap-2 pt-2" onClick={handleToolbarClick}>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <MetaBadge className={getTypeBadgeClass()}>{typeLabel}</MetaBadge>
-              {version ? <MetaBadge className="text-foreground-tertiary">{version}</MetaBadge> : null}
-              {server.provider || server.installSource === 'builtin' ? (
-                <span className="truncate text-foreground-tertiary text-xs">
-                  {server.provider || t('settings.mcp.builtinServers')}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {server.providerUrl ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7 rounded-md text-muted-foreground shadow-none hover:text-foreground"
-                  onClick={handleOpenUrl}
-                  data-no-dnd>
-                  <ExternalLink size={13} />
-                </Button>
-              ) : null}
-              <Switch
-                checked={server.isActive}
-                key={server.id}
-                disabled={isLoading}
-                size="xs"
-                className="shadow-none data-[state=checked]:bg-success"
-                onCheckedChange={handleToggleActive}
-                data-no-dnd
+          <CatalogCardContent
+            avatar={{ name: server.name, colorKey: server.name, iconUrl: server.logoUrl }}
+            description={server.description || t('settings.mcp.noDescriptionAvailable')}
+            status={<ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />}
+            metadata={
+              <ConnectorMetadata
+                type={typeLabel}
+                source={
+                  server.installSource === 'builtin' ? t('workspace.skillsConnectors.sources.builtin') : undefined
+                }
+                provider={server.provider}
               />
-            </div>
-          </div>
+            }
+            actions={
+              <div className="flex shrink-0 items-center gap-1 self-start" onClick={handleToolbarClick} data-no-dnd>
+                {server.providerUrl ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:text-primary"
+                    aria-label={server.providerUrl}
+                    onClick={handleOpenUrl}
+                    data-no-dnd>
+                    <ExternalLink size={13} />
+                  </Button>
+                ) : null}
+                {server.isActive && <CatalogTryButton target={{ mcpServerId: server.id }} />}
+                <Switch
+                  checked={server.isActive}
+                  key={server.id}
+                  disabled={isLoading}
+                  size="sm"
+                  aria-label={server.name}
+                  onCheckedChange={handleToggleActive}
+                  data-no-dnd
+                />
+              </div>
+            }
+          />
         </CardContainer>
       </ErrorBoundary>
     )
@@ -356,7 +338,7 @@ const CardContainer = ({
   <div
     className={cn(
       variant === 'catalog'
-        ? 'flex min-h-28 w-full min-w-0 cursor-pointer flex-col rounded-lg border border-border-subtle bg-card p-3.5 text-sm transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
+        ? `${catalogCardClass} h-full w-full cursor-pointer focus-visible:outline-ring`
         : 'flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 border-b border-border-subtle px-0 py-1.5 text-sm transition-colors',
       className
     )}

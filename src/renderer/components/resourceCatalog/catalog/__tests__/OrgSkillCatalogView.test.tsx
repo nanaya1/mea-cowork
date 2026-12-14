@@ -280,9 +280,9 @@ describe('OrgSkillCatalogView', () => {
     expect(screen.getAllByRole('button', { name: '通用行业' }).length).toBe(1)
   })
 
-  it('shows the version when a skill has no tags (even with categories)', () => {
+  it.each(['', '   ', undefined])('hides the version and falls back for empty descriptions (%s)', (description) => {
     mocks.useOrgSkills.mockReturnValue({
-      skills: [orgSkill('a', '技能A', { categories: [{ code: 'c1', name: '通用行业' }] })],
+      skills: [{ ...orgSkill('a', '技能A', { categories: [{ code: 'c1', name: '通用行业' }] }), description }],
       loading: false,
       error: null,
       install: vi.fn(),
@@ -294,7 +294,8 @@ describe('OrgSkillCatalogView', () => {
     })
     render(<OrgSkillCatalogView />)
 
-    expect(screen.getByText('v1.0.0')).toBeVisible()
+    expect(screen.queryByText('v1.0.0')).not.toBeInTheDocument()
+    expect(screen.getByText('library.skill_detail.no_description')).toBeVisible()
   })
 
   // [enterprise] 刷新失败（已成功加载过）保留旧列表，错误以非阻塞提示呈现，不整屏覆盖

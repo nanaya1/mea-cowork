@@ -1,17 +1,8 @@
 import { Check, Download, List, LoaderCircle, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  ScrollArea,
-  Tooltip
-} from '@cherrystudio/ui'
+import { Button, ConfirmDialog, Dialog, DialogContent, DialogHeader, DialogTitle, ScrollArea } from '@cherrystudio/ui'
 import { useMutation, useQuery } from '@renderer/data/hooks/useDataApi'
 // MEA: 安装成功后刷新技能缓存 — 合并 upstream 后"我的安装"列表已切换到 skill.list_catalog SWR 缓存，
 // 原有的 refresh: ['/skills'] 只刷新 DataApi 缓存无法触达新列表，需叠加 useInvalidateSkills()（MEA 特有接线）
@@ -19,98 +10,12 @@ import { useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
 import type { SkillCatalogItem } from '@shared/data/api/schemas/skillCatalog'
 
-import { SkillInitialAvatar } from './SkillInitialAvatar'
+import { CatalogAvatar } from '../CatalogCard'
+import { CatalogTags } from '../CatalogTags'
 
 interface RecommendedSkillCatalogViewProps {
   search: string
   onViewInstalled: () => void
-}
-
-// [enterprise] 导出供组织技能卡片复用（溢出测量 +N 逻辑与推荐视图保持一致）
-export function SkillDimensionTags({ items }: { items: SkillCatalogItem['professionalDimensions'] }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const measureRef = useRef<HTMLDivElement>(null)
-  const [visibleCount, setVisibleCount] = useState(items.length)
-
-  const measure = useCallback(() => {
-    const container = containerRef.current
-    const measureRow = measureRef.current
-    if (!container || !measureRow) return
-
-    const tags = Array.from(measureRow.children) as HTMLElement[]
-    const availableWidth = container.clientWidth
-    const gap = 4
-    const widths = tags.map((tag) => tag.offsetWidth)
-    const totalWidth = widths.reduce((sum, width) => sum + width, 0) + Math.max(0, widths.length - 1) * gap
-    if (totalWidth <= availableWidth) {
-      setVisibleCount(items.length)
-      return
-    }
-
-    let nextVisibleCount = 0
-    let usedWidth = 0
-    for (let index = 0; index < widths.length; index += 1) {
-      const remainingCount = items.length - index
-      const overflowWidth = Math.max(24, 12 + String(remainingCount).length * 6)
-      const nextWidth = usedWidth + (index > 0 ? gap : 0) + widths[index] + gap + overflowWidth
-      if (nextWidth > availableWidth) break
-      usedWidth += (index > 0 ? gap : 0) + widths[index]
-      nextVisibleCount = index + 1
-    }
-    setVisibleCount(nextVisibleCount)
-  }, [items])
-
-  useEffect(() => {
-    measure()
-    const container = containerRef.current
-    if (!container || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(container)
-    return () => observer.disconnect()
-  }, [measure])
-
-  const hiddenItems = items.slice(visibleCount)
-
-  return (
-    <div ref={containerRef} className="relative mt-1 min-h-4 min-w-0 overflow-visible">
-      <div ref={measureRef} aria-hidden className="pointer-events-none absolute flex gap-1 opacity-0">
-        {items.map((item) => (
-          <span
-            key={item.code}
-            className="inline-flex h-4 shrink-0 items-center justify-center whitespace-nowrap rounded bg-muted px-1.5 text-[10px] leading-none">
-            {item.name}
-          </span>
-        ))}
-      </div>
-      <div className="flex min-w-0 items-center gap-1">
-        {items.slice(0, visibleCount).map((item) => (
-          <span
-            key={item.code}
-            className="inline-flex h-4 shrink-0 items-center justify-center whitespace-nowrap rounded bg-muted px-1.5 text-[10px] text-muted-foreground leading-none">
-            {item.name}
-          </span>
-        ))}
-        {hiddenItems.length > 0 ? (
-          <Tooltip
-            placement="top"
-            asChild
-            content={
-              <div className="flex max-w-56 flex-wrap gap-1">
-                {hiddenItems.map((item) => (
-                  <span key={item.code}>{item.name}</span>
-                ))}
-              </div>
-            }>
-            <span
-              tabIndex={0}
-              className="relative z-10 inline-flex h-4 shrink-0 items-center justify-center whitespace-nowrap rounded bg-muted px-1.5 text-[10px] text-muted-foreground leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              +{hiddenItems.length}
-            </span>
-          </Tooltip>
-        ) : null}
-      </div>
-    </div>
-  )
 }
 
 export function RecommendedSkillCatalogView({ search, onViewInstalled }: RecommendedSkillCatalogViewProps) {
@@ -231,7 +136,7 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
           <div className="py-24 text-center text-muted-foreground text-sm">{t('workspace.skill_catalog.empty')}</div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {skills.map((skill, index) => {
+            {skills.map((skill) => {
               const busy = installing === skill.id
               const installed = skill.installState === 'installed'
               const nameConflict = skill.installState === 'name-conflict'
@@ -273,11 +178,11 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
                         <img src={skill.logoUrl} alt="" className="size-full object-cover" />
                       </span>
                     ) : (
-                      <SkillInitialAvatar name={skill.name} index={index} />
+                      <CatalogAvatar name={skill.name} colorKey={skill.id} />
                     )}
                     <div className="min-w-0 flex-1">
                       <h2 className="truncate font-semibold text-sm">{skill.name}</h2>
-                      <SkillDimensionTags items={skill.professionalDimensions} />
+                      <CatalogTags items={skill.professionalDimensions} />
                     </div>
                   </div>
                   <p className="mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5">

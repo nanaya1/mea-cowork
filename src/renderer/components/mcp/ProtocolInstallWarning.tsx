@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { McpServer } from '@shared/data/types/mcpServer'
 
-import { getCommandPreview } from './utils'
+import { getCommandPreview } from './trust'
 
 type PreviewServer = Pick<McpServer, 'baseUrl' | 'command' | 'args' | 'env' | 'headers'>
 

@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Alert, Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import {
   type AgentComposerLaunchOptions,
@@ -27,11 +27,12 @@ import { useInvalidateCache, useQuery } from '@renderer/data/hooks/useDataApi'
 import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useAgent, useUpdateAgent } from '@renderer/hooks/agent/useAgent'
 import { useUpdateSession } from '@renderer/hooks/agent/useSession'
-import { useAgentMutationsById, useSkillMutationsById } from '@renderer/hooks/resourceCatalog'
+import { useAgentMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useAgentSessionsSource, useAssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
 import { useCloseConversationTabs, useCurrentTabId } from '@renderer/hooks/tab'
 import { useAgentSessionParts } from '@renderer/hooks/useAgentSessionParts'
 import { useAssistant, useAssistants } from '@renderer/hooks/useAssistant'
+import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useModelById } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { useInstalledSkills } from '@renderer/hooks/useSkills'
@@ -76,7 +77,7 @@ function NewTaskQuickPanelFill({ children }: { children: ReactNode }) {
 export default function NewTaskPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const routeSearch = useSearch({ strict: false }) as { mode?: TaskMode; skillId?: string }
+  const routeSearch = useSearch({ from: '/app/new-task' })
   const routeMode = routeSearch.mode ?? 'agent'
   const [taskMode, setTaskMode] = useState<TaskMode>(routeMode)
   const [consumedSkillId, setConsumedSkillId] = useState<string | null>(null)
@@ -123,19 +124,31 @@ export default function NewTaskPage() {
   const { updateModel } = useUpdateAgent()
   const { updateSession } = useUpdateSession()
   const [defaultModelId] = usePreference('chat.default_model_id')
+  const { assistant: chatAssistant, setModel: setChatModel } = chatContext
+  const shouldProvisionChatModel =
+    taskMode === 'chat' &&
+    chatAssistant?.id === chatAssistantId &&
+    chatAssistant.builtinRole === 'assistant' &&
+    !chatAssistant.modelId &&
+    !!defaultModelId &&
+    defaultModelId !== CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+  const { model: defaultChatModel } = useModelById(shouldProvisionChatModel ? (defaultModelId as UniqueModelId) : null)
   const { model: agentModel, isLoading: agentModelLoading } = useModelById(draftAgentModelId ?? agent?.model)
   const {
     skills: agentSkills,
     loading: agentSkillsLoading,
     refreshing: agentSkillsRefreshing,
-    error: agentSkillsError,
-    refresh: refreshAgentSkills
+    error: agentSkillsError
   } = useInstalledSkills(agentId ?? undefined, { enabled: Boolean(routeSearch.skillId && agentId) })
   const { updateAgent } = useAgentMutationsById(agentId ?? '')
-  const { updateGlobalEnabled } = useSkillMutationsById(routeSearch.skillId ?? '')
-  const [skillBindingPending, setSkillBindingPending] = useState(false)
-  const [skillBindingError, setSkillBindingError] = useState(false)
-  const skillBindingRequestRef = useRef(0)
+  const {
+    mcpServers,
+    isLoading: connectorsLoading,
+    error: connectorsError
+  } = useMcpServers(undefined, {
+    enabled: Boolean(routeSearch.mcpServerId)
+  })
+  const connector = mcpServers.find((server) => server.id === routeSearch.mcpServerId)
   const [agentWorkspaceId, setAgentWorkspaceId] = useState<string | null>(null)
   const { data: agentWorkspaces = [] } = useQuery('/agent-workspaces')
   const selectedWorkspace = useMemo(
@@ -148,27 +161,23 @@ export default function NewTaskPage() {
     () => installedSkills.find((candidate) => candidate.id === launchSkillId),
     [installedSkills, launchSkillId]
   )
-  const isLaunchSkillUnavailable = Boolean(
-    hasPendingSkillLaunch &&
-    !installedSkillsLoading &&
-    !installedSkillsRefreshing &&
-    !installedSkillsError &&
-    !launchSkill
+  const launchLoading = Boolean(
+    (hasPendingSkillLaunch &&
+      (installedSkillsLoading || installedSkillsRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
+    (routeSearch.mcpServerId && connectorsLoading) ||
+    ((hasPendingSkillLaunch || routeSearch.mcpServerId) && agentLoading)
   )
-  const isSkillBindingLoading = Boolean(
-    hasPendingSkillLaunch &&
-    (installedSkillsLoading ||
-      installedSkillsRefreshing ||
-      (agentId && (agentLoading || agentSkillsLoading || agentSkillsRefreshing)))
+  const launchUnavailable = Boolean(
+    (hasPendingSkillLaunch && (installedSkillsError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
+    (routeSearch.mcpServerId && (connectorsError || !connector?.isActive))
   )
-  const isSkillBound = Boolean(
-    launchSkill?.isGlobalEnabled &&
-    agentSkills.some((candidate) => candidate.id === launchSkill.id && candidate.isEnabled)
-  )
-  const requiresSkillBinding = Boolean(
-    hasPendingSkillLaunch && launchSkill && agentId && (!isSkillBindingLoading || skillBindingPending) && !isSkillBound
-  )
-  const canUseLaunchSkill = Boolean(hasPendingSkillLaunch && launchSkill && agentId && isSkillBound)
+  const isSkillBound = agentSkills.some((skill) => skill.id === launchSkillId && skill.isEnabled)
+  // A saved link can outlive the resource or its enabled state. Drop it without changing any switches.
+  useEffect(() => {
+    if (launchLoading || !launchUnavailable) return
+    void navigate({ to: '/app/new-task', search: { mode: routeMode }, replace: true })
+  }, [launchLoading, launchUnavailable, navigate, routeMode])
+
   const resolvedLaunchSkillId = launchSkill?.id
   const launchSkillName = launchSkill
     ? getSkillDisplayName(launchSkill, i18n.resolvedLanguage ?? i18n.language)
@@ -195,43 +204,9 @@ export default function NewTaskPage() {
     }
   }, [hasPendingSkillLaunch, launchSkillDescription, launchSkillFolderName, launchSkillName, resolvedLaunchSkillId])
 
-  const handleBindLaunchSkill = useCallback(async () => {
-    if (!launchSkill || !agentId || skillBindingPending) return
-
-    const requestId = ++skillBindingRequestRef.current
-    setSkillBindingError(false)
-    setSkillBindingPending(true)
-    try {
-      if (!launchSkill.isGlobalEnabled) {
-        await updateGlobalEnabled(true)
-      }
-      await updateAgent({ skillUpdates: [{ skillId: launchSkill.id, isEnabled: true }] })
-      await refreshAgentSkills()
-    } catch (error) {
-      logger.error('Failed to bind launch skill to agent', {
-        skillId: launchSkill.id,
-        agentId,
-        error: error instanceof Error ? error.message : String(error)
-      })
-      if (skillBindingRequestRef.current === requestId) setSkillBindingError(true)
-    } finally {
-      if (skillBindingRequestRef.current === requestId) setSkillBindingPending(false)
-    }
-  }, [agentId, launchSkill, refreshAgentSkills, skillBindingPending, updateAgent, updateGlobalEnabled])
-
   useEffect(() => {
     setTaskMode(routeMode)
   }, [routeMode])
-
-  useEffect(() => {
-    skillBindingRequestRef.current += 1
-    setSkillBindingError(false)
-    setSkillBindingPending(false)
-  }, [agentId, launchSkillId])
-
-  useEffect(() => {
-    if (isSkillBound) setSkillBindingError(false)
-  }, [isSkillBound])
 
   const [chatTopicId, setChatTopicId] = useState('')
   const chatMessages = useTopicMessages(chatTopicId, { enabled: !!chatTopicId, fetchOnMount: false })
@@ -298,6 +273,20 @@ export default function NewTaskPage() {
     agentSelectionInitializedRef.current = true
     setAgentId(defaultAgentId)
   }, [agentsData, agentsLoading, agentsRefreshing, defaultAgentId])
+
+  // MEA:new-task-chat-default-model Persist the default so the first message uses the selected model.
+  const chatModelProvisioning = useRef(false)
+  useEffect(() => {
+    if (!shouldProvisionChatModel || !defaultChatModel?.isEnabled || chatModelProvisioning.current) return
+    const update = setChatModel(defaultChatModel)
+    if (!update) return
+    chatModelProvisioning.current = true
+    void update
+      .catch((error: unknown) => logger.error('Failed to set the builtin chat assistant model', error as Error))
+      .finally(() => {
+        chatModelProvisioning.current = false
+      })
+  }, [defaultChatModel, setChatModel, shouldProvisionChatModel])
 
   // The builtin craftsman agent is seeded with model: null (the managed CherryAI
   // default cannot drive the agent runtime), so a fresh install lands here with
@@ -385,12 +374,27 @@ export default function NewTaskPage() {
   const workspaceTarget = agentWorkspaceId ?? AGENT_WORKSPACE_TYPE.SYSTEM
   const handleAgentSend = useCallback(
     async (_message?: { text: string }, options?: AgentComposerSendOptions) => {
-      if (!agentId || !options?.body || agentInFlightRef.current) return false
+      if (launchLoading || launchUnavailable || !agentId || !options?.body || agentInFlightRef.current) return false
       agentInFlightRef.current = true
       const epoch = agentEpochRef.current
       const isCurrent = () => agentEpochRef.current === epoch
       const target = `${agentId}:${workspaceTarget}`
       try {
+        // Only bind on submission. Opening a launch URL must not change the agent.
+        const skillPrompt = skillLaunchOptions?.initialDraft?.text
+        const needsSkill =
+          launchSkill &&
+          !isSkillBound &&
+          skillPrompt &&
+          options.body.userMessageParts.some((part) => part.type === 'text' && part.text.includes(skillPrompt))
+        const needsConnector = connector && agent && !agent.mcps?.includes(connector.id)
+        if (needsSkill || needsConnector) {
+          await updateAgent({
+            ...(needsSkill && { skillUpdates: [{ skillId: launchSkill.id, isEnabled: true }] }),
+            ...(needsConnector && { mcps: [...(agent.mcps ?? []), connector.id] })
+          })
+          if (!isCurrent()) return false
+        }
         let session = agentPlaceholderRef.current?.target === target ? agentPlaceholderRef.current.session : undefined
         if (!session) {
           const result = await reuseOrCreateSession(agentId, workspaceSource)
@@ -443,6 +447,14 @@ export default function NewTaskPage() {
     [
       agentId,
       closeConversationTabs,
+      agent,
+      connector,
+      isSkillBound,
+      launchLoading,
+      launchSkill,
+      launchUnavailable,
+      skillLaunchOptions,
+      updateAgent,
       draftAgentModelId,
       invalidateCache,
       navigate,
@@ -470,7 +482,6 @@ export default function NewTaskPage() {
     agentSelectionInitializedRef.current = true
     agentEpochRef.current += 1
     agentPlaceholderRef.current = null
-    skillBindingRequestRef.current += 1
     setDraftAgentModelId(null)
     setAgentId(nextAgentId)
   }, [])
@@ -535,61 +546,6 @@ export default function NewTaskPage() {
               </QuickPanelProvider>
             </TabsContent>
             <TabsContent value="agent" forceMount className="data-[state=inactive]:hidden">
-              {hasPendingSkillLaunch && !agentId && !agentsLoading && !agentsRefreshing && (
-                <Alert
-                  type="info"
-                  showIcon
-                  message={t('workspace.newTask.skill.selectAgent')}
-                  className="mb-3 shadow-none"
-                />
-              )}
-              {isLaunchSkillUnavailable && (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={t('workspace.newTask.skill.unavailable')}
-                  className="mb-3 shadow-none"
-                />
-              )}
-              {hasPendingSkillLaunch && (installedSkillsError || agentSkillsError || skillBindingError) && (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={t('workspace.newTask.skill.bindFailed')}
-                  className="mb-3 shadow-none"
-                  action={
-                    launchSkill && agentId ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={skillBindingPending}
-                        onClick={() => void handleBindLaunchSkill()}>
-                        {t('workspace.newTask.skill.bindAction')}
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              )}
-              {requiresSkillBinding && !installedSkillsError && !agentSkillsError && !skillBindingError && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  message={t('workspace.newTask.skill.notBound', {
-                    skill: launchSkill?.name,
-                    agent: agent?.name ?? ''
-                  })}
-                  className="mb-3 shadow-none"
-                  action={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={skillBindingPending}
-                      onClick={() => void handleBindLaunchSkill()}>
-                      {t('workspace.newTask.skill.bindAction')}
-                    </Button>
-                  }
-                />
-              )}
               <QuickPanelProvider>
                 <NewTaskQuickPanelFill>
                   <AgentHomeComposer
@@ -613,17 +569,8 @@ export default function NewTaskPage() {
                     workspaceId={agentWorkspaceId}
                     onWorkspaceChange={handleWorkspaceChange}
                     isStreaming={false}
-                    sendDisabled={
-                      !agentId ||
-                      agentModelLoading ||
-                      !agentModel ||
-                      (hasPendingSkillLaunch &&
-                        (isSkillBindingLoading ||
-                          requiresSkillBinding ||
-                          isLaunchSkillUnavailable ||
-                          !canUseLaunchSkill))
-                    }
-                    launchOptions={canUseLaunchSkill ? skillLaunchOptions : undefined}
+                    sendDisabled={!agentId || launchLoading || launchUnavailable || agentModelLoading || !agentModel}
+                    launchOptions={!launchUnavailable && agentId ? skillLaunchOptions : undefined}
                     // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
                   />
                 </NewTaskQuickPanelFill>

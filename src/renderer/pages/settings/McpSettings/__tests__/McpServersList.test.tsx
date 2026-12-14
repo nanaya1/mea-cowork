@@ -70,7 +70,7 @@ vi.mock('../QuickCreateMcpServerDialog', () => ({
     return null
   }
 }))
-vi.mock('../McpServerCard', () => ({ default: () => null }))
+vi.mock('../McpServerCard', () => ({ default: ({ server }: { server: McpServer }) => <span>{server.name}</span> }))
 
 vi.mock('react-i18next', async (importOriginal) => {
   const actual = await importOriginal<object>()
@@ -143,6 +143,33 @@ describe('McpServersList protocol install', () => {
     })
     mocks.refetch.mockResolvedValue(undefined)
     mocks.addMcpServer.mockResolvedValue({ id: 'created-server-id' })
+  })
+
+  it('shows only the shared filters and combines them with the connector search', async () => {
+    const user = userEvent.setup()
+    mocks.pendingProtocolInstalls = []
+    mocks.servers = [
+      { id: 'one', name: 'Local calendar', type: 'stdio', isActive: true },
+      { id: 'two', name: 'Builtin calendar', type: 'stdio', isActive: false, installSource: 'builtin' },
+      { id: 'three', name: 'Weather', type: 'sse', isActive: true }
+    ]
+    render(<McpServersList variant="catalog" catalogSearch="calendar" />)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'common.all',
+      'common.enabled',
+      'library.config.tools.inactive_badge',
+      'workspace.skillsConnectors.sources.builtin'
+    ])
+    await user.click(tabs[1])
+    expect(screen.getByText('Local calendar')).toBeVisible()
+    expect(screen.queryByText('Weather')).not.toBeInTheDocument()
+    expect(screen.queryByText('Builtin calendar')).not.toBeInTheDocument()
+    for (const tab of [tabs[2], tabs[3]]) {
+      await user.click(tab)
+      expect(screen.getByText('Builtin calendar')).toBeVisible()
+      expect(screen.queryByText('Local calendar')).not.toBeInTheDocument()
+    }
   })
 
   it('keeps the connector catalog open after quick creation', async () => {
@@ -399,5 +426,7 @@ describe('MCP JSON export', () => {
     expect(screen.getByRole('button', { name: 'Export as JSON' })).toBeDisabled()
     await act(async () => resolve(null))
     expect(screen.getByRole('button', { name: 'Export as JSON' })).not.toBeDisabled()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Export as JSON' })).not.toBeInTheDocument())
   })
 })

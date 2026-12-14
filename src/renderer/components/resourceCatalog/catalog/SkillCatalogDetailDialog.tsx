@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { Button, Dialog, DialogContent, DialogTitle, ScrollArea } from '@cherrystudio/ui'
 import { AppMarkdown } from '@renderer/components/markdown'
 
-import { SkillInitialAvatar, type SkillAvatarProps } from './SkillInitialAvatar'
+import { CatalogAvatar, type CatalogAvatarProps } from '../CatalogCard'
 
 interface SkillCatalogDetailProps {
   name: string
-  avatar: SkillAvatarProps
+  avatar: CatalogAvatarProps
   description?: string | null
   version: string
   fields: [string, string | null | undefined][]
@@ -90,7 +90,7 @@ export function SkillCatalogDetailDialog({
         aria-describedby={undefined}
         className="flex max-h-[90vh] flex-col gap-5 overflow-hidden rounded-2xl p-6 text-sm sm:max-w-[640px]">
         <div className="flex shrink-0 items-center gap-4 pr-7">
-          <SkillInitialAvatar {...avatar} detail />
+          <CatalogAvatar {...avatar} detail />
           <div className="min-w-0">
             <DialogTitle className="line-clamp-2 text-xl leading-7 [overflow-wrap:anywhere]" title={name}>
               {name}

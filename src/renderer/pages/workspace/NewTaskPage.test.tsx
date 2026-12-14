@@ -27,22 +27,27 @@ const mocks = vi.hoisted(() => ({
   closeConversationTabs: vi.fn(),
   toastError: vi.fn(),
   updateModel: vi.fn(),
+  setChatModel: vi.fn(),
   updateSession: vi.fn(),
   preferenceValues: {} as Record<string, unknown>,
   agentModel: null as string | null,
-  assistants: [{ id: 'assistant-1' }, { id: 'assistant-2' }],
+  assistants: [{ id: 'assistant-1' }, { id: 'assistant-2' }] as {
+    id: string
+    builtinRole?: 'assistant' | null
+    modelId?: string | null
+  }[],
   agents: [
     { id: 'agent-1', name: 'Custom agent', configuration: {} },
     { id: 'craftsman-agent', name: 'User-renamed builtin', configuration: { builtin_role: 'assistant' } }
   ],
   lastUsedAssistantId: 'assistant-2' as string | null,
   setLastUsedAssistantId: vi.fn(),
-  routeSearch: {} as { mode?: 'chat' | 'agent'; skillId?: string },
+  routeSearch: {} as { mode?: 'chat' | 'agent'; skillId?: string; mcpServerId?: string },
+  servers: [] as { id: string; name: string; isActive: boolean }[],
+  bindings: [] as string[],
   globalSkills: [] as SkillFixture[],
   agentSkillsByAgent: {} as Record<string, SkillFixture[]>,
   updateAgent: vi.fn(),
-  updateGlobalEnabled: vi.fn(),
-  refreshAgentSkills: vi.fn(),
   renderQuickPanelHarness: false,
   chatProps: undefined as Record<string, unknown> | undefined,
   agentProps: undefined as Record<string, unknown> | undefined
@@ -226,9 +231,15 @@ vi.mock('@renderer/data/hooks/useDataApi', () => ({
   })
 }))
 
+vi.mock('@renderer/hooks/useMcpServer', () => ({
+  useMcpServers: () => ({ mcpServers: mocks.servers })
+}))
+
 vi.mock('@renderer/hooks/agent/useAgent', () => ({
   useAgent: (id: string | null) => ({
-    agent: id ? { ...mocks.agents.find((agent) => agent.id === id), id, model: mocks.agentModel } : undefined,
+    agent: id
+      ? { ...mocks.agents.find((agent) => agent.id === id), id, mcps: mocks.bindings, model: mocks.agentModel }
+      : undefined,
     isLoading: false
   }),
   useUpdateAgent: () => ({ updateModel: mocks.updateModel })
@@ -239,8 +250,7 @@ vi.mock('@renderer/hooks/agent/useSession', () => ({
 }))
 
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
-  useAgentMutationsById: () => ({ updateAgent: mocks.updateAgent }),
-  useSkillMutationsById: () => ({ updateGlobalEnabled: mocks.updateGlobalEnabled })
+  useAgentMutationsById: () => ({ updateAgent: mocks.updateAgent })
 }))
 
 vi.mock('@renderer/hooks/resourceViewSources', () => ({
@@ -258,7 +268,14 @@ vi.mock('@renderer/hooks/useAgentSessionParts', () => ({
 }))
 
 vi.mock('@renderer/hooks/useAssistant', () => ({
-  useAssistant: () => ({ assistant: undefined, model: undefined }),
+  useAssistant: (id: string | null) => {
+    const assistant = mocks.assistants.find((candidate) => candidate.id === id)
+    return {
+      assistant,
+      model: assistant?.modelId ? { id: assistant.modelId } : undefined,
+      setModel: mocks.setChatModel
+    }
+  },
   useAssistants: () => ({
     assistants: mocks.assistants,
     hasLoaded: true,
@@ -268,7 +285,7 @@ vi.mock('@renderer/hooks/useAssistant', () => ({
 }))
 
 vi.mock('@renderer/hooks/useModel', () => ({
-  useModelById: (id?: string) => ({ model: { id: id ?? 'model' }, isLoading: false })
+  useModelById: (id?: string) => ({ model: { id: id ?? 'model', isEnabled: true }, isLoading: false })
 }))
 
 vi.mock('@renderer/hooks/useProvider', () => ({
@@ -280,8 +297,7 @@ vi.mock('@renderer/hooks/useSkills', () => ({
     skills: agentId ? (mocks.agentSkillsByAgent[agentId] ?? []) : [],
     loading: false,
     refreshing: false,
-    error: null,
-    refresh: mocks.refreshAgentSkills
+    error: null
   })
 }))
 
@@ -344,11 +360,11 @@ beforeEach(() => {
   mocks.lastUsedAssistantId = 'assistant-2'
   mocks.renderQuickPanelHarness = false
   mocks.routeSearch = {}
+  mocks.servers = []
+  mocks.bindings = []
   mocks.globalSkills = []
   mocks.agentSkillsByAgent = {}
   mocks.updateAgent.mockResolvedValue({})
-  mocks.updateGlobalEnabled.mockResolvedValue({})
-  mocks.refreshAgentSkills.mockResolvedValue(undefined)
   mocks.preferenceValues = { 'chat.default_model_id': 'provider:model' }
   mocks.agentModel = null
   mocks.updateModel.mockResolvedValue({ id: 'craftsman-agent' })
@@ -444,6 +460,43 @@ describe('NewTaskPage', () => {
     expect(mocks.chatProps?.assistantId).toBe('assistant-2')
   })
 
+  it('uses the default chat model once it becomes available for the unconfigured built-in assistant', async () => {
+    mocks.routeSearch = { mode: 'chat' }
+    const assistant = { id: 'assistant-2', builtinRole: 'assistant' as const, modelId: null as string | null }
+    mocks.assistants = [assistant]
+    mocks.preferenceValues = {}
+    mocks.setChatModel.mockImplementation(async (model: { id: string }) => {
+      assistant.modelId = model.id
+    })
+    const { rerender } = render(<NewTaskPage />)
+    expect(assistant.modelId).toBeNull()
+
+    mocks.preferenceValues = { 'chat.default_model_id': 'xuelang::default-model' }
+    rerender(<NewTaskPage />)
+
+    await waitFor(() => expect(assistant.modelId).toBe('xuelang::default-model'))
+    rerender(<NewTaskPage />)
+    expect(mocks.chatProps?.resolvedContext).toMatchObject({ model: { id: 'xuelang::default-model' } })
+  })
+
+  it.each([
+    { builtinRole: null, modelId: null, defaultModelId: 'xuelang::default-model' },
+    { builtinRole: 'assistant' as const, modelId: 'xuelang::existing', defaultModelId: 'xuelang::default-model' },
+    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryai::qwen' }
+  ])('preserves the chat model binding for %j', ({ builtinRole, modelId, defaultModelId }) => {
+    mocks.routeSearch = { mode: 'chat' }
+    const assistant = { id: 'assistant-2', builtinRole, modelId }
+    mocks.assistants = [assistant]
+    mocks.preferenceValues = { 'chat.default_model_id': defaultModelId }
+    mocks.setChatModel.mockImplementation(async (model: { id: string }) => {
+      assistant.modelId = model.id
+    })
+
+    render(<NewTaskPage />)
+
+    expect(assistant.modelId).toBe(modelId)
+  })
+
   it('selects the builtin craftsman agent by role for new agent tasks', async () => {
     render(<NewTaskPage />)
 
@@ -505,40 +558,63 @@ describe('NewTaskPage', () => {
     expect(screen.getByLabelText('chat-composer')).toBeInTheDocument()
   })
 
-  it('restores global enablement and binds an unbound launch skill before injecting it', async () => {
-    const skill = {
-      id: 'skill-1',
-      name: 'Review Helper',
-      description: 'Review changes',
-      folderName: 'review-helper',
-      isGlobalEnabled: false,
-      isEnabled: false
-    }
-    mocks.routeSearch = { mode: 'agent', skillId: skill.id }
-    mocks.globalSkills = [skill]
-    mocks.updateGlobalEnabled.mockImplementation(async () => {
-      skill.isGlobalEnabled = true
-      return skill
-    })
-    mocks.updateAgent.mockImplementation(async () => {
-      mocks.agentSkillsByAgent['craftsman-agent'] = [{ ...skill, isEnabled: true }]
-      return {}
-    })
+  it('opens with the selected active connector without changing existing bindings', async () => {
+    mocks.routeSearch = { mode: 'agent', mcpServerId: 'weather' }
+    mocks.servers = [{ id: 'weather', name: 'Weather', isActive: true }]
+    mocks.bindings = ['weather']
     render(<NewTaskPage />)
-
-    await waitFor(() => expect(mocks.agentProps?.agentId).toBe('craftsman-agent'))
-    expect(mocks.agentProps?.sendDisabled).toBe(true)
-    expect(mocks.agentProps?.launchOptions).toBeUndefined()
-
-    await userEvent.click(screen.getByRole('button', { name: 'workspace.newTask.skill.bindAction' }))
-
     await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
-    expect(mocks.updateGlobalEnabled).toHaveBeenCalledWith(true)
-    expect(mocks.updateAgent).toHaveBeenCalledWith({ skillUpdates: [{ skillId: 'skill-1', isEnabled: true }] })
-    expect(mocks.updateGlobalEnabled.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.updateAgent.mock.invocationCallOrder[0]
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('adds an active connector only on send and keeps other bindings', async () => {
+    mocks.routeSearch = { mode: 'agent', mcpServerId: 'weather' }
+    mocks.servers = [{ id: 'weather', name: 'Weather', isActive: true }]
+    mocks.bindings = ['other']
+    render(<NewTaskPage />)
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+    await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
+    expect(mocks.updateAgent).toHaveBeenCalledWith({ mcps: ['other', 'weather'] })
+  })
+
+  it.each(['weather', 'missing'])(
+    'drops an inactive or missing connector %s without enabling it',
+    async (mcpServerId) => {
+      mocks.routeSearch = { mode: 'agent', mcpServerId }
+      mocks.servers = [{ id: 'weather', name: 'Weather', isActive: false }]
+      render(<NewTaskPage />)
+      await waitFor(() =>
+        expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/new-task', search: { mode: 'agent' }, replace: true })
+      )
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(mocks.updateAgent).not.toHaveBeenCalled()
+      expect(await getAgentOnSend()(undefined, { body: {} })).toBe(false)
+    }
+  )
+
+  it('ignores a globally disabled skill even for a direct launch link', async () => {
+    mocks.routeSearch = { mode: 'agent', skillId: 'skill-1' }
+    mocks.globalSkills = [
+      {
+        id: 'skill-1',
+        name: 'Review',
+        description: 'Review changes',
+        folderName: 'review',
+        isGlobalEnabled: false,
+        isEnabled: false
+      }
+    ]
+    render(<NewTaskPage />)
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/app/new-task', search: { mode: 'agent' }, replace: true })
     )
-    expect(mocks.agentProps?.launchOptions).toBeDefined()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mocks.agentProps?.launchOptions).toBeUndefined()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
   it('rechecks the launch skill when the user switches agents', async () => {
@@ -558,9 +634,12 @@ describe('NewTaskPage', () => {
     await waitFor(() => expect(mocks.agentProps?.launchOptions).toBeDefined())
     await selectAgent()
 
-    expect(mocks.agentProps?.sendDisabled).toBe(true)
-    expect(mocks.agentProps?.launchOptions).toBeUndefined()
-    expect(screen.getByRole('button', { name: 'workspace.newTask.skill.bindAction' })).toBeInTheDocument()
+    expect(mocks.agentProps?.sendDisabled).toBe(false)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+    const draft = mocks.agentProps?.launchOptions as { initialDraft: { text: string } }
+    await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: draft.initialDraft.text }] } })
+    expect(mocks.updateAgent).toHaveBeenCalledWith({ skillUpdates: [{ skillId: skill.id, isEnabled: true }] })
   })
 
   it('keeps an unavailable launch skill out of the composer', async () => {
@@ -568,7 +647,7 @@ describe('NewTaskPage', () => {
     render(<NewTaskPage />)
 
     await waitFor(() => expect(mocks.agentProps?.agentId).toBe('craftsman-agent'))
-    expect(screen.getByText('workspace.newTask.skill.unavailable')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(mocks.agentProps?.sendDisabled).toBe(true)
     expect(mocks.agentProps?.launchOptions).toBeUndefined()
   })

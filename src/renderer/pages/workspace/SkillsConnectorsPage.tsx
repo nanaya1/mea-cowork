@@ -11,7 +11,13 @@ import {
   SkillCatalogView,
   SkillHubCatalogView
 } from '@renderer/components/resourceCatalog/catalog'
-import { CatalogHeaderSearch, CatalogHeaderContext } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
+import {
+  CatalogHeaderSearch,
+  CatalogHeaderContext,
+  catalogTabsClass,
+  catalogSecondaryListClass,
+  secondaryTabClassName
+} from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
@@ -21,10 +27,6 @@ interface SkillsConnectorsPageProps {
   // MEA: 外部跳转（智能/助手编辑弹窗）通过路由 search tab 参数定位二级 tab
   initialTab?: 'skill' | 'connector'
 }
-
-// [enterprise] 与连接器目录二级 tab 保持一致
-const secondaryTabClassName =
-  'h-10 flex-none rounded-none border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-1.5 font-medium text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent'
 
 // 一级切换 tab：选中态反色（bg-foreground + text-background）。全局 .lucide 规则会把
 // --muted-foreground 直接钉在 SVG 上，[&_.lucide]:text-inherit 让 icon 恢复继承 trigger 的当前色。
@@ -44,9 +46,9 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const skillController = useResourceCatalogController('skill', { clientSideSkillSearch: true })
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full min-h-0 flex-col gap-0">
-      <header className="mt-4 flex h-(--navbar-height) shrink-0 items-center justify-between gap-4 px-6">
-        <TabsList className="h-9 shrink-0 gap-1 bg-transparent p-0">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className={`${catalogTabsClass} h-full`}>
+      <header className="mt-5 flex h-8 shrink-0 items-center justify-between gap-4 px-6">
+        <TabsList className="h-8 shrink-0 gap-1 bg-transparent p-0">
           <TabsTrigger value="skill" className={primaryTabClassName}>
             <Hammer className="size-3.5" />
             {t('settings.skills.title')}
@@ -69,8 +71,8 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
       </header>
 
       <TabsContent value="skill" className="flex min-h-0 flex-1 flex-col">
-        <Tabs value={activeSkillTab} onValueChange={setSkillTab} className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="mx-6 h-11 shrink-0 justify-start gap-6 rounded-none bg-transparent p-0">
+        <Tabs value={activeSkillTab} onValueChange={setSkillTab} className={`${catalogTabsClass} flex-1`}>
+          <TabsList className={`${catalogSecondaryListClass} mx-6`}>
             {account && (
               <TabsTrigger value="org" className={secondaryTabClassName}>
                 {t('marketplace.curated')}
@@ -91,7 +93,7 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
           <TabsContent value="skillhub" className="flex min-h-0 flex-1 flex-col">
             <SkillHubCatalogView search={catalogSearch} />
           </TabsContent>
-          <TabsContent value="installed" className="flex min-h-0 flex-1 flex-col pt-5">
+          <TabsContent value="installed" className="flex min-h-0 flex-1 flex-col">
             <SkillCatalogView controller={skillController} secondary showDialogs={false} />
           </TabsContent>
         </Tabs>

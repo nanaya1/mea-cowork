@@ -98,7 +98,8 @@ describe('toMcpFormDefaultValues', () => {
       isActive: false
     } satisfies McpServer
 
-    expect(toMcpFormDefaultValues(server).serverType).toBe('stdio')
+    expect(toMcpFormDefaultValues(server)).toMatchObject({ name: 'mcp-auto-install', serverType: 'stdio' })
+    expect(toMcpFormDefaultValues({ ...server, installSource: 'manual', type: 'stdio' }).name).toBe(server.name)
   })
 })
 

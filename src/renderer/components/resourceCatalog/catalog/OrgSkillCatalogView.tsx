@@ -1,14 +1,14 @@
-import { Check, Download, LoaderCircle, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmptyState, Spinner, Tooltip } from '@cherrystudio/ui'
+import { Button, EmptyState, Spinner } from '@cherrystudio/ui'
 import { useOrgSkills, type OrgSkillFacet, type OrgSkillItem } from '@renderer/hooks/useOrgSkills'
+import { useInstalledSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
 
-import { SkillDimensionTags } from './RecommendedSkillCatalogView'
+import { catalogGridClass } from '../CatalogCard'
+import { SkillCatalogCard } from './SkillCatalogCard'
 import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
-import { SkillInitialAvatar } from './SkillInitialAvatar'
 
 // [enterprise] 组织技能卡片视图（技能首页「组织」二级 tab）
 // 卡片形态对齐 RecommendedSkillCatalogView：网格 + 右上角操作按钮 + 已装 ✓ 状态。
@@ -45,6 +45,7 @@ export function OrgSkillCatalogViewContent({
 }) {
   const { t } = useTranslation()
   const { skills, loading, error, install, installing, refetch, disabledSlugs, installedSlugs, remove } = catalog
+  const { skills: localSkills } = useInstalledSkills()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Set<string>>(() => new Set())
   // [enterprise] 分类筛选（'all' | 'uncategorized' | 分类 code）
@@ -82,8 +83,7 @@ export function OrgSkillCatalogViewContent({
     })
   }, [skills, categoryFilter, search])
 
-  const selectedIndex = visibleSkills.findIndex((skill) => (skill.resourceId ?? skill.slug) === selectedId)
-  const selected = visibleSkills[selectedIndex]
+  const selected = visibleSkills.find((skill) => (skill.resourceId ?? skill.slug) === selectedId)
 
   const handleInstall = async (skill: OrgSkillItem) => {
     const id = skill.resourceId ?? skill.slug
@@ -135,7 +135,7 @@ export function OrgSkillCatalogViewContent({
   }
 
   return (
-    <div className="mx-auto flex h-full w-full flex-col px-6 py-4">
+    <div className="@container/catalog mx-auto flex h-full w-full flex-col px-6 pb-4">
       {/* [enterprise] 刷新失败非阻塞提示：错误不覆盖已加载的旧列表，仅顶部提示 + 刷新 */}
       {error && skills.length > 0 ? (
         <div
@@ -196,86 +196,32 @@ export function OrgSkillCatalogViewContent({
       ) : visibleSkills.length === 0 ? (
         <EmptyState title={t('common.no_results')} className="flex-1" />
       ) : (
-        <div className="grid grid-cols-1 gap-3 overflow-y-auto pb-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-          {visibleSkills.map((skill, index) => {
+        <div className={`${catalogGridClass} -mx-3 -mt-2 content-start overflow-y-auto px-3 pt-2 pb-4`}>
+          {visibleSkills.map((skill) => {
             const id = skill.resourceId ?? skill.slug
-            const busy = installing.has(id)
-            const isInstalled = installedSlugs.has(id)
+            const installed = installedSlugs.has(id)
             const isDisabled = disabledSlugs.includes(id)
-            const isRemoving = removing.has(id)
+            const matches = installed
+              ? localSkills.filter(({ sourceUrl }) =>
+                  skill.resourceId
+                    ? sourceUrl?.startsWith('cowork-resource:skill:') && sourceUrl.endsWith(`:${id}`)
+                    : sourceUrl === `org-skill:${id}`
+                )
+              : []
             return (
-              <article
+              <SkillCatalogCard
                 key={id}
-                className="group relative flex min-w-0 flex-col rounded-lg border bg-background p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent/30">
-                <button
-                  type="button"
-                  className="absolute inset-0 rounded-lg"
-                  aria-label={skill.name}
-                  onClick={() => setSelectedId(id)}
-                />
-                {isDisabled ? (
-                  <Tooltip
-                    placement="top"
-                    asChild
-                    content={<div className="max-w-56">{t('library.org_skill.disabled_badge')}</div>}>
-                    {/* 按钮形态与推荐技能卡片操作按钮对齐（裸 button + hover 边框底色），仅图标换成删除 */}
-                    <button
-                      type="button"
-                      disabled={isRemoving}
-                      aria-label={t('library.org_skill.remove')}
-                      onClick={() => void handleRemove(skill)}
-                      className="absolute top-3 right-3 z-10 grid size-7 place-items-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground disabled:cursor-default">
-                      {isRemoving ? (
-                        <LoaderCircle className="size-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="size-3.5" />
-                      )}
-                    </button>
-                  </Tooltip>
-                ) : (
-                  // 按钮样式与 RecommendedSkillCatalogView 卡片安装按钮完全一致（下载图标 + 已装 ✓ 禁用态）
-                  <button
-                    type="button"
-                    disabled={isInstalled || busy}
-                    onClick={() => void handleInstall(skill)}
-                    aria-label={
-                      isInstalled
-                        ? t('library.org_skill.installed')
-                        : busy
-                          ? t('library.org_skill.installing')
-                          : t('library.org_skill.install')
-                    }
-                    className="absolute top-3 right-3 z-10 grid size-7 place-items-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground disabled:cursor-default">
-                    {busy ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : isInstalled ? (
-                      <Check className="size-3.5 text-success" />
-                    ) : (
-                      <Download className="size-3.5" />
-                    )}
-                  </button>
-                )}
-                <div className="flex min-w-0 items-center gap-2.5 pr-8">
-                  <SkillInitialAvatar source="org" name={skill.name} index={index} iconUrl={skill.iconUrl} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate font-semibold text-sm">{skill.name}</h2>
-                    {/* [enterprise] 卡片标签行只显示 tags（categories 仅用于筛选 tab，对齐推荐视图分工） */}
-                    {(skill.tags?.length ?? 0) > 0 ? (
-                      <SkillDimensionTags items={skill.tags ?? []} />
-                    ) : (
-                      <span className="text-foreground-tertiary text-xs">v{skill.version}</span>
-                    )}
-                  </div>
-                </div>
-                <p className="mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5">
-                  {skill.description}
-                </p>
-                {isDisabled ? (
-                  <span className="mt-2 shrink-0 self-start rounded bg-secondary px-1.5 py-0.5 text-foreground-tertiary text-[11px] leading-none">
-                    {t('library.org_skill.disabled_badge')}
-                  </span>
-                ) : null}
-              </article>
+                avatar={{ colorKey: id, name: skill.name, iconUrl: skill.iconUrl }}
+                description={skill.description?.trim() || t('library.skill_detail.no_description')}
+                tags={skill.tags}
+                installed={installed}
+                installedId={matches.length === 1 && matches[0].isGlobalEnabled ? matches[0].id : undefined}
+                busy={isDisabled ? removing.has(id) : installing.has(id)}
+                status={isDisabled ? t('library.org_skill.disabled_badge') : undefined}
+                onOpen={() => setSelectedId(id)}
+                onInstall={() => void handleInstall(skill)}
+                onRemove={isDisabled ? () => void handleRemove(skill) : undefined}
+              />
             )
           })}
         </div>
@@ -283,7 +229,7 @@ export function OrgSkillCatalogViewContent({
       {selected && selectedId && (
         <SkillCatalogDetailDialog
           name={selected.name}
-          avatar={{ source: 'org', name: selected.name, index: selectedIndex, iconUrl: selected.iconUrl }}
+          avatar={{ colorKey: selectedId, name: selected.name, iconUrl: selected.iconUrl }}
           description={selected.description}
           version={selected.version}
           fields={[

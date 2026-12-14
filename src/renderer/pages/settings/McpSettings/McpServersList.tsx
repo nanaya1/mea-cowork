@@ -21,6 +21,12 @@ import {
 } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import CollapsibleSearchBar from '@renderer/components/CollapsibleSearchBar'
+import { catalogGridClass } from '@renderer/components/resourceCatalog/CatalogCard'
+import {
+  InstalledResourceFilters,
+  type InstalledResourceFilter,
+  matchesInstalledFilter
+} from '@renderer/components/resourceCatalog/InstalledResourceFilters'
 import { SettingTitle } from '@renderer/components/SettingsPrimitives'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
@@ -52,7 +58,7 @@ const logger = loggerService.withContext('McpServersList')
 // const mcpServersRouteApi = getRouteApi('/settings/mcp/servers')
 
 type ImportMethod = 'json' | 'dxt' | 'mcpb'
-type McpServerFilter = 'all' | 'enabled' | 'disabled' | 'stdio' | 'sse' | 'streamableHttp' | 'builtin'
+type McpServerFilter = InstalledResourceFilter | 'stdio' | 'sse' | 'streamableHttp'
 const FILTER_OPTIONS: { value: McpServerFilter; labelKey?: string; label?: string }[] = [
   { value: 'all', labelKey: 'models.all' },
   { value: 'enabled', labelKey: 'common.enabled' },
@@ -90,7 +96,8 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false)
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false)
   const [modalType, setModalType] = useState<ImportMethod>('json')
-  const [filter, setFilter] = useState<McpServerFilter>('all')
+  const [settingsFilter, setSettingsFilter] = useState<McpServerFilter>('all')
+  const [catalogFilter, setCatalogFilter] = useState<InstalledResourceFilter>('all')
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null)
   const [protocolInstallQueue, setProtocolInstallQueue] = useState<ProtocolMcpInstallRequest[]>([])
   const protocolInstallQueueRef = useRef<ProtocolMcpInstallRequest[]>([])
@@ -103,6 +110,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
   const protocolDialog = useExitPresence(displayedProtocolRequest ?? null)
 
   const isCatalog = variant === 'catalog'
+  const filter = isCatalog ? catalogFilter : settingsFilter
   const [searchText, setSearchText] = useState('')
   // Keep typing responsive: the list re-filters on the deferred value.
   const deferredSearchText = useDeferredValue(isCatalog ? catalogSearch : searchText)
@@ -169,12 +177,9 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
 
     return mcpServers.filter((server) => {
       if (isBrowserMcpServer(server)) return false
-      if (filter === 'enabled' && !server.isActive) return false
-      if (filter === 'disabled' && server.isActive) return false
-      if (filter === 'stdio' && server.type !== 'stdio') return false
-      if (filter === 'sse' && server.type !== 'sse') return false
-      if (filter === 'streamableHttp' && server.type !== 'streamableHttp') return false
-      if (filter === 'builtin' && server.installSource !== 'builtin') return false
+      if (filter === 'stdio' || filter === 'sse' || filter === 'streamableHttp') {
+        if (server.type !== filter) return false
+      } else if (!matchesInstalledFilter(filter, server.isActive, server.installSource === 'builtin')) return false
 
       if (keywords.length === 0) return true
 
@@ -307,28 +312,11 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
     </Popover>
   )
 
-  const catalogFilters = (
-    <div role="tablist" aria-label={t('settings.mcp.filter.label')} className="flex min-w-0 flex-wrap gap-1">
-      {FILTER_OPTIONS.map((option) => (
-        <Button
-          key={option.value}
-          role="tab"
-          aria-selected={filter === option.value}
-          variant={filter === option.value ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 rounded-md px-3 font-normal"
-          onClick={() => setFilter(option.value)}>
-          {option.label ?? t(option.labelKey!)}
-        </Button>
-      ))}
-    </div>
-  )
-
   return (
     <div
       className={cn(
         'flex w-full min-w-0 flex-1 flex-col overflow-hidden px-6 pb-6',
-        isCatalog ? 'h-full pt-7' : 'h-[calc(100vh-var(--navbar-height))] gap-2 pt-3'
+        isCatalog ? 'h-full' : 'h-[calc(100vh-var(--navbar-height))] gap-2 pt-3'
       )}>
       <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col', isCatalog ? 'max-w-none' : 'max-w-3xl')}>
         {isCatalog ? (
@@ -340,7 +328,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
                   <span className="text-foreground-tertiary text-xs">{mcpServers.length}</span>
                 </div>
               ) : null}
-              {catalogFilters}
+              <InstalledResourceFilters value={catalogFilter} onChange={setCatalogFilter} />
             </div>
             <EnvironmentDependencies mini />
           </div>
@@ -375,7 +363,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
                             />
                           }
                           onClick={() => {
-                            setFilter(option.value)
+                            setSettingsFilter(option.value)
                             setIsFilterMenuOpen(false)
                           }}
                         />
@@ -405,13 +393,11 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
             <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
               <ScrollArea
                 viewportProps={{ ref: scrollRef }}
-                className={cn('min-h-0 flex-1', isCatalog && '@container/connectors')}>
+                className={cn('min-h-0 flex-1', isCatalog && '@container/catalog')}>
                 {filteredMcpServers.length > 0 ? (
                   <Sortable
                     className={cn(
-                      isCatalog
-                        ? 'grid @[1120px]/connectors:grid-cols-4 @[560px]/connectors:grid-cols-2 @[840px]/connectors:grid-cols-3 grid-cols-1 gap-3'
-                        : '[&>div:last-child_[data-slot=mcp-server-row]]:border-b-0'
+                      isCatalog ? catalogGridClass : '[&>div:last-child_[data-slot=mcp-server-row]]:border-b-0'
                     )}
                     items={filteredMcpServers}
                     itemKey="id"

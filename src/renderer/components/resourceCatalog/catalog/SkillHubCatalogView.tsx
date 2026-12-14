@@ -1,4 +1,3 @@
-import { Check, Download, LoaderCircle } from 'lucide-react'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
@@ -11,8 +10,9 @@ import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { type skillHubItem, type skillHubPage, skillHubSource } from '@shared/types/skillHub'
 
+import { catalogGridClass } from '../CatalogCard'
+import { SkillCatalogCard } from './SkillCatalogCard'
 import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
-import { SkillInitialAvatar } from './SkillInitialAvatar'
 
 const requestOptions = { shouldRetryOnError: false, revalidateOnFocus: false }
 
@@ -21,7 +21,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   const keyword = useDeferredValue(search.trim().slice(0, 200))
   const [industryId, setIndustry] = useState('')
   const [domainId, setDomain] = useState('')
-  const [selected, setSelected] = useState<(z.infer<typeof skillHubItem> & { index: number }) | null>(null)
+  const [selected, setSelected] = useState<z.infer<typeof skillHubItem> | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
   const filters = useSWR('skill.skillhub.filters', () => ipcApi.request('skill.skillhub.filters', {}), requestOptions)
   const catalog = useSWRInfinite(
@@ -71,8 +71,8 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   )
   const installed = useInstalledSkills()
   const invalidate = useInvalidateSkills()
-  const installedOrigin = (id: string) =>
-    installed.skills.find((skill) => skill.sourceUrl?.startsWith(`skillhub:${id}@`))?.sourceUrl
+  const installedSkill = (id: string) =>
+    installed.skills.find((skill) => skill.sourceUrl?.startsWith(`skillhub:${id}@`))
   const installDisabled = Boolean(installing) || installed.loading || Boolean(installed.error)
   const current = detail.data ?? selected
 
@@ -131,8 +131,8 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   ]
 
   return (
-    <ScrollArea className="h-full">
-      <div ref={content} className="px-6 py-2">
+    <ScrollArea className="h-full @container/catalog">
+      <div ref={content} className="px-6 pb-2">
         {filters.data &&
           groups.map(({ label, items, value, set }) => (
             <div key={label} role="group" aria-label={label} className="mb-2 flex flex-wrap items-center gap-1">
@@ -155,59 +155,30 @@ export function SkillHubCatalogView({ search }: { search: string }) {
         ) : records.length === 0 ? (
           <p className="py-16 text-center text-muted-foreground">{t('workspace.skill_catalog.empty')}</p>
         ) : (
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {records.map((item, index) => {
-              const local = installedOrigin(item.id)
-              const isInstalled = Boolean(local)
-              const differentVersion = local && local !== skillHubSource(item.id, item.version)
-              const busy = installing === item.id
+          <div className={`mt-4 ${catalogGridClass}`}>
+            {records.map((item) => {
+              const local = installedSkill(item.id)
+              const differentVersion = local && local.sourceUrl !== skillHubSource(item.id, item.version)
               return (
-                <article
+                <SkillCatalogCard
                   key={item.id}
-                  className="group relative min-w-0 rounded-lg border bg-background p-4 focus-within:border-border-strong hover:border-border-strong hover:bg-accent/30">
-                  <button
-                    type="button"
-                    className="absolute inset-0 rounded-lg"
-                    aria-label={item.name}
-                    onClick={() => setSelected({ ...item, index })}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-3 right-3 z-10 size-7"
-                    disabled={installDisabled || isInstalled}
-                    aria-label={
-                      isInstalled
-                        ? t('workspace.skill_catalog.installed')
-                        : t('workspace.skill_catalog.install', { name: item.name })
-                    }
-                    onClick={() => void install(item.id, item.version, item.name)}>
-                    {busy ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : isInstalled ? (
-                      <Check className="size-3.5 text-success" />
-                    ) : (
-                      <Download className="size-3.5" />
-                    )}
-                  </Button>
-                  <div className="flex min-w-0 items-center gap-2.5 pr-8">
-                    <SkillInitialAvatar source="skillhub" name={item.name} index={index} iconUrl={item.iconUrl} />
-                    <div className="min-w-0">
-                      <h2 className="truncate font-semibold text-sm">{item.name}</h2>
-                      <p className="truncate text-muted-foreground text-xs">
-                        {[item.industry, item.domain].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5">
-                    {item.description}
-                  </p>
-                  {differentVersion && (
-                    <p className="text-muted-foreground text-xs">
-                      {t('workspace.skillhub.version_available', { version: item.version })}
-                    </p>
-                  )}
-                </article>
+                  avatar={{ colorKey: item.id, name: item.name, iconUrl: item.iconUrl }}
+                  tags={[
+                    { code: 'industry', name: item.industry },
+                    { code: 'domain', name: item.domain }
+                  ].filter((tag) => tag.name)}
+                  description={item.description}
+                  version={item.version}
+                  installed={Boolean(local)}
+                  installedId={local?.isGlobalEnabled ? local.id : undefined}
+                  busy={installing === item.id}
+                  disabled={installDisabled}
+                  status={
+                    differentVersion ? t('workspace.skillhub.version_available', { version: item.version }) : undefined
+                  }
+                  onOpen={() => setSelected(item)}
+                  onInstall={() => void install(item.id, item.version, item.name)}
+                />
               )
             })}
           </div>
@@ -229,7 +200,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
       {selected && current && (
         <SkillCatalogDetailDialog
           name={current.name}
-          avatar={{ source: 'skillhub', name: selected.name, index: selected.index, iconUrl: selected.iconUrl }}
+          avatar={{ colorKey: selected.id, name: selected.name, iconUrl: selected.iconUrl }}
           description={current.description ?? selected.description}
           version={current.version}
           fields={[
@@ -241,7 +212,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           guide={current.guide ?? selected.guide}
           loading={detail.isLoading}
           onRetry={detail.error ? () => void detail.mutate().catch(() => {}) : undefined}
-          installed={Boolean(installedOrigin(current.id))}
+          installed={Boolean(installedSkill(current.id))}
           installing={installing === current.id}
           disabled={installDisabled}
           onInstall={() => void install(current.id, current.version, current.name)}

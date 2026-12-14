@@ -11,10 +11,9 @@ import {
   DialogTitle,
   ScrollArea
 } from '@cherrystudio/ui'
+import { McpServerConfigPreview } from '@renderer/components/mcp/ProtocolInstallWarning'
 import { getMcpTypeLabelKey } from '@renderer/i18n/label'
 import type { ProtocolMcpServerInstall } from '@shared/data/types/mcpProtocolInstall'
-
-import { McpServerConfigPreview } from './ProtocolInstallWarning'
 
 interface McpProtocolInstallDialogProps {
   open?: boolean

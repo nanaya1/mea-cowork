@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryUiModule from '@cherrystudio/ui'
+import { OPEN_MAIN_ROUTE_EVENT, type OpenMainRouteEvent } from '@renderer/services/mainWindowNavigation'
 
 const mocks = vi.hoisted(() => ({
   ipcRequest: vi.fn(),
@@ -225,6 +226,57 @@ describe('SkillCatalogView', () => {
     render(<SkillCatalogView controller={testController as never} />)
 
     expect(within(screen.getByLabelText('Organization skill')).getByText('Organization')).toBeVisible()
+  })
+
+  it('filters installed skills by global enablement and built-in source', async () => {
+    const user = userEvent.setup()
+    const testController = controller()
+    testController.gridProps.resources[0].raw.isGlobalEnabled = false
+    render(<SkillCatalogView controller={testController as never} secondary />)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'All',
+      'common.enabled',
+      'library.config.tools.inactive_badge',
+      'Built-in'
+    ])
+    await user.click(tabs[1])
+    expect(screen.queryByText('Builtin skill')).not.toBeInTheDocument()
+    expect(screen.getByText('Local skill')).toBeVisible()
+    for (const tab of [tabs[2], tabs[3]]) {
+      await user.click(tab)
+      expect(screen.getByText('Builtin skill')).toBeVisible()
+      expect(screen.queryByText('Local skill')).not.toBeInTheDocument()
+    }
+    await user.click(tabs[0])
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('hides the try action when a skill is globally disabled', () => {
+    const testController = controller()
+    for (const resource of testController.gridProps.resources) resource.raw.isGlobalEnabled = false
+    render(<SkillCatalogView controller={testController as never} secondary />)
+    expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
+  })
+
+  it('starts a task with the selected installed skill without opening its details', async () => {
+    const user = userEvent.setup()
+    const testController = controller()
+    render(<SkillCatalogView controller={testController as never} secondary />)
+    const card = within(screen.getByRole('listitem', { name: 'Local skill' }))
+    let path = ''
+    const onRoute = (event: Event) => {
+      event.preventDefault()
+      path = (event as OpenMainRouteEvent).detail.path
+    }
+    window.addEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+    try {
+      await user.click(card.getByRole('button', { name: 'library.skill_detail.try' }))
+      expect(path).toBe('/app/new-task?mode=agent&skillId=local')
+      expect(testController.gridProps.onEdit).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+    }
   })
 
   it('toggles a skill globally without opening its details', async () => {

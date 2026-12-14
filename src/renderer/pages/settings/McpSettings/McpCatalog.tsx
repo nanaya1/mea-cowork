@@ -15,7 +15,10 @@ import {
 import {
   CatalogAddButton,
   CatalogHeaderContext,
-  CatalogHeaderSearch
+  CatalogHeaderSearch,
+  catalogTabsClass,
+  catalogSecondaryListClass,
+  secondaryTabClassName
 } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useOrgConnectors } from '@renderer/hooks/useOrgConnectors'
@@ -27,9 +30,6 @@ import { getProviderDisplayName } from '@renderer/utils/mcpDiscovery'
 import { McpImportDialog } from './AddMcpServerModal'
 import McpServersList from './McpServersList'
 import OrgConnectorList from './OrgConnectorList'
-
-const primaryTabClassName =
-  'h-10 flex-none rounded-none border-x-0 border-t-0 border-b-2 border-transparent bg-transparent px-1.5 font-medium text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent'
 
 export default function McpCatalog({ initialProvider }: { initialProvider?: string }) {
   const { t } = useTranslation()
@@ -60,15 +60,15 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
   )
 
   return (
-    <Tabs value={activeTab} onValueChange={setSelectedTab} className="flex h-full min-h-0 flex-col gap-0">
-      <div className="flex shrink-0 items-center justify-between gap-4 px-6 pt-5">
-        <TabsList className="h-11 gap-6 rounded-none bg-transparent p-0">
+    <Tabs value={activeTab} onValueChange={setSelectedTab} className={`${catalogTabsClass} h-full`}>
+      <div className="flex shrink-0 items-center justify-between gap-4 px-6">
+        <TabsList className={catalogSecondaryListClass}>
           {account ? (
-            <TabsTrigger value="org" className={primaryTabClassName}>
+            <TabsTrigger value="org" className={secondaryTabClassName}>
               {t('marketplace.curated')}
             </TabsTrigger>
           ) : null}
-          <TabsTrigger value="mine" className={primaryTabClassName}>
+          <TabsTrigger value="mine" className={secondaryTabClassName}>
             {t('workspace.skill_catalog.my_installed')}
           </TabsTrigger>
         </TabsList>
@@ -81,7 +81,7 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
 
       {account ? (
         <TabsContent value="org" className="min-h-0 flex-1">
-          <ScrollArea className="@container/mcp-discover h-full" contentProps={{ className: 'px-6 py-5' }}>
+          <ScrollArea className="@container/catalog h-full" contentProps={{ className: 'px-6 pb-5' }}>
             <OrgConnectorList variant="catalog" catalog={connectorsCatalog} searchText={featuredSearch} />
           </ScrollArea>
         </TabsContent>

@@ -1,16 +1,20 @@
-import { Check, Download, LoaderCircle } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-// import { Badge } from '@cherrystudio/ui'
 import { Button } from '@cherrystudio/ui'
+import {
+  CatalogCardContent,
+  catalogCardClass,
+  catalogGridClass
+} from '@renderer/components/resourceCatalog/CatalogCard'
+import { CatalogCardAction } from '@renderer/components/resourceCatalog/CatalogCardAction'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useOrgConnectors, type OrgConnectorItem } from '@renderer/hooks/useOrgConnectors'
+import { getMcpTypeLabelKey } from '@renderer/i18n/label'
 import { toast } from '@renderer/services/toast'
-import { cn } from '@renderer/utils/style'
 
-import { getConnectorFallbackStyle, getConnectorInitial } from './connectorAvatar'
+import { ConnectorMetadata } from './ConnectorMetadata'
 
 // [enterprise] T0 组织连接器目录：企业下发的直连型 SSE MCP，一键安装为本地 MCP 服务器
 interface OrgConnectorCatalogData {
@@ -40,6 +44,7 @@ const OrgConnectorListContent: FC<{
   const { connectors, loading, error, install, installing, refetch } = catalog
   const { mcpServers, refetch: refetchMcpServers } = useMcpServers()
 
+  const [pending, setPending] = useState<Set<string>>(() => new Set())
   const isCatalog = variant === 'catalog'
 
   useEffect(() => {
@@ -54,16 +59,20 @@ const OrgConnectorListContent: FC<{
     )
   }, [connectors, searchText])
 
-  // 轮询安装状态太重；这里以「同名 MCP 服务器已存在」视为已安装（与内置列表的判定一致）
-  const isInstalled = (name: string) => mcpServers.some((s) => s.name === name)
-
   const handleInstall = async (slug: string) => {
+    setPending((current) => new Set(current).add(slug))
     try {
       await install(slug)
       await refetchMcpServers()
       toast.success(t('settings.mcp.addSuccess'))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('settings.mcp.addError'))
+    } finally {
+      setPending((current) => {
+        const next = new Set(current)
+        next.delete(slug)
+        return next
+      })
     }
   }
 
@@ -105,82 +114,44 @@ const OrgConnectorListContent: FC<{
           {searchText.trim() ? t('common.no_results') : t('library.org_skill.empty_title')}
         </div>
       ) : (
-        <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
+        <div className={catalogGridClass}>
           {filteredConnectors.map((connector) => {
             const id = connector.resourceId ?? connector.slug
-            const installed = connector.installed ?? isInstalled(connector.name)
+            const matches = mcpServers.filter((server) => {
+              if (connector.sourceReference) return server.reference === connector.sourceReference
+              if (!connector.resourceId) return server.name === connector.name
+              // 旧版个人目录只提供当前服务的安装状态和资源 ID。同 ID 跨服务时不猜测。
+              return (
+                connector.installed &&
+                server.reference?.startsWith('cowork-resource:mcp:') &&
+                server.reference.endsWith(`:${connector.resourceId}`)
+              )
+            })
+            const server = matches.length === 1 ? matches[0] : undefined
+            const installed = matches.length > 0 || (!connector.sourceReference && Boolean(connector.installed))
             const logoUrl = connector.resourceId
               ? connector.iconUrl
               : typeof connector.config.logoUrl === 'string'
                 ? connector.config.logoUrl
                 : ''
             return (
-              <div
-                key={id}
-                className={cn(
-                  'group relative flex min-h-28 min-w-0 flex-col rounded-lg border border-border-subtle bg-card p-3.5 transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50'
-                  // 已安装状态由右上角勾选表达，不再覆盖卡片背景色。
-                  // installed && 'bg-muted/25'
-                )}>
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2.5 pr-16">
-                    <div
-                      className={cn(
-                        'flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-sm',
-                        !logoUrl && getConnectorFallbackStyle(connector.name)
-                      )}>
-                      {logoUrl ? (
-                        <img src={logoUrl} alt="" className="size-full object-cover" draggable={false} />
-                      ) : (
-                        getConnectorInitial(connector.name)
-                      )}
-                    </div>
-                    <h3 className="min-w-0 truncate font-semibold text-base leading-5">{connector.name}</h3>
-                    {/* 组织 Tab 已明确资源来源，不再重复显示组织标签。
-                    <Badge
-                      variant="outline"
-                      className="h-5 shrink-0 rounded-md border-primary/30 bg-primary/10 px-1.5 text-[11px] text-primary leading-none">
-                      {t('workspace.skillsConnectors.sources.org')}
-                    </Badge> */}
-                  </div>
-                  <p className="mt-3 line-clamp-2 text-muted-foreground text-sm leading-5">
-                    {connector.description.trim() || t('settings.mcp.noDescriptionAvailable')}
-                  </p>
-                  {/* 停用命令预览，使组织卡片与其他目录 Tab 的信息层级一致。
-                  <p className="mt-1 truncate font-mono text-[11px] text-foreground-tertiary">
-                    {connector.baseUrl ||
-                      [connector.config.command as string, ...((connector.config.args as string[] | undefined) ?? [])]
-                        .filter(Boolean)
-                        .join(' ')}
-                  </p> */}
-                </div>
-                <div className="absolute top-3.5 right-3 flex shrink-0 items-center justify-end gap-1">
-                  {installed ? (
-                    <div
-                      className="inline-flex size-7 items-center justify-center rounded-md"
-                      aria-label={t('settings.skills.installed')}>
-                      <Check size={14} className="text-success" />
-                      {/* 已安装状态仅显示图标，避免重复文本占用卡片标题空间。
-                      {t('settings.skills.installed')} */}
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={installing.has(id)}
-                      aria-label={t('settings.mcp.install')}
-                      className="size-7 rounded-md text-muted-foreground shadow-none hover:bg-muted hover:text-foreground hover:shadow-none"
-                      onClick={() => void handleInstall(id)}>
-                      {installing.has(id) ? (
-                        <LoaderCircle size={14} className="animate-spin" />
-                      ) : (
-                        <Download size={14} />
-                      )}
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <article key={id} className={catalogCardClass}>
+                <CatalogCardContent
+                  avatar={{ name: connector.name, colorKey: server?.name ?? connector.name, iconUrl: logoUrl }}
+                  description={connector.description.trim() || t('settings.mcp.noDescriptionAvailable')}
+                  metadata={<ConnectorMetadata type={t(getMcpTypeLabelKey(connector.type))} />}
+                  actions={
+                    <CatalogCardAction
+                      installed={installed}
+                      target={server?.isActive ? { mcpServerId: server.id } : undefined}
+                      installLabel={t('settings.mcp.install')}
+                      installedLabel={t('settings.skills.installed')}
+                      busy={installing.has(id) || pending.has(id)}
+                      onInstall={() => void handleInstall(id)}
+                    />
+                  }
+                />
+              </article>
             )
           })}
         </div>

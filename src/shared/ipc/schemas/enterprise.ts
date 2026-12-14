@@ -49,6 +49,7 @@ const orgConnectorItemSchema = z.strictObject({
   baseUrl: z.string(),
   config: z.record(z.string(), z.unknown()),
   iconUrl: z.string().nullable().optional(),
+  sourceReference: z.string().optional(),
   installed: z.boolean().optional()
 })
 

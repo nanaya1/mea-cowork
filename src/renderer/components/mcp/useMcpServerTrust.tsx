@@ -6,7 +6,7 @@ import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
 import ProtocolInstallWarningContent from './ProtocolInstallWarning'
-import { ensureServerTrusted as ensureServerTrustedCore } from './utils'
+import { ensureServerTrusted as ensureServerTrustedCore } from './trust'
 
 /**
  * Hook for handling MCP server trust verification

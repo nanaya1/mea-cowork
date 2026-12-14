@@ -16,6 +16,7 @@ export interface OrgConnectorItem {
   baseUrl: string
   config: Record<string, unknown>
   iconUrl?: string | null
+  sourceReference?: string
   installed?: boolean
 }
 

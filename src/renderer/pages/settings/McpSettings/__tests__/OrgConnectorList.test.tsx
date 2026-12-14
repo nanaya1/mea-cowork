@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  servers: [] as { id: string; name: string; reference?: string; isActive: boolean }[],
   install: vi.fn(),
   refetchMcpServers: vi.fn(),
   connectorsState: {
@@ -38,7 +39,7 @@ vi.mock('@renderer/hooks/useOrgConnectors', () => ({
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
   useMcpServers: () => ({
-    mcpServers: [],
+    mcpServers: mocks.servers,
     refetch: mocks.refetchMcpServers
   })
 }))
@@ -56,6 +57,7 @@ import OrgConnectorList from '../OrgConnectorList'
 describe('OrgConnectorList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.servers = []
     mocks.install.mockResolvedValue(undefined)
     mocks.refetchMcpServers.mockResolvedValue(undefined)
     mocks.connectorsState.connectors = [
@@ -82,6 +84,56 @@ describe('OrgConnectorList', () => {
 
     await waitFor(() => expect(mocks.install).toHaveBeenCalledWith('weather'))
     expect(mocks.refetchMcpServers).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a disabled connector installed without a try action', () => {
+    mocks.servers = [{ id: 'local', name: 'Weather', isActive: false }]
+    render(<OrgConnectorList />)
+    expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
+  })
+
+  it('finds an enabled personal connector when the catalog only supplies its installed resource ID', async () => {
+    mocks.servers = [
+      { id: 'wrong', name: 'Weather', reference: `cowork-resource:mcp:${'a'.repeat(64)}:142`, isActive: true },
+      { id: 'local', name: 'Renamed', reference: `cowork-resource:mcp:${'a'.repeat(64)}:42`, isActive: true }
+    ]
+    Object.assign(mocks.connectorsState.connectors[0], { resourceId: '42', installed: true })
+    const navigate = vi.fn((event: Event) => event.preventDefault())
+    window.addEventListener('cherry:open-main-route', navigate, { once: true })
+    render(<OrgConnectorList />)
+    await userEvent.click(screen.getByRole('button', { name: 'library.skill_detail.try' }))
+    expect((navigate.mock.calls[0][0] as CustomEvent).detail.path).toBe('/app/new-task?mode=agent&mcpServerId=local')
+  })
+
+  it('does not guess when two services share a resource ID and no source is supplied', () => {
+    mocks.servers = ['a', 'b'].map((id) => ({
+      id,
+      name: 'Weather',
+      reference: `cowork-resource:mcp:${id.repeat(64)}:42`,
+      isActive: true
+    }))
+    Object.assign(mocks.connectorsState.connectors[0], { resourceId: '42', installed: true })
+    render(<OrgConnectorList />)
+    expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
+  })
+
+  it('launches the matching local server even if its display name changed', async () => {
+    mocks.servers = [
+      { id: 'wrong', name: 'Weather', isActive: false },
+      { id: 'local', name: 'Renamed', reference: 'source-42', isActive: true }
+    ]
+    Object.assign(mocks.connectorsState.connectors[0], {
+      resourceId: '42',
+      sourceReference: 'source-42',
+      installed: true
+    })
+    const navigate = vi.fn((event: Event) => event.preventDefault())
+    window.addEventListener('cherry:open-main-route', navigate, { once: true })
+    render(<OrgConnectorList />)
+    await userEvent.click(screen.getByRole('button', { name: 'library.skill_detail.try' }))
+    expect((navigate.mock.calls[0][0] as CustomEvent).detail.path).toBe('/app/new-task?mode=agent&mcpServerId=local')
+    expect(mocks.install).not.toHaveBeenCalled()
   })
 
   // [enterprise] 刷新失败（已成功加载过）保留旧卡片，错误以非阻塞提示呈现，不整屏覆盖

@@ -4,9 +4,6 @@ import { useTranslation } from 'react-i18next'
 
 import {
   Alert,
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Badge,
   Button,
   DropdownMenu,
@@ -22,9 +19,15 @@ import { ResourceDeleteConfirmDialog } from '@renderer/components/resourceCatalo
 import type { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { ipcApi } from '@renderer/ipc'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
-import { cn } from '@renderer/utils/style'
 
+import { catalogCardClass, CatalogCardContent, catalogGridClass } from '../CatalogCard'
+import { CatalogTryButton } from '../CatalogCardAction'
 import { CatalogAddButton, CatalogHeaderSearch } from '../CatalogHeaderControls'
+import {
+  InstalledResourceFilters,
+  type InstalledResourceFilter,
+  matchesInstalledFilter
+} from '../InstalledResourceFilters'
 import { SkillGlobalToggle } from './ResourceCards'
 
 const ResourceCatalogDialogs = lazy(() =>
@@ -43,18 +46,6 @@ type SkillController = ReturnType<typeof useResourceCatalogController>
 // const CUSTOM_SKILL_SOURCES = new Set(['local', 'zip', 'system'])
 const CUSTOM_SKILL_SOURCES = new Set(['local', 'zip', 'system'])
 const ORG_SKILL_SOURCES = new Set(['org'])
-const FALLBACK_STYLES = [
-  'bg-chart-1/15 text-chart-1',
-  'bg-chart-2/15 text-chart-2',
-  'bg-chart-3/15 text-chart-3',
-  'bg-chart-4/15 text-chart-4',
-  'bg-chart-5/15 text-chart-5',
-  'bg-info-subtle text-info-subtle-foreground',
-  'bg-success-subtle text-success-subtle-foreground',
-  'bg-warning-subtle text-warning-subtle-foreground',
-  'bg-error-subtle text-error-subtle-foreground'
-]
-
 export function isOrgSkill(source: string, sourceUrl?: string | null): boolean {
   return ORG_SKILL_SOURCES.has(source) || sourceUrl?.startsWith('org-skill:') === true
 }
@@ -70,15 +61,7 @@ export function getSkillSourceFilter(
   return null
 }
 
-export function getSkillInitial(name: string): string {
-  return Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '?'
-}
-
-function getSkillFallbackStyle(name: string): string {
-  let hash = 0
-  for (const character of name) hash = (hash * 31 + character.codePointAt(0)!) >>> 0
-  return FALLBACK_STYLES[hash % FALLBACK_STYLES.length]
-}
+export { getCatalogInitial as getSkillInitial } from '../CatalogCard'
 
 export function SkillCatalogHeaderActions({
   controller,
@@ -148,6 +131,7 @@ export function SkillCatalogView({
 }) {
   const { t } = useTranslation()
   const { resourceError, refetch, gridProps } = controller
+  const [installedFilter, setInstalledFilter] = useState<InstalledResourceFilter>('all')
   const [sourceFilter, setSourceFilter] = useState<SkillSourceFilter>('all')
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({})
   const resources = gridProps.resources.filter((resource): resource is SkillResource => resource.type === 'skill')
@@ -198,14 +182,10 @@ export function SkillCatalogView({
     return next
   }, [resources])
 
-  const visibleResources = useMemo(
-    () =>
-      secondary || sourceFilter === 'all'
-        ? resources
-        : resources.filter(
-            (resource) => getSkillSourceFilter(resource.raw.source, resource.raw.sourceUrl) === sourceFilter
-          ),
-    [resources, secondary, sourceFilter]
+  const visibleResources = resources.filter(({ raw }) =>
+    secondary
+      ? matchesInstalledFilter(installedFilter, raw.isGlobalEnabled, raw.source === 'builtin')
+      : sourceFilter === 'all' || getSkillSourceFilter(raw.source, raw.sourceUrl) === sourceFilter
   )
 
   const filters: Array<{ value: SkillSourceFilter; label: string }> = [
@@ -236,7 +216,11 @@ export function SkillCatalogView({
         </div>
       ) : (
         <>
-          {!secondary && (
+          {secondary ? (
+            <div className="shrink-0 px-6 pb-4">
+              <InstalledResourceFilters value={installedFilter} onChange={setInstalledFilter} />
+            </div>
+          ) : (
             <div className="shrink-0 px-6 pt-7 pb-4">
               <div className="flex items-baseline gap-2">
                 <h2 className="font-semibold text-xl">{t('workspace.skillsConnectors.mySkills')}</h2>
@@ -268,7 +252,7 @@ export function SkillCatalogView({
             </div>
           )}
 
-          <ScrollArea className="@container/skills min-h-0 flex-1" contentProps={{ className: 'px-6 pb-6' }}>
+          <ScrollArea className="@container/catalog min-h-0 flex-1" contentProps={{ className: 'px-6 pb-6' }}>
             {gridProps.isLoading ? (
               <SkillGridLoading />
             ) : visibleResources.length === 0 ? (
@@ -280,9 +264,7 @@ export function SkillCatalogView({
                 className="py-20"
               />
             ) : (
-              <div
-                className="grid @[1120px]/skills:grid-cols-4 @[560px]/skills:grid-cols-2 @[840px]/skills:grid-cols-3 grid-cols-1 gap-3"
-                role="list">
+              <div className={catalogGridClass} role="list">
                 {visibleResources.map((resource) => (
                   <SkillCard
                     key={resource.id}
@@ -315,8 +297,6 @@ function SkillCard({
   onDelete: () => void
 }) {
   const { t } = useTranslation()
-  const initial = getSkillInitial(resource.name)
-  const fallbackStyle = getSkillFallbackStyle(resource.name)
   const isBuiltin = resource.raw.source === 'builtin'
   // [enterprise] copy 模式保留 sourceUrl 标记，同时兼容旧 source='org' 数据。
   const isOrg = isOrgSkill(resource.raw.source, resource.raw.sourceUrl)
@@ -334,58 +314,59 @@ function SkillCard({
       aria-label={resource.name}
       onClick={onOpen}
       onKeyDown={handleKeyDown}
-      className="group relative min-h-28 cursor-pointer rounded-lg border border-border-subtle bg-card p-3.5 transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <div className="flex min-w-0 items-center gap-2.5 pr-16">
-        <Avatar className="size-8 shrink-0 rounded-full">
-          {iconUrl ? (
-            <AvatarImage src={iconUrl} alt="" className="rounded-full object-cover" draggable={false} />
-          ) : null}
-          <AvatarFallback className={cn('rounded-full font-semibold text-sm', fallbackStyle)}>{initial}</AvatarFallback>
-        </Avatar>
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate font-semibold text-base leading-5">{resource.name}</h3>
-          {isBuiltin ? (
-            <Badge
-              variant="secondary"
-              className="shrink-0 border-0 px-1.5 py-px font-normal text-[10px] text-foreground-tertiary">
-              {t('workspace.skillsConnectors.sources.builtin')}
-            </Badge>
-          ) : null}
-          {/* [enterprise] 组织技能来源徽章 */}
-          {isOrg ? (
-            <Badge
-              variant="secondary"
-              className="shrink-0 border-0 bg-primary/10 px-1.5 py-px font-normal text-[10px] text-primary">
-              {t('workspace.skillsConnectors.sources.org')}
-            </Badge>
-          ) : null}
-        </div>
-      </div>
-      <p className="mt-3 line-clamp-2 text-muted-foreground text-sm leading-5">{resource.description}</p>
-      <div className="absolute top-3.5 right-3 flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('library.action.uninstall')}
-          onClick={onDelete}
-          className="text-muted-foreground opacity-0 hover:bg-error-subtle hover:text-error-subtle-foreground focus-visible:opacity-100 group-hover:opacity-100">
-          <Trash2 className="size-3.5" />
-        </Button>
-        <SkillGlobalToggle resource={resource} />
-      </div>
+      className={`${catalogCardClass} cursor-pointer focus-visible:outline-ring`}>
+      <CatalogCardContent
+        avatar={{ name: resource.name, colorKey: resource.id, iconUrl }}
+        description={resource.description}
+        metadata={
+          isBuiltin || isOrg ? (
+            <div className="mt-1 flex gap-1">
+              {isBuiltin ? (
+                <Badge
+                  variant="secondary"
+                  className="rounded border-0 bg-muted px-2 font-normal text-muted-foreground text-xs">
+                  {t('workspace.skillsConnectors.sources.builtin')}
+                </Badge>
+              ) : null}
+              {/* [enterprise] 组织技能来源徽章 */}
+              {isOrg ? (
+                <Badge
+                  variant="secondary"
+                  className="rounded border-0 bg-muted px-2 font-normal text-muted-foreground text-xs">
+                  {t('workspace.skillsConnectors.sources.org')}
+                </Badge>
+              ) : null}
+            </div>
+          ) : null
+        }
+        actions={
+          <div className="flex shrink-0 items-center gap-2 self-start" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('library.action.uninstall')}
+                onClick={onDelete}
+                className="text-muted-foreground opacity-0 hover:bg-error-subtle hover:text-error-subtle-foreground focus-visible:opacity-100 group-hover:opacity-100">
+                <Trash2 className="size-4" strokeWidth={2} />
+              </Button>
+              {resource.raw.isGlobalEnabled && <CatalogTryButton target={{ skillId: resource.raw.id }} />}
+            </div>
+            <SkillGlobalToggle resource={resource} />
+          </div>
+        }
+      />
     </div>
   )
 }
 
 function SkillGridLoading() {
   return (
-    <div
-      className="grid @[1120px]/skills:grid-cols-4 @[560px]/skills:grid-cols-2 @[840px]/skills:grid-cols-3 grid-cols-1 gap-3"
-      data-testid="skill-grid-loading">
+    <div className={catalogGridClass} data-testid="skill-grid-loading">
       {Array.from({ length: 12 }, (_, index) => (
-        <div key={index} className="min-h-28 rounded-lg border border-border-subtle bg-card p-3.5">
+        <div key={index} className="rounded-2xl border border-border-subtle bg-card p-4">
           <div className="flex items-center gap-2.5">
-            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
             <Skeleton className="h-4 w-1/2" />
           </div>
           <div className="mt-3 space-y-2.5">
