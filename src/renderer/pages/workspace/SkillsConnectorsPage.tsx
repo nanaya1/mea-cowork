@@ -1,18 +1,17 @@
-import { ArrowLeft, Download, Hammer, Link } from 'lucide-react'
+import { Hammer, Link } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import {
   OrgSkillCatalogView,
-  RecommendedSkillCatalogView,
   SkillCatalogDialogs,
   SkillCatalogHeaderActions,
   SkillCatalogView,
   SkillHubCatalogView
 } from '@renderer/components/resourceCatalog/catalog'
-import { ResourceCatalogSearchInput } from '@renderer/components/resourceCatalog/ResourceCatalogSearchInput'
+import { CatalogHeaderSearch, CatalogHeaderContext } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
@@ -22,12 +21,6 @@ interface SkillsConnectorsPageProps {
   // MEA: 外部跳转（智能/助手编辑弹窗）通过路由 search tab 参数定位二级 tab
   initialTab?: 'skill' | 'connector'
 }
-
-// [enterprise] skillView 曾增加 'org'，现组织技能由 OrgSubTab 管理
-// type SkillView = 'recommended' | 'installed' | 'org'
-type SkillView = 'recommended' | 'installed'
-// [enterprise] 二级 tab：推荐（原技能市场内容）/ 组织（企业下发技能）
-type OrgSubTab = 'recommended' | 'org' | 'skillhub'
 
 // [enterprise] 与连接器目录二级 tab 保持一致
 const secondaryTabClassName =
@@ -42,123 +35,69 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const { t } = useTranslation()
   // MEA: 显式 string 类型，保持 setActiveTab 与 Tabs onValueChange(value: string) 兼容
   const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'skill')
-  const [skillView, setSkillView] = useState<SkillView>('recommended')
-  const [recommendedSearch, setRecommendedSearch] = useState('')
+  const [skillTab, setSkillTab] = useState('org')
+  const [connectorHeader, setConnectorHeader] = useState<HTMLDivElement | null>(null)
+  const [catalogSearch, setCatalogSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
-  const [orgSubTab, setOrgSubTab] = useState<OrgSubTab>('recommended')
-  const showPublicCatalog = !!account
-  const skillsCatalog = useOrgSkills(showPublicCatalog && activeTab === 'skill' && orgSubTab === 'org')
+  const activeSkillTab = !account && skillTab === 'org' ? 'skillhub' : skillTab
+  const skillsCatalog = useOrgSkills(activeTab === 'skill' && activeSkillTab === 'org')
   const skillController = useResourceCatalogController('skill', { clientSideSkillSearch: true })
-  const installedCount = skillController.gridProps.allResources.filter((resource) => resource.type === 'skill').length
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full min-h-0 flex-col gap-0">
       <header className="mt-4 flex h-(--navbar-height) shrink-0 items-center justify-between gap-4 px-6">
-        {skillView === 'installed' ? (
+        <TabsList className="h-9 shrink-0 gap-1 bg-transparent p-0">
+          <TabsTrigger value="skill" className={primaryTabClassName}>
+            <Hammer className="size-3.5" />
+            {t('settings.skills.title')}
+          </TabsTrigger>
+          <TabsTrigger value="connector" className={primaryTabClassName}>
+            <Link className="size-3.5" />
+            {t('workspace.resources.connectors')}
+          </TabsTrigger>
+        </TabsList>
+        {activeTab === 'skill' ? (
           <div className="flex min-w-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="-ml-2 shrink-0 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setSkillView('recommended')}>
-              <ArrowLeft className="size-4" />
-              {t('workspace.skill_catalog.all_skills')}
-            </Button>
+            {activeSkillTab !== 'installed' && (
+              <CatalogHeaderSearch value={catalogSearch} onValueChange={setCatalogSearch} />
+            )}
+            <SkillCatalogHeaderActions controller={skillController} showSearch={activeSkillTab === 'installed'} />
           </div>
         ) : (
-          <TabsList className="h-9 shrink-0 gap-1 bg-transparent p-0">
-            <TabsTrigger value="skill" className={primaryTabClassName}>
-              <Hammer className="size-3.5" />
-              {t('settings.skills.title')}
-            </TabsTrigger>
-            <TabsTrigger value="connector" className={primaryTabClassName}>
-              <Link className="size-3.5" />
-              {t('workspace.resources.connectors')}
-            </TabsTrigger>
-          </TabsList>
-        )}
-
-        {activeTab === 'skill' && skillView === 'recommended' && (
-          <div className="flex min-w-0 items-center gap-2">
-            <ResourceCatalogSearchInput
-              value={recommendedSearch}
-              onValueChange={setRecommendedSearch}
-              placeholder={t('library.toolbar.search_placeholder')}
-              className="w-64 max-w-[32vw] max-lg:w-40"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0 gap-2"
-              onClick={() => setSkillView('installed')}>
-              <Download className="size-3.5" />
-              <span className="max-lg:sr-only">{t('workspace.skill_catalog.my_installed')}</span>
-              <span className="text-muted-foreground text-xs">{installedCount}</span>
-            </Button>
-            <SkillCatalogHeaderActions controller={skillController} showSearch={false} />
-          </div>
+          <div ref={setConnectorHeader} className="flex min-w-0 items-center gap-2" />
         )}
       </header>
 
-      {/* MEA: 加 flex 容器属性 — TabsContent（radix）本身非 flex 容器，内层 SkillCatalogView 根节点的
-          flex-1 会失效导致高度=内容高度、内层 Scrollbar 无法收缩触发滚动。原样式保留在上行注释。 */}
-      {/* <TabsContent value="skill" className="min-h-0 flex-1"> */}
       <TabsContent value="skill" className="flex min-h-0 flex-1 flex-col">
-        {skillView === 'recommended' ? (
-          // [enterprise] 推荐一级视图内分「推荐 / 组织」二级 tab；组织页为卡片式目录
-          <Tabs
-            value={orgSubTab}
-            onValueChange={(value) => setOrgSubTab(value as OrgSubTab)}
-            className="flex min-h-0 flex-1 flex-col">
-            {/* [enterprise] 原筛选 chip 风格保留，现统一为连接器目录的下划线二级 tab */}
-            {/* <TabsList className="mx-6 h-auto shrink-0 justify-start gap-1 bg-transparent p-0"> */}
-            {/* MEA: skillhub-catalog is visible without an organization session. */}
-            <TabsList className="mx-6 h-11 shrink-0 justify-start gap-6 rounded-none bg-transparent p-0">
-              {/* <TabsTrigger
-                value="recommended"
-                className="h-7 gap-1.5 rounded-full border-0 px-3 py-0 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:text-foreground">
-                {t('workspace.skill_catalog.recommended')}
-              </TabsTrigger> */}
-              <TabsTrigger value="recommended" className={secondaryTabClassName}>
-                {t('workspace.skill_catalog.recommended')}
+        <Tabs value={activeSkillTab} onValueChange={setSkillTab} className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="mx-6 h-11 shrink-0 justify-start gap-6 rounded-none bg-transparent p-0">
+            {account && (
+              <TabsTrigger value="org" className={secondaryTabClassName}>
+                {t('marketplace.curated')}
               </TabsTrigger>
-              <TabsTrigger value="skillhub" className={secondaryTabClassName}>
-                SkillHub
-              </TabsTrigger>
-              {/* <TabsTrigger
-                value="org"
-                className="h-7 gap-1.5 rounded-full border-0 px-3 py-0 text-muted-foreground shadow-none hover:text-foreground data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:text-foreground">
-                {t('workspace.skill_catalog.org')}
-              </TabsTrigger> */}
-              {showPublicCatalog ? (
-                <TabsTrigger value="org" className={secondaryTabClassName}>
-                  {t('workspace.skill_catalog.org')}
-                </TabsTrigger>
-              ) : null}
-            </TabsList>
-            <TabsContent value="skillhub" className="flex min-h-0 flex-1 flex-col">
-              <SkillHubCatalogView search={recommendedSearch} />
+            )}
+            <TabsTrigger value="skillhub" className={secondaryTabClassName}>
+              SkillHub
+            </TabsTrigger>
+            <TabsTrigger value="installed" className={secondaryTabClassName}>
+              {t('workspace.skill_catalog.my_installed')}
+            </TabsTrigger>
+          </TabsList>
+          {account && (
+            <TabsContent value="org" className="flex min-h-0 flex-1 flex-col">
+              <OrgSkillCatalogView search={catalogSearch} catalog={skillsCatalog} />
             </TabsContent>
-            <TabsContent value="recommended" className="flex min-h-0 flex-1 flex-col">
-              <RecommendedSkillCatalogView
-                search={recommendedSearch}
-                onViewInstalled={() => setSkillView('installed')}
-              />
-            </TabsContent>
-            {showPublicCatalog ? (
-              <TabsContent value="org" className="flex min-h-0 flex-1 flex-col">
-                {/* <OrgSkillCatalogView /> */}
-                <OrgSkillCatalogView search={recommendedSearch} catalog={skillsCatalog} />
-              </TabsContent>
-            ) : null}
-          </Tabs>
-        ) : (
-          <SkillCatalogView controller={skillController} secondary showDialogs={false} />
-        )}
+          )}
+          <TabsContent value="skillhub" className="flex min-h-0 flex-1 flex-col">
+            <SkillHubCatalogView search={catalogSearch} />
+          </TabsContent>
+          <TabsContent value="installed" className="flex min-h-0 flex-1 flex-col pt-5">
+            <SkillCatalogView controller={skillController} secondary showDialogs={false} />
+          </TabsContent>
+        </Tabs>
       </TabsContent>
       <TabsContent value="connector" className="min-h-0 flex-1">
-        {connectorView}
+        <CatalogHeaderContext value={connectorHeader}>{connectorView}</CatalogHeaderContext>
       </TabsContent>
       <SkillCatalogDialogs controller={skillController} />
     </Tabs>

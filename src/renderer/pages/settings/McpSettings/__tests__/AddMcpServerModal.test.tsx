@@ -98,7 +98,7 @@ const importJson = async (config: unknown) => {
   fireEvent.change(screen.getByRole('textbox', { name: 'server config' }), {
     target: { value: JSON.stringify(config) }
   })
-  await user.click(screen.getByRole('button', { name: 'common.confirm' }))
+  await user.click(screen.getByRole('button', { name: 'library.system_skill.import' }))
 
   return { onSuccess, onClose }
 }
@@ -135,6 +135,14 @@ describe('AddMcpServerModal', () => {
       const id = path.replace('/mcp-servers/', '')
       if (body.isActive !== undefined) mocks.persistedIsActive.set(id, body.isActive)
     })
+  })
+
+  it('keeps the submitted JSON visible alongside the validation message when no server is configured', async () => {
+    const { onSuccess, onClose } = await importJson({ mcpServers: {} })
+    expect(await screen.findByRole('alert')).toHaveTextContent('settings.mcp.addServer.importFrom.invalid')
+    expect(screen.getByRole('textbox', { name: 'server config' })).toHaveValue('{"mcpServers":{}}')
+    expect(onSuccess).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('imports every server from a multi-server JSON config', async () => {

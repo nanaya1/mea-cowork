@@ -1,11 +1,13 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CatalogHeaderContext } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { toast } from '@renderer/services/toast'
 import type { ProtocolMcpInstallRequest, ProtocolMcpServerInstall } from '@shared/data/types/mcpProtocolInstall'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
+import McpCatalog from '../McpCatalog'
 import McpServersList from '../McpServersList'
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +29,17 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
   }
 })
 
+vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
+  usePersonalAccountDetails: () => ({ data: { username: 'test' } })
+}))
+vi.mock('@renderer/hooks/useOrgConnectors', () => ({
+  useOrgConnectors: () => ({
+    connectors: [{ slug: 'weather', name: 'Weather', description: 'Daily forecast', config: {} }],
+    installing: new Set()
+  })
+}))
+vi.mock('@renderer/pages/marketplace/MarketplaceMcpProvider', () => ({ default: () => null }))
+
 vi.mock('@renderer/hooks/useMcpServer', () => ({
   useMcpServers: () => ({
     mcpServers: mocks.servers,
@@ -42,14 +55,15 @@ vi.mock('@renderer/ipc', () => ({
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
-  useMatches: () => [],
-  getRouteApi: () => ({
-    useSearch: () => ({ protocolInstallRequestId: mocks.protocolInstallRequestId })
-  })
+  useMatches: () => [
+    { routeId: '/settings/mcp/servers', search: { protocolInstallRequestId: mocks.protocolInstallRequestId } }
+  ]
 }))
 
 vi.mock('@renderer/pages/settings/DependenciesSettings/EnvironmentDependencies', () => ({ default: () => null }))
-vi.mock('../AddMcpServerModal', () => ({ default: () => null }))
+vi.mock('@renderer/components/LazyCodeEditor', () => ({
+  LazyCodeEditor: ({ language }: { language: string }) => <textarea aria-label={language} />
+}))
 vi.mock('../QuickCreateMcpServerDialog', () => ({
   default: ({ onCreate }: { onCreate: (dto: unknown) => Promise<void> }) => {
     mocks.quickCreateOnCreate = onCreate
@@ -69,6 +83,7 @@ vi.mock('react-i18next', async (importOriginal) => {
           'settings.mcp.exportFailed': 'Failed to export MCP servers',
           'settings.mcp.exportDuplicateName': `Cannot export MCP servers with duplicate names: ${values?.name}`,
           'common.add': 'Add',
+          'workspace.resources.addConnector': 'Add Connector',
           'settings.mcp.search.tooltip': 'Search MCP servers',
           'common.no_results': 'No results'
         })[key] ?? key
@@ -294,13 +309,50 @@ describe('MCP JSON export', () => {
     Object.assign(window.api.file, { save: vi.fn() })
   })
 
+  it('keeps JSON import in the header and searches featured and installed connectors independently', async () => {
+    const user = userEvent.setup()
+    mocks.servers = [{ id: 'user', name: 'Calendar', type: 'stdio', command: 'node', isActive: false }]
+    render(<div role="banner" />)
+    const target = screen.getByRole('banner')
+    const header = within(target)
+    render(
+      <CatalogHeaderContext value={target}>
+        <McpCatalog />
+      </CatalogHeaderContext>
+    )
+    const search = header.getByRole('textbox', { name: 'Search MCP servers' })
+    const openImport = async () => {
+      await user.click(header.getByRole('button', { name: 'Add Connector' }))
+      const dialog = screen.getByRole('dialog', { name: 'settings.mcp.addServer.importFrom.jsonTitle' })
+      expect(within(dialog).getByRole('textbox', { name: 'json' })).toBeVisible()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    }
+    await user.type(search, 'Calendar')
+    expect(screen.queryByText('Weather')).not.toBeInTheDocument()
+    expect(screen.getByText('No results')).toBeVisible()
+    await user.click(header.getByRole('button', { name: 'common.clear' }))
+    await user.type(search, 'forecast')
+    expect(screen.getByText('Weather')).toBeVisible()
+    await openImport()
+    await user.click(screen.getByRole('tab', { name: 'workspace.skill_catalog.my_installed' }))
+    expect(search).toHaveValue('')
+    await user.type(search, 'unmatched')
+    expect(await screen.findByText('No results')).toBeVisible()
+    await user.click(header.getByRole('button', { name: 'common.clear' }))
+    await waitFor(() => expect(screen.queryByText('No results')).not.toBeInTheDocument())
+    await openImport()
+    await user.click(screen.getByRole('tab', { name: 'marketplace.curated' }))
+    expect(search).toHaveValue('forecast')
+  })
+
   it('disables export for builtins only and exports the complete list when search hides every row', async () => {
     const user = userEvent.setup()
     const save = vi.spyOn(window.api.file, 'save').mockResolvedValue(null)
     mocks.servers = [{ id: 'builtin', name: '@cherry/filesystem', type: 'stdio', isActive: true }]
     const view = render(<McpServersList />)
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByRole('menuitem', { name: 'Export as JSON' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Export as JSON' })).toBeDisabled()
     await user.keyboard('{Escape}')
     mocks.servers = [{ id: 'user', name: 'User server', type: 'stdio', command: 'node', isActive: false }]
     view.rerender(<McpServersList />)
@@ -308,8 +360,8 @@ describe('MCP JSON export', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search MCP servers' }), 'no matching server')
     expect(await screen.findByText('No results')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByRole('menuitem', { name: 'Export as JSON' })).not.toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('menuitem', { name: 'Export as JSON' }))
+    expect(screen.getByRole('button', { name: 'Export as JSON' })).not.toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Export as JSON' }))
     await waitFor(() => expect(save).toHaveBeenCalledOnce())
     expect(save.mock.calls[0][0]).toBe('mcp-servers.json')
     expect(ArrayBuffer.isView(save.mock.calls[0][1])).toBe(true)
@@ -330,7 +382,7 @@ describe('MCP JSON export', () => {
     ]
     const view = render(<McpServersList />)
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Export as JSON' }))
+    await user.click(screen.getByRole('button', { name: 'Export as JSON' }))
     expect(save).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Cannot export MCP servers with duplicate names: same')
     mocks.servers = [mocks.servers[0]]
@@ -342,10 +394,10 @@ describe('MCP JSON export', () => {
     )
     view.rerender(<McpServersList />)
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Export as JSON' }))
+    await user.click(screen.getByRole('button', { name: 'Export as JSON' }))
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByRole('menuitem', { name: 'Export as JSON' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Export as JSON' })).toBeDisabled()
     await act(async () => resolve(null))
-    expect(screen.getByRole('menuitem', { name: 'Export as JSON' })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Export as JSON' })).not.toBeDisabled()
   })
 })

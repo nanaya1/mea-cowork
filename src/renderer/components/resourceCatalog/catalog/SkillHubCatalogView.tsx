@@ -5,12 +5,13 @@ import useSWR from 'swr'
 import useSWRInfinite from 'swr/infinite'
 import type * as z from 'zod'
 
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, ScrollArea } from '@cherrystudio/ui'
+import { Button, ScrollArea } from '@cherrystudio/ui'
 import { useInstalledSkills, useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
-import { type skillHubPage, skillHubSource } from '@shared/types/skillHub'
+import { type skillHubItem, type skillHubPage, skillHubSource } from '@shared/types/skillHub'
 
+import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
 import { SkillInitialAvatar } from './SkillInitialAvatar'
 
 const requestOptions = { shouldRetryOnError: false, revalidateOnFocus: false }
@@ -20,7 +21,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   const keyword = useDeferredValue(search.trim().slice(0, 200))
   const [industryId, setIndustry] = useState('')
   const [domainId, setDomain] = useState('')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<(z.infer<typeof skillHubItem> & { index: number }) | null>(null)
   const [installing, setInstalling] = useState<string | null>(null)
   const filters = useSWR('skill.skillhub.filters', () => ipcApi.request('skill.skillhub.filters', {}), requestOptions)
   const catalog = useSWRInfinite(
@@ -64,13 +65,16 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   }, [error, hasMore, isValidating, pageCount, setSize])
 
   const detail = useSWR(
-    selected ? (['skill.skillhub.detail', selected] as const) : null,
+    selected ? (['skill.skillhub.detail', selected.id] as const) : null,
     ([, id]) => ipcApi.request('skill.skillhub.detail', { id }),
     requestOptions
   )
   const installed = useInstalledSkills()
   const invalidate = useInvalidateSkills()
-  const installedOrigins = new Set(installed.skills.flatMap((skill) => (skill.sourceUrl ? [skill.sourceUrl] : [])))
+  const installedOrigin = (id: string) =>
+    installed.skills.find((skill) => skill.sourceUrl?.startsWith(`skillhub:${id}@`))?.sourceUrl
+  const installDisabled = Boolean(installing) || installed.loading || Boolean(installed.error)
+  const current = detail.data ?? selected
 
   async function install(id: string, version: string, name: string) {
     if (installing) return
@@ -153,7 +157,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
         ) : (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {records.map((item, index) => {
-              const local = [...installedOrigins].find((origin) => origin.startsWith(`skillhub:${item.id}@`))
+              const local = installedOrigin(item.id)
               const isInstalled = Boolean(local)
               const differentVersion = local && local !== skillHubSource(item.id, item.version)
               const busy = installing === item.id
@@ -165,13 +169,13 @@ export function SkillHubCatalogView({ search }: { search: string }) {
                     type="button"
                     className="absolute inset-0 rounded-lg"
                     aria-label={item.name}
-                    onClick={() => setSelected(item.id)}
+                    onClick={() => setSelected({ ...item, index })}
                   />
                   <Button
                     variant="ghost"
                     size="icon"
                     className="absolute top-3 right-3 z-10 size-7"
-                    disabled={Boolean(installing) || installed.loading || Boolean(installed.error) || isInstalled}
+                    disabled={installDisabled || isInstalled}
                     aria-label={
                       isInstalled
                         ? t('workspace.skill_catalog.installed')
@@ -187,13 +191,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
                     )}
                   </Button>
                   <div className="flex min-w-0 items-center gap-2.5 pr-8">
-                    {item.iconUrl ? (
-                      <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-muted">
-                        <img src={item.iconUrl} alt="" className="size-full object-cover" />
-                      </span>
-                    ) : (
-                      <SkillInitialAvatar name={item.name} index={index} />
-                    )}
+                    <SkillInitialAvatar source="skillhub" name={item.name} index={index} iconUrl={item.iconUrl} />
                     <div className="min-w-0">
                       <h2 className="truncate font-semibold text-sm">{item.name}</h2>
                       <p className="truncate text-muted-foreground text-xs">
@@ -228,30 +226,28 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           </div>
         )}
       </div>
-      <Dialog
-        open={Boolean(selected)}
-        onOpenChange={(open) => {
-          if (!open) setSelected(null)
-        }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{detail.data?.name ?? 'SkillHub'}</DialogTitle>
-          </DialogHeader>
-          {detail.error ? (
-            <Button onClick={() => void detail.mutate().catch(() => {})}>{t('common.retry')}</Button>
-          ) : detail.data ? (
-            <div className="max-h-[60vh] space-y-2 overflow-auto">
-              <p className="text-muted-foreground text-sm">
-                {[detail.data.author, detail.data.version].filter(Boolean).join(' · ')}
-              </p>
-              <p>{detail.data.description}</p>
-              <p className="whitespace-pre-wrap text-sm">{detail.data.guide}</p>
-            </div>
-          ) : (
-            <p>{t('workspace.skill_catalog.loading')}</p>
-          )}
-        </DialogContent>
-      </Dialog>
+      {selected && current && (
+        <SkillCatalogDetailDialog
+          name={current.name}
+          avatar={{ source: 'skillhub', name: selected.name, index: selected.index, iconUrl: selected.iconUrl }}
+          description={current.description ?? selected.description}
+          version={current.version}
+          fields={[
+            [t('marketplace.author'), current.author ?? selected.author],
+            [t('workspace.skillhub.industry'), current.industry || selected.industry],
+            [t('workspace.skillhub.domain'), current.domain || selected.domain],
+            [t('message.tools.activity.projectDependencies'), current.dependencies.join(' · ')]
+          ]}
+          guide={current.guide ?? selected.guide}
+          loading={detail.isLoading}
+          onRetry={detail.error ? () => void detail.mutate().catch(() => {}) : undefined}
+          installed={Boolean(installedOrigin(current.id))}
+          installing={installing === current.id}
+          disabled={installDisabled}
+          onInstall={() => void install(current.id, current.version, current.name)}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </ScrollArea>
   )
 }

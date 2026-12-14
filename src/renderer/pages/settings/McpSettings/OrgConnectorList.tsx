@@ -1,11 +1,10 @@
 import { Check, Download, LoaderCircle } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // import { Badge } from '@cherrystudio/ui'
 import { Button } from '@cherrystudio/ui'
-// import CollapsibleSearchBar from '@renderer/components/CollapsibleSearchBar'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useOrgConnectors, type OrgConnectorItem } from '@renderer/hooks/useOrgConnectors'
 import { toast } from '@renderer/services/toast'
@@ -25,6 +24,7 @@ interface OrgConnectorCatalogData {
 
 interface OrgConnectorListProps {
   variant?: 'settings' | 'catalog'
+  searchText?: string
   toolbarStart?: ReactNode
   // [enterprise] 页面提升后的同一 catalog 实例；提供时由页面注入，组件不再重复请求
   catalog?: OrgConnectorCatalogData
@@ -33,13 +33,12 @@ interface OrgConnectorListProps {
 // [enterprise] 内部视图：始终接收 catalog 作为 prop，不调用 hook（避免条件 hook 与重复请求）
 const OrgConnectorListContent: FC<{
   variant?: 'settings' | 'catalog'
+  searchText?: string
   catalog: OrgConnectorCatalogData
-}> = ({ variant = 'catalog', catalog }) => {
+}> = ({ variant = 'catalog', catalog, searchText = '' }) => {
   const { t } = useTranslation()
   const { connectors, loading, error, install, installing, refetch } = catalog
   const { mcpServers, refetch: refetchMcpServers } = useMcpServers()
-  // const [searchText, setSearchText] = useState('')
-  const [searchText] = useState('')
 
   const isCatalog = variant === 'catalog'
 
@@ -101,24 +100,10 @@ const OrgConnectorListContent: FC<{
           </Button>
         </div>
       ) : null}
-      {/* <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
-        {toolbarStart}
-        <div className={cn('flex min-w-0 items-center gap-2', !toolbarStart && 'ml-auto')}>
-          <CollapsibleSearchBar
-            onSearch={setSearchText}
-            placeholder={t('settings.mcp.search.placeholder')}
-            tooltip={t('settings.mcp.search.tooltip')}
-            maxWidth={240}
-            style={{ borderRadius: 16 }}
-          />
-          <Button variant="ghost" size="sm" className="h-8 shrink-0" onClick={() => void refetch()}>
-            {t('common.refresh')}
-          </Button>
-        </div>
-      </div> */}
-
       {filteredConnectors.length === 0 ? (
-        <div className="py-10 text-center text-muted-foreground text-sm">{t('library.org_skill.empty_title')}</div>
+        <div className="py-10 text-center text-muted-foreground text-sm">
+          {searchText.trim() ? t('common.no_results') : t('library.org_skill.empty_title')}
+        </div>
       ) : (
         <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
           {filteredConnectors.map((connector) => {
@@ -206,11 +191,11 @@ const OrgConnectorListContent: FC<{
 
 // [enterprise] 独立使用包装组件：调用 hook（保留独立使用时 hook 行为）。
 // 页面级通过 catalog prop 注入已提升的同一实例；enabled=false 时内部 hook 不再发起重复请求。
-const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', catalog }) => {
+const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', catalog, searchText = '' }) => {
   // const { connectors, loading, error, install, installing, refetch } = useOrgConnectors(variant === 'catalog')
   const internalCatalog = useOrgConnectors(catalog ? false : variant === 'catalog')
   const data = catalog ?? internalCatalog
-  return <OrgConnectorListContent variant={variant} catalog={data} />
+  return <OrgConnectorListContent variant={variant} catalog={data} searchText={searchText} />
 }
 
 export default OrgConnectorList

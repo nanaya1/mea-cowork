@@ -2,8 +2,10 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// Use real tabs so inactive panels stay hidden during navigation.
+vi.unmock('@cherrystudio/ui')
 
 const { personalSession } = vi.hoisted(() => ({
   personalSession: { signedIn: false }
@@ -29,24 +31,6 @@ vi.mock('@renderer/hooks/useOrgConnectors', () => ({
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
   useMcpServers: () => ({ mcpServers: [{ id: 'installed-server' }] })
-}))
-
-vi.mock('../BuiltinMcpServerList', () => ({
-  default: ({ variant, toolbarStart }: { variant: string; toolbarStart: ReactNode }) => (
-    <div>
-      {toolbarStart}
-      builtin {variant}
-    </div>
-  )
-}))
-
-vi.mock('../McpMarketList', () => ({
-  default: ({ variant, toolbarStart }: { variant: string; toolbarStart: ReactNode }) => (
-    <div>
-      {toolbarStart}
-      market {variant}
-    </div>
-  )
 }))
 
 vi.mock('../OrgConnectorList', () => ({
@@ -94,13 +78,8 @@ vi.mock('react-i18next', () => ({
     t: (key: string) =>
       ({
         'common.close': 'Close',
-        'settings.mcp.builtinServers': 'Built-in Servers',
-        'settings.mcp.discover': 'Discover',
-        'settings.mcp.marketplaces': 'Marketplaces',
-        'settings.mcp.myServers': 'My MCP',
-        'settings.mcp.providers': 'Providers',
-        'settings.provider.api_key.label': 'API Key',
-        'workspace.skillsConnectors.sources.org': 'Organization'
+        'workspace.skill_catalog.my_installed': 'My installed',
+        'marketplace.curated': 'Picks'
       })[key] ?? key
   })
 }))
@@ -114,44 +93,27 @@ afterEach(() => {
 })
 
 describe('McpCatalog', () => {
-  it('keeps discovery available to signed-out users', () => {
+  it('shows only installed connectors when signed out', () => {
     render(<McpCatalog />)
-
-    expect(screen.getByRole('tab', { name: 'Discover' })).toBeVisible()
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'My installed', selected: true })])
+    expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 
-  it('opens the Cowork directory for a signed-in account before data has loaded', async () => {
+  it('defaults to Picks with My installed as the only other tab', async () => {
     personalSession.signedIn = true
     connectorsCatalogMock.available = false
     render(<McpCatalog />)
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Organization' }))
+    const mine = screen.getByRole('tab', { name: 'My installed' })
+    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'Picks', selected: true }), mine])
     expect(screen.getByText('organization catalog')).toBeVisible()
+    await userEvent.click(mine)
+    expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 
-  it('presents discovery, provider, and installed MCP views from the settings sources', async () => {
+  it('keeps provider settings accessible from direct links', async () => {
     const user = userEvent.setup()
-    render(<McpCatalog />)
-
-    expect(screen.getByRole('tab', { name: 'Discover' })).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'Providers' })).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'My MCP' })).toBeVisible()
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
-    expect(screen.queryByText('organization catalog')).not.toBeInTheDocument()
-    expect(screen.getByText('builtin catalog')).toBeVisible()
-
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: 'Marketplaces' }))
-    expect(screen.getByText('market catalog')).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: /Bailian/ }))
-    expect(screen.getByRole('dialog')).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Bailian' })).toHaveClass('sr-only')
+    render(<McpCatalog initialProvider="bailian" />)
     expect(screen.getByText('provider detail bailian 1')).toBeVisible()
-    expect(screen.getByRole('button', { name: /ModelScope/ })).toBeInTheDocument()
-
     await user.click(screen.getByRole('button', { name: 'Back' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 

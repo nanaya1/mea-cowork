@@ -7,18 +7,12 @@ import { useOrgSkills, type OrgSkillFacet, type OrgSkillItem } from '@renderer/h
 import { toast } from '@renderer/services/toast'
 
 import { SkillDimensionTags } from './RecommendedSkillCatalogView'
+import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
+import { SkillInitialAvatar } from './SkillInitialAvatar'
 
 // [enterprise] 组织技能卡片视图（技能首页「组织」二级 tab）
 // 卡片形态对齐 RecommendedSkillCatalogView：网格 + 右上角操作按钮 + 已装 ✓ 状态。
 // [enterprise] 分类/标签对齐推荐视图分工：categories 做筛选 tab（全部/待分类/并集），tags 做卡片标签行。
-const FALLBACK_COLORS = [
-  ['#eaf6ed', '#39734b'],
-  ['#eaf1fa', '#496c94'],
-  ['#fff2df', '#936324'],
-  ['#f3edf8', '#76578b'],
-  ['#edf3f4', '#526a70']
-] as const
-
 // 分类筛选值：'all' / 'uncategorized'（待分类）/ 具体分类 code
 type CategoryFilter = 'all' | 'uncategorized' | string
 
@@ -51,9 +45,8 @@ export function OrgSkillCatalogViewContent({
 }) {
   const { t } = useTranslation()
   const { skills, loading, error, install, installing, refetch, disabledSlugs, installedSlugs, remove } = catalog
-  // const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Set<string>>(() => new Set())
-  const [failedIcons, setFailedIcons] = useState<Set<string>>(() => new Set())
   // [enterprise] 分类筛选（'all' | 'uncategorized' | 分类 code）
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
 
@@ -88,6 +81,9 @@ export function OrgSkillCatalogViewContent({
       ].some((value) => value?.toLocaleLowerCase().includes(normalized))
     })
   }, [skills, categoryFilter, search])
+
+  const selectedIndex = visibleSkills.findIndex((skill) => (skill.resourceId ?? skill.slug) === selectedId)
+  const selected = visibleSkills[selectedIndex]
 
   const handleInstall = async (skill: OrgSkillItem) => {
     const id = skill.resourceId ?? skill.slug
@@ -207,11 +203,16 @@ export function OrgSkillCatalogViewContent({
             const isInstalled = installedSlugs.has(id)
             const isDisabled = disabledSlugs.includes(id)
             const isRemoving = removing.has(id)
-            const [bg, fg] = FALLBACK_COLORS[index % FALLBACK_COLORS.length]
             return (
               <article
                 key={id}
                 className="group relative flex min-w-0 flex-col rounded-lg border bg-background p-4 transition-colors duration-150 hover:border-border-strong hover:bg-accent/30">
+                <button
+                  type="button"
+                  className="absolute inset-0 rounded-lg"
+                  aria-label={skill.name}
+                  onClick={() => setSelectedId(id)}
+                />
                 {isDisabled ? (
                   <Tooltip
                     placement="top"
@@ -255,21 +256,7 @@ export function OrgSkillCatalogViewContent({
                   </button>
                 )}
                 <div className="flex min-w-0 items-center gap-2.5 pr-8">
-                  <span
-                    className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-sm"
-                    style={{ backgroundColor: bg, color: fg }}>
-                    {skill.iconUrl && !failedIcons.has(id) ? (
-                      <img
-                        src={skill.iconUrl}
-                        alt=""
-                        className="size-full object-cover"
-                        draggable={false}
-                        onError={() => setFailedIcons((current) => new Set(current).add(id))}
-                      />
-                    ) : (
-                      (Array.from(skill.name.trim())[0]?.toLocaleUpperCase() ?? '?')
-                    )}
-                  </span>
+                  <SkillInitialAvatar source="org" name={skill.name} index={index} iconUrl={skill.iconUrl} />
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate font-semibold text-sm">{skill.name}</h2>
                     {/* [enterprise] 卡片标签行只显示 tags（categories 仅用于筛选 tab，对齐推荐视图分工） */}
@@ -292,6 +279,23 @@ export function OrgSkillCatalogViewContent({
             )
           })}
         </div>
+      )}
+      {selected && selectedId && (
+        <SkillCatalogDetailDialog
+          name={selected.name}
+          avatar={{ source: 'org', name: selected.name, index: selectedIndex, iconUrl: selected.iconUrl }}
+          description={selected.description}
+          version={selected.version}
+          fields={[
+            [t('marketplace.categories'), selected.categories?.map((item) => item.name).join(' · ')],
+            [t('library.config.basic.tags'), selected.tags?.map((item) => item.name).join(' · ')]
+          ]}
+          installed={installedSlugs.has(selectedId)}
+          installing={installing.has(selectedId)}
+          status={disabledSlugs.includes(selectedId) ? t('library.org_skill.disabled_badge') : undefined}
+          onInstall={() => void handleInstall(selected)}
+          onClose={() => setSelectedId(null)}
+        />
       )}
     </div>
   )

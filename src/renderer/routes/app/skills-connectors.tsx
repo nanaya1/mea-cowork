@@ -27,11 +27,7 @@ function SkillsConnectorsRouteComponent() {
     <SkillsConnectorsPage
       key={tab ?? 'skill'}
       connectorView={
-        <McpCatalog
-          key={JSON.stringify([connectorView, connectorProvider])}
-          initialView={connectorView}
-          initialProvider={connectorProvider}
-        />
+        <McpCatalog key={JSON.stringify([connectorView, connectorProvider])} initialProvider={connectorProvider} />
       }
       initialTab={tab}
     />

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ImportIcon } from 'lucide-react'
+import { FileJson, ImportIcon } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -10,6 +10,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -18,7 +19,6 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
   Label
 } from '@cherrystudio/ui'
@@ -54,41 +54,26 @@ interface ParsedServerData extends McpServer {
   url?: string // JSON 可能包含此欄位，而不是 baseUrl
 }
 
-// 預設的 JSON 範例內容
-const initialJsonExample = `// Example JSON (stdio):
-// {
-//   "mcpServers": {
-//     "stdio-server-example": {
-//       "command": "npx",
-//       "args": ["-y", "mcp-server-example"]
-//     }
-//   }
-// }
-
-// Example JSON (sse):
-// {
-//   "mcpServers": {
-//     "sse-server-example": {
-//       "type": "sse",
-//       "url": "http://localhost:3000"
-//     }
-//   }
-// }
-
-// Example JSON (streamableHttp):
-// {
-//   "mcpServers": {
-//     "streamable-http-example": {
-//       "type": "streamableHttp",
-//       "url": "http://localhost:3001",
-//       "headers": {
-//         "Content-Type": "application/json",
-//         "Authorization": "Bearer your-token"
-//       }
-//     }
-//   }
-// }
-`
+const initialJsonExample = `{
+  "mcpServers": {
+    "stdio-example": {
+      "command": "npx",
+      "args": ["-y", "mcp-server-example"]
+    },
+    "sse-example": {
+      "type": "sse",
+      "url": "http://localhost:3000"
+    },
+    "http-example": {
+      "type": "streamableHttp",
+      "url": "http://localhost:3001",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer your-token"
+      }
+    }
+  }
+}`
 
 const jsonSchema = z.object({
   serverConfig: z.string().min(1)
@@ -107,6 +92,7 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
   const [loading, setLoading] = useState(false)
   const [importMethod, setImportMethod] = useState<'json' | 'dxt' | 'mcpb'>(initialImportMethod)
 
+  const isJson = importMethod === 'json'
   const [packageFile, setPackageFile] = useState<File | null>(null)
   const { setTimeoutTimer } = useTimer()
   const invalidateCache = useInvalidateCache()
@@ -357,48 +343,72 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
 
   return (
     <Dialog open={visible} onOpenChange={(next) => !next && handleClose()}>
-      <DialogContent closeOnOverlayClick={false} className="sm:max-w-150">
-        <DialogHeader>
-          <DialogTitle>
-            {importMethod === 'mcpb'
-              ? t('settings.mcp.addServer.importFrom.mcpb')
-              : importMethod === 'dxt'
-                ? t('settings.mcp.addServer.importFrom.dxt')
-                : t('settings.mcp.addServer.importFrom.json')}
-          </DialogTitle>
-        </DialogHeader>
-        {importMethod === 'json' ? (
+      <DialogContent
+        closeOnOverlayClick={false}
+        closeLabel={t('common.close')}
+        className={
+          isJson ? 'flex max-h-[92vh] flex-col gap-5 overflow-hidden rounded-2xl sm:max-w-[640px]' : 'sm:max-w-150'
+        }>
+        {isJson ? (
+          <DialogHeader className="shrink-0 gap-2 text-left">
+            <DialogTitle className="flex items-center gap-2.5 pr-6 text-xl leading-7">
+              <FileJson className="size-5" />
+              {t('settings.mcp.addServer.importFrom.jsonTitle')}
+            </DialogTitle>
+            <DialogDescription className="text-[13px] leading-5">
+              {t('settings.mcp.addServer.importFrom.tooltip')}
+            </DialogDescription>
+          </DialogHeader>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>
+              {importMethod === 'mcpb'
+                ? t('settings.mcp.addServer.importFrom.mcpb')
+                : t('settings.mcp.addServer.importFrom.dxt')}
+            </DialogTitle>
+          </DialogHeader>
+        )}
+        {isJson ? (
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit((values) => handleOk(values))}
-              className="flex flex-col gap-4"
+              className="flex min-h-0 flex-col"
               id="add-mcp-server-form">
               <FormField
                 control={form.control}
                 name="serverConfig"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('settings.mcp.addServer.importFrom.tooltip')}</FormLabel>
+                  <FormItem className="min-h-0 grid-cols-1 grid-rows-[minmax(0,min(52vh,460px))_auto] gap-0">
                     <FormControl>
-                      <LazyCodeEditor
-                        fontSize={fontSize - 1}
-                        value={field.value}
-                        placeholder={initialJsonExample}
-                        language="json"
-                        onChange={(newContent) => field.onChange(newContent)}
-                        height="60vh"
-                        expanded={false}
-                        wrapped
-                        options={{
-                          lint: true,
-                          lineNumbers: true,
-                          foldGutter: true,
-                          highlightActiveLine: true,
-                          keymap: true
-                        }}
-                      />
+                      <div
+                        role="group"
+                        aria-label={t('settings.mcp.addServer.importFrom.placeholder')}
+                        className="min-h-0 overflow-hidden rounded-xl border border-input bg-muted/40 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-destructive/15">
+                        <LazyCodeEditor
+                          fontSize={fontSize - 1}
+                          value={field.value}
+                          placeholder={initialJsonExample}
+                          language="json"
+                          onChange={(newContent) => field.onChange(newContent)}
+                          height="100%"
+                          className="[&_.cm-editor.cm-focused]:outline-none! [&_.cm-placeholder]:text-muted-foreground!"
+                          autoFocus
+                          expanded={false}
+                          wrapped
+                          options={{
+                            lint: true,
+                            lineNumbers: true,
+                            foldGutter: true,
+                            highlightActiveLine: true,
+                            keymap: true
+                          }}
+                        />
+                      </div>
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage
+                      role="alert"
+                      className="mt-2 max-h-20 overflow-y-auto text-[13px] leading-5 [overflow-wrap:anywhere]"
+                    />
                   </FormItem>
                 )}
               />
@@ -439,13 +449,13 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
             </p>
           </div>
         )}
-        <DialogFooter>
+        <DialogFooter className={isJson ? 'shrink-0 flex-row justify-end gap-2' : undefined}>
           <Button variant="outline" onClick={handleClose}>
             {t('common.cancel')}
           </Button>
-          {importMethod === 'json' ? (
-            <Button type="submit" form="add-mcp-server-form" disabled={loading}>
-              {t('common.confirm')}
+          {isJson ? (
+            <Button type="submit" form="add-mcp-server-form" loading={loading} disabled={loading}>
+              {t('library.system_skill.import')}
             </Button>
           ) : (
             <Button onClick={() => handleOk()} disabled={loading || !packageFile}>
@@ -456,6 +466,24 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
       </DialogContent>
     </Dialog>
   )
+}
+
+export function McpImportDialog({
+  addMcpServer,
+  ...props
+}: Omit<AddMcpServerModalProps, 'onSuccess'> & {
+  addMcpServer: (dto: CreateMcpServerDto) => Promise<McpServer>
+}) {
+  const { t } = useTranslation()
+  const importServers = async (dtos: CreateMcpServerDto[]) => {
+    const created: McpServer[] = []
+    for (const dto of dtos) {
+      created.push(await addMcpServer(dto))
+    }
+    toast.success(t('settings.mcp.addSuccess'))
+    return created
+  }
+  return <AddMcpServerModal {...props} onSuccess={importServers} />
 }
 
 export default AddMcpServerModal

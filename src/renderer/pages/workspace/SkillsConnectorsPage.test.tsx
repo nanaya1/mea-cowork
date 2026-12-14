@@ -5,6 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// Use real tabs so inactive panels stay hidden during navigation.
+vi.unmock('@cherrystudio/ui')
+
 const { personalSession } = vi.hoisted(() => ({
   personalSession: { signedIn: false }
 }))
@@ -37,15 +40,6 @@ type MockSkillController = {
 
 vi.mock('@renderer/components/resourceCatalog/catalog', () => ({
   SkillHubCatalogView: ({ search }: { search: string }) => <div>SkillHub search: {search}</div>,
-  RecommendedSkillCatalogView: ({ search, onViewInstalled }: { search: string; onViewInstalled: () => void }) => (
-    <div>
-      recommended skills: {search}
-      <button type="button" onClick={onViewInstalled}>
-        resolve conflict
-      </button>
-    </div>
-  ),
-  // 页面「组织」二级 tab 引用了该导出，整体 mock 必须提供（缺了会整树渲染崩溃）
   OrgSkillCatalogView: ({ search }: { search: string }) => <div>org skills: {search}</div>,
   SkillCatalogDialogs: ({ controller }: { controller: MockSkillController }) => (
     <div>
@@ -105,10 +99,8 @@ vi.mock('react-i18next', () => ({
         'settings.skills.title': 'Skills',
         'workspace.resources.connectors': 'Connectors',
         'workspace.resources.connectorsDescription': 'Manage existing connectors.',
-        'workspace.skill_catalog.all_skills': 'All skills',
         'workspace.skill_catalog.my_installed': 'My installed',
-        'workspace.skill_catalog.recommended': 'Recommended skills',
-        'workspace.skill_catalog.org': 'Organization'
+        'marketplace.curated': 'Picks'
       })[key] ?? key
   })
 }))
@@ -127,33 +119,31 @@ describe('SkillsConnectorsPage', () => {
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
     await userEvent.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
-    await userEvent.click(screen.getByRole('tab', { name: 'SkillHub' }))
     expect(screen.getByText('SkillHub search: 周报')).toBeVisible()
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Picks' })).not.toBeInTheDocument()
   })
 
-  it('opens the Cowork directory for a signed-in account before data has loaded', async () => {
+  it('defaults to Picks and keeps installed skills in the third tab with primary navigation available', async () => {
+    const user = userEvent.setup()
     personalSession.signedIn = true
     skillsCatalogMock.available = false
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Organization' }))
-    expect(screen.getByText('org skills:')).toBeVisible()
-  })
-
-  it('shows recommended skills by default and preserves access to installed skills', async () => {
-    const user = userEvent.setup()
-    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
-
-    expect(screen.getByRole('tab', { name: 'Skills' })).toBeVisible()
-    expect(screen.getByRole('tab', { name: 'Recommended skills' })).toBeVisible()
-    expect(screen.queryByRole('tab', { name: 'Organization' })).not.toBeInTheDocument()
-    expect(screen.getByText('recommended skills:')).toBeVisible()
-
+    expect(screen.getAllByRole('tab')).toEqual([
+      screen.getByRole('tab', { name: 'Skills' }),
+      screen.getByRole('tab', { name: 'Connectors' }),
+      screen.getByRole('tab', { name: 'Picks', selected: true }),
+      screen.getByRole('tab', { name: 'SkillHub' }),
+      screen.getByRole('tab', { name: 'My installed' })
+    ])
     await user.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
-    expect(screen.getByText('recommended skills: 周报')).toBeVisible()
-    expect(screen.getByText('skill dialogs:')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /My installed/ })).toHaveTextContent('2')
+    expect(screen.getByText('org skills: 周报')).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'SkillHub' }))
+    expect(screen.getByText('SkillHub search: 周报')).toBeVisible()
+    const installed = screen.getByRole('tab', { name: 'My installed' })
+    expect(installed).toHaveTextContent(/^My installed$/)
+    await user.click(installed)
+    expect(screen.getByText('installed skills: shared dialogs')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'marketplace' }))
     expect(screen.getByText(/skill dialogs: marketplace/)).toBeInTheDocument()
@@ -161,14 +151,6 @@ describe('SkillsConnectorsPage', () => {
     expect(screen.getByText(/skill dialogs: marketplacesystem/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'import' }))
     expect(screen.getByText(/skill dialogs: marketplacesystemimport/)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'resolve conflict' }))
-    expect(screen.getByText('installed skills: shared dialogs')).toBeVisible()
-    expect(screen.queryByText('installed skill actions')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Skills' })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'All skills' }))
-    expect(screen.getByText('recommended skills: 周报')).toBeVisible()
 
     await user.click(screen.getByRole('tab', { name: 'Connectors' }))
     expect(screen.getByText('connector catalog')).toBeVisible()
