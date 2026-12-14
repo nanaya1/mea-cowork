@@ -1523,7 +1523,9 @@ export function Topics({
         presentation={presentation}
         items={visibleFilteredTopics}
         status={listStatus}
-        selectedId={hasActiveCenterSurface ? null : activeTopic?.id}
+        // MEA:navigation-layout Keep selection controlled when navigation clears the active topic.
+        // selectedId={hasActiveCenterSurface ? null : activeTopic?.id}
+        selectedId={hasActiveCenterSurface ? null : (activeTopic?.id ?? null)}
         groupBy={topicGroupByForDisplay}
         groupSeeds={topicGroupSeeds}
         sectionBy={topicSectionBy}

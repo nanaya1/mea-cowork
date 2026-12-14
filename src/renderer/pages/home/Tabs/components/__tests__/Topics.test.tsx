@@ -1062,6 +1062,17 @@ describe('Topics', () => {
     vi.useRealTimers()
   })
 
+  it('clears the conversation highlight when navigation clears the active topic', () => {
+    const activeTopic = createRendererTopic({ id: 'topic-a', assistantId: 'assistant-1', name: 'Alpha topic' })
+    const view = renderTopicList({ activeTopic })
+
+    expect(getTopicRow('Alpha topic').closest('[role="option"]')).toHaveAttribute('aria-selected', 'true')
+
+    view.rerenderTopicList(undefined, undefined, { collapseActiveTopic: true })
+
+    expect(getTopicRow('Alpha topic').closest('[role="option"]')).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('renders pinned and time groups and protects pinned rows from inline delete', () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
     const { getByText, setActiveTopic } = renderTopicList()

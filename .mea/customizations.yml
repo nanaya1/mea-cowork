@@ -695,12 +695,13 @@ customizations:
   - id: navigation-layout
     title: Preserve MEA sidebar and top-navigation behavior
     owner: renderer
-    behavior: Treat meacowork as the sole product baseline for left sidebar and top navigation; keep detail-page sidebar rules and MEA session/topic resource-list placement.
+    behavior: Treat meacowork as the sole product baseline for left sidebar and top navigation; keep detail-page sidebar rules, MEA session/topic resource-list placement, and clear the conversation highlight when switching to a task.
     touchpoints:
       - src/renderer/components/app/Sidebar.tsx
       - src/renderer/components/Sidebar/Sidebar.tsx
       - src/renderer/utils/detailPage.ts
       - src/renderer/pages/home/HomePage.tsx
+      - src/renderer/pages/home/Tabs/components/Topics.tsx
       - src/renderer/pages/agents/AgentPage.tsx
       - src/renderer/components/chat/resourceList
     tests:
