@@ -110,6 +110,7 @@ vi.mock('react-i18next', () => ({
         'workspace.skillsConnectors.sources.custom': 'Custom (Upload)',
         'workspace.skillsConnectors.sources.marketplace': 'Marketplace (Online)',
         'workspace.skillsConnectors.sources.org': 'Organization',
+        'workspace.skillsConnectors.sources.system': 'System',
         'library.skill_add.create_with_task': '通过任务创建',
         'library.skill_add.online_search': 'Online search',
         'library.skill_add.system_search': 'System search',
@@ -232,6 +233,18 @@ describe('SkillCatalogView', () => {
     expect(screen.queryByLabelText('Marketplace skill')).not.toBeInTheDocument()
   })
 
+  it('filters system-imported skills in My installed and shows their system tag', async () => {
+    const user = userEvent.setup()
+    render(<SkillCatalogView controller={controller() as never} secondary />)
+
+    await user.click(screen.getByRole('tab', { name: 'System' }))
+
+    const systemSkill = screen.getByRole('listitem', { name: 'System skill' })
+    expect(systemSkill).toBeVisible()
+    expect(within(systemSkill).getByText('System')).toBeVisible()
+    expect(screen.queryByRole('listitem', { name: 'Local skill' })).not.toBeInTheDocument()
+  })
+
   it('[enterprise] shows an organization tag for a copied organization skill', () => {
     const testController = controller()
     const orgSkill = skill('org-copy', 'Organization skill', 'local', undefined, 'org-skill:review')
@@ -253,7 +266,8 @@ describe('SkillCatalogView', () => {
       'All',
       'common.enabled',
       'library.config.tools.inactive_badge',
-      'Built-in'
+      'Built-in',
+      'System'
     ])
     await user.click(tabs[1])
     expect(screen.queryByText('Builtin skill')).not.toBeInTheDocument()

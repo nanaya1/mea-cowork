@@ -6862,6 +6862,7 @@
   "workspace.skillsConnectors.sources.custom": "Custom (Upload)",
   "workspace.skillsConnectors.sources.marketplace": "Marketplace (Online)",
   "workspace.skillsConnectors.sources.org": "Organization",
+  "workspace.skillsConnectors.sources.system": "System",
   "workspace.skillsConnectors.title": "Skills & Connectors",
   "workspace.toolbox.open_app": "Open app",
   "workspace.toolbox.products.aiops.description": "Analyzes anomalies, traces root causes, and decides repairs from the equipment ontology, operating status, maintenance records, and fault knowledge, producing evidence-backed maintenance plans.",

@@ -196,7 +196,7 @@ export function SkillCatalogView({
 
   const visibleResources = resources.filter(({ raw }) =>
     secondary
-      ? matchesInstalledFilter(installedFilter, raw.isGlobalEnabled, raw.source === 'builtin')
+      ? matchesInstalledFilter(installedFilter, raw.isGlobalEnabled, raw.source === 'builtin', raw.source === 'system')
       : sourceFilter === 'all' || getSkillSourceFilter(raw.source, raw.sourceUrl) === sourceFilter
   )
 
@@ -230,7 +230,7 @@ export function SkillCatalogView({
         <>
           {secondary ? (
             <div className="shrink-0 px-6 pb-4">
-              <InstalledResourceFilters value={installedFilter} onChange={setInstalledFilter} />
+              <InstalledResourceFilters value={installedFilter} onChange={setInstalledFilter} includeSystem />
             </div>
           ) : (
             <div className="shrink-0 px-6 pt-7 pb-4">
@@ -310,6 +310,7 @@ function SkillCard({
 }) {
   const { t } = useTranslation()
   const isBuiltin = resource.raw.source === 'builtin'
+  const isSystem = resource.raw.source === 'system'
   // [enterprise] copy 模式保留 sourceUrl 标记，同时兼容旧 source='org' 数据。
   const isOrg = isOrgSkill(resource.raw.source, resource.raw.sourceUrl)
 
@@ -331,13 +332,20 @@ function SkillCard({
         avatar={{ name: resource.name, colorKey: resource.id, iconUrl }}
         description={resource.description}
         metadata={
-          isBuiltin || isOrg ? (
+          isBuiltin || isSystem || isOrg ? (
             <div className="mt-1 flex gap-1">
               {isBuiltin ? (
                 <Badge
                   variant="secondary"
                   className="rounded border-0 bg-muted px-2 font-normal text-muted-foreground text-xs">
                   {t('workspace.skillsConnectors.sources.builtin')}
+                </Badge>
+              ) : null}
+              {isSystem ? (
+                <Badge
+                  variant="secondary"
+                  className="rounded border-0 bg-muted px-2 font-normal text-muted-foreground text-xs">
+                  {t('workspace.skillsConnectors.sources.system')}
                 </Badge>
               ) : null}
               {/* [enterprise] 组织技能来源徽章 */}

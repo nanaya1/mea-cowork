@@ -6862,6 +6862,7 @@
   "workspace.skillsConnectors.sources.custom": "自定义（上传）",
   "workspace.skillsConnectors.sources.marketplace": "市场（在线）",
   "workspace.skillsConnectors.sources.org": "公共",
+  "workspace.skillsConnectors.sources.system": "系统",
   "workspace.skillsConnectors.title": "技能·连接器",
   "workspace.toolbox.open_app": "打开应用",
   "workspace.toolbox.products.aiops.description": "基于设备本体、运行状态、维修记录和故障知识完成异常分析、原因追溯与维修决策，生成带证据链的运维处置方案。",
