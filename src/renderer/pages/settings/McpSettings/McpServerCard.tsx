@@ -13,7 +13,6 @@ import DeleteIcon from '@renderer/components/icons/DeleteIcon'
 import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import ContentPopup from '@renderer/components/popups/ContentPopup'
 import { CatalogCardContent, catalogCardClass } from '@renderer/components/resourceCatalog/CatalogCard'
-import { CatalogTryButton } from '@renderer/components/resourceCatalog/CatalogCardAction'
 import { useMcpRuntimeStatus } from '@renderer/hooks/useMcpRuntimeStatus'
 import { useMcpServerMutations } from '@renderer/hooks/useMcpServer'
 import { getMcpTypeLabelKey } from '@renderer/i18n/label'
@@ -254,7 +253,6 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
                     <ExternalLink size={13} />
                   </Button>
                 ) : null}
-                {server.isActive && <CatalogTryButton target={{ mcpServerId: server.id }} />}
                 <Switch
                   checked={server.isActive}
                   key={server.id}

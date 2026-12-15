@@ -143,7 +143,6 @@ const OrgConnectorListContent: FC<{
                   actions={
                     <CatalogCardAction
                       installed={installed}
-                      target={server?.isActive ? { mcpServerId: server.id } : undefined}
                       installLabel={t('settings.mcp.install')}
                       installedLabel={t('settings.skills.installed')}
                       busy={installing.has(id) || pending.has(id)}
