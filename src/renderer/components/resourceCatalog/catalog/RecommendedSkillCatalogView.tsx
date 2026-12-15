@@ -1,3 +1,9 @@
+// [enterprise] 疑似废弃视图（2026-12-15 排查）：仅在 barrel index.ts 导出与测试中引用，
+// 页面运行时未挂载（技能页三个二级 tab 用 Org / SkillHub / Installed 视图）。
+// 按注释保留规则暂不删除，确认废弃后可清理。
+// 注意：本视图网格用的是视口断点（sm/xl/2xl），与现行唯一事实源
+// CatalogCard.tsx 的 catalogGridClass（容器断点 560/840/1120，4 列封顶）不一致；
+// 若此视图复活需先迁移到 catalogGridClass 保持口径统一。
 import { Check, Download, List, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'

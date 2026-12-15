@@ -54,8 +54,18 @@ export function CatalogAvatar({ name, colorKey, iconUrl, detail }: CatalogAvatar
 // 原断点注释保留，回滚即取消注释
 // export const catalogGridClass =
 //   'grid grid-cols-1 gap-4 @[620px]/catalog:grid-cols-2 @[960px]/catalog:grid-cols-3 @[1320px]/catalog:grid-cols-4'
-export const catalogGridClass =
-  'grid grid-cols-1 gap-4 @[560px]/catalog:grid-cols-2 @[840px]/catalog:grid-cols-3 @[1120px]/catalog:grid-cols-4'
+// export const catalogGridClass =
+//   'grid grid-cols-1 gap-4 @[560px]/catalog:grid-cols-2 @[840px]/catalog:grid-cols-3 @[1120px]/catalog:grid-cols-4'
+// [enterprise] 技能·连接器页卡片网格的唯一事实源（单一静态类常量，Tailwind 扫描器要求完整字符串，
+// 不可改为模板拼接）。引用方：OrgSkillCatalogView / SkillHubCatalogView / SkillCatalogView /
+// McpServersList(catalog 变体)。断点为容器查询（@container/catalog），与上方常量配套使用。
+// MEA: 2026-12-15 经用户确认，对齐 WorkBuddy 专家面板观感：改用 auto-fill 连续自适应，
+// 卡片最小 288px、列数随容器宽度连续增加、不再封顶 4 列（放弃旧「4 列封顶」走查口径）。
+// 1 列无需显式声明：容器 <288px 时 auto-fill 自然只有 1 轨。窄容器兜底见各视图外层 min-w-0。
+export const CATALOG_GRID_MIN_CARD_WIDTH = 288
+export const CATALOG_GRID_GAP = 16
+export const CATALOG_GRID_BREAKPOINTS = { two: 560, three: 840, four: 1120 } as const
+export const catalogGridClass = 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(288px,1fr))]'
 export const catalogCardClass =
   'group relative min-w-0 rounded-2xl border border-border-subtle bg-card p-4 transition-shadow duration-150 hover:shadow-[0_4px_14px_rgb(15_23_42/0.09)] dark:hover:shadow-lg'
 const descriptionClass = 'mt-3 line-clamp-2 min-h-11 text-[13px] text-muted-foreground leading-[22px]'

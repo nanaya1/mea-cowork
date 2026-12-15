@@ -33,7 +33,8 @@ export function CatalogTags({ items }: { items: { code: string; name: string }[]
       usedWidth += (index > 0 ? gap : 0) + widths[index]
       nextVisibleCount = index + 1
     }
-    setVisibleCount(nextVisibleCount)
+    // 单个超长标签放不下时强制展示第 1 个（标签本体限宽+省略号截断），避免整行只剩「+N」
+    setVisibleCount(nextVisibleCount > 0 ? nextVisibleCount : Math.min(1, items.length))
   }, [items])
 
   useEffect(() => {
@@ -53,20 +54,26 @@ export function CatalogTags({ items }: { items: { code: string; name: string }[]
         ref={measureRef}
         aria-hidden
         className="pointer-events-none absolute flex w-full gap-1 overflow-hidden opacity-0">
+        {/* 与可见行同构：限宽 + 截断，保证测量宽度与实际渲染一致 */}
         {items.map((item) => (
           <span
             key={item.code}
-            className="inline-flex h-5 shrink-0 items-center justify-center whitespace-nowrap rounded bg-muted px-2 text-xs leading-none">
-            {item.name}
+            className="inline-flex h-5 max-w-[160px] shrink-0 items-center whitespace-nowrap rounded bg-muted px-2 text-xs leading-none">
+            <span className="truncate">{item.name}</span>
           </span>
         ))}
       </div>
       <div className="flex min-w-0 items-center gap-1">
-        {items.slice(0, visibleCount).map((item) => (
+        {items.slice(0, visibleCount).map((item, index) => (
           <span
             key={item.code}
-            className="inline-flex h-5 shrink-0 items-center justify-center whitespace-nowrap rounded bg-muted px-2 text-xs text-muted-foreground leading-none">
-            {item.name}
+            title={item.name}
+            className={`inline-flex h-5 max-w-[160px] shrink-0 items-center whitespace-nowrap rounded bg-muted px-2 text-xs text-muted-foreground leading-none ${
+              // 空间不足时允许最后一个可见标签收缩，把 +N 指示挤进可视区
+              index === visibleCount - 1 && hiddenItems.length > 0 ? 'min-w-0' : ''
+            }`}>
+            {/* 单个 tag 限宽，超长名称省略号显示，悬停 title 查看全名 */}
+            <span className="truncate">{item.name}</span>
           </span>
         ))}
         {hiddenItems.length > 0 ? (

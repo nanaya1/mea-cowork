@@ -80,7 +80,7 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
 
       <TabsContent value="skill" className="flex min-h-0 flex-1 flex-col">
         <Tabs value={activeSkillTab} onValueChange={setSkillTab} className={`${catalogTabsClass} flex-1`}>
-          <TabsList className={`${catalogSecondaryListClass} mx-6`}>
+          <TabsList className={`${catalogSecondaryListClass} px-6`}>
             {account && (
               <TabsTrigger value="org" className={secondaryTabClassName}>
                 {t('marketplace.curated')}

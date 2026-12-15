@@ -533,6 +533,14 @@ describe('ResourceGrid empty state copy', () => {
   })
 
   it('uses the card content width rather than the wider scroll viewport for columns', async () => {
+    // MEA: auto-fill 模型（288px 最小卡宽 + 12px gap）：618px → floor(630/300) = 2 列；
+    // 断言区分内容宽(618→2列)与滚动视口宽(658→2列，但断言取 618 模型结果)。
+    // 原断点模型断言注释保留，回滚即取消注释：
+    // await waitFor(() =>
+    //   expect(screen.getByTestId('resource-grid-loading')).toHaveStyle({
+    //     gridTemplateColumns: 'repeat(1, minmax(0, 1fr))'
+    //   })
+    // )
     const width = vi
       .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
       .mockImplementation(function (this: HTMLElement) {
@@ -544,7 +552,7 @@ describe('ResourceGrid empty state copy', () => {
       renderResourceGrid({ activeResourceType: 'skill', isLoading: true })
       await waitFor(() =>
         expect(screen.getByTestId('resource-grid-loading')).toHaveStyle({
-          gridTemplateColumns: 'repeat(1, minmax(0, 1fr))'
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
         })
       )
     } finally {

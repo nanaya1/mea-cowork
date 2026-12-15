@@ -53,6 +53,7 @@ import { RESOURCE_TYPE_META } from '@renderer/utils/resourceCatalog'
 import { cn } from '@renderer/utils/style'
 import type { Group } from '@shared/data/types/group'
 
+import { CATALOG_GRID_MIN_CARD_WIDTH } from '../CatalogCard'
 import { ResourceCatalogSearchInput } from '../ResourceCatalogSearchInput'
 import { ResourceCard } from './ResourceCards'
 
@@ -100,10 +101,17 @@ interface Props {
   toolbarFooter?: ReactNode
 }
 
-function getGridColumnCount(width: number) {
-  if (width >= 1024) return 3
-  if (width >= 640) return 2
-  return 1
+// MEA: 2026-12-15 对齐 WorkBuddy 专家面板 auto-fill 模型（经用户确认，放弃旧 640/1024 断点与
+// 3 列上限）：列数 = floor((容器宽 + gap) / (最小卡宽 288px + gap))，随宽度连续增加、无封顶。
+// 与 CSS 侧 catalogGridClass（CatalogCard.tsx，gap-4=16px）保持同一数学模型。
+// 原断点注释保留，回滚即取消注释：
+// function getGridColumnCount(width: number) {
+//   if (width >= 1024) return 3
+//   if (width >= 640) return 2
+//   return 1
+// }
+function getGridColumnCount(width: number, gap = 12) {
+  return Math.max(1, Math.floor((width + gap) / (CATALOG_GRID_MIN_CARD_WIDTH + gap)))
 }
 
 function useGridColumnCount(scrollRef: RefObject<HTMLDivElement | null>) {
@@ -114,7 +122,7 @@ function useGridColumnCount(scrollRef: RefObject<HTMLDivElement | null>) {
     if (!el) return
 
     const update = () => {
-      const columnCount = getGridColumnCount(el.clientWidth)
+      const columnCount = getGridColumnCount(el.clientWidth, GRID_GAP_PX)
       setGridState((prev) =>
         prev.measured && prev.columnCount === columnCount ? prev : { columnCount, measured: true }
       )
@@ -555,14 +563,16 @@ export const ResourceGrid: FC<Props> = ({
                   <ContextMenuTrigger asChild>
                     <Button
                       variant={activeGroupId === group.id ? 'secondary' : 'ghost'}
+                      title={group.name}
                       onClick={() => onGroupFilter(activeGroupId === group.id ? null : group.id)}
-                      className={`flex h-6 min-h-0 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs shadow-none ${
+                      className={`h-6 min-h-0 max-w-[160px] shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs shadow-none ${
                         activeGroupId === group.id
                           ? 'border-border-selected bg-secondary text-secondary-foreground hover:text-secondary-foreground'
                           : 'text-muted-foreground hover:border-border-strong border-border-subtle hover:bg-accent hover:text-foreground'
                       }`}>
-                      <span>{group.name}</span>
-                      <span className="text-foreground-tertiary text-xs tabular-nums">{group.count}</span>
+                      {/* 单个 tag 限宽，超长分组名省略号显示，悬停 title 查看全名 */}
+                      <span className="min-w-0 max-w-full truncate">{group.name}</span>
+                      <span className="shrink-0 text-foreground-tertiary text-xs tabular-nums">{group.count}</span>
                     </Button>
                   </ContextMenuTrigger>
                   <ContextMenuContent className="min-w-32">
