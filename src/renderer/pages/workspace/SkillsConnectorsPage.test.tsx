@@ -24,6 +24,10 @@ const skillsCatalogMock = vi.hoisted(() => ({
   installedSlugs: new Set<string>(),
   remove: vi.fn()
 }))
+const { openRouteMock, resourceControllerOptions } = vi.hoisted(() => ({
+  openRouteMock: vi.fn(),
+  resourceControllerOptions: { onCreateSkillWithAgent: undefined as ((skill: { id: string }) => void) | undefined }
+}))
 
 type MockSkillController = {
   gridProps: {
@@ -74,8 +78,16 @@ vi.mock('@renderer/hooks/useOrgSkills', () => ({
   useOrgSkills: () => skillsCatalogMock
 }))
 
+vi.mock('@renderer/services/mainWindowNavigation', () => ({
+  openRoute: openRouteMock
+}))
+
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
-  useResourceCatalogController: () => {
+  useResourceCatalogController: (
+    _type: string,
+    options?: { onCreateSkillWithAgent?: (skill: { id: string }) => void }
+  ) => {
+    resourceControllerOptions.onCreateSkillWithAgent = options?.onCreateSkillWithAgent
     const [skillMarketplaceOpen, setSkillMarketplaceOpen] = useState(false)
     const [systemSkillOpen, setSystemSkillOpen] = useState(false)
     const [skillImportOpen, setSkillImportOpen] = useState(false)
@@ -84,7 +96,8 @@ vi.mock('@renderer/hooks/resourceCatalog', () => ({
         allResources: [{ type: 'skill' }, { type: 'skill' }, { type: 'assistant' }],
         onOpenSkillMarketplace: () => setSkillMarketplaceOpen(true),
         onOpenSystemSkills: () => setSystemSkillOpen(true),
-        onCreate: () => setSkillImportOpen(true)
+        onCreate: () => setSkillImportOpen(true),
+        onCreateSkillWithAgent: () => options?.onCreateSkillWithAgent?.({ id: 'builtin-skill-creator' })
       },
       dialogs: { skillMarketplaceOpen, systemSkillOpen, skillImportOpen }
     }
@@ -110,15 +123,28 @@ import SkillsConnectorsPage from './SkillsConnectorsPage'
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  openRouteMock.mockClear()
+  resourceControllerOptions.onCreateSkillWithAgent = undefined
   personalSession.signedIn = false
   skillsCatalogMock.available = true
 })
 
 describe('SkillsConnectorsPage', () => {
+  it('opens a new task with the builtin skill-creator preselected', () => {
+    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
+
+    resourceControllerOptions.onCreateSkillWithAgent?.({ id: 'builtin-skill-creator' })
+
+    expect(openRouteMock).toHaveBeenCalledExactlyOnceWith('/app/new-task', {
+      mode: 'agent',
+      skillId: 'builtin-skill-creator'
+    })
+  })
+
   it('keeps SkillHub and search available to signed-out users', async () => {
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
-    await userEvent.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
+    await userEvent.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     expect(screen.getByText('SkillHub search: 周报')).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'Picks' })).not.toBeInTheDocument()
   })
@@ -136,7 +162,7 @@ describe('SkillsConnectorsPage', () => {
       screen.getByRole('tab', { name: 'SkillHub' }),
       screen.getByRole('tab', { name: 'My installed' })
     ])
-    await user.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
+    await user.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     expect(screen.getByText('org skills: 周报')).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'SkillHub' }))
     expect(screen.getByText('SkillHub search: 周报')).toBeVisible()

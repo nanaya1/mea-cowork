@@ -330,7 +330,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string) => (key === 'workspace.newTask.skillCreatorPrompt' ? '请帮我创建一个可以实现「……」的 skill' : key),
     i18n: { language: 'zh-CN', resolvedLanguage: 'zh-CN' }
   })
 }))
@@ -640,6 +640,29 @@ describe('NewTaskPage', () => {
     const draft = mocks.agentProps?.launchOptions as { initialDraft: { text: string } }
     await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: draft.initialDraft.text }] } })
     expect(mocks.updateAgent).toHaveBeenCalledWith({ skillUpdates: [{ skillId: skill.id, isEnabled: true }] })
+  })
+
+  it('prefills the skill creator task prompt after its skill token', async () => {
+    const skill = {
+      id: 'skill-creator-id',
+      name: 'Skill Creator',
+      description: 'Create skills',
+      folderName: 'skill-creator',
+      isGlobalEnabled: true,
+      isEnabled: false
+    }
+    mocks.routeSearch = { mode: 'agent', skillId: skill.id }
+    mocks.globalSkills = [skill]
+    render(<NewTaskPage />)
+
+    await waitFor(() => expect(mocks.agentProps?.launchOptions).toBeDefined())
+
+    const draft = mocks.agentProps?.launchOptions as {
+      initialDraft: { text: string; tokens: { textOffset: number }[] }
+    }
+    expect(draft.initialDraft.text).toBe('Use the skill-creator skill. 请帮我创建一个可以实现「……」的 skill')
+    expect(draft.initialDraft.tokens[0].textOffset).toBe(0)
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
   it('keeps an unavailable launch skill out of the composer', async () => {

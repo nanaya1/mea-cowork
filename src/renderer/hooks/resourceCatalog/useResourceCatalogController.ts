@@ -44,6 +44,7 @@ interface ResourceCatalogControllerOptions {
   onConfirmArchiveAgentSessions?: (agentName: string, action: () => Promise<void>) => Promise<boolean>
   onOpenSkill?: (skill: InstalledSkill) => void
   onLaunchSkill?: (skill: InstalledSkill) => Promise<void>
+  onCreateSkillWithAgent?: (skill: InstalledSkill) => void
 }
 
 /**
@@ -72,7 +73,13 @@ export function useResourceCatalogController(
   options: ResourceCatalogControllerOptions = {}
 ) {
   const { t } = useTranslation()
-  const { clientSideSkillSearch, onConfirmArchiveAgentSessions, onLaunchSkill, onOpenSkill } = options
+  const {
+    clientSideSkillSearch,
+    onConfirmArchiveAgentSessions,
+    onCreateSkillWithAgent: onCreateSkillWithAgentOption,
+    onLaunchSkill,
+    onOpenSkill
+  } = options
   const [search, setSearch] = useState('')
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<ResourceItem | null>(null)
@@ -166,8 +173,12 @@ export function useResourceCatalogController(
       toast.error(t('settings.skills.creatorUnavailable'))
       return
     }
+    if (onCreateSkillWithAgentOption) {
+      onCreateSkillWithAgentOption(creator.raw)
+      return
+    }
     void onLaunchSkill?.(creator.raw)
-  }, [allResources, onLaunchSkill, t])
+  }, [allResources, onCreateSkillWithAgentOption, onLaunchSkill, t])
 
   const handleDuplicate = useCallback(
     async (resource: ResourceItem) => {
@@ -444,7 +455,7 @@ export function useResourceCatalogController(
       onOpenAssistantLibrary: isAssistantLibrary ? () => setAssistantLibraryOpen(true) : undefined,
       onOpenSkillMarketplace: () => setSkillMarketplaceOpen(true),
       onOpenSystemSkills: () => setSystemSkillOpen(true),
-      onCreateSkillWithAgent: onLaunchSkill ? handleCreateSkillWithAgent : undefined,
+      onCreateSkillWithAgent: onLaunchSkill || onCreateSkillWithAgentOption ? handleCreateSkillWithAgent : undefined,
       onLaunchSkill: onLaunchSkill ? handleLaunchSkill : undefined,
       onOpenOrgSkills: () => setOrgSkillOpen(true),
       groups: scopedGroups,

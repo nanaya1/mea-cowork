@@ -1,4 +1,4 @@
-import { FolderSearch, Import, Search, Trash2 } from 'lucide-react'
+import { Bot, FolderSearch, Import, Search, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -94,6 +94,12 @@ export function SkillCatalogHeaderActions({
           <CatalogAddButton>{t('library.skill_add.add')}</CatalogAddButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-40">
+          {gridProps.onCreateSkillWithAgent ? (
+            <DropdownMenuItem onSelect={gridProps.onCreateSkillWithAgent} className="gap-2">
+              <Bot className="size-3.5" />
+              <span>{t('library.skill_add.create_with_task')}</span>
+            </DropdownMenuItem>
+          ) : null}
           {/* [enterprise] 组织技能已提升为顶层按钮，下拉不再包含该项 */}
           <DropdownMenuItem onSelect={gridProps.onOpenSkillMarketplace} className="gap-2">
             <Search className="size-3.5" />

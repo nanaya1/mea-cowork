@@ -21,6 +21,7 @@ import {
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
+import { openRoute } from '@renderer/services/mainWindowNavigation'
 
 interface SkillsConnectorsPageProps {
   connectorView: ReactNode
@@ -43,7 +44,10 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const { data: account } = usePersonalAccountDetails()
   const activeSkillTab = !account && skillTab === 'org' ? 'skillhub' : skillTab
   const skillsCatalog = useOrgSkills(activeTab === 'skill' && activeSkillTab === 'org')
-  const skillController = useResourceCatalogController('skill', { clientSideSkillSearch: true })
+  const skillController = useResourceCatalogController('skill', {
+    clientSideSkillSearch: true,
+    onCreateSkillWithAgent: (skill) => openRoute('/app/new-task', { mode: 'agent', skillId: skill.id })
+  })
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className={`${catalogTabsClass} h-full`}>

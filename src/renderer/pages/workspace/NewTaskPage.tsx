@@ -194,7 +194,10 @@ export default function NewTaskPage() {
       description: launchSkillDescription ?? undefined,
       filename: launchSkillFolderName
     })
-    const initialText = token.promptText ?? `Use the ${launchSkillFolderName} skill.`
+    const initialText =
+      launchSkillFolderName === 'skill-creator'
+        ? `${token.promptText} ${t('workspace.newTask.skillCreatorPrompt')}`
+        : (token.promptText ?? `Use the ${launchSkillFolderName} skill.`)
     return {
       initialDraft: {
         text: initialText,
@@ -202,7 +205,7 @@ export default function NewTaskPage() {
       },
       onSent: () => setConsumedSkillId(resolvedLaunchSkillId)
     }
-  }, [hasPendingSkillLaunch, launchSkillDescription, launchSkillFolderName, launchSkillName, resolvedLaunchSkillId])
+  }, [hasPendingSkillLaunch, launchSkillDescription, launchSkillFolderName, launchSkillName, resolvedLaunchSkillId, t])
 
   useEffect(() => {
     setTaskMode(routeMode)

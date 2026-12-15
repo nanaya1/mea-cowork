@@ -110,7 +110,10 @@ vi.mock('react-i18next', () => ({
         'workspace.skillsConnectors.sources.custom': 'Custom (Upload)',
         'workspace.skillsConnectors.sources.marketplace': 'Marketplace (Online)',
         'workspace.skillsConnectors.sources.org': 'Organization',
-        'library.skill_add.add': 'Add skill',
+        'library.skill_add.create_with_task': '通过任务创建',
+        'library.skill_add.online_search': 'Online search',
+        'library.skill_add.system_search': 'System search',
+        'library.skill_add.local_import': 'Local import',
         'library.skill_add.org_skills': 'Organization skills'
       })[key] ?? key
   })
@@ -151,6 +154,7 @@ function controller() {
       onSearchChange: vi.fn(),
       onOpenSkillMarketplace: vi.fn(),
       onOpenSystemSkills: vi.fn(),
+      onCreateSkillWithAgent: vi.fn(),
       onCreate: vi.fn(),
       onEdit: vi.fn(),
       onDelete: vi.fn()
@@ -193,6 +197,17 @@ describe('SkillCatalogView helpers', () => {
 })
 
 describe('SkillCatalogView', () => {
+  it('starts skill creation from the add menu through a task', async () => {
+    const user = userEvent.setup()
+    const testController = controller()
+    render(<SkillCatalogView controller={testController as never} />)
+
+    await user.click(screen.getByRole('button', { name: /skill_add\.add/ }))
+    await user.click(screen.getByRole('menuitem', { name: '通过任务创建' }))
+
+    expect(testController.gridProps.onCreateSkillWithAgent).toHaveBeenCalledOnce()
+  })
+
   it('shows source counts and filters local, ZIP, and system skills as custom uploads', async () => {
     const user = userEvent.setup()
     render(<SkillCatalogView controller={controller() as never} />)
@@ -205,8 +220,8 @@ describe('SkillCatalogView', () => {
     const sourceTabs = screen.getByRole('tablist', { name: 'Filter skills by source' })
     const toolbar = sourceTabs.parentElement
     expect(toolbar).not.toBeNull()
-    expect(within(toolbar!).getByPlaceholderText('library.toolbar.search_placeholder')).toBeVisible()
-    expect(within(toolbar!).getByRole('button', { name: 'Add skill' })).toBeVisible()
+    expect(within(toolbar!).getByPlaceholderText('workspace.resources.searchSkills')).toBeVisible()
+    expect(within(toolbar!).getByRole('button', { name: /skill_add\.add/ })).toBeVisible()
 
     await user.click(screen.getByRole('tab', { name: 'Custom (Upload) 3' }))
 
@@ -315,11 +330,11 @@ describe('SkillCatalogView', () => {
     ;(testController.gridProps as Record<string, unknown>).onOpenOrgSkills = vi.fn()
     render(<SkillCatalogView controller={testController as never} />)
 
-    await user.click(screen.getByRole('button', { name: 'Add skill' }))
+    await user.click(screen.getByRole('button', { name: /skill_add\.add/ }))
 
     const menu = screen.getByRole('menu')
     const items = within(menu).getAllByRole('menuitem')
     expect(items.some((item) => /Organization skills/.test(item.textContent ?? ''))).toBe(false)
-    expect(within(menu).getByRole('menuitem', { name: 'library.skill_add.online_search' })).toBeVisible()
+    expect(within(menu).getByRole('menuitem', { name: 'Online search' })).toBeVisible()
   })
 })
