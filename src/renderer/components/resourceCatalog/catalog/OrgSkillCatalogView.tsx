@@ -188,11 +188,7 @@ export function OrgSkillCatalogViewContent({
         </div>
       ) : null}
       {skills.length === 0 ? (
-        <EmptyState
-          title={t('library.org_skill.empty_title')}
-          description={t('library.org_skill.empty_description')}
-          className="flex-1"
-        />
+        <EmptyState title={t('library.org_skill.empty_title')} className="flex-1" />
       ) : visibleSkills.length === 0 ? (
         <EmptyState title={t('common.no_results')} className="flex-1" />
       ) : (

@@ -103,11 +103,7 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
           ) : error ? (
             <EmptyState title={t('common.error')} description={error} className="min-h-0 flex-1" />
           ) : skills.length === 0 ? (
-            <EmptyState
-              title={t('library.org_skill.empty_title')}
-              description={t('library.org_skill.empty_description')}
-              className="min-h-0 flex-1"
-            />
+            <EmptyState title={t('library.org_skill.empty_title')} className="min-h-0 flex-1" />
           ) : visibleSkills.length === 0 ? (
             <EmptyState title={t('common.no_results')} className="min-h-0 flex-1" />
           ) : (
