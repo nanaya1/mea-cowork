@@ -10,7 +10,7 @@ const { createOptionsForFile, signMacApp } = require('../packaging/mac-sign.js')
 
 const projectRoot = path.resolve(import.meta.dirname, '../..')
 const appPath = '/tmp/Cherry Studio.app'
-const helperPath = path.join(appPath, 'Contents', 'Helpers', 'cherry-system-speech')
+const helperPath = path.join(appPath, 'Contents', 'Helpers', 'meacowork-system-speech')
 const helperEntitlements = path.join(projectRoot, 'build', 'entitlements.system-speech.plist')
 
 describe('macOS signing policy', () => {
@@ -53,10 +53,10 @@ describe('macOS signing policy', () => {
     const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
 
     expect(builder.mac.extraFiles).toContainEqual({
-      from: 'native/system-speech/dist/native/darwin-${arch}/cherry-system-speech',
-      to: 'Helpers/cherry-system-speech'
+      from: 'native/system-speech/dist/native/darwin-${arch}/meacowork-system-speech',
+      to: 'Helpers/meacowork-system-speech'
     })
-    expect(JSON.stringify(builder.mac.extraResources ?? [])).not.toContain('cherry-system-speech')
+    expect(JSON.stringify(builder.mac.extraResources ?? [])).not.toContain('meacowork-system-speech')
   })
 
   it('uses dedicated empty entitlements only for the packaged system-speech helper', () => {

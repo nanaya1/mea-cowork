@@ -21,8 +21,8 @@ export class DefaultAssistantSeeder implements ISeeder {
       assistant: DEFAULT_ASSISTANT_SEED,
       topic: { name: '', empty: true },
       freshGuard: 'no active assistant/topic/message',
-      localizedName: 'MEA Cowork for every locale',
-      stockRename: 'unique stock name=>MEA Cowork+builtinRole',
+      localizedName: '雪浪工匠 for every locale',
+      stockRename: 'unique stock name=>雪浪工匠+builtinRole',
       icon: DEFAULT_ASSISTANT_SEED.emoji
     })
   }
@@ -62,7 +62,7 @@ export class DefaultAssistantSeeder implements ISeeder {
       .all()
     if (builtin) {
       if (['默认助手', 'Cherry 助手', '工匠助手', 'Cherry Assistant'].includes(builtin.name)) {
-        tx.update(assistantTable).set({ name: 'MEA Cowork' }).where(eq(assistantTable.id, builtin.id)).run()
+        tx.update(assistantTable).set({ name: '雪浪工匠' }).where(eq(assistantTable.id, builtin.id)).run()
       }
       return
     }
@@ -82,7 +82,7 @@ export class DefaultAssistantSeeder implements ISeeder {
 
     const [candidate] = candidates
     tx.update(assistantTable)
-      .set({ builtinRole: 'assistant', name: 'MEA Cowork' })
+      .set({ builtinRole: 'assistant', name: '雪浪工匠' })
       .where(eq(assistantTable.id, candidate.id))
       .run()
   }

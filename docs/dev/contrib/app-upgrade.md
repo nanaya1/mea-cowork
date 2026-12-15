@@ -2,7 +2,7 @@
 description: How clients check for updates through the managed release service, with channels and the release history feed
 sources:
   - src/main/services/AppUpdaterService.ts
-  - resources/cherry-studio/release-history.json
+  - resources/meacowork/release-history.json
   - electron-builder.yml
   - electron-builder.cn.config.cjs
   - dev-app-update.yml
@@ -15,7 +15,7 @@ sources:
 
 Cherry Studio clients check for updates through the managed release service at `https://releases.cherry-ai.com`. The client selects an edition-specific update channel and sends application, edition, client, platform, and region metadata. The release service owns target-version selection, regional mirrors, rollout policy, and required upgrade gateways.
 
-The in-app release history follows the same managed path. Stable release preparation updates `resources/cherry-studio/release-history.json`, the release workflow publishes that generated file as a release asset, and clients fetch `/release-history.json` through the managed release service. The service selects GitHub or GitCode according to the request region. Each build also bundles the file as an offline fallback.
+The in-app release history follows the same managed path. Stable release preparation updates `resources/meacowork/release-history.json`, the release workflow publishes that generated file as a release asset, and clients fetch `/release-history.json` through the managed release service. The service selects GitHub or GitCode according to the request region. Each build also bundles the file as an offline fallback.
 
 ## Update Feed Configuration
 

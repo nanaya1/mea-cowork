@@ -93,8 +93,8 @@ Release preparation may change only these files:
 
 - `package.json`
 - `electron-builder.yml`
-- `resources/cherry-studio/release-history.json`
-- `resources/builtin-agents/cherry-assistant/product-manifest.json`
+- `resources/meacowork/release-history.json`
+- `resources/builtin-agents/meacowork-assistant/product-manifest.json`
 
 Stable releases update release history. Prereleases leave `release-history.json` unchanged.
 
@@ -164,7 +164,7 @@ Preparation creates or updates the draft and claims a run/source-specific upload
 
 Once all targets and their incremental uploads succeed, finalization downloads only Global update manifests and shared JSON metadata; CN macOS manifest fragments are read separately for aggregation. It merges the macOS manifests, uploads the metadata, and requires the GitHub attachment names and nonzero sizes to match the complete Global/shared COS inventory exactly. It then records the complete file inventory under `releases-sync/<tag>/<run_id>/release.json` after updating the draft. A single-platform retry reuses other platforms from the last complete inventory for the same commit, replaces both editions of its selected platform, and keeps the existing tag. If the baseline is unavailable, rerun an `all` build. The release-source branch must contain `scripts/release/js-bundle.js` and both release entry points before dispatching the optimized control workflow; preparation rejects older sources.
 
-After the tag is exact, the workflow builds the GitHub Release body from the bilingual `electron-builder.yml` notes, a separator, and GitHub's generated `What's Changed` and contributor list. Stable release history remains generated during **Pre Release** in `resources/cherry-studio/release-history.json`; it is not maintained separately during publication.
+After the tag is exact, the workflow builds the GitHub Release body from the bilingual `electron-builder.yml` notes, a separator, and GitHub's generated `What's Changed` and contributor list. Stable release history remains generated during **Pre Release** in `resources/meacowork/release-history.json`; it is not maintained separately during publication.
 
 To test a CN installer before approval, open the **CN installer downloads** table in the run summary. The table lists available Windows installers, macOS DMGs, and Linux AppImages from that run. Its COS links expire after 24 hours. Anyone holding a link can download the corresponding file until it expires.
 
@@ -273,8 +273,8 @@ The pull request may contain only:
 
 - `package.json`
 - `electron-builder.yml`
-- `resources/cherry-studio/release-history.json`
-- `resources/builtin-agents/cherry-assistant/product-manifest.json`
+- `resources/meacowork/release-history.json`
+- `resources/builtin-agents/meacowork-assistant/product-manifest.json`
 
 To finish the release:
 

@@ -30,7 +30,7 @@ function fixture(platform = 'win32', arch = 'x64') {
     packageRoot,
     'dist/native',
     `${platform}-${arch}`,
-    platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
+    platform === 'win32' ? 'meacowork-system-speech.exe' : 'meacowork-system-speech'
   )
   const build = (targetArch: string, targetPlatform: string) => {
     mkdirSync(dirname(helperPath), { recursive: true })

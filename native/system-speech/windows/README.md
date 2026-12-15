@@ -55,7 +55,7 @@ pnpm --filter @cherrystudio/system-speech smoke:windows:tts
 pnpm --filter @cherrystudio/system-speech smoke:windows:asr
 ```
 
-The output is `native/system-speech/dist/native/win32-x64/cherry-system-speech.exe`.
+The output is `native/system-speech/dist/native/win32-x64/meacowork-system-speech.exe`.
 `windows/build.cmd` is the equivalent direct build entry. `windows/smoke.ps1`
 runs the protocol smoke against an already built helper; add `-Tts` for actual
 voice synthesis. The JavaScript package must also be built first.
@@ -78,7 +78,7 @@ benchmark. Run this smoke on a Windows x64 machine with the required engine inst
 ## Packaging and device acceptance
 
 `before-pack.js` builds only the Windows x64 target and adds its executable to
-`resources/system-speech/cherry-system-speech.exe` outside asar. It removes the
+`resources/system-speech/meacowork-system-speech.exe` outside asar. It removes the
 resource entry before an ARM64 packaging pass. electron-builder's extra-resource
 copy transformer signs `.exe` files with the existing `scripts/packaging/win-sign.js`
 policy when `WIN_SIGN` is enabled; no separate signing credentials are introduced.

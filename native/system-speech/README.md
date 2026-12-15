@@ -1,6 +1,6 @@
 # System speech helpers
 
-Private native boundary for Cherry Studio's local Voice Runtime. The production
+Private native boundary for MEA Cowork's local Voice Runtime. The production
 Main adapters own platform checks, temporary paths and cancellation; this package
 owns the Apple frameworks, Windows SAPI and their typed subprocess protocol. It is selectively
 rebuilt from validation PR #20733, not a validation application.
@@ -32,12 +32,12 @@ pnpm --filter @cherrystudio/system-speech typecheck
 pnpm --filter @cherrystudio/system-speech test:native
 pnpm --filter @cherrystudio/system-speech build
 pnpm --filter @cherrystudio/system-speech build:native -- --arch arm64
-pnpm --filter @cherrystudio/system-speech smoke:packaged -- '/path/Cherry Studio.app'
+pnpm --filter @cherrystudio/system-speech smoke:packaged -- '/path/MEA Cowork.app'
 ```
 
 Maintainers need Xcode 26 or later to compile the Swift helper. `before-pack.js`
 builds the requested macOS target architecture, then electron-builder copies the
-executable outside asar into `Contents/Helpers/cherry-system-speech` and signs it as
+executable outside asar into `Contents/Helpers/meacowork-system-speech` and signs it as
 nested application code. End users need no Swift, Xcode, Rust or ffmpeg.
 
 The JavaScript build preserves the independently compiled native output. Production

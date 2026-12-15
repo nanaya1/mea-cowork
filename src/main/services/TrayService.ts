@@ -79,7 +79,7 @@ export class TrayService extends BaseService implements Activatable {
       this.tray.setContextMenu(this.contextMenu)
     }
 
-    this.tray.setToolTip('MEA Cowork')
+    this.tray.setToolTip('雪浪工匠')
 
     this.tray.on('right-click', () => {
       if (this.contextMenu) {

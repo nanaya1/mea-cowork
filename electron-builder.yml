@@ -148,8 +148,8 @@ portable:
   unpackDirName: true
 mac:
   extraFiles:
-    - from: native/system-speech/dist/native/darwin-${arch}/cherry-system-speech
-      to: Helpers/cherry-system-speech
+    - from: native/system-speech/dist/native/darwin-${arch}/meacowork-system-speech
+      to: Helpers/meacowork-system-speech
   entitlementsInherit: build/entitlements.mac.plist
   sign: scripts/packaging/mac-sign.js
   notarize: false

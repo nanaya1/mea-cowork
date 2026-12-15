@@ -31,6 +31,7 @@ import type * as ShellEnvModule from '@main/utils/shellEnv'
 import { SKILL_LIST_MEMBERSHIP_DIMENSIONS } from '@shared/data/api/schemas/skills'
 import type { DataApiDataChangeEffect } from '@shared/data/api/types'
 import { BINARY_INSTALL_PREFERENCE_KEY } from '@shared/data/presets/binaryTools'
+import * as cherryServiceUrl from '@shared/utils/cherryServiceUrl'
 
 const notifyDataApiDataChangeMock = vi.hoisted(() => vi.fn())
 
@@ -2796,7 +2797,21 @@ describe('SkillService', () => {
     })
   })
 
+  it('blocks the upstream marketplace before sending requests in MEA Cowork', async () => {
+    const calls = vi.mocked(net.fetch).mock.calls.length
+    await expect(listMarketplaceSkills({ offset: 0, limit: 100 })).rejects.toThrow(
+      'CherryIN skill marketplace is disabled'
+    )
+    expect(net.fetch).toHaveBeenCalledTimes(calls)
+  })
+
   describe('CherryIN marketplace packages', () => {
+    beforeEach(() => {
+      // Exercise the upstream protocol against mocked responses only.
+      const guard = vi.spyOn(cherryServiceUrl, 'isBlockedCherryServiceUrl').mockReturnValue(false)
+      return () => guard.mockRestore()
+    })
+
     let root: string
     let restorePaths: () => void
     let restoreDownload: () => void

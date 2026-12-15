@@ -459,7 +459,7 @@ function createPreparedReleaseFixture(targetVersion = '1.1.0', baseVersion = '1.
   write(fixture.repo, 'electron-builder.yml', builderYaml(oldNotes))
   write(
     fixture.repo,
-    'resources/cherry-studio/release-history.json',
+    'resources/meacowork/release-history.json',
     `${JSON.stringify([{ version: baseVersion, releaseNotes: oldNotes }], null, 2)}\n`
   )
   commit(fixture.repo, 'release metadata baseline')
@@ -470,7 +470,7 @@ function createPreparedReleaseFixture(targetVersion = '1.1.0', baseVersion = '1.
   if (!targetVersion.includes('-')) {
     write(
       fixture.repo,
-      'resources/cherry-studio/release-history.json',
+      'resources/meacowork/release-history.json',
       `${JSON.stringify(
         [
           { version: targetVersion, releaseNotes: newNotes },
@@ -487,8 +487,8 @@ function createPreparedReleaseFixture(targetVersion = '1.1.0', baseVersion = '1.
 describe('release history synchronization', () => {
   function syncFixture(targetVersion: string): GitFixture {
     const fixture = createPreparedReleaseFixture(targetVersion)
-    const historyPath = path.join(fixture.repo, 'resources/cherry-studio/release-history.json')
-    git(fixture.repo, 'checkout', '--', 'resources/cherry-studio/release-history.json')
+    const historyPath = path.join(fixture.repo, 'resources/meacowork/release-history.json')
+    git(fixture.repo, 'checkout', '--', 'resources/meacowork/release-history.json')
     syncReleaseHistory({
       builderPath: path.join(fixture.repo, 'electron-builder.yml'),
       historyPath,
@@ -501,14 +501,14 @@ describe('release history synchronization', () => {
     const fixture = syncFixture('1.1.0')
     expect(() => validatePreparedRelease({ cwd: fixture.repo, targetVersion: '1.1.0' })).not.toThrow()
     const history = JSON.parse(
-      fs.readFileSync(path.join(fixture.repo, 'resources/cherry-studio/release-history.json'), 'utf8')
+      fs.readFileSync(path.join(fixture.repo, 'resources/meacowork/release-history.json'), 'utf8')
     )
     expect(history.map((entry: { version: string }) => entry.version)).toEqual(['1.1.0', '1.0.0'])
   })
 
   it('replaces an existing entry for the same version instead of duplicating it', () => {
     const fixture = syncFixture('1.1.0')
-    const historyPath = path.join(fixture.repo, 'resources/cherry-studio/release-history.json')
+    const historyPath = path.join(fixture.repo, 'resources/meacowork/release-history.json')
     const before = fs.readFileSync(historyPath, 'utf8')
     syncReleaseHistory({ builderPath: path.join(fixture.repo, 'electron-builder.yml'), historyPath, version: '1.1.0' })
     expect(fs.readFileSync(historyPath, 'utf8')).toBe(before)
@@ -605,10 +605,10 @@ describe('prepared release validation', () => {
     const flexibleFixture = createPreparedReleaseFixture()
     const flexibleNotes = `Release announcement\n${releaseNotes('1.0.0', 'New fix.')}\nRead more on the website.`
     write(flexibleFixture.repo, 'electron-builder.yml', builderYaml(flexibleNotes))
-    const historyPath = path.join(flexibleFixture.repo, 'resources/cherry-studio/release-history.json')
+    const historyPath = path.join(flexibleFixture.repo, 'resources/meacowork/release-history.json')
     const history = JSON.parse(fs.readFileSync(historyPath, 'utf8'))
     history[0].releaseNotes = flexibleNotes
-    write(flexibleFixture.repo, 'resources/cherry-studio/release-history.json', `${JSON.stringify(history, null, 2)}\n`)
+    write(flexibleFixture.repo, 'resources/meacowork/release-history.json', `${JSON.stringify(history, null, 2)}\n`)
 
     expect(() => validatePreparedRelease({ cwd: flexibleFixture.repo, targetVersion: '1.1.0' })).not.toThrow()
 
@@ -625,7 +625,7 @@ describe('prepared release validation', () => {
 
   it('rejects mismatched or discarded stable release history', () => {
     const mismatchedNotesFixture = createPreparedReleaseFixture()
-    const mismatchedHistoryPath = path.join(mismatchedNotesFixture.repo, 'resources/cherry-studio/release-history.json')
+    const mismatchedHistoryPath = path.join(mismatchedNotesFixture.repo, 'resources/meacowork/release-history.json')
     const mismatchedHistory = JSON.parse(fs.readFileSync(mismatchedHistoryPath, 'utf8'))
     mismatchedHistory[0].releaseNotes = 'different notes'
     fs.writeFileSync(mismatchedHistoryPath, `${JSON.stringify(mismatchedHistory, null, 2)}\n`)
@@ -634,7 +634,7 @@ describe('prepared release validation', () => {
     )
 
     const discardedHistoryFixture = createPreparedReleaseFixture()
-    const discardedHistoryPath = path.join(discardedHistoryFixture.repo, 'resources/cherry-studio/release-history.json')
+    const discardedHistoryPath = path.join(discardedHistoryFixture.repo, 'resources/meacowork/release-history.json')
     const discardedHistory = JSON.parse(fs.readFileSync(discardedHistoryPath, 'utf8'))
     fs.writeFileSync(discardedHistoryPath, `${JSON.stringify([discardedHistory[0]], null, 2)}\n`)
     expect(() => validatePreparedRelease({ cwd: discardedHistoryFixture.repo, targetVersion: '1.1.0' })).toThrow(
@@ -644,10 +644,10 @@ describe('prepared release validation', () => {
 
   it('rejects release-history changes for prereleases', () => {
     const fixture = createPreparedReleaseFixture('1.1.0-rc.1')
-    const historyPath = path.join(fixture.repo, 'resources/cherry-studio/release-history.json')
+    const historyPath = path.join(fixture.repo, 'resources/meacowork/release-history.json')
     const history = JSON.parse(fs.readFileSync(historyPath, 'utf8'))
     history.unshift({ version: '1.1.0-rc.1', releaseNotes: 'unexpected' })
-    write(fixture.repo, 'resources/cherry-studio/release-history.json', `${JSON.stringify(history, null, 2)}\n`)
+    write(fixture.repo, 'resources/meacowork/release-history.json', `${JSON.stringify(history, null, 2)}\n`)
 
     expect(() => validatePreparedRelease({ cwd: fixture.repo, targetVersion: '1.1.0-rc.1' })).toThrow(
       'unexpected set of source files'
@@ -661,7 +661,7 @@ describe('prepared release validation', () => {
 
   it('revalidates prepared metadata after the trusted product manifest is generated', () => {
     const fixture = createPreparedReleaseFixture()
-    write(fixture.repo, 'resources/builtin-agents/cherry-assistant/product-manifest.json', '{"version":"1.1.0"}\n')
+    write(fixture.repo, 'resources/builtin-agents/meacowork-assistant/product-manifest.json', '{"version":"1.1.0"}\n')
 
     expect(() =>
       validatePreparedRelease({ cwd: fixture.repo, includeGeneratedManifest: true, targetVersion: '1.1.0' })
@@ -1420,7 +1420,7 @@ describe('release workflow gates', () => {
           const artifacts = getExpectedReleaseArtifacts({
             edition,
             platform,
-            productName: 'Cherry Studio',
+            productName: 'MEA Cowork',
             version: '2.0.14-preview-1234567'
           })
           const files = [...artifacts.files, ...artifacts.manifests.map((manifest) => manifest.file)]
@@ -1428,7 +1428,7 @@ describe('release workflow gates', () => {
             patterns.some((pattern: string) => path.matchesGlob(`dist/${file}`, pattern))
           )
           expect(selected).toHaveLength(1)
-          expect(selected[0]).toContain(edition === 'cn' ? 'Cherry-Studio-CN-' : 'Cherry-Studio-2.')
+          expect(selected[0]).toContain(edition === 'cn' ? 'MEA-Cowork-CN-' : 'MEA-Cowork-2.')
           expect(selected[0].endsWith(`-${arch}${suffix}`)).toBe(true)
         }
       }
@@ -1670,12 +1670,12 @@ describe('release workflow gates', () => {
       const fixture = createGitFixture()
       write(fixture.repo, 'package.json', '{"version":"1.0.0"}\n')
       write(fixture.repo, 'electron-builder.yml', 'releaseInfo:\n  releaseNotes: old\n')
-      write(fixture.repo, 'resources/cherry-studio/release-history.json', '[]\n')
+      write(fixture.repo, 'resources/meacowork/release-history.json', '[]\n')
       const releaseHead = commit(fixture.repo, 'release metadata')
 
       write(fixture.repo, 'package.json', '{"version":"1.1.0"}\n')
       write(fixture.repo, 'electron-builder.yml', 'releaseInfo:\n  releaseNotes: new\n')
-      write(fixture.repo, 'resources/cherry-studio/release-history.json', '[{"version":"1.1.0"}]\n')
+      write(fixture.repo, 'resources/meacowork/release-history.json', '[{"version":"1.1.0"}]\n')
       write(fixture.repo, 'app.txt', 'unexpected tracked change\n')
       write(fixture.repo, '.release-prep/prepare.js', 'temporary helper\n')
       commit(fixture.repo, 'temporary local release preparation')
@@ -1692,9 +1692,7 @@ describe('release workflow gates', () => {
       expect(fs.readFileSync(path.join(fixture.repo, 'electron-builder.yml'), 'utf8')).toContain('releaseNotes: new')
       expect(fs.readFileSync(path.join(fixture.repo, 'app.txt'), 'utf8')).toBe('base\n')
       expect(fs.existsSync(path.join(fixture.repo, '.release-prep'))).toBe(false)
-      expect(fs.readFileSync(path.join(fixture.repo, 'resources/cherry-studio/release-history.json'), 'utf8')).toBe(
-        '[]\n'
-      )
+      expect(fs.readFileSync(path.join(fixture.repo, 'resources/meacowork/release-history.json'), 'utf8')).toBe('[]\n')
       expect(git(fixture.repo, 'diff', '--name-only').split('\n').sort()).toEqual([
         'electron-builder.yml',
         'package.json'

@@ -52,7 +52,7 @@ describe('ProcessHost lifecycle', () => {
     expect(env.MY_FLAG).toBe('1')
     expect(env.TMPDIR).toBe('/tmp/cherry-test')
     expect(env.HOME).toBeUndefined()
-    expect(serviceName).toBe('CherryStudio.UtilityProcess.test.echo')
+    expect(serviceName).toBe('MEACowork.UtilityProcess.test.echo')
     expect(entryPath).toBe('/out/utility-process/test-echo.js')
   })
 

@@ -11,9 +11,9 @@ function buildAppleHelper(arch) {
   if (build.status !== 0) throw new Error('Apple speech helper compilation failed')
   const binPath = spawnSync('xcrun', [...args, '--show-bin-path'], { encoding: 'utf8' })
   if (binPath.status !== 0) throw new Error('Apple speech helper output resolution failed')
-  const destination = join(packageRoot, 'dist', 'native', `darwin-${arch}`, 'cherry-system-speech')
+  const destination = join(packageRoot, 'dist', 'native', `darwin-${arch}`, 'meacowork-system-speech')
   mkdirSync(dirname(destination), { recursive: true })
-  copyFileSync(join(binPath.stdout.trim(), 'cherry-system-speech'), destination)
+  copyFileSync(join(binPath.stdout.trim(), 'meacowork-system-speech'), destination)
   chmodSync(destination, 0o755)
   return destination
 }
@@ -21,7 +21,7 @@ function buildAppleHelper(arch) {
 function buildWindowsHelper(arch) {
   if (arch !== 'x64') throw new Error('Windows speech helper supports x64 only')
   const packageRoot = resolve(__dirname, '..')
-  const destination = join(packageRoot, 'dist', 'native', 'win32-x64', 'cherry-system-speech.exe')
+  const destination = join(packageRoot, 'dist', 'native', 'win32-x64', 'meacowork-system-speech.exe')
   const script = join(packageRoot, 'windows', 'build.cmd')
   const build = spawnSync(
     process.env.ComSpec || 'cmd.exe',

@@ -95,7 +95,7 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
       <section
         aria-labelledby="personal-migration-title"
         className="nodrag mx-auto my-auto w-[calc(100%-3rem)] max-w-[420px] text-center">
-        <img src={AppLogo} alt="MEA Cowork" className="mx-auto size-16 rounded-xl" />
+        <img src={AppLogo} alt="雪浪工匠" className="mx-auto size-16 rounded-xl" />
         <h1 id="personal-migration-title" className="mt-5 font-semibold text-2xl">
           {t(migrating ? 'onboarding.personal.migration.progress' : 'onboarding.personal.migration.title')}
         </h1>

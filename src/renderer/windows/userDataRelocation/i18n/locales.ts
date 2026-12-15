@@ -30,13 +30,13 @@ export const relocationLocales = {
         committing: '正在保存新的数据目录...',
         completed: {
           title: '迁移完成',
-          description: '请重启 MEA Cowork 以使用新的数据目录。'
+          description: '请重启雪浪工匠以使用新的数据目录。'
         },
         failed: {
           title: '迁移失败',
-          description: 'MEA Cowork 将继续使用原数据目录。'
+          description: '雪浪工匠将继续使用原数据目录。'
         },
-        restart_success: '重启 MEA Cowork',
+        restart_success: '重启雪浪工匠',
         restart_failure: '继续使用原数据目录',
         from: '当前目录',
         to: '新目录'
@@ -52,13 +52,13 @@ export const relocationLocales = {
         committing: '正在儲存新的資料目錄...',
         completed: {
           title: '遷移完成',
-          description: '請重新啟動 MEA Cowork 以使用新的資料目錄。'
+          description: '請重新啟動雪浪工匠以使用新的資料目錄。'
         },
         failed: {
           title: '遷移失敗',
-          description: 'MEA Cowork 將繼續使用原資料目錄。'
+          description: '雪浪工匠將繼續使用原資料目錄。'
         },
-        restart_success: '重新啟動 MEA Cowork',
+        restart_success: '重新啟動雪浪工匠',
         restart_failure: '繼續使用原資料目錄',
         from: '目前目錄',
         to: '新目錄'

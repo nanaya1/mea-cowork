@@ -147,7 +147,7 @@ describe('getExtraHeaders', () => {
 
   it('adds Perplexity attribution while preserving case-insensitive user overrides', () => {
     expect(getExtraHeaders(makeProvider({ id: 'perplexity' }))).toEqual({
-      'X-Pplx-Integration': 'cherry-studio'
+      'X-Pplx-Integration': 'meacowork'
     })
 
     const provider = makeProvider({

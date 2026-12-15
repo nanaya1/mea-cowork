@@ -60,7 +60,7 @@ async function selectReleaseUpload({ edition, platform, tag, architecture, distD
     })
   )
   if (edition === 'global' && platform === 'linux' && architecture !== 'arm64' && !tag.includes('-')) {
-    sources['common/release-history.json'] = 'resources/cherry-studio/release-history.json'
+    sources['common/release-history.json'] = 'resources/meacowork/release-history.json'
   }
   return sources
 }

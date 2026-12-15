@@ -11,9 +11,9 @@ const shippedBrandSurfaces = [
   'src/main/i18n/locales',
   'src/main/services/tokenDanceOAuth.ts',
   'src/renderer/i18n/locales',
-  'resources/cherry-studio/release-history.json',
+  'resources/meacowork/release-history.json',
   'resources/skills/meacowork-browser/SKILL.md',
-  'resources/builtin-agents/cherry-assistant/product-manifest.json',
+  'resources/builtin-agents/meacowork-assistant/product-manifest.json',
   'electron-builder.yml'
 ]
 

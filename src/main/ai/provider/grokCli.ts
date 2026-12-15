@@ -163,7 +163,7 @@ export function rewriteGrokCliResponsesBody(json: Record<string, any>): Record<s
 export function buildGrokCliRequestHeaders(base: HeadersInit | undefined, creds: GrokCliCredentials): Headers {
   const headers = new Headers(base)
   headers.set('Authorization', `Bearer ${creds.accessToken}`)
-  headers.set('x-grok-client-identifier', 'cherry-studio')
+  headers.set('x-grok-client-identifier', 'meacowork')
   grokClientVersion ??= resolveGrokClientVersion()
   headers.set('x-grok-client-version', grokClientVersion)
   headers.set('x-xai-token-auth', 'xai-grok-cli')

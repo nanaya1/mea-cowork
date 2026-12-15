@@ -42,7 +42,7 @@ const electronBuilderConfig = parse(
 ) as ElectronBuilderConfig
 const bundledReleaseNotes = electronBuilderConfig.releaseInfo?.releaseNotes
 const bundledReleaseHistory = parseReleaseHistory(
-  readFileSync(resolve(__dirname, 'resources/cherry-studio/release-history.json'), 'utf8')
+  readFileSync(resolve(__dirname, 'resources/meacowork/release-history.json'), 'utf8')
 )
 
 if (typeof bundledReleaseNotes !== 'string' || !bundledReleaseNotes.trim()) {

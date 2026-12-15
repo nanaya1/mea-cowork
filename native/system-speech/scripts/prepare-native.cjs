@@ -24,7 +24,7 @@ function prepareNativeHelper({
     'dist',
     'native',
     `${platform}-${arch}`,
-    platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
+    platform === 'win32' ? 'meacowork-system-speech.exe' : 'meacowork-system-speech'
   )
   const sources = [
     join(packageRoot, 'scripts', 'build-native.cjs'),

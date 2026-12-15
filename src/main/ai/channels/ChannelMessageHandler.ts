@@ -583,7 +583,7 @@ export class ChannelMessageHandler {
         case 'help': {
           onAdmitted()
           const agent = agentService.getAgent(agentId)
-          const name = agent?.name ?? 'MEA Cowork'
+          const name = agent?.name ?? '雪浪工匠'
           const description = agent?.description ?? ''
           const commands = await this.helpCommandsForChat(agentId, adapter.channelId, conversationIdOf(command))
           const helpText = [

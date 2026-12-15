@@ -215,7 +215,7 @@ class ComfyuiTransport implements ImageGenerationTransport {
             headers: { ...this.headers, 'Content-Type': 'application/json' },
             body: JSON.stringify({
               prompt: graph,
-              client_id: `cherry-studio-${Date.now()}`,
+              client_id: `meacowork-${Date.now()}`,
               prompt_id: requestedPromptId,
               // Where the frontend puts it too; ComfyUI redacts it from history.
               ...(this.apiKey && { extra_data: { api_key_comfy_org: this.apiKey } })
@@ -257,7 +257,7 @@ class ComfyuiTransport implements ImageGenerationTransport {
     const extension = mediaType === 'image/jpeg' ? 'jpg' : mediaType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png'
     const data = typeof file.data === 'string' ? Buffer.from(file.data, 'base64') : Buffer.from(file.data)
     const formData = new FormData()
-    formData.append('image', new Blob([data], { type: mediaType }), `cherry-studio-${randomUUID()}.${extension}`)
+    formData.append('image', new Blob([data], { type: mediaType }), `meacowork-${randomUUID()}.${extension}`)
     formData.append('type', 'input')
     formData.append('overwrite', 'true')
 

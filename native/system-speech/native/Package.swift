@@ -7,7 +7,7 @@ let infoPlist = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appe
 let package = Package(
     name: "SystemSpeechHelper",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "cherry-system-speech", targets: ["SystemSpeechHelper"])],
+    products: [.executable(name: "meacowork-system-speech", targets: ["SystemSpeechHelper"])],
     targets: [
         .executableTarget(
             name: "SystemSpeechHelper",

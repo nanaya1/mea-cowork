@@ -62,7 +62,7 @@ import { buildSystemSkillSources } from './systemSkillSources'
 
 const logger = loggerService.withContext('SkillService')
 
-const SKILLS_PLUGIN_MANIFEST = `${JSON.stringify({ name: 'cherry-studio-skills' }, null, 2)}\n`
+const SKILLS_PLUGIN_MANIFEST = `${JSON.stringify({ name: 'meacowork-skills' }, null, 2)}\n`
 const BUILTIN_VERSION_FILE = '.version'
 // Bundled builtin folders renamed in this release. Existing installs adopt the
 // new folder in place so the catalog id and its enablement rows survive.

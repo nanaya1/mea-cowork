@@ -274,7 +274,7 @@ describe('McpOAuthClientProvider.saveDiscoveryState', () => {
               headers: { 'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl}"` }
             })
           }
-          if (url === `${issuer}/${endpointVersion}/token`) {
+          if (url === metadata(issuer, endpointVersion).token_endpoint) {
             tokenRequests.push(new URLSearchParams(String(init?.body)))
             return Response.json({ access_token: 'renewed-token', token_type: 'Bearer', refresh_token: 'new-refresh' })
           }
@@ -329,7 +329,7 @@ describe('McpOAuthClientProvider.saveDiscoveryState', () => {
       )
       await provider.withAuthorizationFlow(() => transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' }))
       expect(tokenRequests[1]?.get('grant_type')).toBe('refresh_token')
-      expect(requests).toContain(`${issuer}/latest/token`)
+      expect(requests).toContain(metadata(issuer, 'latest').token_endpoint)
       expect(redirect).toHaveBeenCalledTimes(1)
       await transport.close()
     }

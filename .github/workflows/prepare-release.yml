@@ -222,8 +222,8 @@ jobs:
           path: |
             package.json
             electron-builder.yml
-            resources/cherry-studio/release-history.json
-            resources/builtin-agents/cherry-assistant/product-manifest.json
+            resources/meacowork/release-history.json
+            resources/builtin-agents/meacowork-assistant/product-manifest.json
           if-no-files-found: error
           retention-days: 1
 
@@ -273,8 +273,8 @@ jobs:
           const releaseFiles = [
             'electron-builder.yml',
             'package.json',
-            'resources/builtin-agents/cherry-assistant/product-manifest.json',
-            'resources/cherry-studio/release-history.json'
+            'resources/builtin-agents/meacowork-assistant/product-manifest.json',
+            'resources/meacowork/release-history.json'
           ]
 
           for (const filePath of releaseFiles) {
@@ -296,8 +296,8 @@ jobs:
           const releaseFiles = [
             'electron-builder.yml',
             'package.json',
-            'resources/builtin-agents/cherry-assistant/product-manifest.json',
-            'resources/cherry-studio/release-history.json'
+            'resources/builtin-agents/meacowork-assistant/product-manifest.json',
+            'resources/meacowork/release-history.json'
           ]
           const changedFiles = execFileSync(
             'git',

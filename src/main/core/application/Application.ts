@@ -17,6 +17,7 @@ import {
 } from '@main/core/lifecycle'
 import { buildPathRegistry, type PathKey, type PathMap, shouldAutoEnsure } from '@main/core/paths/pathRegistry'
 import { isDev, isLinux, isMac, isPortable, isWin } from '@main/core/platform'
+import { prepareAccountDatabase } from '@main/core/preboot/accountDatabase'
 import { type PersonalDataSpace, setActivePersonalDataSpace } from '@main/core/preboot/userDataLocation'
 import {
   beginDataSpaceSenders,
@@ -359,6 +360,7 @@ export class Application {
     }
 
     const nextPaths = buildPathRegistry({ root, kind })
+    if (kind === 'account') await prepareAccountDatabase(nextPaths['app.database.file'])
     fs.mkdirSync(nextPaths['app.logs'], { recursive: true })
     this.lifecycleManager.prepareNextActivation()
     loggerService.setLogsDir(nextPaths['app.logs'])

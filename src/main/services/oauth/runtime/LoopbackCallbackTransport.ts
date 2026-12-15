@@ -98,7 +98,7 @@ export class LoopbackCallbackTransport {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title} · MEA Cowork</title>
+    <title>${title} · 雪浪工匠</title>
     <style>
         :root {
             color-scheme: light;
@@ -141,7 +141,7 @@ export class LoopbackCallbackTransport {
     <main>
         <section class="callback-card ${success ? 'success' : 'failure'}" aria-labelledby="callback-title">
             <!-- <header class="brand"><span class="brand-mark" aria-hidden="true">C</span>MEA Cowork</header> -->
-            <header class="brand"><img src="${brandLogo}" width="28" height="28" alt="">MEA Cowork</header>
+            <header class="brand"><img src="${brandLogo}" width="28" height="28" alt="">雪浪工匠</header>
             <div class="result">
                 <div class="status-icon" aria-hidden="true"></div>
                 <h1 id="callback-title">${title}</h1>

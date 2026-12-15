@@ -24,6 +24,7 @@ vi.mock('electron', () => ({
 import { application } from '@application'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import { shouldReportFailure } from '@shared/utils/errorReporting'
+import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { classifyMcpFailure } from '../../failureFacts'
 import { McpAuthorizationCompleted, McpOAuthCoordinator } from '../../oauth/McpOAuthCoordinator'
@@ -250,7 +251,7 @@ describe('ExternalMcpConnection transport fallback policy', () => {
     const authIssuer = 'https://auth.qveris.ai'
     const qverisServer: McpServer = {
       id: 'qveris-1',
-      name: '@cherry/qveris',
+      name: BuiltinMcpServerNames.qveris,
       installSource: 'builtin',
       type: 'streamableHttp',
       baseUrl: qverisUrl,

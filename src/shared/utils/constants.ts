@@ -6,7 +6,7 @@ export const GB = 1024 * MB
 
 export const ENABLE_CHERRY_OFFICIAL_SERVICES: boolean = false
 
-export const APP_NAME = 'MEA Cowork'
+export const APP_NAME = '雪浪工匠'
 export const APP_FILE_NAME_PREFIX = 'meacowork'
 export const BACKUP_FILE_NAME_PREFIX = APP_FILE_NAME_PREFIX
 export const LATEST_PRIVACY_POLICY_VERSION = '20260820'
