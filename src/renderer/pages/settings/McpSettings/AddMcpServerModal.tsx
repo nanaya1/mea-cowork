@@ -31,7 +31,6 @@ import { useTimer } from '@renderer/hooks/useTimer'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { safeValidateMcpConfig } from '@renderer/types/mcp'
-import { formatZodError } from '@renderer/utils/error'
 import { parseJSON } from '@renderer/utils/json'
 import { objectKeys } from '@renderer/utils/object'
 import type { CreateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
@@ -141,7 +140,28 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
     const { data: validConfig, error } = safeValidateMcpConfig(parsedJson)
     if (error) {
       logger.error('Failed to validate json.', { parsedJson, error })
-      return { serversToAdd: null, error: formatZodError(error, t('settings.mcp.addServer.importFrom.invalid')) }
+      const details = error.issues.map((issue) => {
+        const path = issue.path.join('.')
+        let message: string
+
+        if (issue.code === 'unrecognized_keys') {
+          message = t('settings.mcp.addServer.importFrom.unrecognizedKeys', { keys: issue.keys.join(', ') })
+        } else if (issue.code === 'invalid_type') {
+          message = t('settings.mcp.addServer.importFrom.invalidType', {
+            expected: issue.expected,
+            received: issue.input === null ? 'null' : typeof issue.input
+          })
+        } else {
+          message = t('settings.mcp.addServer.importFrom.invalidValue')
+        }
+
+        return path ? `${path}: ${message}` : message
+      })
+
+      return {
+        serversToAdd: null,
+        error: `${t('settings.mcp.addServer.importFrom.invalid')}:\n${details.join('\n')}`
+      }
     }
 
     const serversToAdd = objectKeys(validConfig.mcpServers).map((key) => {

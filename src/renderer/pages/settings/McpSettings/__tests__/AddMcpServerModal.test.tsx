@@ -65,7 +65,8 @@ vi.mock('@renderer/services/toast', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key
+    t: (key: string, options?: Record<string, string>) =>
+      key === 'settings.mcp.addServer.importFrom.unrecognizedKeys' ? `Unrecognized field(s): ${options?.keys}` : key
   })
 }))
 
@@ -143,6 +144,16 @@ describe('AddMcpServerModal', () => {
     expect(screen.getByRole('textbox', { name: 'server config' })).toHaveValue('{"mcpServers":{}}')
     expect(onSuccess).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('shows localized validation details for unrecognized fields', async () => {
+    await importJson({
+      mcpServers: { crowncadmcp: { type: 'http', url: 'https://example.com', oauth: { enabled: true } } }
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'settings.mcp.addServer.importFrom.invalid: mcpServers.crowncadmcp: Unrecognized field(s): oauth'
+    )
   })
 
   it('imports every server from a multi-server JSON config', async () => {
