@@ -1,0 +1,40 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1253,7 +1253,7 @@
+ * Used by {@linkcode exchangeAuthorization}, {@linkcode refreshAuthorization}, and {@linkcode fetchToken}.
+ */
+ async function executeTokenRequest(authorizationServerUrl, { metadata, tokenRequestParams, clientInformation, addClientAuthentication, resource, dpop, fetchFn }) {
+-	const tokenUrl = assertSecureTokenEndpoint(metadata?.token_endpoint ?? new URL("/token", authorizationServerUrl));
++	const tokenUrl = new URL(metadata?.token_endpoint ?? new URL("/token", authorizationServerUrl));
+ 	const headers = new Headers({
+ 		"Content-Type": "application/x-www-form-urlencoded",
+ 		Accept: "application/json"
+@@ -1268,6 +1268,7 @@
+ 			htu: tokenUrl
+ 		}));
+ 		return require_src.fetchWithinOrigin(fetchFn ?? fetch)(tokenUrl, {
++			redirect: tokenUrl.protocol === "http:" ? "error" : "follow",
+ 			method: "POST",
+ 			headers: requestHeaders,
+ 			body: tokenRequestParams
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1250,7 +1250,7 @@
+ * Used by {@linkcode exchangeAuthorization}, {@linkcode refreshAuthorization}, and {@linkcode fetchToken}.
+ */
+ async function executeTokenRequest(authorizationServerUrl, { metadata, tokenRequestParams, clientInformation, addClientAuthentication, resource, dpop, fetchFn }) {
+-	const tokenUrl = assertSecureTokenEndpoint(metadata?.token_endpoint ?? new URL("/token", authorizationServerUrl));
++	const tokenUrl = new URL(metadata?.token_endpoint ?? new URL("/token", authorizationServerUrl));
+ 	const headers = new Headers({
+ 		"Content-Type": "application/x-www-form-urlencoded",
+ 		Accept: "application/json"
+@@ -1265,6 +1265,7 @@
+ 			htu: tokenUrl
+ 		}));
+ 		return fetchWithinOrigin(fetchFn ?? fetch)(tokenUrl, {
++			redirect: tokenUrl.protocol === "http:" ? "error" : "follow",
+ 			method: "POST",
+ 			headers: requestHeaders,
+ 			body: tokenRequestParams
