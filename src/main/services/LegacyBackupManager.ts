@@ -34,6 +34,7 @@ import type { CreateDirectoryOptions, FileStat } from 'webdav'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { logFailure } from '@main/core/logger/logFailure'
+import { DATABASE_FILENAME, isDatabaseFile, LEGACY_DATABASE_FILENAME } from '@main/core/paths/databaseNames'
 import { readPersonalProfileSelection } from '@main/core/preboot/personalProfileSelection'
 import {
   getPersonalBackupScope,
@@ -252,13 +253,13 @@ class BackupManager {
    *
    * Version 7 archives store SQLite inside Data instead of as a standalone
    * resource. Full backups include all supported resources, while slim
-   * backups include only Data/cherrystudio.sqlite and cache.json.
+   * backups include only Data/meacowork.sqlite and cache.json.
    */
   private createDirectBackupMetadata(slimBackup: boolean): DirectBackupMetadata {
     return {
       version: DIRECT_BACKUP_VERSION,
       timestamp: Date.now(),
-      appName: 'Cherry Studio',
+      appName: 'MEA Cowork',
       appVersion: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
@@ -290,7 +291,7 @@ class BackupManager {
   /**
    * Direct backup method - copies Data (excluding transient SQLite sidecars
    * and the internal restore journal) plus cache.json, IndexedDB, and Local Storage.
-   * Slim backups keep only Data/cherrystudio.sqlite and cache.json.
+   * Slim backups keep only Data/meacowork.sqlite and cache.json.
    * @param _ - Electron IPC event
    * @param fileName - Name of the backup file
    * @param destinationPath - Path to save the backup (defaults to this.backupDir)
@@ -468,6 +469,8 @@ class BackupManager {
                   return normalizedPath !== databaseDataPath
                 }
                 return (
+                  isDatabaseFile(normalizedPath, LEGACY_DATABASE_FILENAME) ||
+                  normalizedPath.startsWith(`${databaseDataPath}-import-`) ||
                   normalizedPath === `${databaseDataPath}-wal` ||
                   normalizedPath === `${databaseDataPath}-shm` ||
                   (restoreJournalDataPath !== null &&
@@ -913,8 +916,8 @@ class BackupManager {
       }
 
       if (metadata.resources.database) {
-        await this.assertArchiveFile(path.join(extractionDir, 'cherrystudio.sqlite'), 'SQLite database')
-        await fs.copy(path.join(extractionDir, 'cherrystudio.sqlite'), workDatabase)
+        await this.assertArchiveFile(path.join(extractionDir, DATABASE_FILENAME), 'SQLite database')
+        await fs.copy(path.join(extractionDir, DATABASE_FILENAME), workDatabase)
       } else {
         const databaseDataPath = this.toDataRelative(application.getPath('app.database.file'))
         if (!databaseDataPath) {
@@ -1028,7 +1031,7 @@ class BackupManager {
           state: 'staged',
           db: {
             promote: path.relative(userDataPath, workDatabase),
-            aside: path.relative(userDataPath, path.join(restoreDir, 'aside', 'cherrystudio.sqlite')),
+            aside: path.relative(userDataPath, path.join(restoreDir, 'aside', DATABASE_FILENAME)),
             fingerprint,
             chain
           },
@@ -1066,7 +1069,7 @@ class BackupManager {
   private async readDirectBackupMetadata(extractionDir: string): Promise<DirectBackupMetadata> {
     const raw = (await fs.readJson(path.join(extractionDir, 'metadata.json'))) as Record<string, unknown>
 
-    if (!raw || typeof raw !== 'object' || raw.appName !== 'Cherry Studio') {
+    if (!raw || typeof raw !== 'object' || raw.appName !== 'MEA Cowork') {
       throw new BackupInputError('This backup file is not from MEA Cowork and cannot be restored')
     }
     if (typeof raw.version === 'number' && raw.version > DIRECT_BACKUP_VERSION) {

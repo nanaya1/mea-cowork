@@ -18,7 +18,8 @@ import path from 'node:path'
 
 import { app } from 'electron'
 
-export const CHERRY_HOME_DIRNAME = '.cherrystudio'
+export const CHERRY_HOME_DIRNAME = '.meacowork'
+export const LEGACY_BOOT_CONFIG_PATH = path.join(os.homedir(), '.cherrystudio', 'boot-config.json')
 
 function resolveDevProfileRoot(): string | undefined {
   if (app.isPackaged) return undefined

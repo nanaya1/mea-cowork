@@ -13,8 +13,8 @@ import * as path from 'node:path'
 import { serializeProductManifest } from './generators/manifest'
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..')
-const ASSISTANT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant')
-const SUPPORT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-support')
+const ASSISTANT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant')
+const SUPPORT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-support')
 
 interface GeneratedOutput {
   path: string

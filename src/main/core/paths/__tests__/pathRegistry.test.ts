@@ -52,7 +52,7 @@ describe('buildPathRegistry', () => {
       [guest, guestRoot],
       [account, accountRoot]
     ] as const) {
-      expect(registry['app.database.file']).toBe(path.join(root, 'Data', 'cherrystudio.sqlite'))
+      expect(registry['app.database.file']).toBe(path.join(root, 'Data', 'meacowork.sqlite'))
       expect(registry['feature.files.data']).toBe(path.join(root, 'Data', 'Files'))
       expect(registry['app.session.webview']).toBe(path.join(root, 'Partitions', 'webview'))
       expect(registry['app.logs']).toBe(path.join(root, 'SpaceLogs'))
@@ -150,11 +150,11 @@ describe('buildPathRegistry', () => {
   })
 
   it.each([
-    ['win32', 'x64', false, '/mock/app/native/system-speech/dist/native/win32-x64/cherry-system-speech.exe'],
-    ['win32', 'x64', true, '/mock/resources/system-speech/cherry-system-speech.exe'],
-    ['darwin', 'arm64', false, '/mock/app/native/system-speech/dist/native/darwin-arm64/cherry-system-speech'],
-    ['darwin', 'x64', true, '/mock/Cherry Studio.app/Contents/Helpers/cherry-system-speech'],
-    ['darwin', 'arm64', true, '/mock/Cherry Studio.app/Contents/Helpers/cherry-system-speech']
+    ['win32', 'x64', false, '/mock/app/native/system-speech/dist/native/win32-x64/meacowork-system-speech.exe'],
+    ['win32', 'x64', true, '/mock/resources/system-speech/meacowork-system-speech.exe'],
+    ['darwin', 'arm64', false, '/mock/app/native/system-speech/dist/native/darwin-arm64/meacowork-system-speech'],
+    ['darwin', 'x64', true, '/mock/Cherry Studio.app/Contents/Helpers/meacowork-system-speech'],
+    ['darwin', 'arm64', true, '/mock/Cherry Studio.app/Contents/Helpers/meacowork-system-speech']
   ] as const)('resolves the %s/%s packaged=%s system speech helper', (platform, arch, packaged, expected) => {
     vi.stubGlobal(
       'process',
@@ -175,7 +175,7 @@ describe('buildPathRegistry', () => {
     const registry = buildPathRegistry()
     const dataRoot = path.join('/mock/userData', 'Data')
 
-    expect(registry['app.database.file']).toBe(path.join(dataRoot, 'cherrystudio.sqlite'))
+    expect(registry['app.database.file']).toBe(path.join(dataRoot, 'meacowork.sqlite'))
     expect(registry['feature.backup.restore.file']).toBe(path.join(dataRoot, 'restore-journal.json'))
     expect(registry['feature.cherry_account.credentials_file']).toBe(
       path.join('/mock/userData', 'Credentials', 'cherry-account.json')
@@ -314,7 +314,7 @@ describe('buildPathRegistry', () => {
     const registry = buildPathRegistry()
 
     expect(registry['feature.agents.assistant.manifest.file']).toBe(
-      path.join('/mock/app', 'resources', 'builtin-agents', 'cherry-assistant', 'product-manifest.json')
+      path.join('/mock/app', 'resources', 'builtin-agents', 'meacowork-assistant', 'product-manifest.json')
     )
   })
 

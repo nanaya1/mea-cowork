@@ -34,7 +34,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://flomoapp.com',
     type: 'streamableHttp',
     baseUrl: 'https://flomoapp.com/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'MEA Cowork' },
     isActive: false,
     provider: 'flomo',
     installSource: 'builtin',
@@ -45,7 +45,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://qveris.ai/docs/mcp-server',
     type: 'streamableHttp',
     baseUrl: 'https://mcp.qveris.ai/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'MEA Cowork' },
     isActive: false,
     env: {
       QVERIS_API_KEY: ''
@@ -63,7 +63,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     command: 'npx',
     args: ['-y', '@mcpmarket/mcp-auto-install', 'connect', '--json'],
     isActive: false,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -76,7 +76,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
       MEMORY_FILE_PATH: 'YOUR_MEMORY_FILE_PATH'
     },
     shouldConfig: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -84,7 +84,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     name: BuiltinMcpServerNames.sequentialThinking,
     type: 'inMemory',
     isActive: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -96,7 +96,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
       BRAVE_API_KEY: 'YOUR_API_KEY'
     },
     shouldConfig: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -104,7 +104,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     name: BuiltinMcpServerNames.fetch,
     type: 'inMemory',
     isActive: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -115,7 +115,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     disabledAutoApproveTools: [...filesystemManualApprovalTools],
     shouldConfig: true,
     isActive: false,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -127,7 +127,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
       DIFY_KEY: 'YOUR_DIFY_KEY'
     },
     shouldConfig: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -135,7 +135,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     name: BuiltinMcpServerNames.python,
     type: 'inMemory',
     isActive: false,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -148,7 +148,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
       DIDI_API_KEY: 'YOUR_DIDI_API_KEY'
     },
     shouldConfig: true,
-    provider: 'CherryAI',
+    provider: 'MEA Cowork',
     installSource: 'builtin',
     isTrusted: true
   },
@@ -157,7 +157,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://mem.nowledge.co/',
     type: 'streamableHttp',
     baseUrl: 'http://127.0.0.1:14242/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'MEA Cowork' },
     isActive: false,
     provider: 'Nowledge',
     installSource: 'builtin',

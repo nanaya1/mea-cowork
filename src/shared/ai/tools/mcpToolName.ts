@@ -240,6 +240,7 @@ export function isBuiltinToolsRuntimeName(name: string | undefined, toolName: st
  */
 export function normalizeBuiltinToolsRuntimeName(name: string | undefined): string | undefined {
   if (name === undefined) return undefined
+  if (name.startsWith('mcp__') && isBuiltinToolsMcpServer(name.slice(5))) return `mcp__${MEACOWORK_TOOLS_MCP_SERVER}`
   const parsed = parseFunctionCallToolName(name)
   if (!parsed || !isBuiltinToolsMcpServer(parsed.serverPart)) return name
   return buildBuiltinToolsRuntimeName(parsed.toolPart)

@@ -55,22 +55,25 @@ describe('BuiltinAgentProvisioner', () => {
     MockMainPreferenceServiceUtils.resetMocks()
     mocks.toAsarUnpackedPath.mockClear()
     templateRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'builtin-agent-template-'))
-    templateDir = path.join(templateRoot, 'cherry-assistant')
+    templateDir = path.join(templateRoot, 'meacowork-assistant')
     agentDataPath = fs.mkdtempSync(path.join(os.tmpdir(), 'builtin-agent-data-'))
 
     vi.spyOn(application, 'getPath').mockReturnValue(templateRoot)
     vi.mocked(app.getLocale).mockReturnValue('en-US')
 
-    writeFile(path.join(templateDir, '.claude', '.claude-plugin', 'plugin.json'), '{"name":"cherry-assistant-builtin"}')
+    writeFile(
+      path.join(templateDir, '.claude', '.claude-plugin', 'plugin.json'),
+      '{"name":"meacowork-assistant-builtin"}'
+    )
     writeFile(path.join(templateDir, '.claude', 'skills', 'meacowork-assistant-guide', 'SKILL.md'), 'SKILL_V1')
     writeFile(path.join(templateDir, 'SOUL.md'), 'TEMPLATE_SOUL')
     writeFile(path.join(templateDir, 'USER.md'), 'TEMPLATE_USER')
     writeFile(path.join(templateDir, 'memory', 'FACT.md'), 'TEMPLATE_FACT')
     writeFile(path.join(templateDir, 'agent.json'), TEMPLATE_AGENT_JSON)
-    writeFile(path.join(templateRoot, 'cherry-support', 'SOUL.md'), 'SUPPORT_SOUL')
-    writeFile(path.join(templateRoot, 'cherry-support', 'USER.md'), 'SUPPORT_USER')
-    writeFile(path.join(templateRoot, 'cherry-support', 'memory', 'FACT.md'), 'SUPPORT_FACT')
-    writeFile(path.join(templateRoot, 'cherry-support', 'agent.json'), SUPPORT_AGENT_JSON)
+    writeFile(path.join(templateRoot, 'meacowork-support', 'SOUL.md'), 'SUPPORT_SOUL')
+    writeFile(path.join(templateRoot, 'meacowork-support', 'USER.md'), 'SUPPORT_USER')
+    writeFile(path.join(templateRoot, 'meacowork-support', 'memory', 'FACT.md'), 'SUPPORT_FACT')
+    writeFile(path.join(templateRoot, 'meacowork-support', 'agent.json'), SUPPORT_AGENT_JSON)
   })
 
   afterEach(() => {

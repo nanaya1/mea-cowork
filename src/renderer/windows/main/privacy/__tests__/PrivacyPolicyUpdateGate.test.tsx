@@ -8,6 +8,12 @@ import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 const toastErrorMock = vi.fn()
 const defaultUsePreferenceImplementation = mockUsePreference.getMockImplementation()
 
+// Exercise the upstream dialog independently of the MEA distribution switch.
+vi.mock(import('@shared/utils/constants'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ENABLE_CHERRY_OFFICIAL_SERVICES: true
+}))
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))

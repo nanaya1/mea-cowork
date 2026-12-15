@@ -12,6 +12,7 @@ describe('dataPanelSearchSchema', () => {
   it('degrades unknown panel values to no param instead of throwing', () => {
     // Hand-edited or stale URLs must land on the default panel, never a blank column
     expect(dataPanelSearchSchema.parse({ panel: 'does-not-exist' })).toEqual({ panel: undefined })
+    expect(dataPanelSearchSchema.parse({ panel: 'nutstore' })).toEqual({ panel: undefined })
     expect(dataPanelSearchSchema.parse({ panel: 42 })).toEqual({ panel: undefined })
   })
 

@@ -22,6 +22,12 @@ export const BuiltinMcpServerNames = {
   hub: 'hub'
 } as const
 
+export const LEGACY_MCP_AUTO_INSTALL_NAME = '@cherry/mcp-auto-install'
+
+export function isMcpAutoInstallName(name: string): boolean {
+  return name === BuiltinMcpServerNames.mcpAutoInstall || name === LEGACY_MCP_AUTO_INSTALL_NAME
+}
+
 export type BuiltinMcpServerName = (typeof BuiltinMcpServerNames)[keyof typeof BuiltinMcpServerNames]
 
 export const BuiltinMcpServerNamesArray = Object.values(BuiltinMcpServerNames)

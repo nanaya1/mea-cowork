@@ -154,6 +154,7 @@ export async function listPersonalConnectors() {
     baseUrl: '',
     config: {},
     iconUrl: await client.readIcon(item.iconFileCode),
+    sourceReference: key('mcp', item.id),
     installed: installed.has(key('mcp', item.id))
   }))
   assertCurrent()

@@ -7,7 +7,7 @@ description: 将成功解决的用户问题收录到 FAQ 知识库。问题解�
 
 **收录标准**: 通用性高、有明确方案、配置/操作类、非直觉问题。不收录: 纯个人环境问题、已有相同条目、未解决问题。
 
-**文件**: `<project_root>/.cherry-assistant/faq.md`（目录不存在则 `mkdir -p .cherry-assistant` 创建）
+**文件**: `<project_root>/.meacowork-assistant/faq.md`（目录不存在则 `mkdir -p .cherry-assistant` 创建）
 
 **条目格式**（追加到末尾）:
 ```markdown

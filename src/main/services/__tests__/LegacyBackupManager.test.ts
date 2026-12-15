@@ -304,7 +304,7 @@ vi.mock('@application', () => ({
       const paths: Record<string, string> = {
         'app.userdata': '/mock/userData',
         'app.userdata.data': '/mock/userData/Data',
-        'app.database.file': '/mock/userData/Data/cherrystudio.sqlite',
+        'app.database.file': '/mock/userData/Data/meacowork.sqlite',
         'feature.backup.temp': '/mock/temp/backup',
         'feature.backup.restore.file': '/mock/userData/Data/restore-journal.json',
         'feature.backup.restore.staging': '/mock/userData/restore-staging',
@@ -365,7 +365,7 @@ describe('BackupManager direct v2 data compatibility', () => {
   let backupManager: BackupManager
   const metadata = {
     version: 7,
-    appName: 'Cherry Studio',
+    appName: 'MEA Cowork',
     appVersion: '2.0.0',
     timestamp: 1,
     platform: process.platform,
@@ -590,7 +590,7 @@ describe('BackupManager direct v2 data compatibility', () => {
       '/mock/temp/backup/create-operation-id/metadata.json',
       expect.objectContaining({
         version: 7,
-        appName: 'Cherry Studio',
+        appName: 'MEA Cowork',
         resources: {
           database: false,
           cache: true,
@@ -603,8 +603,8 @@ describe('BackupManager direct v2 data compatibility', () => {
       { spaces: 2 }
     )
     expect(fs.copy).not.toHaveBeenCalledWith(
-      '/mock/userData/Data/cherrystudio.sqlite',
-      '/mock/temp/backup/create-operation-id/cherrystudio.sqlite'
+      '/mock/userData/Data/meacowork.sqlite',
+      '/mock/temp/backup/create-operation-id/meacowork.sqlite'
     )
     expect(archive.directory).toHaveBeenCalledWith('/mock/temp/backup/create-operation-id', false)
     expect(mockAgentIngressHold.dispose).toHaveBeenCalledOnce()
@@ -681,16 +681,17 @@ describe('BackupManager direct v2 data compatibility', () => {
     expect(dataCopyCall).toBeDefined()
     const options = dataCopyCall?.[3] as { excludeRelativePath: (relativePath: string) => boolean }
     expect(getDirSize).toHaveBeenCalledWith('/mock/userData/Data', dataCopyCall?.[3])
-    expect(options.excludeRelativePath('cherrystudio.sqlite')).toBe(false)
-    expect(options.excludeRelativePath('cherrystudio.sqlite-wal')).toBe(true)
-    expect(options.excludeRelativePath('cherrystudio.sqlite-shm')).toBe(true)
+    expect(options.excludeRelativePath('cherrystudio.sqlite')).toBe(true)
+    expect(options.excludeRelativePath('meacowork.sqlite')).toBe(false)
+    expect(options.excludeRelativePath('meacowork.sqlite-wal')).toBe(true)
+    expect(options.excludeRelativePath('meacowork.sqlite-shm')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json.tmp')).toBe(true)
     expect(options.excludeRelativePath('Agents/.claude/projects/session.jsonl')).toBe(false)
     expect(options.excludeRelativePath('Files/document.pdf')).toBe(false)
   })
 
-  it('writes a slim archive with only Data/cherrystudio.sqlite and cache.json', async () => {
+  it('writes a slim archive with only Data/meacowork.sqlite and cache.json', async () => {
     vi.mocked(fs.pathExists).mockImplementation(async (entryPath) => {
       return ['/mock/userData/cache.json', '/mock/userData/Data'].includes(String(entryPath))
     })
@@ -706,9 +707,10 @@ describe('BackupManager direct v2 data compatibility', () => {
     expect(dataCopyCall).toBeDefined()
     const options = dataCopyCall?.[3] as { excludeRelativePath: (relativePath: string) => boolean }
     expect(getDirSize).toHaveBeenCalledWith('/mock/userData/Data', dataCopyCall?.[3])
-    expect(options.excludeRelativePath('cherrystudio.sqlite')).toBe(false)
-    expect(options.excludeRelativePath('cherrystudio.sqlite-wal')).toBe(true)
-    expect(options.excludeRelativePath('cherrystudio.sqlite-shm')).toBe(true)
+    expect(options.excludeRelativePath('cherrystudio.sqlite')).toBe(true)
+    expect(options.excludeRelativePath('meacowork.sqlite')).toBe(false)
+    expect(options.excludeRelativePath('meacowork.sqlite-wal')).toBe(true)
+    expect(options.excludeRelativePath('meacowork.sqlite-shm')).toBe(true)
     expect(options.excludeRelativePath('restore-journal.json')).toBe(true)
     expect(options.excludeRelativePath('Agents')).toBe(true)
     expect(options.excludeRelativePath('Files/document.pdf')).toBe(true)
@@ -912,7 +914,7 @@ describe('BackupManager direct v2 data compatibility', () => {
         state: 'staged',
         db: {
           promote: 'restore-staging/operation-id/work.sqlite',
-          aside: 'restore-staging/operation-id/aside/cherrystudio.sqlite',
+          aside: 'restore-staging/operation-id/aside/meacowork.sqlite',
           fingerprint: 'same-fingerprint',
           chain: [{ folderMillis: 1, hash: 'migration-hash' }]
         },
@@ -1337,11 +1339,11 @@ describe('BackupManager direct v2 data compatibility', () => {
     await (backupManager as any).restoreDirect('/extract')
 
     expect(fs.copy).toHaveBeenCalledWith(
-      '/mock/userData/restore-staging/operation-id/resources/Data/cherrystudio.sqlite',
+      '/mock/userData/restore-staging/operation-id/resources/Data/meacowork.sqlite',
       '/mock/userData/restore-staging/operation-id/work.sqlite'
     )
     expect(fs.copy).not.toHaveBeenCalledWith(
-      '/extract/cherrystudio.sqlite',
+      '/extract/meacowork.sqlite',
       '/mock/userData/restore-staging/operation-id/work.sqlite'
     )
     expect((backupManager as any).copyClaudeState).not.toHaveBeenCalled()
@@ -1402,7 +1404,7 @@ describe('BackupManager direct v2 data compatibility', () => {
         return ['Files', 'Agents'] as never
       }
       if (directory === '/mock/userData/Data') {
-        return ['Files', 'Agents', 'KnowledgeBase', 'cherrystudio.sqlite', 'restore-journal.json'] as never
+        return ['Files', 'Agents', 'KnowledgeBase', 'meacowork.sqlite', 'restore-journal.json'] as never
       }
       return [] as never
     })
@@ -1426,7 +1428,7 @@ describe('BackupManager direct v2 data compatibility', () => {
       .map((resource: { livePath: string }) => resource.livePath)
       .filter((livePath: string) => livePath.startsWith('Data/'))
     expect(dataResourcePaths).toEqual(['Data/Agents', 'Data/Files', 'Data/KnowledgeBase'])
-    expect(dataResourcePaths).not.toContain('Data/cherrystudio.sqlite')
+    expect(dataResourcePaths).not.toContain('Data/meacowork.sqlite')
     expect(dataResourcePaths).not.toContain('Data/restore-journal.json')
     expect(dataResourcePaths).not.toContain('Data/Agents/.claude')
     expect((backupManager as any).copyClaudeState).toHaveBeenCalledWith(
@@ -1455,7 +1457,7 @@ describe('BackupManager direct v2 data compatibility', () => {
   })
 
   it('rejects a backup from a newer MEA Cowork version before staging any resources', async () => {
-    vi.mocked(fs.readJson).mockResolvedValue({ version: 8, appName: 'Cherry Studio' })
+    vi.mocked(fs.readJson).mockResolvedValue({ version: 8, appName: 'MEA Cowork' })
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
       'This backup was created by a newer version of MEA Cowork'
@@ -1479,7 +1481,7 @@ describe('BackupManager direct v2 data compatibility', () => {
   })
 
   it('rejects a v1 version 6 archive before staging any resources', async () => {
-    vi.mocked(fs.readJson).mockResolvedValue({ version: 6, appName: 'Cherry Studio' })
+    vi.mocked(fs.readJson).mockResolvedValue({ version: 6, appName: 'MEA Cowork' })
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
       'Unsupported backup version 6. MEA Cowork can only restore backup version 7.'

@@ -166,7 +166,7 @@ customizations:
       - src/renderer/utils/naming.ts
       - packages/ui/icons/providers/light/cherryin.svg
       - packages/ui/src/components/icons/providers/cherryin
-      - resources/cherry-studio/release-history.json
+      - resources/meacowork/release-history.json
       - package.json
       - electron-builder.yml
       - src/main/services/protocol/ProtocolService.ts
@@ -189,7 +189,7 @@ customizations:
       - src/main/core/paths/pathRegistry.ts
       - native/system-speech/native/Info.plist
       - scripts/generate-cherry-assistant-knowledge/generators/manifest.ts
-      - resources/builtin-agents/cherry-assistant/product-manifest.json
+      - resources/builtin-agents/meacowork-assistant/product-manifest.json
       - src/main/services/binaryManager/BinaryManager.ts
       - src/main/i18n/locales/de-de.json
       - src/renderer/i18n/locales
@@ -206,8 +206,8 @@ customizations:
     owner: main
     behavior: 产品反馈 Agent 的构建模板和打包配置统一使用 MEA Cowork 品牌，API 网关英文说明将专有接口归属为 MEA Cowork。
     touchpoints:
-      - resources/builtin-agents/cherry-support/agent-template.json
-      - resources/builtin-agents/cherry-support/agent.json
+      - resources/builtin-agents/meacowork-support/agent-template.json
+      - resources/builtin-agents/meacowork-support/agent.json
       - src/main/i18n/locales/en-us.json
     tests:
       - scripts/generate-cherry-assistant-knowledge/__tests__/guide.test.ts
@@ -238,9 +238,9 @@ customizations:
     owner: main
     behavior: 内置助理的技能市场使用 meacowork-skill-marketplace 作为技能名，标题显示 MEA Cowork Skill Marketplace。
     touchpoints:
-      - resources/builtin-agents/cherry-assistant/.claude/skills/meacowork-skill-marketplace/SKILL.md
-      - resources/builtin-agents/cherry-assistant/agent.json
-      - resources/builtin-agents/cherry-assistant/agent-template.json
+      - resources/builtin-agents/meacowork-assistant/.claude/skills/meacowork-skill-marketplace/SKILL.md
+      - resources/builtin-agents/meacowork-assistant/agent.json
+      - resources/builtin-agents/meacowork-assistant/agent-template.json
     tests:
       - scripts/generate-cherry-assistant-knowledge/__tests__/guide.test.ts
 
@@ -413,6 +413,17 @@ customizations:
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
       - src/renderer/components/composer/variants/__tests__/ChatComposer.test.tsx
       - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
+
+  - id: new-task-chat-default-model
+    title: Initialize the built-in assistant model in new chat tasks
+    owner: renderer
+    behavior: When New Task opens in Chat mode with the built-in assistant selected and its model unset, save the enabled default chat model to that assistant. Preserve existing bindings and leave the managed CherryAI default out of automatic provisioning, as in Task mode.
+    markers:
+      - MEA:new-task-chat-default-model
+    touchpoints:
+      - src/renderer/pages/workspace/NewTaskPage.tsx
+    tests:
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx
 
   - id: navigation-layout
     title: Preserve MEA sidebar and top-navigation behavior

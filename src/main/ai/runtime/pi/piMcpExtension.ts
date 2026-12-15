@@ -30,9 +30,9 @@ export function createPiMcpExtension(
       servers: [...runtimeServers.keys()].map((name) => ({
         name,
         scope: 'extension' as const,
-        source: 'Cherry Studio',
+        source: 'MEA Cowork',
         config: {
-          command: 'cherry-in-memory',
+          command: 'meacowork-in-memory',
           exposure: name === 'automation' ? ('direct' as const) : ('codemode' as const),
           timeout: MCP_FORWARDING_TIMEOUT_MS / 1000
         }

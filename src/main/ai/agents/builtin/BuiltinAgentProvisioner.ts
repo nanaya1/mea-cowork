@@ -32,7 +32,7 @@ const logger = loggerService.withContext('BuiltinAgentProvisioner')
  *
  * Add a new hash here only when a bundled revision contains product-owned role
  * or policy that must not remain in the user-owned persona file. Compute with:
- *   `shasum -a 256 resources/builtin-agents/cherry-assistant/SOUL.md`
+ *   `shasum -a 256 resources/builtin-agents/meacowork-assistant/SOUL.md`
  */
 const LEGACY_STOCK_SOUL_SHA256_BY_SIZE: ReadonlyMap<number, ReadonlySet<string>> = new Map([
   // v2.0.0-rc.5 — restrictive "identity/grounding/working-principles" persona.

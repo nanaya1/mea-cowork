@@ -16,7 +16,7 @@ export const STOP_TOTAL_MS = 4_000
 export const STDIO_LINE_CAP = 64 * 1024
 
 /** `serviceName` prefix — the correlation key in `app.getAppMetrics()` and `child-process-gone`. */
-export const SERVICE_NAME_PREFIX = 'CherryStudio.UtilityProcess.'
+export const SERVICE_NAME_PREFIX = 'MEACowork.UtilityProcess.'
 
 /** `code` on the AbortError a handler's `signal` receives when its request is cancelled. */
 export const REQUEST_CANCELLED_CODE = 'UTILITY_PROCESS_REQUEST_CANCELLED'

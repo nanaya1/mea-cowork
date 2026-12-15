@@ -17,10 +17,19 @@ import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { CreateMcpServerDto, ListMcpServersQuery, UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { BuiltinMcpServerNames, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
 
 import { nullsToUndefined, timestampToISO } from './utils/rowMappers'
 
 const logger = loggerService.withContext('DataApi:McpServerService')
+
+function canonicalAutoInstallFields(server: Pick<McpServer, 'name' | 'type' | 'installSource'>) {
+  if (server.installSource !== 'builtin' || server.name !== LEGACY_MCP_AUTO_INSTALL_NAME) return {}
+  return {
+    name: BuiltinMcpServerNames.mcpAutoInstall,
+    ...(server.type === 'inMemory' && { type: 'stdio' as const })
+  }
+}
 
 /**
  * Convert database row to McpServer entity
@@ -144,6 +153,7 @@ export class McpServerService {
         .insert(mcpServerTable)
         .values({
           ...rest,
+          ...canonicalAutoInstallFields(dto),
           sortOrder: sortOrder ?? 0,
           isActive: isActive ?? false
         })
@@ -221,6 +231,14 @@ export class McpServerService {
       const updates = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)) as Partial<
         typeof mcpServerTable.$inferInsert
       >
+      Object.assign(
+        updates,
+        canonicalAutoInstallFields({
+          name: dto.name ?? existing.name,
+          type: dto.type ?? existing.type,
+          installSource: dto.installSource ?? existing.installSource
+        })
+      )
       const [row] = tx.update(mcpServerTable).set(updates).where(eq(mcpServerTable.id, id)).returning().all()
       return {
         server: rowToMcpServer(row),

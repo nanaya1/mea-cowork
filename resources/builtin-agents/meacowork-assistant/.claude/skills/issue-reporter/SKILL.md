@@ -17,11 +17,11 @@ description: 只在用户明确要求提交 GitHub Issue、GitHub Bug Report 或
 
 **Bug Report**: 收集信息(描述/复现步骤/期望/平台/版本) → 查重 `gh search issues "[关键词]" --repo CherryHQ/cherry-studio --state open --limit 5` → 读模板 `.github/ISSUE_TEMPLATE/0_bug_report.yml` → 预览给用户 → 确认后 `gh issue create` → 告知链接
 
-**Feature Request**: 确认需求→查重→读模板 `1_feature_request.yml`→预览→确认→提交→记录到 `.cherry-assistant/feature-requests.md`
+**Feature Request**: 确认需求→查重→读模板 `1_feature_request.yml`→预览→确认→提交→记录到 `.meacowork-assistant/feature-requests.md`
 
 ## 本地模式
 
-Bug 存 `.cherry-assistant/bug-reports.md`，Feature 存 `feature-requests.md`：
+Bug 存 `.meacowork-assistant/bug-reports.md`，Feature 存 `feature-requests.md`：
 ```markdown
 ### [Bug/Feature]: [标题]
 - **日期**: YYYY-MM-DD | **平台**: OS | **版本**: vX.X.X

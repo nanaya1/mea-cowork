@@ -163,11 +163,11 @@ export async function buildEnvironment(
     CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT: '1',
     CHERRY_STUDIO_BUN_PATH: bunPath,
     CHERRY_STUDIO_SKILLS_DIR: application.getPath('feature.agents.skills'),
-    // Identify Cherry Studio in the agent CLI's User-Agent (appends
-    // `client-app/cherry-studio/<version>`) so gateways and analytics can
+    // Identify MEA Cowork in the agent CLI's User-Agent (appends
+    // `client-app/meacowork/<version>`) so gateways and analytics can
     // distinguish agent-mode traffic from a standalone Claude Code CLI.
     // Documented in the Agent SDK `Options.env` JSDoc.
-    CLAUDE_AGENT_SDK_CLIENT_APP: `cherry-studio/${app.getVersion()}`,
+    CLAUDE_AGENT_SDK_CLIENT_APP: `meacowork/${app.getVersion()}`,
     ...(customGitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: customGitBashPath } : {})
   }
 

@@ -26,7 +26,7 @@ import {
 import { parseKeyValueString } from '@renderer/utils/env'
 import { cn } from '@renderer/utils/style'
 import { type McpServer, type McpServerType, McpServerTypeSchema } from '@shared/data/types/mcpServer'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
+import { BuiltinMcpServerNames, isMcpAutoInstallName } from '@shared/utils/mcp'
 
 export const buildMcpSchema = (t: (key: string) => string) =>
   z
@@ -61,7 +61,7 @@ export type McpFormValues = z.infer<ReturnType<typeof buildMcpSchema>>
 export type McpForm = UseFormReturn<McpFormValues>
 
 export function resolveMcpConfigTransportType(type: McpServer['type'], name: string): McpServer['type'] {
-  return type === 'inMemory' && name === BuiltinMcpServerNames.mcpAutoInstall ? 'stdio' : type
+  return type === 'inMemory' && isMcpAutoInstallName(name) ? 'stdio' : type
 }
 
 /**
@@ -78,9 +78,7 @@ export function resolveMcpConfigInstallSource(
 ): McpServer['installSource'] {
   if (server.installSource) return server.installSource
 
-  return server.type === 'inMemory' && server.name === BuiltinMcpServerNames.mcpAutoInstall
-    ? 'builtin'
-    : server.installSource
+  return server.type === 'inMemory' && isMcpAutoInstallName(server.name) ? 'builtin' : server.installSource
 }
 
 export const MCP_FORM_DEFAULT_VALUES: McpFormValues = {
@@ -214,10 +212,11 @@ export type McpRegistryState = ReturnType<typeof useMcpRegistryState>
 
 /** Maps a persisted MCP server to the edit form's initial values without guessing missing fields. */
 export function toMcpFormDefaultValues(server: McpServer): DefaultValues<McpFormValues> {
+  const autoInstall = resolveMcpConfigInstallSource(server) === 'builtin' && isMcpAutoInstallName(server.name)
   return {
-    name: server.name,
+    name: autoInstall ? BuiltinMcpServerNames.mcpAutoInstall : server.name,
     description: server.description ?? '',
-    serverType: resolveMcpConfigTransportType(server.type, server.name),
+    serverType: autoInstall ? resolveMcpConfigTransportType(server.type, server.name) : server.type,
     baseUrl: server.baseUrl || '',
     command: server.command || '',
     registryUrl: server.registryUrl || '',

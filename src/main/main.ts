@@ -17,6 +17,7 @@ import { app, protocol } from 'electron'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { serviceList } from '@main/core/application/serviceRegistry'
+import { prepareAccountDatabase } from '@main/core/preboot/accountDatabase'
 // Preboot phase — order matters. See core/preboot/README.md.
 import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'
 import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
@@ -60,6 +61,7 @@ const startApp = async () => {
   }
   // Reset before backup, migration, or services open user data.
   runDataReset()
+  if (personalProfile?.kind === 'account') await prepareAccountDatabase(application.getPath('app.database.file'))
 
   // Promote a staged restored DB before bootstrap. An isolated restore launch must relaunch
   // before services can use the path registry's original session snapshot.

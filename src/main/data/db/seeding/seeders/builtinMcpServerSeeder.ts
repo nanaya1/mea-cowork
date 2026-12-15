@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm'
 
 import { type McpServerRow, mcpServerTable } from '@data/db/schemas/mcpServer'
 import { PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
+import { BuiltinMcpServerNames, isMcpAutoInstallName, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
 
 import type { DbType, ISeeder } from '../../types'
 import { hashObject } from '../hashObject'
@@ -12,7 +12,7 @@ const legacyMcpAutoInstallArgs = ['-y', '@mcpmarket/mcp-auto-install', 'connect'
 function isLegacyMcpAutoInstall(row: McpServerRow): boolean {
   return (
     row.installSource === null &&
-    row.name === BuiltinMcpServerNames.mcpAutoInstall &&
+    isMcpAutoInstallName(row.name) &&
     row.type === 'inMemory' &&
     // Mea Cowork：preset 已停用 docs.cherry-ai.com 的 reference（属 Cherry 厂商云），
     // 这里同步放宽 legacy 行的 reference 匹配，让迁移继续生效。恢复时取消下方原判断注释。
@@ -46,13 +46,39 @@ export class BuiltinMcpServerSeeder implements ISeeder {
   readonly version: string
 
   constructor() {
-    this.version = hashObject(PRESET_MCP_SERVERS)
+    this.version = hashObject([PRESET_MCP_SERVERS, LEGACY_MCP_AUTO_INSTALL_NAME])
   }
 
   run(db: DbType): void {
     // One transaction for the whole catalog: a half-migrated set would leave some servers
     // pointing at a transport the runtime no longer implements.
     db.transaction((tx) => {
+      // Only adopt unmarked rows when the complete legacy preset matches.
+      const legacyRows = tx
+        .select()
+        .from(mcpServerTable)
+        .where(eq(mcpServerTable.name, LEGACY_MCP_AUTO_INSTALL_NAME))
+        .all()
+      for (const row of legacyRows) {
+        if (row.installSource !== 'builtin' && !isLegacyMcpAutoInstall(row)) continue
+        tx.update(mcpServerTable)
+          .set({ name: BuiltinMcpServerNames.mcpAutoInstall })
+          .where(eq(mcpServerTable.id, row.id))
+          .run()
+      }
+
+      for (const row of tx.select().from(mcpServerTable).where(eq(mcpServerTable.installSource, 'builtin')).all()) {
+        const preset = PRESET_MCP_SERVERS.find((candidate) => candidate.name === row.name)
+        const provider = row.provider === 'CherryAI' && preset?.provider === 'MEA Cowork' ? preset.provider : undefined
+        const headers =
+          row.headers?.APP === 'Cherry Studio' && preset?.headers?.APP === 'MEA Cowork'
+            ? { ...row.headers, APP: preset.headers.APP }
+            : undefined
+        if (provider || headers) {
+          tx.update(mcpServerTable).set({ provider, headers }).where(eq(mcpServerTable.id, row.id)).run()
+        }
+      }
+
       for (const preset of PRESET_MCP_SERVERS) {
         if (preset.type === 'inMemory' || preset.type === undefined) continue
 
@@ -69,8 +95,8 @@ export class BuiltinMcpServerSeeder implements ISeeder {
             preset.type === 'stdio'
               ? {
                   baseUrl: null,
-                  command: preset.command ?? null,
-                  args: preset.args ?? null,
+                  command: row.command ?? preset.command ?? null,
+                  args: row.args ?? preset.args ?? null,
                   headers: null
                 }
               : {
@@ -82,7 +108,12 @@ export class BuiltinMcpServerSeeder implements ISeeder {
                 }
 
           tx.update(mcpServerTable)
-            .set({ type: preset.type, installSource: 'builtin', ...transportFields })
+            .set({
+              type: preset.type,
+              installSource: 'builtin',
+              provider: isLegacyMcpAutoInstall(row) ? preset.provider : undefined,
+              ...transportFields
+            })
             .where(eq(mcpServerTable.id, row.id))
             .run()
         }

@@ -188,7 +188,9 @@ describe('personal Cowork resource catalog', () => {
       headers: { Authorization: 'Bearer fixture-mcp' }
     })
     const catalog = await listPersonalConnectors()
-    expect(catalog).toMatchObject({ connectors: [{ resourceId: '42', installed: true }] })
+    expect(catalog).toMatchObject({
+      connectors: [{ resourceId: '42', sourceReference: installed.reference, installed: true }]
+    })
     expect(JSON.stringify(catalog)).not.toContain('fixture-mcp')
 
     granted = false

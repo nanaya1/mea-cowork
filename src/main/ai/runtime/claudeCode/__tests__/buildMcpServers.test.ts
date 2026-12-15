@@ -7,6 +7,7 @@ import type { Client } from '@modelcontextprotocol/client'
 import { connectMcpTestClient } from '@test-helpers/mcp/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { resolveDisallowedTools } from '@main/ai/tools/adapters/claudeCode/toolConditions'
 import type * as KnowledgeLookup from '@main/ai/tools/knowledgeLookup'
 import { AGENT_TYPES, type AgentEntity } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
@@ -156,7 +157,7 @@ function makeSession(path: string, type: 'user' | 'system' = 'user'): AgentSessi
   } as unknown as AgentSessionEntity
 }
 
-const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['cherry-tools', 'agent-memory', 'skills', 'mcp-manager'])
+const WITHOUT_HOST_TOOLS: ReadonlySet<string> = new Set(['meacowork-tools', 'agent-memory', 'skills', 'mcp-manager'])
 const WITH_HOST_TOOLS: ReadonlySet<string> = new Set([...WITHOUT_HOST_TOOLS, 'assistant', 'assistant-files'])
 
 describe('resolveMountedMcpServers', () => {
@@ -168,13 +169,13 @@ describe('resolveMountedMcpServers', () => {
 })
 
 describe('adjustAllowedToolsForMcp', () => {
-  it('lists auto-approved cherry-tools + agent-memory for every agent, excluding the mutating kb_manage', () => {
+  it('lists auto-approved meacowork-tools + agent-memory for every agent, excluding the mutating kb_manage', () => {
     const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, [])
 
     // The mutating kb_manage tool must NOT be pre-approved by the SDK allowlist — it requires
     // per-call approval via canUseTool. A bare wildcard would silently re-include it.
-    expect(allowed).not.toContain('mcp__cherry-tools__kb_manage')
-    expect(allowed).not.toContain('mcp__cherry-tools__*')
+    expect(allowed).not.toContain('mcp__meacowork-tools__kb_manage')
+    expect(allowed).not.toContain('mcp__meacowork-tools__*')
     // read-only skill search is auto-approved; the mutating install_skill stays on per-call approval.
 
     expect(allowed).not.toContain('mcp__skills__install_skill')
@@ -185,8 +186,8 @@ describe('adjustAllowedToolsForMcp', () => {
   it('auto-approves only read-only Assistant tools', () => {
     const allowed = adjustAllowedToolsForMcp(WITH_HOST_TOOLS, [])
 
-    expect(allowed).not.toContain('mcp__cherry-tools__kb_manage')
-    expect(allowed).not.toContain('mcp__cherry-tools__*')
+    expect(allowed).not.toContain('mcp__meacowork-tools__kb_manage')
+    expect(allowed).not.toContain('mcp__meacowork-tools__*')
     expect(allowed).not.toContain('mcp__assistant__apply_setting')
     expect(allowed).not.toContain('mcp__assistant__create_agent')
     // diagnose reads local logs/source/config — it must go through per-call approval, so neither
@@ -199,18 +200,29 @@ describe('adjustAllowedToolsForMcp', () => {
   })
 
   it('removes an exact disabled tool without affecting sibling auto-approvals', () => {
-    const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, ['mcp__cherry-tools__web_fetch'])
+    const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, ['mcp__meacowork-tools__web_fetch'])
 
-    expect(allowed).not.toContain('mcp__cherry-tools__web_fetch')
-    expect(allowed).toContain('mcp__cherry-tools__web_search')
+    expect(allowed).not.toContain('mcp__meacowork-tools__web_fetch')
+    expect(allowed).toContain('mcp__meacowork-tools__web_search')
   })
 
-  it.each(['mcp__cherry-tools', 'mcp__cherry-tools__*'])('removes server-wide disabled tools for %s', (rule) => {
+  it.each(['mcp__meacowork-tools', 'mcp__meacowork-tools__*'])('removes server-wide disabled tools for %s', (rule) => {
     const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, [rule])
 
-    expect(allowed.some((toolName) => toolName.startsWith('mcp__cherry-tools__'))).toBe(false)
+    expect(allowed.some((toolName) => toolName.startsWith('mcp__meacowork-tools__'))).toBe(false)
     expect(allowed).toContain('mcp__agent-memory__memory')
   })
+
+  it.each(['mcp__cherry-tools', 'mcp__cherry-tools__*', 'mcp__cherry-tools__web_fetch'])(
+    'keeps legacy opt-outs effective on the renamed server: %s',
+    (rule) => {
+      const disabled = resolveDisallowedTools({ disabledTools: [rule] })
+      const allowed = adjustAllowedToolsForMcp(WITHOUT_HOST_TOOLS, disabled)
+      expect(allowed).not.toContain('mcp__meacowork-tools__web_fetch')
+      expect(allowed.includes('mcp__meacowork-tools__web_search')).toBe(rule.endsWith('web_fetch'))
+      expect(allowed).toContain('mcp__agent-memory__memory')
+    }
+  )
 
   it('removes every MCP auto-approval for the global disabled rule', () => {
     expect(adjustAllowedToolsForMcp(WITH_HOST_TOOLS, ['mcp__*'])).toEqual([])
@@ -231,7 +243,7 @@ describe('buildMcpServers', () => {
   it('serves memory tools and instructions when mounted', async () => {
     const agentDataDirectory = resolvePath('/data/Agents/agent-1')
     const result = buildMcpServers(session, agent, WITHOUT_HOST_TOOLS, undefined, undefined, agentDataDirectory)
-    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['cherry-tools', 'agent-memory', 'skills']))
+    expect(Object.keys(result ?? {})).toEqual(expect.arrayContaining(['meacowork-tools', 'agent-memory', 'skills']))
     const { instance } = result!['agent-memory'] as McpSdkServerConfigWithInstance
     const client = await connectMcpTestClient(instance)
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['memory'])
@@ -302,7 +314,7 @@ describe('buildMcpServers', () => {
   })
   async function cherryToolsClient(result: ReturnType<typeof buildMcpServers>): Promise<Client> {
     if (!result) throw new Error('buildMcpServers returned no servers')
-    const { instance } = result['cherry-tools'] as McpSdkServerConfigWithInstance
+    const { instance } = result['meacowork-tools'] as McpSdkServerConfigWithInstance
     const client = await connectMcpTestClient(instance)
     clients.push(client)
     return client
@@ -313,7 +325,7 @@ describe('buildMcpServers', () => {
     return tools.map((tool) => tool.name)
   }
 
-  it('hides the kb_* tools from cherry-tools when the agent has no bound knowledge base', async () => {
+  it('hides the kb_* tools from meacowork-tools when the agent has no bound knowledge base', async () => {
     mockGetAgent.mockReturnValue(agent)
     const names = await cherryToolNames(buildMcpServers(session, agent, WITHOUT_HOST_TOOLS))
 
@@ -321,7 +333,7 @@ describe('buildMcpServers', () => {
     expect(names).not.toContain('kb_manage')
   })
 
-  it('exposes the kb_* tools from cherry-tools when the agent is bound to a knowledge base', async () => {
+  it('exposes the kb_* tools from meacowork-tools when the agent is bound to a knowledge base', async () => {
     const boundAgent = { id: 'agent-1', mcps: [], knowledgeBaseIds: ['kb_a'] } as unknown as AgentEntity
     mockGetAgent.mockReturnValue(boundAgent)
     const names = await cherryToolNames(buildMcpServers(session, boundAgent, WITHOUT_HOST_TOOLS))
@@ -397,7 +409,7 @@ describe('buildMcpServers', () => {
     expect(await cherryToolNames(servers)).not.toContain('kb_search')
   })
 
-  it('re-reads knowledge bindings for each new cherry-tools connection', async () => {
+  it('re-reads knowledge bindings for each new meacowork-tools connection', async () => {
     const boundAgent = { id: 'agent-1', mcps: [], knowledgeBaseIds: ['kb_a'] } as unknown as AgentEntity
     mockGetAgent.mockReturnValueOnce(boundAgent).mockReturnValueOnce({ ...boundAgent, knowledgeBaseIds: [] })
     const servers = buildMcpServers(session, boundAgent, WITHOUT_HOST_TOOLS)

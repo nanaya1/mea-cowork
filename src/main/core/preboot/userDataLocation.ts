@@ -4,7 +4,12 @@ import path from 'node:path'
 import { app, dialog } from 'electron'
 
 import { loggerService } from '@logger'
-import { DEV_PROFILE_ROOT, resolveDevUserDataPath } from '@main/core/paths/constants'
+import {
+  BOOT_CONFIG_PATH,
+  DEV_PROFILE_ROOT,
+  LEGACY_BOOT_CONFIG_PATH,
+  resolveDevUserDataPath
+} from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { selectDataSpaceSessions } from '@main/core/window/dataSpaceSession'
 import { bootConfigService } from '@main/data/bootConfig'
@@ -93,7 +98,20 @@ export function resolveUserDataLocation(): void {
   }
 
   const exe = getNormalizedExecutablePath()
-  const resolved = bootConfigService.get('app.user_data_path')?.[exe]
+  let resolved = bootConfigService.get('app.user_data_path')?.[exe]
+  if (!resolved && !fs.existsSync(BOOT_CONFIG_PATH) && fs.existsSync(LEGACY_BOOT_CONFIG_PATH)) {
+    // The old directory may be shared with Cherry. Only adopt this executable's mapping.
+    try {
+      const legacy = JSON.parse(fs.readFileSync(LEGACY_BOOT_CONFIG_PATH, 'utf8'))
+      const previous = legacy?.['app.user_data_path']?.[exe]
+      if (typeof previous === 'string' && path.isAbsolute(previous) && isUsableDataDir(previous)) {
+        resolved = previous
+        bootConfigService.set('app.user_data_path', { [exe]: previous })
+      }
+    } catch (error) {
+      logger.warn('Unable to read legacy data location', error as Error)
+    }
+  }
   if (resolved && isUsableDataDir(resolved)) {
     app.setPath('userData', resolved)
     logger.info('userData set from BootConfig', { exe, resolved })

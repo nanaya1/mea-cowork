@@ -32,6 +32,8 @@ describe('generateProductManifest', () => {
       description: packageJson.description,
       homepage: packageJson.homepage
     })
+    expect(manifest.routes.all).not.toContain('/settings/device-connections')
+    expect(manifest.routes.all).toContain('/settings/channels')
     expect(manifest.routes.primary.length).toBeGreaterThan(0)
     expect(new Set(manifest.routes.all).size).toBe(manifest.routes.all.length)
     expect(manifest.routes.primary.every(({ path }) => manifest.routes.all.includes(path))).toBe(true)

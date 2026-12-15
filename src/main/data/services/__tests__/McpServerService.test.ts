@@ -40,6 +40,21 @@ describe('McpServerService', () => {
     return values
   }
 
+  it('canonicalizes legacy builtin writes without changing same-name manual servers', async () => {
+    const name = '@cherry/mcp-auto-install'
+    const created = mcpServerService.create({
+      name,
+      type: 'inMemory',
+      installSource: 'builtin',
+      command: 'npx',
+      args: ['custom']
+    })
+    expect(created).toMatchObject({ name: 'mcp-auto-install', type: 'stdio', args: ['custom'] })
+    expect(mcpServerService.update(created.id, { name })).toMatchObject({ name: 'mcp-auto-install', args: ['custom'] })
+    await seedServer({ name })
+    expect(mcpServerService.update('srv-1', { timeout: 30 })).toMatchObject({ name, installSource: 'manual' })
+  })
+
   describe('findByConfig', () => {
     const config = {
       name: 'test-server',

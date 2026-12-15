@@ -27,7 +27,7 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   public prepareAuthorization?: () => Promise<void>
   public beginAuthorization?: () => Promise<void>
 
-  constructor(options: OAuthProviderOptions) {
+  constructor(options: OAuthProviderOptions & { serverUrl?: string }) {
     const configDir = application.getPath('feature.mcp.oauth')
     this.config = {
       serverUrlHash: options.serverUrlHash,

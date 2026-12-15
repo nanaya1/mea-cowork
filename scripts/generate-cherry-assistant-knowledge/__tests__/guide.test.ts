@@ -6,34 +6,37 @@ import { describe, expect, it } from 'vitest'
 const ROOT_DIR = path.resolve(__dirname, '..', '..', '..')
 const TEMPLATE_PATH = path.join(
   ROOT_DIR,
-  'resources/builtin-agents/cherry-assistant/.claude/skills/meacowork-assistant-guide/skill-zh-cn-template.md'
+  'resources/builtin-agents/meacowork-assistant/.claude/skills/meacowork-assistant-guide/skill-zh-cn-template.md'
 )
-const AGENT_TEMPLATE_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant/agent-template.json')
-const AGENT_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant/agent.json')
-const SUPPORT_AGENT_TEMPLATE_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-support/agent-template.json')
-const SUPPORT_AGENT_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-support/agent.json')
-const SOUL_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant/SOUL.md')
-const USER_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant/USER.md')
+const AGENT_TEMPLATE_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant/agent-template.json')
+const AGENT_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant/agent.json')
+const SUPPORT_AGENT_TEMPLATE_PATH = path.join(
+  ROOT_DIR,
+  'resources/builtin-agents/meacowork-support/agent-template.json'
+)
+const SUPPORT_AGENT_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-support/agent.json')
+const SOUL_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant/SOUL.md')
+const USER_PATH = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant/USER.md')
 const MARKETPLACE_PATH = path.join(
   ROOT_DIR,
-  'resources/builtin-agents/cherry-assistant/.claude/skills/meacowork-skill-marketplace/SKILL.md'
+  'resources/builtin-agents/meacowork-assistant/.claude/skills/meacowork-skill-marketplace/SKILL.md'
 )
 const FEEDBACK_PATH = path.join(
   ROOT_DIR,
-  'resources/builtin-agents/cherry-assistant/.claude/skills/meacowork-studio-feedback/SKILL.md'
+  'resources/builtin-agents/meacowork-assistant/.claude/skills/meacowork-studio-feedback/SKILL.md'
 )
 const ISSUE_REPORTER_PATH = path.join(
   ROOT_DIR,
-  'resources/builtin-agents/cherry-assistant/.claude/skills/issue-reporter/SKILL.md'
+  'resources/builtin-agents/meacowork-assistant/.claude/skills/issue-reporter/SKILL.md'
 )
 const SKILLS_MANAGER_PATH = path.join(
   ROOT_DIR,
-  'resources/builtin-agents/cherry-assistant/.claude/skills/skills-manager/SKILL.md'
+  'resources/builtin-agents/meacowork-assistant/.claude/skills/skills-manager/SKILL.md'
 )
 const SUPPORTING_PROMPT_PATHS = [
-  'resources/builtin-agents/cherry-assistant/SOUL.md',
-  'resources/builtin-agents/cherry-assistant/USER.md',
-  'resources/builtin-agents/cherry-assistant/memory/FACT.md'
+  'resources/builtin-agents/meacowork-assistant/SOUL.md',
+  'resources/builtin-agents/meacowork-assistant/USER.md',
+  'resources/builtin-agents/meacowork-assistant/memory/FACT.md'
 ]
 
 describe('Cherry Assistant guide', () => {
@@ -188,7 +191,7 @@ describe('Cherry Assistant guide', () => {
 
   it('declares only skills that are bundled with Cherry Assistant', () => {
     const agent = JSON.parse(fs.readFileSync(AGENT_TEMPLATE_PATH, 'utf-8')) as { skills: string[] }
-    const skillsDir = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant/.claude/skills')
+    const skillsDir = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant/.claude/skills')
 
     for (const skill of agent.skills) {
       expect(fs.existsSync(path.join(skillsDir, skill, 'SKILL.md')), `${skill} is missing its bundled SKILL.md`).toBe(

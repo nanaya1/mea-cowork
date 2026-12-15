@@ -149,7 +149,7 @@ describe('DiscordAdapter gateway handshake', () => {
       expect(data.presence).toEqual({ since: null, activities: [], status: 'online', afk: false })
       expect(data.token).toBe('token')
       expect(data.intents).toBe(38401)
-      expect(data.properties).toEqual({ os: process.platform, browser: 'cherry-studio', device: 'cherry-studio' })
+      expect(data.properties).toEqual({ os: process.platform, browser: 'meacowork', device: 'meacowork' })
     } finally {
       await adapter.disconnect()
       vi.useRealTimers()
@@ -198,7 +198,7 @@ describe('DiscordAdapter gateway handshake', () => {
       expect(data.presence).toEqual({ since: null, activities: [], status: 'online', afk: false })
       expect(data.token).toBe('token')
       expect(data.intents).toBe(38401)
-      expect(data.properties).toEqual({ os: process.platform, browser: 'cherry-studio', device: 'cherry-studio' })
+      expect(data.properties).toEqual({ os: process.platform, browser: 'meacowork', device: 'meacowork' })
     } finally {
       await adapter.disconnect()
       vi.useRealTimers()

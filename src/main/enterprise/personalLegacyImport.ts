@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import Database from 'better-sqlite3'
 
+import { DATABASE_FILENAME, isDatabaseFile, LEGACY_DATABASE_FILENAME } from '@main/core/paths/databaseNames'
 import {
   legacyImportMarker,
   legacyImportPaths,
@@ -12,7 +13,8 @@ import {
 } from '@main/core/preboot/personalLegacyImportState'
 import { type PersonalProfile, resolvePersonalProfileLocation } from '@main/core/preboot/personalProfileLocation'
 
-const databaseRelativePath = path.join('Data', 'cherrystudio.sqlite')
+const databaseRelativePath = path.join('Data', DATABASE_FILENAME)
+const legacyDatabaseRelativePath = path.join('Data', LEGACY_DATABASE_FILENAME)
 
 export class PersonalLegacyDestinationBusyError extends Error {
   constructor(cause: unknown) {
@@ -21,7 +23,8 @@ export class PersonalLegacyDestinationBusyError extends Error {
 }
 
 function hasUserContent(root: string): boolean {
-  const file = path.join(root, databaseRelativePath)
+  const current = path.join(root, databaseRelativePath)
+  const file = existsSync(current) ? current : path.join(root, legacyDatabaseRelativePath)
   if (!existsSync(file)) return false
   const database = new Database(file, { readonly: true, fileMustExist: true })
   try {
@@ -57,7 +60,7 @@ export function canImportPersonalLegacyData(root: string, target: PersonalProfil
   return (
     target.kind === 'account' &&
     !existsSync(claimPath(root)) &&
-    existsSync(path.join(root, databaseRelativePath)) &&
+    existsSync(path.join(root, legacyDatabaseRelativePath)) &&
     !hasUserContent(resolvePersonalProfileLocation(root, target))
   )
 }
@@ -69,7 +72,7 @@ export async function stagePersonalLegacyData(root: string, target: PersonalProf
   const { stage, backup } = legacyImportPaths(root, journal)
   const marker = claimPath(root)
   const completed = `${marker}.complete-${journal.id}`
-  const sourceDbPath = path.join(root, databaseRelativePath)
+  const sourceDbPath = path.join(root, legacyDatabaseRelativePath)
   const pending = `${marker}.pending-${journal.id}`
   let recorded = false
   const rollback = async () => {
@@ -87,7 +90,8 @@ export async function stagePersonalLegacyData(root: string, target: PersonalProf
     await cp(path.join(root, 'Data'), path.join(stage, 'Data'), {
       recursive: true,
       filter: (source) => {
-        return source !== sourceDbPath && !source.startsWith(`${sourceDbPath}-`)
+        const file = path.relative(path.dirname(sourceDbPath), source)
+        return !isDatabaseFile(file, LEGACY_DATABASE_FILENAME) && !isDatabaseFile(file, DATABASE_FILENAME)
       }
     })
     const database = new Database(sourceDbPath, { readonly: true, fileMustExist: true })

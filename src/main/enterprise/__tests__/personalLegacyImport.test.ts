@@ -6,6 +6,7 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { describe, expect, it, vi } from 'vitest'
 
 import { agentTable } from '@data/db/schemas/agent'
+import { prepareAccountDatabase } from '@main/core/preboot/accountDatabase'
 import { resolvePersonalProfileLocation } from '@main/core/preboot/personalProfileLocation'
 
 import {
@@ -21,6 +22,25 @@ vi.mock(import('node:fs/promises'), async (importOriginal) => {
 
 describe('local legacy import', () => {
   const database = setupTestDatabase()
+
+  it('converts a signed-in account once without overwriting its current database', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'mea-account-'))
+    try {
+      const old = path.join(root, 'cherrystudio.sqlite')
+      const current = path.join(root, 'meacowork.sqlite')
+      await prepareAccountDatabase(current)
+      await expect(readFile(current)).rejects.toMatchObject({ code: 'ENOENT' })
+      await database.sqlite.backup(old)
+      await prepareAccountDatabase(current)
+      expect((await readFile(current)).subarray(0, 15).toString()).toBe('SQLite format 3')
+      await writeFile(current, 'keep current')
+      await prepareAccountDatabase(current)
+      expect(await readFile(current, 'utf8')).toBe('keep current')
+      await expect(readFile(old)).resolves.toBeDefined()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 
   it('keeps seeded accounts eligible and claims the source only on successful import', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'mea-legacy-import-'))
@@ -59,6 +79,9 @@ describe('local legacy import', () => {
 
       const migration = await stagePersonalLegacyData(root, a)
       await migration.finish()
+      await expect(readFile(path.join(target, 'Data', 'meacowork.sqlite'))).resolves.toBeDefined()
+      await expect(readFile(path.join(target, 'Data', 'cherrystudio.sqlite'))).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(readFile(path.join(root, 'Data', 'cherrystudio.sqlite'))).resolves.toBeDefined()
       await expect(readFile(path.join(target, 'Data', 'legacy.txt'), 'utf8')).resolves.toBe('original content')
       await expect(readFile(path.join(root, 'Data', 'legacy.txt'), 'utf8')).resolves.toBe('original content')
       expect(canImportPersonalLegacyData(root, b)).toBe(false)

@@ -100,7 +100,7 @@ vi.mock('react-i18next', () => ({
   })
 }))
 vi.mock('@cherrystudio/ui', async (importOriginal) => ({
-  Label: (await importOriginal<typeof CherryUiModule>()).Label,
+  ...(await importOriginal<typeof CherryUiModule>()),
   Badge: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: ComponentProps<'button'> & { size?: string; variant?: string }) => {
     const { size, variant, ...buttonProps } = props

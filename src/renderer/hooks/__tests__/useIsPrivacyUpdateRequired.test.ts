@@ -11,12 +11,12 @@ describe('useIsPrivacyUpdateRequired', () => {
     MockUsePreferenceUtils.resetMocks()
   })
 
-  it('requires an update only while data collection is on and the acknowledged version is stale', () => {
+  it('keeps the upstream prompt disabled in MEA even with a stale policy and data collection enabled', () => {
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'app.privacy.data_collection.enabled': true,
       'app.privacy.policy_version': 'previous'
     })
-    expect(renderHook(() => useIsPrivacyUpdateRequired()).result.current).toBe(true)
+    expect(renderHook(() => useIsPrivacyUpdateRequired()).result.current).toBe(false)
 
     MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', LATEST_PRIVACY_POLICY_VERSION)
     expect(renderHook(() => useIsPrivacyUpdateRequired()).result.current).toBe(false)

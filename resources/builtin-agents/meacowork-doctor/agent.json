@@ -21,8 +21,8 @@
     "Glob",
     "Grep",
     "Workflow",
-    "mcp__cherry-tools__web_search",
-    "mcp__cherry-tools__web_fetch"
+    "mcp__meacowork-tools__web_search",
+    "mcp__meacowork-tools__web_fetch"
   ],
   "configuration": {
     "avatar": "🩺",
@@ -32,6 +32,6 @@
     "env_vars": {}
   },
   "skills": [
-    "cherry-assistant-guide"
+    "meacowork-assistant-guide"
   ]
 }

@@ -10,18 +10,18 @@ import { type AgentConfiguration, sanitizeAgentConfiguration } from '@shared/dat
 const logger = loggerService.withContext('BuiltinAgentDefinition')
 
 /** Canonical Claude plugin name declared by the bundled Cherry Assistant manifest. */
-export const BUILTIN_AGENT_PLUGIN_NAME = 'cherry-assistant-builtin'
+export const BUILTIN_AGENT_PLUGIN_NAME = 'meacowork-assistant-builtin'
 
 const TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
-  [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
-  [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-support',
-  [BUILTIN_AGENT_ROLE.DOCTOR]: 'cherry-doctor'
+  [BUILTIN_AGENT_ROLE.ASSISTANT]: 'meacowork-assistant',
+  [BUILTIN_AGENT_ROLE.SUPPORT]: 'meacowork-support',
+  [BUILTIN_AGENT_ROLE.DOCTOR]: 'meacowork-doctor'
 }
 
 const PLUGIN_TEMPLATE_NAME_BY_ROLE: Record<string, string> = {
-  [BUILTIN_AGENT_ROLE.ASSISTANT]: 'cherry-assistant',
-  [BUILTIN_AGENT_ROLE.SUPPORT]: 'cherry-assistant',
-  [BUILTIN_AGENT_ROLE.DOCTOR]: 'cherry-assistant'
+  [BUILTIN_AGENT_ROLE.ASSISTANT]: 'meacowork-assistant',
+  [BUILTIN_AGENT_ROLE.SUPPORT]: 'meacowork-assistant',
+  [BUILTIN_AGENT_ROLE.DOCTOR]: 'meacowork-assistant'
 }
 
 // No `description` here: the builtin agent's display/search description is owned by i18n

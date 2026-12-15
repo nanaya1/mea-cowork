@@ -21,6 +21,7 @@ import { isMac, isWin } from '@main/core/platform'
 
 import { isPersonalAccountSpace } from '../preboot/userDataLocation'
 import { CHERRY_HOME } from './constants'
+import { DATABASE_FILENAME } from './databaseNames'
 
 const logger = loggerService.withContext('PathRegistry')
 
@@ -62,16 +63,12 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
   const appUserDataToolchainMise = path.join(appUserDataToolchain, 'mise')
   const appSession = dataSpace?.root ?? app.getPath('sessionData')
   const sysTemp = app.getPath('temp')
-  const appTemp = path.join(
-    sysTemp,
-    'CherryStudio',
-    createHash('sha256').update(path.resolve(appUserData)).digest('hex')
-  )
+  const appTemp = path.join(sysTemp, 'MEACowork', createHash('sha256').update(path.resolve(appUserData)).digest('hex'))
   // electron-builder `extraResources` output — distinct from appRootResources
   const appExtraResources = process.resourcesPath
   // `resources/` inside asar (bundled assets) — distinct from appExtraResources
   const appRootResources = path.join(app.getAppPath(), 'resources')
-  const voiceHelperFilename = process.platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
+  const voiceHelperFilename = process.platform === 'win32' ? 'meacowork-system-speech.exe' : 'meacowork-system-speech'
 
   return Object.freeze({
     // -- A. cherry.* — CHERRY_HOME infrastructure --
@@ -107,7 +104,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'app.temp': appTemp, // Cherry-specific temp under sys.temp
     'app.userdata': appUserData, // Electron per-app data dir (Cherry-owned)
     'app.userdata.data': appUserDataData,
-    'app.database.file': path.join(appUserDataData, 'cherrystudio.sqlite'),
+    'app.database.file': path.join(appUserDataData, DATABASE_FILENAME),
     // Dev: relative to __dirname; packaged: shipped via extraResources
     'app.database.migrations': app.isPackaged
       ? path.join(appExtraResources, 'migrations/sqlite-drizzle')
@@ -281,7 +278,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'feature.agents.assistant.manifest.file': path.join(
       appRootResources,
       'builtin-agents',
-      'cherry-assistant',
+      'meacowork-assistant',
       'product-manifest.json'
     ),
 

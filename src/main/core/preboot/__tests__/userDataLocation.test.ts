@@ -344,6 +344,23 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
+    it('adopts only the current executable mapping from the previous boot config', async () => {
+      const exe = resolvePath('/mock/exe')
+      const data = resolvePath('/custom/data')
+      stubConstants({ isLinux: false, isWin: false, isPortable: false })
+      stubElectron({ exePath: exe })
+      stubBootConfig()
+      stubFs({ existsSyncImpl: (file) => file.includes('.cherrystudio') })
+      const fs = await import('node:fs')
+      vi.mocked(fs.readFileSync).mockReturnValueOnce(
+        JSON.stringify({ 'app.user_data_path': { [exe]: data, other: '/other' } })
+      )
+      const { resolveUserDataLocation } = await loadModule()
+      resolveUserDataLocation()
+      expect(setPathMock).toHaveBeenCalledWith('userData', data)
+      expect(bootConfigSetMock).toHaveBeenCalledWith('app.user_data_path', { [exe]: data })
+    })
+
     it('BootConfig has matching exe with valid path: setPath called with that path', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })

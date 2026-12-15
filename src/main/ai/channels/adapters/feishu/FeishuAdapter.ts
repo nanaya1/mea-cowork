@@ -225,7 +225,7 @@ class FeishuAdapter extends ChannelAdapter {
         }
       }),
       domain: resolveDomain(this.domain),
-      source: 'cherry-studio',
+      source: 'meacowork',
       logger: sdkLogger,
       loggerLevel: Lark.LoggerLevel.info,
       httpInstance: createFeishuHttpInstance(),

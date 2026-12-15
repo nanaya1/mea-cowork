@@ -246,9 +246,11 @@ describe('ProviderList', () => {
 
   it('offers only safe canonical preset sources to the custom provider editor', async () => {
     const user = userEvent.setup()
-    const canonicalOpenAI = {
+    const canonicalDeepSeek = {
       ...providers[0],
-      presetProviderId: 'openai',
+      id: 'deepseek',
+      name: 'DeepSeek',
+      presetProviderId: 'deepseek',
       authType: 'api-key'
     }
     const canonicalNewApi = {
@@ -262,9 +264,9 @@ describe('ProviderList', () => {
     }
     useProvidersMock.mockReturnValue({
       providers: [
-        canonicalOpenAI,
+        canonicalDeepSeek,
         canonicalNewApi,
-        { ...canonicalOpenAI, id: 'openai-work' },
+        { ...canonicalDeepSeek, id: 'deepseek-work' },
         {
           ...providers[1],
           id: 'claude-code',
@@ -276,14 +278,14 @@ describe('ProviderList', () => {
       createProvider: vi.fn()
     })
 
-    render(<ProviderList selectedProviderId="openai" onSelectProvider={vi.fn()} />)
+    render(<ProviderList selectedProviderId="deepseek" onSelectProvider={vi.fn()} />)
 
     await user.click(screen.getByRole('button', { name: '添加服务商' }))
 
     await waitFor(() => {
       expect(providerEditorDrawerSpy).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          presetSources: [canonicalOpenAI, canonicalNewApi],
+          presetSources: [canonicalDeepSeek],
           onSelectPreset: expect.any(Function)
         })
       )
@@ -410,7 +412,7 @@ describe('ProviderList', () => {
     })
   })
 
-  it('applies the agent filter hint without hiding gateway-routable providers', () => {
+  it('keeps custom providers visible and hidden presets excluded with the agent filter hint', () => {
     const onSelectProvider = vi.fn()
     useProvidersMock.mockReturnValue({
       providers: [
@@ -430,13 +432,13 @@ describe('ProviderList', () => {
 
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
     expect(screen.getByText('Anthropic')).toBeInTheDocument()
-    expect(screen.getByText('Gemini')).toBeInTheDocument()
+    expect(screen.queryByText('Gemini')).not.toBeInTheDocument()
 
     rerender(<ProviderList selectedProviderId="openai" filterModeHint="agent" onSelectProvider={onSelectProvider} />)
 
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
     expect(screen.getByText('Anthropic')).toBeInTheDocument()
-    expect(screen.getByText('Gemini')).toBeInTheDocument()
+    expect(screen.queryByText('Gemini')).not.toBeInTheDocument()
     expect(MockUseCacheUtils.getPersistCacheValue('settings.provider.filter_mode')).toBe('all')
   })
 
@@ -444,16 +446,16 @@ describe('ProviderList', () => {
     useProvidersMock.mockReturnValue({
       providers: [
         {
-          id: 'openai',
-          name: 'OpenAI',
-          presetProviderId: 'openai',
+          id: 'deepseek',
+          name: 'DeepSeek',
+          presetProviderId: 'deepseek',
           defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
           isEnabled: true
         },
         {
-          id: 'openai-work',
-          name: 'OpenAI Work',
-          presetProviderId: 'openai',
+          id: 'deepseek-work',
+          name: 'DeepSeek Work',
+          presetProviderId: 'deepseek',
           defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
           isEnabled: true
         },
@@ -467,10 +469,10 @@ describe('ProviderList', () => {
       createProvider: vi.fn()
     })
 
-    render(<ProviderList selectedProviderId="openai" onSelectProvider={vi.fn()} />)
+    render(<ProviderList selectedProviderId="deepseek" onSelectProvider={vi.fn()} />)
 
-    expect(screen.getByTestId('provider-list-manage-openai')).toHaveTextContent('false')
-    expect(screen.getByTestId('provider-list-manage-openai-work')).toHaveTextContent('true')
+    expect(screen.getByTestId('provider-list-manage-deepseek')).toHaveTextContent('false')
+    expect(screen.getByTestId('provider-list-manage-deepseek-work')).toHaveTextContent('true')
     expect(screen.getByTestId('provider-list-manage-my-local-llm')).toHaveTextContent('true')
   })
 

@@ -60,7 +60,7 @@ export function getExtraHeaders(provider: Provider): Record<string, string> {
     }
   }
   return {
-    ...(isPerplexity && !hasPerplexityIntegration ? { 'X-Pplx-Integration': 'cherry-studio' } : {}),
+    ...(isPerplexity && !hasPerplexityIntegration ? { 'X-Pplx-Integration': 'meacowork' } : {}),
     ...headers,
     ...(isTokenDance ? { 'X-App-URL': TOKEN_DANCE_APP_URL } : {}),
     ...(isRadeonCloud ? { 'X-Source': 'cherry-studio' } : {})

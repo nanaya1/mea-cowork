@@ -256,7 +256,7 @@ export function generateProductManifest(): ProductManifest {
     package: readPackageMetadata(),
     routes: {
       primary: primaryRoutes,
-      all: readAllRoutes()
+      all: readAllRoutes().filter((route) => route !== '/settings/device-connections')
     },
     commands: JSON.parse(JSON.stringify(COMMAND_DEFINITIONS)) as ProductManifest['commands'],
     providers: readProviders(),
