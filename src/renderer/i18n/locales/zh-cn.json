@@ -6821,6 +6821,8 @@
   "workspace.resources.channelsDescription": "将智能体连接到支持的消息渠道。",
   "workspace.resources.connectors": "连接器",
   "workspace.resources.connectorsDescription": "管理现有的 MCP 服务器和消息渠道。",
+  "workspace.resources.searchSkills": "搜索技能",
+  "workspace.resources.searchConnectors": "搜索连接器",
   "workspace.resources.mcpDescription": "管理 MCP 服务器提供的工具和资源。",
   "workspace.resources.title": "资源中心",
   "workspace.skill_catalog.all": "全部",

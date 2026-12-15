@@ -61,7 +61,11 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
         {activeTab === 'skill' ? (
           <div className="flex min-w-0 items-center gap-2">
             {activeSkillTab !== 'installed' && (
-              <CatalogHeaderSearch value={catalogSearch} onValueChange={setCatalogSearch} />
+              <CatalogHeaderSearch
+                value={catalogSearch}
+                onValueChange={setCatalogSearch}
+                placeholder={t('workspace.resources.searchSkills')}
+              />
             )}
             <SkillCatalogHeaderActions controller={skillController} showSearch={activeSkillTab === 'installed'} />
           </div>

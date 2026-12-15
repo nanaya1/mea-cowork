@@ -75,7 +75,13 @@ export function SkillCatalogHeaderActions({
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {showSearch ? <CatalogHeaderSearch value={gridProps.search} onValueChange={gridProps.onSearchChange} /> : null}
+      {showSearch ? (
+        <CatalogHeaderSearch
+          value={gridProps.search}
+          onValueChange={gridProps.onSearchChange}
+          placeholder={t('workspace.resources.searchSkills')}
+        />
+      ) : null}
       {/* [enterprise] 组织技能入口已迁移至技能首页「组织」二级 tab，顶层按钮停用（原块注释保留，回滚即取消注释） */}
       {/* {gridProps.onOpenOrgSkills ? (
         <Button variant="outline" size="sm" className="h-8 shrink-0" onClick={gridProps.onOpenOrgSkills}>

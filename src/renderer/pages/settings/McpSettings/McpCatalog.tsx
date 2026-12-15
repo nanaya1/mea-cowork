@@ -52,6 +52,7 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
         value={activeTab === 'org' ? featuredSearch : installedSearch}
         onValueChange={activeTab === 'org' ? setFeaturedSearch : setInstalledSearch}
         aria-label={t('settings.mcp.search.tooltip')}
+        placeholder={t('workspace.resources.searchConnectors')}
       />
       <CatalogAddButton aria-haspopup="dialog" onClick={() => setImportOpen(true)}>
         {t('workspace.resources.addConnector')}

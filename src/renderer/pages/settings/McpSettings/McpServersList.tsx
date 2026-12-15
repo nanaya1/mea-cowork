@@ -465,7 +465,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
         <DialogContent
           size="xl"
           showCloseButton={false}
-          className="h-[80vh] max-h-[80vh] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0">
+          className="h-fit max-h-[80vh] grid-rows-[auto_auto] gap-0 overflow-hidden p-0">
           <DialogTitle className="sr-only">{selectedServer?.name}</DialogTitle>
           {selectedServer ? (
             <div className="row-start-2 min-h-0 overflow-hidden">

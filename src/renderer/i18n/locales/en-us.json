@@ -6821,6 +6821,8 @@
   "workspace.resources.channelsDescription": "Connect Agents to supported messaging channels.",
   "workspace.resources.connectors": "Connectors",
   "workspace.resources.connectorsDescription": "Manage existing MCP servers and messaging channels.",
+  "workspace.resources.searchSkills": "Search skills",
+  "workspace.resources.searchConnectors": "Search connectors",
   "workspace.resources.mcpDescription": "Manage tools and resources provided by MCP servers.",
   "workspace.resources.title": "Resource Center",
   "workspace.skill_catalog.all": "All",

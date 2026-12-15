@@ -15,13 +15,15 @@ export const secondaryTabClassName =
 export const CatalogHeaderContext = createContext<HTMLElement | null>(null)
 
 export function CatalogHeaderSearch(
-  props: Pick<ComponentProps<typeof ResourceCatalogSearchInput>, 'value' | 'onValueChange' | 'aria-label'>
+  props: Pick<ComponentProps<typeof ResourceCatalogSearchInput>, 'value' | 'onValueChange' | 'aria-label'> & {
+    placeholder?: string
+  }
 ) {
   const { t } = useTranslation()
   return (
     <ResourceCatalogSearchInput
       {...props}
-      placeholder={t('library.toolbar.search_placeholder')}
+      placeholder={props.placeholder ?? t('library.toolbar.search_placeholder')}
       className="w-64 max-w-[32vw] max-lg:w-40"
     />
   )
