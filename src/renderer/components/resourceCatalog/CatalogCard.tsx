@@ -67,7 +67,7 @@ export const CATALOG_GRID_GAP = 16
 export const CATALOG_GRID_BREAKPOINTS = { two: 560, three: 840, four: 1120 } as const
 export const catalogGridClass = 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(288px,1fr))]'
 export const catalogCardClass =
-  'group relative min-w-0 rounded-2xl border border-border-subtle bg-card p-4 transition-shadow duration-150 hover:shadow-[0_4px_14px_rgb(15_23_42/0.09)] dark:hover:shadow-lg'
+  'group relative min-w-0 rounded-2xl border border-border bg-card p-4 transition-shadow duration-150 hover:shadow-[0_4px_14px_rgb(15_23_42/0.09)] dark:hover:shadow-lg'
 const descriptionClass = 'mt-3 line-clamp-2 min-h-11 text-[13px] text-muted-foreground leading-[22px]'
 
 interface CatalogCardContentProps {

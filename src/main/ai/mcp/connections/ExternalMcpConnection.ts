@@ -37,6 +37,7 @@ import { ClientMcpConnection } from './ClientMcpConnection'
 import type { McpConnection, McpConnectionEvents } from './McpConnection'
 
 type UrlTransport = SSEClientTransport | StreamableHTTPClientTransport
+const logger = loggerService.withContext('ExternalMcpConnection')
 
 export interface ExternalMcpConnectionLog {
   info(message: string, data?: unknown): void
@@ -131,6 +132,14 @@ export async function createExternalMcpConnection({
   })
   const headers = mergeHeaders(defaultAppHeaders(), server.headers)
   const useOAuth = prefersOAuth(server)
+  logger.info('MCP connection configured', {
+    serverId: server.id,
+    serverName: server.name,
+    serverType: server.type,
+    installSource: server.installSource,
+    useOAuth,
+    hasAuthorizationHeader: Object.keys(headers).some((key) => key.toLowerCase() === 'authorization')
+  })
   const fallbackAuthorization = useOAuth ? headers.authorization : undefined
   // Keep fallback Bearer out of `requestInit.headers` so the SDK's OAuth `/token` requests stay public-client.
   const requestHeaders = useOAuth
@@ -173,6 +182,15 @@ export async function createExternalMcpConnection({
       const serverUrl = new URL(server.baseUrl)
       const fetchUrl = async (input: RequestInfo | URL, init?: RequestInit) => {
         const target = input.toString()
+        const method = init?.method ?? 'GET'
+        let safeTarget = target
+        try {
+          const parsedTarget = new URL(target)
+          safeTarget = `${parsedTarget.origin}${parsedTarget.pathname}`
+        } catch {
+          // Keep malformed targets out of diagnostic output.
+          safeTarget = '[invalid URL]'
+        }
         let requestInit = init
         if (fallbackAuthorization && target === serverUrl.href) {
           const merged = new Headers(init?.headers)
@@ -181,9 +199,33 @@ export async function createExternalMcpConnection({
             requestInit = { ...init, headers: merged }
           }
         }
+        const startedAt = Date.now()
+        const requestLogger = logger.withContext('ExternalMcpConnection', {
+          serverId: server.id,
+          serverName: server.name
+        })
+        requestLogger.debug('MCP HTTP request started', {
+          method,
+          url: safeTarget,
+          transport: typeOverride ?? server.type ?? 'sse'
+        })
         try {
-          return await fetchFromDataSpace(target, requestInit)
+          const response = await fetchFromDataSpace(target, requestInit)
+          requestLogger.debug('MCP HTTP response received', {
+            method,
+            url: safeTarget,
+            status: response.status,
+            durationMs: Date.now() - startedAt,
+            wwwAuthenticate: response.headers.get('www-authenticate')
+          })
+          return response
         } catch (error) {
+          requestLogger.warn('MCP HTTP request failed', {
+            method,
+            url: safeTarget,
+            durationMs: Date.now() - startedAt,
+            error: error instanceof Error ? error.message : String(error)
+          })
           throw normalizeMcpTransportError(error)
         }
       }
