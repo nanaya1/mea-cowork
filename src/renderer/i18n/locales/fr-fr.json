@@ -5517,6 +5517,7 @@
   "settings.profile.display_name_unset": "Non défini",
   "settings.profile.edit_display_name": "Modifier le nom d’affichage",
   "settings.profile.login_account": "Compte de connexion",
+  "settings.profile.phone": "Téléphone portable",
   "settings.profile.title": "Informations personnelles",
   "settings.prompts.add": "Ajouter un prompt",
   "settings.prompts.binding.bind": "Associer le prompt",

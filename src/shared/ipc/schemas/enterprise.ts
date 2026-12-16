@@ -75,6 +75,10 @@ export const enterpriseRequestSchemas = {
     input: z.void(),
     output: z.strictObject({ attemptId: z.string(), authorizationUrl: z.string() })
   }),
+  'enterprise.personal.phone': defineRoute({
+    input: z.void(),
+    output: z.string().nullable()
+  }),
   'enterprise.personal.details': defineRoute({
     input: z.void(),
     output: z.strictObject({ username: z.string(), displayName: z.string().nullable() }).nullable()

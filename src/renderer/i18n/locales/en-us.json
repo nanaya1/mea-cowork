@@ -5542,6 +5542,7 @@
   "settings.profile.display_name_unsupported": "This Cowork server does not support editing the display name.",
   "settings.profile.edit_display_name": "Edit display name",
   "settings.profile.login_account": "Login account",
+  "settings.profile.phone": "Mobile number",
   "settings.profile.title": "Account",
   "settings.prompts.add": "Add Prompt",
   "settings.prompts.binding.bind": "Bind prompt",

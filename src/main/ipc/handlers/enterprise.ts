@@ -15,6 +15,7 @@ import {
   changePersonalAccount,
   choosePersonalLegacyImport,
   getPersonalAccountDetails,
+  getPersonalAccountPhone,
   getPersonalLegacyImportStatus,
   getPersonalModelSyncStatus,
   syncPersonalModelConfig,
@@ -49,6 +50,7 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   'enterprise.personal.sync_models': async () => syncPersonalModelConfig(),
   'enterprise.personal.update_display_name': async ({ showName }) => updatePersonalDisplayName(showName),
   'enterprise.personal.authorize_display_name': async () => authorizePersonalDisplayNameEditing(),
+  'enterprise.personal.phone': async () => getPersonalAccountPhone(),
   'enterprise.personal.details': async () => getPersonalAccountDetails(),
   'enterprise.personal.status': async () => ({
     signedIn: readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account',

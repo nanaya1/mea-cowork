@@ -250,6 +250,17 @@ async function syncActivePersonalModels(signal: AbortSignal): Promise<number | n
   return applyPersonalModelSnapshot(snapshot, profile)
 }
 
+export async function getPersonalAccountPhone() {
+  const session = requirePersonalResourceSession()
+  const response = await session.request('/api/v1/client/user/detail', AbortSignal.timeout(10_000))
+  const account = z
+    .object({ id: z.number().int(), serverInstanceId: z.string(), phone: z.string().trim().nullish() })
+    .parse(await readPersonalAccountData(response))
+  session.assertCurrent()
+  if (account.serverInstanceId !== session.serverInstanceId || String(account.id) !== session.userId) return null
+  return account.phone || null
+}
+
 export async function getPersonalAccountDetails(): Promise<{ username: string; displayName: string | null } | null> {
   const profile = readPersonalProfileSelection(getPersonalDataRoot())
   if (profile.kind !== 'account' || stoppedRuntime || !profile.username) return null

@@ -600,16 +600,10 @@ describe('app Sidebar', () => {
     expect(mocks.showUserPopup).not.toHaveBeenCalled()
   })
 
-  it('shows the personal account display name and username in the sidebar', () => {
-    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName: 'Alice Chen' } })
-    render(<Sidebar />)
-    expect(getSidebarProps().user).toMatchObject({ name: 'Alice Chen', description: 'alice' })
-  })
-
-  it.each([null, 'alice'])('shows the username once when the personal display name is %j', (displayName) => {
+  it.each([null, 'alice', 'Alice Chen'])('hides the login account when the display name is %j', (displayName) => {
     mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName } })
     render(<Sidebar />)
-    expect(getSidebarProps().user).toMatchObject({ name: 'alice', description: undefined })
+    expect(getSidebarProps().user).toMatchObject({ name: displayName ?? 'User', description: undefined })
   })
 
   it.each([undefined, { signedIn: true }])(

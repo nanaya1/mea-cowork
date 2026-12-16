@@ -5519,6 +5519,7 @@
   "settings.profile.display_name_unset": "Не задано",
   "settings.profile.edit_display_name": "Изменить отображаемое имя",
   "settings.profile.login_account": "Учётная запись для входа",
+  "settings.profile.phone": "Мобильный телефон",
   "settings.profile.title": "Личная информация",
   "settings.prompts.add": "Добавить промпт",
   "settings.prompts.binding.bind": "Привязать промпт",

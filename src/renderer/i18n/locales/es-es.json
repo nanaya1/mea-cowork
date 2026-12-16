@@ -5517,6 +5517,7 @@
   "settings.profile.display_name_unset": "Sin configurar",
   "settings.profile.edit_display_name": "Editar nombre visible",
   "settings.profile.login_account": "Cuenta de inicio de sesión",
+  "settings.profile.phone": "Teléfono móvil",
   "settings.profile.title": "Información personal",
   "settings.prompts.add": "Añadir Prompt",
   "settings.prompts.binding.bind": "Vincular prompt",

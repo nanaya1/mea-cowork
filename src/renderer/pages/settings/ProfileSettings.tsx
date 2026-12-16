@@ -16,6 +16,11 @@ export function ProfileSettings() {
     shouldRetryOnError: false
   })
   const { data: account, mutate: updateAccount } = usePersonalAccountDetails()
+  const { data: phone } = useSWR(
+    status?.signedIn && account ? ['enterprise.personal.phone', account.username] : null,
+    () => ipcApi.request('enterprise.personal.phone'),
+    { shouldRetryOnError: false }
+  )
   const [draft, setDraft] = useState<string>()
   const [requestPending, setRequestPending] = useState(false)
   const [result, setResult] = useState<'authorization_required' | 'unsupported' | 'failed'>()
@@ -176,8 +181,8 @@ export function ProfileSettings() {
                 </dd>
               </div>
               <div className="col-span-full grid min-h-8 grid-cols-subgrid items-center gap-x-3 py-3">
-                <dt className="break-words font-medium text-muted-foreground">{t('settings.profile.login_account')}</dt>
-                <dd className="min-w-0 break-words">{account.username}</dd>
+                <dt className="break-words font-medium text-muted-foreground">{t('settings.profile.phone')}</dt>
+                <dd className="min-w-0 break-words">{phone ?? '—'}</dd>
               </div>
             </dl>
           ) : status?.signedIn === false ? (

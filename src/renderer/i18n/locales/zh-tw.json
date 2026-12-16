@@ -5538,6 +5538,7 @@
   "settings.profile.display_name_unsupported": "目前的 Cowork 伺服器不支援修改顯示名稱。",
   "settings.profile.edit_display_name": "修改顯示名稱",
   "settings.profile.login_account": "登入帳號",
+  "settings.profile.phone": "手機號碼",
   "settings.profile.title": "個人資訊",
   "settings.prompts.add": "新增提示詞",
   "settings.prompts.binding.bind": "關聯提示詞",

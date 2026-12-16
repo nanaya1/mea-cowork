@@ -166,16 +166,9 @@ export default function Sidebar({
   const isLocalUser = accountStatus?.signedIn === false && !personalAccount
   const sidebarDisplayName =
     personalAccount?.displayName ||
-    personalAccount?.username ||
     (isLocalUser ? userName : undefined) ||
     t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) })
-  // MEA:personal-profile-startup The username can already be the display name.
-  let sidebarDescription: string | undefined
-  if (personalAccount) {
-    if (personalAccount.username !== sidebarDisplayName) sidebarDescription = personalAccount.username
-  } else if (isLocalUser) {
-    sidebarDescription = t('workspace.localUser')
-  }
+  const sidebarDescription = isLocalUser ? t('workspace.localUser') : undefined
   const notificationCenter = useNotificationCenter()
   const unreadDescriptionId = useId()
   const openingNotifications = useRef(false)
