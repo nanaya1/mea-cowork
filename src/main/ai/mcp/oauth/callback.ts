@@ -32,6 +32,13 @@ export class CallBackServer {
           const url = new URL(req.url, `http://127.0.0.1:${port}`)
           if (url.searchParams.has('code') || url.searchParams.has('error')) {
             this.authCallback = new URLSearchParams(url.searchParams)
+            logger.info('OAuth callback received', {
+              path,
+              hasCode: url.searchParams.has('code'),
+              hasError: url.searchParams.has('error'),
+              hasIssuer: url.searchParams.has('iss'),
+              hasState: url.searchParams.has('state')
+            })
             this.events.emit('auth-callback-received', this.authCallback)
             // Send success response to browser
             const title = t('settings.mcp.oauth.callback.title')
@@ -80,6 +87,7 @@ export class CallBackServer {
               </html>
             `)
           } else {
+            logger.warn('OAuth callback missing expected parameters', { path })
             res.writeHead(400, { 'Content-Type': 'text/plain' })
             res.end('Missing OAuth callback parameters')
           }
@@ -89,6 +97,7 @@ export class CallBackServer {
           res.end('Internal Server Error')
         }
       } else {
+        logger.debug('OAuth callback request ignored', { requestPath: req.url?.split('?')[0], expectedPath: path })
         // Not a callback request
         res.writeHead(404, { 'Content-Type': 'text/plain' })
         res.end('Not Found')
@@ -135,6 +144,7 @@ export class CallBackServer {
   async waitForAuthCallback(timeoutMs = 300_000, signal?: AbortSignal): Promise<URLSearchParams> {
     signal?.throwIfAborted()
     if (this.authCallback) return new URLSearchParams(this.authCallback)
+    logger.info('Waiting for MCP OAuth callback', { timeoutMs })
     return new Promise((resolve, reject) => {
       const cleanup = () => {
         clearTimeout(timer)
@@ -150,10 +160,17 @@ export class CallBackServer {
       }
       const onCallback = (params: URLSearchParams) => {
         cleanup()
+        logger.info('MCP OAuth callback received by waiter', {
+          hasCode: params.has('code'),
+          hasError: params.has('error'),
+          hasIssuer: params.has('iss'),
+          hasState: params.has('state')
+        })
         resolve(params)
       }
       const timer = setTimeout(() => {
         cleanup()
+        logger.warn('MCP OAuth callback timed out', { timeoutMs })
         reject(notCompleted())
       }, timeoutMs)
       this.events.once('auth-callback-received', onCallback)

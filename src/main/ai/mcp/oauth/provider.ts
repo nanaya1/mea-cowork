@@ -111,11 +111,15 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     if (!prepareAuthorization) throw new UnauthorizedError()
     await prepareAuthorization()
     if (this.prepareAuthorization !== prepareAuthorization) throw new UnauthorizedError()
+    logger.info('MCP OAuth authorization redirect requested', {
+      authorizationEndpoint: `${authorizationUrl.origin}${authorizationUrl.pathname}`,
+      queryKeys: [...new Set(authorizationUrl.searchParams.keys())]
+    })
     try {
       await open(sanitizeUrl(authorizationUrl.toString()))
-      logger.debug('Browser opened automatically.')
+      logger.info('MCP OAuth browser opened')
     } catch (error) {
-      logger.error('Could not open browser automatically.')
+      logger.error('Could not open MCP OAuth browser', error as Error)
       throw error
     }
   }
