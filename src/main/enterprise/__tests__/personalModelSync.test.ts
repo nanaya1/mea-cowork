@@ -54,18 +54,23 @@ describe('personal Xuelang model sync', () => {
       .run()
   })
 
-  it('uses the existing provider, then removes revoked credentials and removes the model on an empty snapshot', async () => {
+  it('replaces all local and assigned keys and clears keys and models on an empty snapshot', async () => {
     await expect(applyPersonalModelSnapshot(snapshot, identity)).resolves.toBe(1)
-    expect(providerService.getApiKeys('xuelang', { enabled: true })).toMatchObject([
-      { id: 'cowork:9:42', key: 'test-assigned-key' }
+    expect(providerService.getApiKeys('xuelang')).toMatchObject([
+      { id: 'cowork:9:42', key: 'test-assigned-key', isEnabled: true }
     ])
     expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(true)
     expect(providerService.getByProviderId('xuelang').endpointConfigs?.['openai-responses']?.baseUrl).toBe(
       'https://gateway.example/v1'
     )
 
+    await applyPersonalModelSnapshot({ ...snapshot, providers: [{ ...assignment, apiKey: 'rotated-key' }] }, identity)
+    expect(providerService.getApiKeys('xuelang')).toMatchObject([
+      { id: 'cowork:9:42', key: 'rotated-key', isEnabled: true }
+    ])
+
     await expect(applyPersonalModelSnapshot({ ...snapshot, providers: [] }, identity)).resolves.toBe(0)
-    expect(providerService.getApiKeys('xuelang')).toEqual([{ id: 'local', key: 'test-local-key', isEnabled: false }])
+    expect(providerService.getApiKeys('xuelang')).toEqual([])
     // expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(false)
     expect(modelService.list({ providerId: 'xuelang' })).toEqual([])
   })

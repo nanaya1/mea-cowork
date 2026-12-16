@@ -133,19 +133,16 @@ export async function applyPersonalModelSnapshot(
     for (const { dto } of syncedModels) {
       modelService.update(providerId, dto.modelId, { isEnabled: true, endpointTypes: dto.endpointTypes })
     }
-    const syncedKeys = new Set(snapshot.providers.map(({ apiKey }) => apiKey))
-    const localKeys = providerService
-      .getApiKeys(providerId)
-      .filter(({ id, key }) => !id.startsWith('cowork:') && !syncedKeys.has(key))
-    providerService.replaceApiKeys(providerId, [
-      ...localKeys.map((key) => ({ ...key, isEnabled: false })),
-      ...snapshot.providers.map((entry) => ({
+    // MEA:personal-profile-startup A final snapshot replaces all Xuelang credentials, including local keys.
+    providerService.replaceApiKeys(
+      providerId,
+      snapshot.providers.map((entry) => ({
         id: `cowork:${snapshot.tenantId}:${entry.id}`,
         key: entry.apiKey,
         label: entry.name,
         isEnabled: true
       }))
-    ])
+    )
     providerService.update(providerId, {
       isEnabled: modelIds.size > 0,
       ...(endpoint && baseUrl
