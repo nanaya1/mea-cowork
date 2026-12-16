@@ -19,7 +19,6 @@ import { useSelectionAgents } from '@renderer/hooks/useSelectionAgents'
 import { ClaudeCodeDownloadStatus } from '@renderer/pages/agents/ClaudeCodeDownloadStatus'
 import { useClaudeCodeBinary } from '@renderer/pages/agents/useClaudeCodeBinary'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
-import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
 import { resolveSendShortcut } from '@renderer/utils/input'
 import { isMac } from '@renderer/utils/platform'
 import { getSelectionAgentIssue, SELECTION_AGENT_ISSUE_HINT_KEYS } from '@renderer/utils/selectionAction'
@@ -131,7 +130,7 @@ export const SelectionAgentComposeBar: FC<SelectionAgentComposeBarProps> = ({
                 alt=""
                 size={18}
                 className="rounded-sm object-cover"
-                fallback={getAgentAvatarFromConfiguration(agent.configuration)}
+                fallback={<Bot size={18} aria-hidden />}
               />
             </span>
           ) : (

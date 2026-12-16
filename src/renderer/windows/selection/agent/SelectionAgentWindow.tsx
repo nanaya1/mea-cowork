@@ -1,4 +1,4 @@
-import { CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react'
+import { Bot, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -214,7 +214,7 @@ const SelectionAgentContent: FC<{ action: AgentSelectionAction }> = ({ action })
                   alt=""
                   size={22}
                   className="rounded-sm object-cover"
-                  fallback={getAgentAvatarFromConfiguration(boundAgent.configuration)}
+                  fallback={<Bot size={18} aria-hidden />}
                 />
               ) : undefined
             }

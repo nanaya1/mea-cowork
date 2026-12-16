@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -150,7 +151,7 @@ export const SelectionAgentConversation: FC<SelectionAgentConversationProps> = (
                 alt=""
                 size={22}
                 className="rounded-sm object-cover"
-                fallback={getAgentAvatarFromConfiguration(agent.configuration)}
+                fallback={<Bot size={18} aria-hidden />}
               />
             ) : undefined
           }

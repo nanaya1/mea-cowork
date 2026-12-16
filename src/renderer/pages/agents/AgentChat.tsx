@@ -723,14 +723,9 @@ const AgentChatSessionCenter = ({
     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       {isEmptyConversation && (
         <div className="pointer-events-none absolute inset-0 z-10">
-          <ConversationGreeting
-            avatar={
-              activeAgent
-                ? getAgentAvatarFromConfiguration(activeAgent.configuration, activeAgent.avatarSrc)
-                : undefined
-            }
-            title={homeWelcomeText ?? ''}
-          />
+          {/* MEA:resource-icons 新任务欢迎页与普通对话一致，仅展示标题。 */}
+          {/* avatar={activeAgent ? getAgentAvatarFromConfiguration(activeAgent.configuration, activeAgent.avatarSrc) : undefined} */}
+          <ConversationGreeting title={homeWelcomeText ?? ''} />
         </div>
       )}
       {messageList}

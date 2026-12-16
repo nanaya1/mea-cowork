@@ -466,12 +466,20 @@ customizations:
   - id: resource-icons
     title: 恢复统一资源图标并隐藏头像编辑
     owner: renderer
-    behavior: assistant.icon_type 和 agent.icon_type 默认 none；资源卡片使用助手 MessageCircle 与 Agent Bot，选择器及预设使用统一 Bot，普通会话控件隐藏头像且紧凑模式显示 Bot，实体 Emoji 标签回退路由图标。通知中的助手与 Agent 分别使用 MessageCircle 和 Bot，划词动作的 Agent 标识使用 Bot。创建和编辑入口隐藏 Emoji 选择，保留名称、头像 schema、原始数据与保存链路；Skill 图片、Prompt 头像及小程序图标保持可用。停用逻辑与旧默认值保留为注释，生成源保留旧值以生成回滚注释。
+    behavior: assistant.icon_type 和 agent.icon_type 默认 none；资源卡片使用助手 MessageCircle 与 Agent Bot，选择器及预设使用统一 Bot，划词窗口和胶囊、市场模板及导航链接使用 Lucide 图标，欢迎页仅展示标题，普通会话控件隐藏头像且紧凑模式显示 Bot，实体 Emoji 标签回退路由图标。通知中的助手与 Agent 分别使用 MessageCircle 和 Bot，划词动作的 Agent 标识使用 Bot。创建和编辑入口隐藏 Emoji 选择，保留名称、头像 schema、原始数据与保存链路；Skill 图片、Prompt 头像及小程序图标保持可用。停用逻辑与旧默认值保留为注释，生成源保留旧值以生成回滚注释。
     markers:
       - MEA:resource-icons
     touchpoints:
       - src/renderer/components/NotificationTitle.tsx
       - src/renderer/components/NotificationTaskIdentity.tsx
+      - src/renderer/pages/agents/AgentChat.tsx
+      - src/renderer/windows/selection/capsule/SelectionCapsuleStack.tsx
+      - src/renderer/windows/selection/agent/SelectionAgentWindow.tsx
+      - src/renderer/windows/selection/agent/components/SelectionAgentConversation.tsx
+      - src/renderer/windows/selection/agent/components/SelectionAgentComposeBar.tsx
+      - src/renderer/pages/marketplace/MarketplaceTemplates.tsx
+      - src/renderer/components/chat/messages/tools/agent/NavigateTool.tsx
+      - src/renderer/components/chat/shell/ConversationGreeting.tsx
       - src/renderer/pages/settings/SelectionAssistantSettings/components/ActionsListItem.tsx
       - src/renderer/pages/settings/SelectionAssistantSettings/components/selectionAgentPickers.tsx
       - scripts/data-classify/data/classification.json

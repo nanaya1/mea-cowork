@@ -1,8 +1,8 @@
-import { FileText, Plus } from 'lucide-react'
+import { Bot, FileText, MessageCircle, Plus } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Dialog, EmojiIcon } from '@cherrystudio/ui'
+import { Button, Dialog } from '@cherrystudio/ui'
 import { ResourceCreateWizard } from '@renderer/components/resourceCatalog/dialogs/create'
 import { useAgentMutations } from '@renderer/hooks/resourceCatalog'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
@@ -24,6 +24,11 @@ import {
 } from './MarketplaceComponents'
 import { groupTranslations } from './marketplaceGroupTranslations'
 import { MARKETPLACE_CATEGORY_KEYS } from './marketplaceLabels'
+
+function TemplateIcon({ id, size }: { id: string; size: number }) {
+  const Icon = id.startsWith('assistant:') ? MessageCircle : Bot
+  return <Icon size={size} aria-hidden className="shrink-0 text-muted-foreground" />
+}
 
 export function MarketplaceTemplates({
   items,
@@ -97,11 +102,7 @@ export function MarketplaceTemplates({
           <MarketplaceCard
             name={item.name}
             description={item.description || item.prompt.replace(/\s+/g, ' ')}
-            icon={
-              <div className="size-10 shrink-0">
-                <EmojiIcon emoji={item.avatar} fluid className="rounded-xl" />
-              </div>
-            }
+            icon={<TemplateIcon id={item.id} size={32} />}
             onOpen={(event) => {
               trigger.current = event.currentTarget
               setSelected(item)
@@ -144,15 +145,7 @@ export function MarketplaceTemplates({
                 name={selected.name}
                 description={selected.description || selected.name}
                 type={t('marketplace.type.agent')}
-                icon={
-                  <div className="size-14 shrink-0">
-                    <EmojiIcon
-                      emoji={selected.avatar}
-                      fluid
-                      className="rounded-2xl border border-border-subtle bg-background shadow-sm"
-                    />
-                  </div>
-                }></MarketplaceDetailHeader>
+                icon={<TemplateIcon id={selected.id} size={40} />}></MarketplaceDetailHeader>
               <MarketplaceDetailBody>
                 {selected.groups.length ? (
                   <MarketplaceDetailProperties

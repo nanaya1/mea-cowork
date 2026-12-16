@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Hourglass, LoaderCircle, MessageCircleQuestionMark, X } from 'lucide-react'
+import { Bot, Check, CircleAlert, Hourglass, LoaderCircle, MessageCircleQuestionMark, X } from 'lucide-react'
 import type { FC } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -102,7 +102,7 @@ const Capsule: FC<{ capsule: SelectionAgentCapsule }> = ({ capsule }) => {
         <span
           aria-hidden="true"
           className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-sm bg-muted text-[11px] leading-none">
-          {capsule.agentAvatar}
+          <Bot size={14} aria-hidden />
         </span>
         <span className="font-medium">{capsule.agentName}</span>
         {capsule.sessionTitle && (
