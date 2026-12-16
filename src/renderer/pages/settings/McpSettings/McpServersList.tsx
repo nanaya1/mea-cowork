@@ -424,7 +424,11 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
                 ) : (
                   <EmptyState
                     compact
-                    description={mcpServers.length === 0 ? t('settings.mcp.noServers') : t('common.no_results')}
+                    description={
+                      mcpServers.length === 0
+                        ? t(isCatalog ? 'workspace.resources.noInstalledConnectors' : 'settings.mcp.noServers')
+                        : t('common.no_results')
+                    }
                     className="py-12"
                   />
                 )}

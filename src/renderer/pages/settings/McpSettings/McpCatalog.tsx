@@ -2,16 +2,7 @@ import { use, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  ScrollArea,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger
-} from '@cherrystudio/ui'
+import { Dialog, DialogContent, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import {
   CatalogAddButton,
   CatalogHeaderContext,
@@ -82,9 +73,7 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
 
       {account ? (
         <TabsContent value="org" className="min-h-0 flex-1">
-          <ScrollArea className="@container/catalog h-full" contentProps={{ className: 'px-6 pb-5' }}>
-            <OrgConnectorList variant="catalog" catalog={connectorsCatalog} searchText={featuredSearch} />
-          </ScrollArea>
+          <OrgConnectorList variant="catalog" catalog={connectorsCatalog} searchText={featuredSearch} />
         </TabsContent>
       ) : null}
 

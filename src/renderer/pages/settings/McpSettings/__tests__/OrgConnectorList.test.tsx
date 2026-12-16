@@ -93,6 +93,15 @@ describe('OrgConnectorList', () => {
     expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
   })
 
+  it('centers an empty catalog state in the full panel', () => {
+    mocks.connectorsState.connectors = []
+    render(<OrgConnectorList />)
+
+    const title = screen.getByText('library.org_skill.empty_title')
+    expect(title.parentElement).toHaveClass('flex-1')
+    expect(title.parentElement?.parentElement).toHaveClass('h-full', 'flex-col')
+  })
+
   it('finds an enabled personal connector when the catalog only supplies its installed resource ID', async () => {
     mocks.servers = [
       { id: 'wrong', name: 'Weather', reference: `cowork-resource:mcp:${'a'.repeat(64)}:142`, isActive: true },

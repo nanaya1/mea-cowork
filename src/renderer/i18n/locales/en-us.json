@@ -6829,6 +6829,7 @@
   "workspace.resources.searchSkills": "Search skills",
   "workspace.resources.searchConnectors": "Search connectors",
   "workspace.resources.mcpDescription": "Manage tools and resources provided by MCP servers.",
+  "workspace.resources.noInstalledConnectors": "No connectors installed",
   "workspace.resources.title": "Resource Center",
   "workspace.skill_catalog.all": "All",
   "workspace.skill_catalog.all_skills": "All skills",

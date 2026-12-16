@@ -6829,6 +6829,7 @@
   "workspace.resources.searchSkills": "搜索技能",
   "workspace.resources.searchConnectors": "搜索连接器",
   "workspace.resources.mcpDescription": "管理 MCP 服务器提供的工具和资源。",
+  "workspace.resources.noInstalledConnectors": "暂无已安装连接器",
   "workspace.resources.title": "资源中心",
   "workspace.skill_catalog.all": "全部",
   "workspace.skill_catalog.all_skills": "全部技能",
