@@ -7,6 +7,7 @@ import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
 import {
   cancelPersonalOAuth,
   getPersonalOAuthStatus,
+  managementCenterUrl,
   personalAccountEndpoint,
   startPersonalOAuth
 } from '@main/enterprise/personalAccountOAuth'
@@ -43,6 +44,9 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     return status === 'no_models' && !providerService.getApiKeys(XUELANG_PROVIDER_ID, { enabled: true }).length
       ? 'no_keys'
       : status
+  },
+  'enterprise.personal.open_management_center': async () => {
+    await shell.openExternal(managementCenterUrl().href)
   },
   'enterprise.personal.open_model_portal': async () => {
     await shell.openExternal(new URL('/model/keys', personalAccountEndpoint()).href)

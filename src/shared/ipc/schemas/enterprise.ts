@@ -59,6 +59,7 @@ export const enterpriseRequestSchemas = {
     // output: z.enum(['not_synced', 'sync_failed', 'no_keys', 'no_models', 'ready'])
     output: z.enum(['not_synced', 'preparing', 'preparing_timeout', 'sync_failed', 'no_keys', 'no_models', 'ready'])
   }),
+  'enterprise.personal.open_management_center': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.personal.open_model_portal': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.personal.sync_models': defineRoute({ input: z.void(), output: z.number().int().nullable() }),
   'enterprise.personal.update_display_name': defineRoute({

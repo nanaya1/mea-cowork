@@ -3,7 +3,13 @@ import { createHash } from 'node:crypto'
 import { shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { cancelPersonalOAuth, getPersonalOAuthStatus, startPersonalOAuth } from '../personalAccountOAuth'
+import {
+  cancelPersonalOAuth,
+  getPersonalOAuthStatus,
+  managementCenterUrl,
+  personalAccountEndpoint,
+  startPersonalOAuth
+} from '../personalAccountOAuth'
 
 const baseUrl = 'https://cowork.example'
 const httpFetch = globalThis.fetch
@@ -26,6 +32,12 @@ describe('personal account OAuth', () => {
     vi.stubEnv('MAIN_VITE_PERSONAL_OAUTH_CLIENT_ID', override)
     const { authorizationUrl } = await startPersonalOAuth(async () => true)
     expect(new URL(authorizationUrl).searchParams.get('client_id')).toBe('mea-cowork-desktop')
+  })
+
+  it('opens the configured management page while OAuth uses only its origin', () => {
+    vi.stubEnv('MAIN_VITE_ORG_SERVER_BASE_URL', baseUrl + '/console/')
+    expect(managementCenterUrl().href).toBe(baseUrl + '/console/')
+    expect(personalAccountEndpoint()).toBe(baseUrl)
   })
 
   it('requests display-name write access during normal sign-in', async () => {

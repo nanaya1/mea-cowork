@@ -1,14 +1,15 @@
-import { Check, Pencil, X } from 'lucide-react'
+import { ArrowUpRight, Check, Pencil, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
 import { Button, Input, Tooltip } from '@cherrystudio/ui'
 import { SidebarAccountMenu } from '@renderer/components/app/SidebarAccountMenu'
-import { SettingsContentColumn } from '@renderer/components/SettingsPrimitives'
+import { SettingGroup, SettingsContentColumn } from '@renderer/components/SettingsPrimitives'
 import { UserProfileEditor } from '@renderer/components/UserProfileEditor'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
 import { ipcApi } from '@renderer/ipc'
+import { toast } from '@renderer/services/toast'
 
 export function ProfileSettings() {
   const { t } = useTranslation()
@@ -84,112 +85,123 @@ export function ProfileSettings() {
 
   return (
     <SettingsContentColumn>
-      <div className="space-y-6">
-        <div id="setting-profile-profile">
+      <div id="setting-profile-profile" className="space-y-4 text-sm">
+        <SettingGroup className="flex min-w-0 flex-wrap items-center gap-3">
           <UserProfileEditor showNameEditor={status?.signedIn === false} />
-          {status?.signedIn && account ? (
-            <dl className="mx-auto my-4 grid max-w-sm grid-cols-[minmax(0,1fr)_minmax(0,2fr)] divide-y divide-border-subtle text-sm">
-              <div className="col-span-full grid grid-cols-subgrid items-start gap-x-3 py-3">
-                <dt
-                  className="flex min-h-8 items-center break-words font-medium text-muted-foreground"
-                  id="personal-display-name-label">
-                  {t('settings.profile.display_name')}
-                </dt>
-                <dd className="min-w-0">
-                  {draft === undefined ? (
-                    <div className="flex min-h-8 items-center justify-between gap-2">
-                      {account.displayName ? (
-                        <span className="min-w-0 break-words">{account.displayName}</span>
-                      ) : (
-                        <span className="text-muted-foreground">{t('settings.profile.display_name_unset')}</span>
-                      )}
-                      <Tooltip content={t('settings.profile.edit_display_name')}>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t('settings.profile.edit_display_name')}
-                          onClick={() => setDraft(account.displayName ?? '')}>
-                          <Pencil aria-hidden />
-                        </Button>
-                      </Tooltip>
-                    </div>
+          {status?.signedIn === false && (
+            <span className="shrink-0 text-muted-foreground">{t('workspace.localUser')}</span>
+          )}
+          {status?.signedIn && account && (
+            <div className="min-w-0 flex-[1_1_12rem]">
+              {draft === undefined ? (
+                <div className="flex items-center gap-1">
+                  {account.displayName ? (
+                    <span className="min-w-0 break-words font-semibold">{account.displayName}</span>
                   ) : (
-                    <form
-                      className="space-y-2"
-                      onSubmit={(event) => {
-                        event.preventDefault()
-                        if (canSave) void save()
-                      }}>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          autoFocus
-                          aria-labelledby="personal-display-name-label"
-                          value={draft}
-                          maxLength={100}
-                          className="h-8 min-w-0 flex-1"
-                          onChange={(event) => setDraft(event.target.value)}
-                          disabled={requestPending || waiting}
-                        />
-                        <Tooltip content={t('common.save')}>
-                          <Button type="submit" size="icon-sm" aria-label={t('common.save')} disabled={!canSave}>
-                            <Check aria-hidden />
-                          </Button>
-                        </Tooltip>
-                        <Tooltip content={t('common.cancel')}>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t('common.cancel')}
-                            disabled={requestPending}
-                            onClick={() => void cancel()}>
-                            <X aria-hidden />
-                          </Button>
-                        </Tooltip>
-                      </div>
-                      {result === 'authorization_required' && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={requestPending}
-                          onClick={() => void authorize()}>
-                          {t('settings.profile.authorize_display_name')}
-                        </Button>
-                      )}
-                      {waiting && attempt && (
-                        <>
-                          <p role="status">{t('onboarding.personal.waiting')}</p>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => {
-                              void navigator.clipboard
-                                .writeText(attempt.authorizationUrl)
-                                .catch(() => setResult('failed'))
-                            }}>
-                            {t('onboarding.personal.copy_link')}
-                          </Button>
-                        </>
-                      )}
-                      {result === 'unsupported' && <p role="alert">{t('settings.profile.display_name_unsupported')}</p>}
-                      {(result === 'failed' || (attempt && !waiting && authorization?.error)) && (
-                        <p role="alert">{t('common.save_failed')}</p>
-                      )}
-                    </form>
+                    <span className="text-muted-foreground">{t('settings.profile.display_name_unset')}</span>
                   )}
-                </dd>
-              </div>
-              <div className="col-span-full grid min-h-8 grid-cols-subgrid items-center gap-x-3 py-3">
-                <dt className="break-words font-medium text-muted-foreground">{t('settings.profile.phone')}</dt>
-                <dd className="min-w-0 break-words">{phone ?? '—'}</dd>
-              </div>
-            </dl>
-          ) : status?.signedIn === false ? (
-            <div className="text-center text-muted-foreground text-sm">{t('workspace.localUser')}</div>
-          ) : null}
-          <SidebarAccountMenu profile />
-        </div>
+                  <Tooltip content={t('settings.profile.edit_display_name')}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="size-6 text-muted-foreground [&_svg]:size-3.5"
+                      aria-label={t('settings.profile.edit_display_name')}
+                      onClick={() => setDraft(account.displayName ?? '')}>
+                      <Pencil aria-hidden />
+                    </Button>
+                  </Tooltip>
+                </div>
+              ) : (
+                <form
+                  className="max-w-sm space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    if (canSave) void save()
+                  }}>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      autoFocus
+                      aria-label={t('settings.profile.display_name')}
+                      value={draft}
+                      maxLength={100}
+                      className="h-8 min-w-0 flex-1"
+                      onChange={(event) => setDraft(event.target.value)}
+                      disabled={requestPending || waiting}
+                    />
+                    <Tooltip content={t('common.save')}>
+                      <Button type="submit" size="icon-sm" aria-label={t('common.save')} disabled={!canSave}>
+                        <Check aria-hidden />
+                      </Button>
+                    </Tooltip>
+                    <Tooltip content={t('common.cancel')}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('common.cancel')}
+                        disabled={requestPending}
+                        onClick={() => void cancel()}>
+                        <X aria-hidden />
+                      </Button>
+                    </Tooltip>
+                  </div>
+                  {result === 'authorization_required' && (
+                    <Button type="button" variant="outline" disabled={requestPending} onClick={() => void authorize()}>
+                      {t('settings.profile.authorize_display_name')}
+                    </Button>
+                  )}
+                  {waiting && attempt && (
+                    <>
+                      <p role="status">{t('onboarding.personal.waiting')}</p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(attempt.authorizationUrl).catch(() => setResult('failed'))
+                        }}>
+                        {t('onboarding.personal.copy_link')}
+                      </Button>
+                    </>
+                  )}
+                  {result === 'unsupported' && <p role="alert">{t('settings.profile.display_name_unsupported')}</p>}
+                  {(result === 'failed' || (attempt && !waiting && authorization?.error)) && (
+                    <p role="alert">{t('common.save_failed')}</p>
+                  )}
+                </form>
+              )}
+            </div>
+          )}
+          {status?.signedIn && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ml-auto shrink-0 gap-1.5 shadow-none"
+              onClick={() =>
+                void ipcApi
+                  .request('enterprise.personal.open_management_center')
+                  .catch(() => toast.error(t('settings.provider.xuelang.portal_failed')))
+              }>
+              {t('settings.profile.open_management_center')}
+              <ArrowUpRight className="size-3.5" aria-hidden />
+            </Button>
+          )}
+        </SettingGroup>
+        {status?.signedIn && account && (
+          <section aria-labelledby="profile-account-heading">
+            <h2 id="profile-account-heading" className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">
+              {t('settings.provider.section.account')}
+            </h2>
+            <SettingGroup className="mt-0 py-3">
+              <dl className="flex min-h-6 items-center justify-between gap-4">
+                <dt className="shrink-0 font-medium">{t('settings.profile.phone')}</dt>
+                <dd className="min-w-0 break-words text-right text-muted-foreground tabular-nums">{phone ?? '—'}</dd>
+              </dl>
+            </SettingGroup>
+          </section>
+        )}
+        <SidebarAccountMenu profile />
       </div>
     </SettingsContentColumn>
   )

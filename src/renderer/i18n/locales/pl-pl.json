@@ -5519,6 +5519,7 @@
   "settings.profile.display_name_unset": "Nie ustawiono",
   "settings.profile.edit_display_name": "Edytuj nazwę wyświetlaną",
   "settings.profile.login_account": "Konto logowania",
+  "settings.profile.open_management_center": "Otwórz centrum zarządzania",
   "settings.profile.phone": "Numer telefonu",
   "settings.profile.title": "Konto",
   "settings.prompts.add": "Dodaj prompt",

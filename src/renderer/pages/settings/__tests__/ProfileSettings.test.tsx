@@ -43,10 +43,20 @@ describe('ProfileSettings', () => {
     usePersonalAccountDetails.mockReturnValue({ data: null })
     render(<ProfileSettings />)
 
+    expect(screen.queryByRole('button', { name: 'settings.profile.open_management_center' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Avatar editor' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Edit local name' })).toBeInTheDocument()
     expect(screen.getByText('workspace.localUser')).toBeInTheDocument()
     expect(screen.queryByText('Subscription and quota')).not.toBeInTheDocument()
+  })
+
+  it('opens the management center from the signed-in profile', async () => {
+    usePersonalAccountDetails.mockReturnValue({ data: { displayName: '测试用户', username: 'test-user' } })
+    request.mockResolvedValueOnce(undefined)
+    render(<ProfileSettings />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'settings.profile.open_management_center' }))
+    expect(request).toHaveBeenCalledWith('enterprise.personal.open_management_center')
   })
 
   it('shows the display name and phone without the username', () => {

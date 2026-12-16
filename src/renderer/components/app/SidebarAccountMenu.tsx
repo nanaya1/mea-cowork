@@ -29,12 +29,14 @@ export function SidebarAccountMenu({ close, profile = false }: { close?: () => v
 
   if (profile) {
     return (
-      <div className="flex justify-center pt-3">
-        <Button variant="ghost" loading={pending} onClick={onClick}>
-          <ActionIcon aria-hidden />
-          {label}
-        </Button>
-      </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-10 w-full rounded-xl border-border bg-muted/50 text-sm font-medium shadow-none hover:bg-muted"
+        loading={pending}
+        onClick={onClick}>
+        {label}
+      </Button>
     )
   }
 

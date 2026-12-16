@@ -26,7 +26,7 @@ import { EmojiPicker } from './EmojiPicker'
 
 type AvatarPopoverView = 'menu' | 'emoji'
 
-const PROFILE_AVATAR_SIZE = 80
+const PROFILE_AVATAR_SIZE = 40
 
 export function UserProfileEditor({ showNameEditor = true }: { showNameEditor?: boolean }) {
   const [userName, setUserName] = usePreference('app.user.name')
@@ -101,7 +101,7 @@ export function UserProfileEditor({ showNameEditor = true }: { showNameEditor?: 
   }
 
   return (
-    <ColFlex className="items-center gap-3 py-4">
+    <RowFlex className="min-w-0 items-center gap-3">
       <Popover
         open={avatarPopoverOpen}
         onOpenChange={(visible) => {
@@ -113,13 +113,13 @@ export function UserProfileEditor({ showNameEditor = true }: { showNameEditor?: 
             type="button"
             variant="ghost"
             aria-label={t('common.avatar')}
-            className="group relative size-20 min-h-20 shrink-0 rounded-full p-0 text-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent">
+            className="group relative size-10 min-h-10 shrink-0 rounded-full p-0 text-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent">
             {isEmoji(avatar) ? (
-              <EmojiAvatar size={PROFILE_AVATAR_SIZE} fontSize={40} className="rounded-full">
+              <EmojiAvatar size={PROFILE_AVATAR_SIZE} fontSize={22} className="rounded-full">
                 {avatar}
               </EmojiAvatar>
             ) : (
-              <Avatar className="size-20 rounded-full">
+              <Avatar className="size-10 rounded-full">
                 <AvatarImage src={avatar} className="object-cover" />
               </Avatar>
             )}
@@ -179,7 +179,7 @@ export function UserProfileEditor({ showNameEditor = true }: { showNameEditor?: 
                 cancelEditingUserName()
               }
             }}
-            className="h-9 min-w-0 flex-1 text-center"
+            className="h-9 min-w-0 flex-1"
             maxLength={30}
             disabled={isSavingUserName}
           />
@@ -215,13 +215,13 @@ export function UserProfileEditor({ showNameEditor = true }: { showNameEditor?: 
           size="sm"
           variant="ghost">
           <RowFlex className="min-w-0 items-center gap-1.5">
-            <span className="truncate font-semibold text-lg text-foreground leading-7">
+            <span className="truncate font-semibold text-sm text-foreground leading-5">
               {userName || t('settings.general.user_name.placeholder')}
             </span>
             <Pencil className="!text-muted-foreground size-3.5 shrink-0" aria-hidden />
           </RowFlex>
         </Button>
       )}
-    </ColFlex>
+    </RowFlex>
   )
 }

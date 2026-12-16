@@ -51,7 +51,7 @@ export interface PersonalOAuthSession {
 
 export class PersonalOAuthExpiredError extends Error {}
 
-export function personalAccountEndpoint(): string {
+export function managementCenterUrl(): URL {
   const endpoint = new URL(import.meta.env.MAIN_VITE_ORG_SERVER_BASE_URL?.trim() ?? '')
   const isInternalHttp =
     endpoint.protocol === 'http:' &&
@@ -59,7 +59,12 @@ export function personalAccountEndpoint(): string {
   if (endpoint.protocol !== 'https:' && !isInternalHttp) {
     throw new Error('Personal account authentication requires HTTPS')
   }
-  return endpoint.origin
+  if (endpoint.username || endpoint.password) throw new Error('Management URL must not contain credentials')
+  return endpoint
+}
+
+export function personalAccountEndpoint(): string {
+  return managementCenterUrl().origin
 }
 
 function oauthConfig() {

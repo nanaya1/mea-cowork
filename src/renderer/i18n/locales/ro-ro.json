@@ -5518,6 +5518,7 @@
   "settings.profile.display_name_unset": "Nesetat",
   "settings.profile.edit_display_name": "Editează numele afișat",
   "settings.profile.login_account": "Cont de autentificare",
+  "settings.profile.open_management_center": "Deschide centrul de administrare",
   "settings.profile.phone": "Număr de telefon",
   "settings.profile.title": "Informații personale",
   "settings.prompts.add": "Adaugă Prompt",
