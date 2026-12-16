@@ -111,6 +111,9 @@ export function SkillDimensionTags({ items }: { items: SkillCatalogItem['profess
   )
 }
 
+// MEA:cmes-catalog-skills — keep society groups ahead of the universal filter and other skills.
+const isSocietyGroup = ({ code }: { code: string }) => code === 'cmes-office' || code === 'cmes-academic'
+
 export function RecommendedSkillCatalogView({ search, onViewInstalled }: RecommendedSkillCatalogViewProps) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage?.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN'
@@ -143,7 +146,10 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
           .toLocaleLowerCase()
         return matchesIndustry && (!query || haystack.includes(query))
       })
-      .sort((left, right) => Number(left.installState === 'installed') - Number(right.installState === 'installed'))
+      .sort((left, right) => {
+        const priority = Number(right.industries.some(isSocietyGroup)) - Number(left.industries.some(isSocietyGroup))
+        return priority || Number(left.installState === 'installed') - Number(right.installState === 'installed')
+      })
   }, [data?.skills, industry, search])
 
   const handleInstall = async (skill: SkillCatalogItem) => {
@@ -190,30 +196,22 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
     )
   }
 
+  const industries = data?.industries ?? []
+  const filters = [
+    { code: 'all', name: t('workspace.skill_catalog.all') },
+    ...industries.filter(isSocietyGroup),
+    { code: 'universal', name: t('workspace.skill_catalog.universal') },
+    ...industries.filter((item) => !isSocietyGroup(item))
+  ]
+
   return (
     <Scrollbar className="h-full">
       <div className="mx-auto w-full px-6 py-4">
         <div className="mb-4 flex gap-1 overflow-x-auto">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIndustry('all')}
-            className={industry === 'all' ? 'h-7 bg-muted px-2.5 text-xs' : 'h-7 px-2.5 text-muted-foreground text-xs'}>
-            {t('workspace.skill_catalog.all')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIndustry('universal')}
-            aria-pressed={industry === 'universal'}
-            className={
-              industry === 'universal' ? 'h-7 bg-muted px-2.5 text-xs' : 'h-7 px-2.5 text-muted-foreground text-xs'
-            }>
-            {t('workspace.skill_catalog.universal')}
-          </Button>
-          {data?.industries.map((item) => (
+          {filters.map((item) => (
             <Button
               key={item.code}
+              aria-pressed={industry === item.code}
               variant="ghost"
               size="sm"
               onClick={() => setIndustry(item.code)}

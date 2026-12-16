@@ -43,6 +43,7 @@ vi.mock('@renderer/hooks/useGroups', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
+    i18n: { resolvedLanguage: 'zh-CN' },
     t: (key: string) => (key === 'agent.builtin.cherry_assistant.description' ? 'Advisor 诊断 helper' : key)
   })
 }))
@@ -220,6 +221,23 @@ describe('useResourceLibrary', () => {
 
     expect(result.current.allResources[0]?.avatar).toBe('🤖')
   })
+
+  it.each(['公文起草', 'cmes-official-drafting'])(
+    'finds the installed catalog card by %s without renaming the skill',
+    (search) => {
+      const skill = {
+        ...skillListItem,
+        source: 'catalog',
+        name: 'cmes-official-drafting',
+        displayName: '公文起草',
+        displayNameEn: 'Official Correspondence'
+      }
+      mocks.useSkillList.mockReturnValue(listResult([skill]))
+      const { result } = renderResourceLibrary({ resourceType: 'skill', search, clientSideSkillSearch: true })
+      expect(result.current.resources).toMatchObject([{ name: '公文起草', raw: { name: skill.name } }])
+      expect(result.current.allResources[0].name).toBe('公文起草')
+    }
+  )
 
   it('does not use skill source metadata tags for resource cards', () => {
     mocks.useSkillList.mockReturnValue(

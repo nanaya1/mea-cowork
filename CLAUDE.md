@@ -253,6 +253,16 @@ Note: no `meacowork` organization exists on GitHub; the public repo URL is `http
 - `release/2.0.x` and the customization mainline are **two independent release lines**; fixes do not flow between them automatically. Before packaging/releasing, verify each key customization exists on the target branch (`git branch -a --contains <sha>`).
 - The prek/pre-commit hooks may rewrite dead-code-related sections; the maintainer keeps them disabled locally (`.git/hooks.disabled`). Commits use `git commit -S --signoff`.
 
+### Customer Customization Branch Naming
+
+Use `custom/<edition>/<customer>-<base-version>` for new customer branches. Existing branches need not be renamed.
+
+- Choose `personal` or `enterprise` by the edition delivered, not whether the customer is an organization.
+- Reuse the agreed lowercase English or pinyin customer slug across versions. Digits and hyphen-separated words are allowed. Confirm unclear identifiers before branching.
+- Match `X.Y.Z` to the source `release/X.Y.Z` without a `v` prefix. For a new baseline, create a new branch and keep the old one for maintenance.
+
+Example: `git switch -c custom/personal/cemes-2.1.4 release/2.1.4` (机械工程学会, personal edition). Enterprise example: `custom/enterprise/huali-2.1.4`.
+
 ### Customization Hotspots (must survive merges)
 
 - `electron-builder.yml`: appId / productName / `meacowork://` scheme; api_gateway port 24333, OpenClaw 19790.

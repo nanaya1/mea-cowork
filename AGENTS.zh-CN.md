@@ -247,6 +247,22 @@ v2 重构已经完成。v1 数据只能通过 `src/main/data/migration/v2/` 中�
 - `release/2.0.x` 与定制主线是**两条独立发布线**，修复不会自动互通；打包/发版前逐项核对关键定制行为存在于目标分支（`git branch -a --contains <sha>`）。
 - 本仓库 prek/pre-commit 钩子可能改写 dead-code 相关代码，维护者本地已停用（`.git/hooks.disabled`）；提交使用 `git commit -S --signoff`。
 
+### 客户定制分支命名规范
+
+新建客户定制分支统一使用 `custom/<产品类型>/<客户标识>-<基础版本号>`，不要求重命名已有分支。
+
+- **产品类型**：按实际交付的产品版本选择 `personal`（个人版）或 `enterprise`（企业版），不要根据客户是否为机构判断。
+- **客户标识**：使用约定的小写英文简称或拼音，可含数字，多个单词用短横线连接。同一客户跨版本沿用同一标识；不明确时先确认。
+- **基础版本号**：与起点 `release/<版本号>` 一致，采用 `X.Y.Z`，不加 `v`。升级基线时新建对应版本分支，保留旧分支供维护。
+
+例如，机械工程学会（`cemes`）交付个人版，从 `release/2.1.4` 切出：
+
+```bash
+git switch -c custom/personal/cemes-2.1.4 release/2.1.4
+```
+
+企业版命名示例：`custom/enterprise/huali-2.1.4`。
+
 ### 定制热点（合并时必须保留）
 
 - `electron-builder.yml`：appId / productName / `meacowork://` 协议；api_gateway 端口 24333、OpenClaw 19790。

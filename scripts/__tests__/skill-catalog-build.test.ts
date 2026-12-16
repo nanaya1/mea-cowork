@@ -230,8 +230,8 @@ describe('generated v1 snapshot (resources/skill-catalog/v1)', () => {
       expect(manifest.files['catalog.json']).toBe(sha256File(path.join(SNAPSHOT_DIR, 'catalog.json')))
     })
 
-    it('has 32 published skills, every one with a verifiable artifact', () => {
-      expect(catalog.skills).toHaveLength(32)
+    it('has 40 published skills, every one with a verifiable artifact', () => {
+      expect(catalog.skills).toHaveLength(40)
       for (const s of catalog.skills) {
         expect(s.status).toBe('published')
         const pkgDir = path.join(SNAPSHOT_DIR, s.artifact.location)

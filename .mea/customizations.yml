@@ -8,6 +8,38 @@ policy:
   require_tests: true
   preserve_original_code_by_comment: true
 customizations:
+  - id: installed-catalog-skill-name
+    title: 推荐技能安装后显示名称一致
+    owner: renderer
+    behavior: 我安装的按界面语言展示推荐技能的显示名，保留内部名称用于调用和搜索。
+    markers:
+      - MEA:installed-catalog-skill-name
+    touchpoints:
+      - src/renderer/hooks/resourceCatalog/useResourceLibrary.ts
+    tests:
+      - src/renderer/hooks/resourceCatalog/__tests__/useResourceLibrary.test.ts
+  - id: cmes-catalog-skills
+    title: 机械工程学会个人版推荐技能
+    owner: main
+    behavior: 推荐目录在全部之后显示办公管理、学术助手两个独立入口，各含四项技能，全部列表优先展示学会技能，仅按需安装。
+    markers:
+      - MEA:cmes-catalog-skills
+    touchpoints:
+      - src/renderer/components/resourceCatalog/catalog/RecommendedSkillCatalogView.tsx
+      - resources/skill-catalog/v1/catalog.json
+      - resources/skill-catalog/v1/manifest.json
+      - resources/skill-catalog/v1/packages/cmes-academic-polishing/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-achievement-abstract/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-event-planning/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-meeting-minutes/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-official-drafting/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-paper-reading/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-research-topics/SKILL.md
+      - resources/skill-catalog/v1/packages/cmes-work-summary/SKILL.md
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/RecommendedSkillCatalogView.test.tsx
+      - src/main/utils/__tests__/cmesCatalogSkills.test.ts
+      - scripts/__tests__/skill-catalog-build.test.ts
   - id: xuelang-oauth-model-sync
     title: 雪浪授权后自动补齐账号可用模型
     owner: renderer

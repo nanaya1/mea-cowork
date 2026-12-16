@@ -1,12 +1,38 @@
 {
   "schemaVersion": 1,
-  "revision": 1,
+  "revision": 3,
   "defaultLocale": "zh-CN",
   "supportedLocales": [
     "zh-CN",
     "en-US"
   ],
   "industries": [
+    {
+      "code": "cmes-office",
+      "sortOrder": 1,
+      "isEnabled": true,
+      "translations": {
+        "zh-CN": {
+          "name": "办公管理"
+        },
+        "en-US": {
+          "name": "Office Management"
+        }
+      }
+    },
+    {
+      "code": "cmes-academic",
+      "sortOrder": 2,
+      "isEnabled": true,
+      "translations": {
+        "zh-CN": {
+          "name": "学术助手"
+        },
+        "en-US": {
+          "name": "Academic Assistant"
+        }
+      }
+    },
     {
       "code": "aerospace",
       "sortOrder": 10,
@@ -115,6 +141,238 @@
     }
   ],
   "skills": [
+    {
+      "id": "cmes-official-drafting",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-office"
+      ],
+      "professionalDimensionCodes": [
+        "business-mgmt"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-official-drafting",
+        "version": "unknown",
+        "sha256": "sha256:5b66988923f29b959a75275c3bdc3cd6c9d1dab3856096fb9197f0dea2618f1c"
+      },
+      "status": "published",
+      "sortOrder": -8,
+      "translations": {
+        "zh-CN": {
+          "name": "公文起草",
+          "description": "按学会口径起草通知、邀请函、工作函或报告。用户需要把办事要点和材料整理成待审公文时使用。"
+        },
+        "en-US": {
+          "name": "Official Correspondence",
+          "description": "Draft notices, invitations, letters and reports from society materials."
+        }
+      }
+    },
+    {
+      "id": "cmes-meeting-minutes",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-office"
+      ],
+      "professionalDimensionCodes": [
+        "business-mgmt"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-meeting-minutes",
+        "version": "unknown",
+        "sha256": "sha256:51c400ae1d3111e4a143dbdc625fdb695e4de0686a349e475fe85f83b67a52f8"
+      },
+      "status": "published",
+      "sortOrder": -7,
+      "translations": {
+        "zh-CN": {
+          "name": "会议纪要",
+          "description": "从会议记录或转写文本整理学会会议纪要、决议和行动清单。用户提供录音时，可在已有转写能力下先提取文字。"
+        },
+        "en-US": {
+          "name": "Meeting Minutes",
+          "description": "Extract decisions and action items from meeting notes and transcripts."
+        }
+      }
+    },
+    {
+      "id": "cmes-work-summary",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-office"
+      ],
+      "professionalDimensionCodes": [
+        "business-mgmt"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-work-summary",
+        "version": "unknown",
+        "sha256": "sha256:f7bb54bfcd9c4acff7937ae036ce0b8fb3b610f718604d7bcbe046df288a277c"
+      },
+      "status": "published",
+      "sortOrder": -6,
+      "translations": {
+        "zh-CN": {
+          "name": "工作总结",
+          "description": "把学会业务进展、统计和台账整理成周报、月报、专题总结及下阶段计划。用户需要汇总多个部门成果时也适用。"
+        },
+        "en-US": {
+          "name": "Work Summaries",
+          "description": "Turn progress records into periodic reports and next steps."
+        }
+      }
+    },
+    {
+      "id": "cmes-event-planning",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-office"
+      ],
+      "professionalDimensionCodes": [
+        "business-mgmt"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-event-planning",
+        "version": "unknown",
+        "sha256": "sha256:6700bad3663ec17948df20df93010f8de7ea1985ab4f8b7656000c5ab836190f"
+      },
+      "status": "published",
+      "sortOrder": -5,
+      "translations": {
+        "zh-CN": {
+          "name": "活动策划",
+          "description": "为学会年会、研讨会、论坛或培训制定活动方案、倒排进度、议程、预算及备选方案。"
+        },
+        "en-US": {
+          "name": "Event Planning",
+          "description": "Plan conferences and training with schedules, budgets and contingencies."
+        }
+      }
+    },
+    {
+      "id": "cmes-paper-reading",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-academic"
+      ],
+      "professionalDimensionCodes": [
+        "rnd-design"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-paper-reading",
+        "version": "unknown",
+        "sha256": "sha256:80057bd5963491726ec0e49807d6a04ff25267752e391651453f7f019ba7d8d9"
+      },
+      "status": "published",
+      "sortOrder": -4,
+      "translations": {
+        "zh-CN": {
+          "name": "文献导读",
+          "description": "导读用户给出的论文全文或摘要，生成证据可定位的阅读卡、多篇文献对比及精读建议。"
+        },
+        "en-US": {
+          "name": "Paper Reading",
+          "description": "Review papers and compare evidence, methods and limitations."
+        }
+      }
+    },
+    {
+      "id": "cmes-academic-polishing",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-academic"
+      ],
+      "professionalDimensionCodes": [
+        "rnd-design"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-academic-polishing",
+        "version": "unknown",
+        "sha256": "sha256:d85354b7b8ecf7e6e9e7aa95e77ba7d60d307f92e98a7d5f23d5da5e3065379f"
+      },
+      "status": "published",
+      "sortOrder": -3,
+      "translations": {
+        "zh-CN": {
+          "name": "学术润色",
+          "description": "润色中文或英文学术段落及论文摘要，保留原文事实、数值、公式、引文与结论边界，并给出关键改动说明。"
+        },
+        "en-US": {
+          "name": "Academic Editing",
+          "description": "Polish Chinese or English academic text while preserving claims and citations."
+        }
+      }
+    },
+    {
+      "id": "cmes-achievement-abstract",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-academic"
+      ],
+      "professionalDimensionCodes": [
+        "rnd-design"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-achievement-abstract",
+        "version": "unknown",
+        "sha256": "sha256:f92c140caaec72ccc8d7fd7d57eb67accb553151508cde127b2272407caf6071"
+      },
+      "status": "published",
+      "sortOrder": -2,
+      "translations": {
+        "zh-CN": {
+          "name": "成果摘要",
+          "description": "根据学会科研或工程成果材料撰写申报、学术交流或公众简报用的摘要，并逐项核对关键指标与证据。"
+        },
+        "en-US": {
+          "name": "Research Highlights",
+          "description": "Summarize engineering achievements and check metrics against evidence."
+        }
+      }
+    },
+    {
+      "id": "cmes-research-topics",
+      "industryScope": "specific",
+      "industryCodes": [
+        "cmes-academic"
+      ],
+      "professionalDimensionCodes": [
+        "rnd-design"
+      ],
+      "logo": null,
+      "artifact": {
+        "type": "directory",
+        "location": "packages/cmes-research-topics",
+        "version": "unknown",
+        "sha256": "sha256:ab2293539cf04dd683e36f9fc231aaa9f7f3fdc31fec8a1640bd539ac12d8db7"
+      },
+      "status": "published",
+      "sortOrder": -1,
+      "translations": {
+        "zh-CN": {
+          "name": "研究选题",
+          "description": "根据机械工程领域的实际问题、数据、试验条件和时间约束，形成可检索、可验证的研究选题与最小验证计划。"
+        },
+        "en-US": {
+          "name": "Research Topics",
+          "description": "Develop testable mechanical engineering questions and validation plans."
+        }
+      }
+    },
     {
       "id": "ui-ux-pro-max",
       "industryScope": "universal",

@@ -64,6 +64,40 @@ describe('RecommendedSkillCatalogView', () => {
 
   afterEach(cleanup)
 
+  it('places independent CMES groups before universal and filters their cards', async () => {
+    const user = userEvent.setup()
+    const groups = [
+      { code: 'cmes-office', name: '办公管理' },
+      { code: 'cmes-academic', name: '学术助手' }
+    ]
+    MockUseDataApiUtils.mockQueryData('/skill-catalog', {
+      ...catalog,
+      industries: [...groups, { code: 'aerospace', name: '航空航天' }],
+      skills: [
+        catalog.skills[0],
+        ...groups.map((group, i) => ({
+          ...catalog.skills[0],
+          id: group.code,
+          name: i ? '学术润色' : '公文起草',
+          industryScope: 'specific' as const,
+          industries: [group],
+          installState: 'installed' as const
+        }))
+      ]
+    })
+    render(<RecommendedSkillCatalogView search="" onViewInstalled={vi.fn()} />)
+    const tabs = screen.getAllByRole('button').slice(0, 5)
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['全部', '办公管理', '学术助手', '全行业', '航空航天'])
+    const cards = () => screen.getAllByText(/^(公文起草|学术润色|浏览器使用)$/).map((el) => el.textContent)
+    expect(cards()).toEqual(['公文起草', '学术润色', '浏览器使用'])
+    await user.click(tabs[1])
+    expect(cards()).toEqual(['公文起草'])
+    await user.click(tabs[2])
+    expect(cards()).toEqual(['学术润色'])
+    await user.click(tabs[3])
+    expect(cards()).toEqual(['浏览器使用'])
+  })
+
   it('explains a folder-name conflict without attempting installation and links to installed skills', async () => {
     const user = userEvent.setup()
     const installTrigger = vi.fn()
