@@ -8,7 +8,9 @@ import SkillsConnectorsPage from '@renderer/pages/workspace/SkillsConnectorsPage
 // 通过 tab search 参数定位；无参数时保持原默认（技能 tab）。
 export const skillsConnectorsSearchSchema = z.object({
   tab: z.enum(['skill', 'connector']).optional(),
-  connectorView: z.enum(['builtin', 'marketplace', 'providers']).optional(),
+  connectorView: z.enum(['builtin', 'marketplace', 'providers', 'installed']).optional(),
+  serverId: z.string().optional(),
+  protocolInstallRequestId: z.uuid().optional(),
   connectorProvider: z.enum(['bailian', 'modelscope']).optional()
 })
 
@@ -22,12 +24,17 @@ export const Route = createFileRoute('/app/skills-connectors')({
 function SkillsConnectorsRouteComponent() {
   // MEA: 从路由 search 读取 tab 定位参数，传给页面做初始二级 tab。
   // key 按 tab 取值：页面实例复用（KeepAlive / 重复跳转换参数）时也能落到目标 tab。
-  const { tab, connectorView, connectorProvider } = Route.useSearch()
+  const { tab, connectorView, connectorProvider, serverId, protocolInstallRequestId } = Route.useSearch()
   return (
     <SkillsConnectorsPage
-      key={tab ?? 'skill'}
+      key={JSON.stringify([tab, connectorView, connectorProvider, serverId])}
       connectorView={
-        <McpCatalog key={JSON.stringify([connectorView, connectorProvider])} initialProvider={connectorProvider} />
+        <McpCatalog
+          initialProvider={connectorProvider}
+          initialServerId={serverId}
+          installed={connectorView === 'installed' || !!protocolInstallRequestId || !!serverId}
+          protocolInstallRequestId={protocolInstallRequestId}
+        />
       }
       initialTab={tab}
     />

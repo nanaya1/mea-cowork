@@ -22,7 +22,19 @@ import { McpImportDialog } from './AddMcpServerModal'
 import McpServersList from './McpServersList'
 import OrgConnectorList from './OrgConnectorList'
 
-export default function McpCatalog({ initialProvider }: { initialProvider?: string }) {
+interface McpCatalogProps {
+  initialProvider?: string
+  initialServerId?: string
+  installed?: boolean
+  protocolInstallRequestId?: string
+}
+
+export default function McpCatalog({
+  initialProvider,
+  initialServerId,
+  installed,
+  protocolInstallRequestId
+}: McpCatalogProps) {
   const { t } = useTranslation()
   const { mcpServers, addMcpServer } = useMcpServers()
   const headerTarget = use(CatalogHeaderContext)
@@ -30,7 +42,7 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
   const [featuredSearch, setFeaturedSearch] = useState('')
   const [installedSearch, setInstalledSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
-  const [selectedTab, setSelectedTab] = useState('org')
+  const [selectedTab, setSelectedTab] = useState(installed ? 'mine' : 'org')
   const activeTab = account ? selectedTab : 'mine'
   const connectorsCatalog = useOrgConnectors(activeTab === 'org')
   const [selectedProvider, setSelectedProvider] = useState<ProviderConfig | null>(
@@ -78,7 +90,13 @@ export default function McpCatalog({ initialProvider }: { initialProvider?: stri
       ) : null}
 
       <TabsContent value="mine" className="min-h-0 flex-1">
-        <McpServersList variant="catalog" showTitle={false} catalogSearch={installedSearch} />
+        <McpServersList
+          variant="catalog"
+          showTitle={false}
+          catalogSearch={installedSearch}
+          initialServerId={initialServerId}
+          protocolInstallRequestId={protocolInstallRequestId}
+        />
       </TabsContent>
 
       {importOpen && (

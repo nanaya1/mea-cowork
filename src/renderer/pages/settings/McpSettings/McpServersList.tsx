@@ -73,9 +73,17 @@ interface McpServersListProps {
   variant?: 'settings' | 'catalog'
   showTitle?: boolean
   catalogSearch?: string
+  initialServerId?: string
+  protocolInstallRequestId?: string
 }
 
-const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTitle = true, catalogSearch = '' }) => {
+const McpServersList: FC<McpServersListProps> = ({
+  variant = 'settings',
+  showTitle = true,
+  catalogSearch = '',
+  initialServerId,
+  protocolInstallRequestId
+}) => {
   const { mcpServers, addMcpServer, reorderMcpServers, refetch } = useMcpServers()
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -98,7 +106,9 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
   const [modalType, setModalType] = useState<ImportMethod>('json')
   const [settingsFilter, setSettingsFilter] = useState<McpServerFilter>('all')
   const [catalogFilter, setCatalogFilter] = useState<InstalledResourceFilter>('all')
-  const [selectedServerId, setSelectedServerId] = useState<string | null>(null)
+  const [selection, setSelection] = useState<{ id: string; autoEnable?: boolean } | null>(
+    initialServerId ? { id: initialServerId } : null
+  )
   const [protocolInstallQueue, setProtocolInstallQueue] = useState<ProtocolMcpInstallRequest[]>([])
   const protocolInstallQueueRef = useRef<ProtocolMcpInstallRequest[]>([])
   const pendingAutoEnableServerIdRef = useRef<string | null>(null)
@@ -130,7 +140,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
       (requests) => updateProtocolInstallQueue(() => requests),
       (error) => logger.error('Failed to list MCP protocol install requests', error as Error)
     )
-  }, [search.protocolInstallRequestId, updateProtocolInstallQueue])
+  }, [protocolInstallRequestId, search.protocolInstallRequestId, updateProtocolInstallQueue])
 
   const removeProtocolInstallRequest = useCallback(
     (requestId: string) => {
@@ -141,13 +151,17 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
 
   const openProtocolServer = useCallback(
     (serverId: string) => {
+      if (isCatalog) {
+        setSelection({ id: serverId, autoEnable: true })
+        return
+      }
       void navigate({
         to: '/settings/mcp/settings/$serverId',
         params: { serverId },
         search: { autoEnable: 'true' }
       })
     },
-    [navigate]
+    [isCatalog, navigate]
   )
 
   useEffect(() => {
@@ -285,7 +299,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
     }
   }, [exporting, mcpServers, t])
 
-  const selectedServer = selectedServerId ? mcpServers.find((server) => server.id === selectedServerId) : undefined
+  const selectedServer = selection ? mcpServers.find((server) => server.id === selection.id) : undefined
 
   const addServerMenu = (
     <Popover open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>
@@ -415,7 +429,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
                         variant={variant}
                         onEdit={() =>
                           isCatalog
-                            ? setSelectedServerId(server.id)
+                            ? setSelection({ id: server.id })
                             : navigate({ to: `/settings/mcp/settings/${server.id}` })
                         }
                       />
@@ -465,7 +479,7 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
         />
       )}
 
-      <Dialog open={Boolean(selectedServer)} onOpenChange={(open) => !open && setSelectedServerId(null)}>
+      <Dialog open={Boolean(selectedServer)} onOpenChange={(open) => !open && setSelection(null)}>
         <DialogContent
           size="xl"
           showCloseButton={false}
@@ -473,7 +487,11 @@ const McpServersList: FC<McpServersListProps> = ({ variant = 'settings', showTit
           <DialogTitle className="sr-only">{selectedServer?.name}</DialogTitle>
           {selectedServer ? (
             <div className="row-start-2 min-h-0 overflow-hidden">
-              <McpSettings serverId={selectedServer.id} onClose={() => setSelectedServerId(null)} />
+              <McpSettings
+                serverId={selectedServer.id}
+                autoEnable={selection?.autoEnable}
+                onClose={() => setSelection(null)}
+              />
             </div>
           ) : null}
         </DialogContent>

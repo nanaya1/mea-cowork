@@ -141,6 +141,15 @@ describe('McpSettings', () => {
     }))
   })
 
+  it('asks for trust in the connector dialog without navigating or enabling on cancellation', async () => {
+    currentSearch = {}
+    render(<McpSettings serverId={currentServer.id} autoEnable onClose={vi.fn()} />)
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1))
+    expect(mocks.confirm.mock.calls[0][0].content.props.server).toEqual(currentServer)
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.updateMcpServer).not.toHaveBeenCalled()
+  })
+
   it('consumes protocol auto-enable and shows the run confirmation once without enabling when canceled', async () => {
     render(<McpSettings />)
 

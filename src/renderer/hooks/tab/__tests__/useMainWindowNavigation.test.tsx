@@ -62,6 +62,20 @@ afterEach(() => {
 })
 
 describe('useMainWindowNavigation', () => {
+  it('opens legacy skill links in the workspace without overwriting the settings tab', () => {
+    mocks.tabs = [
+      { id: 'active-1', type: 'route', url: '/app/chat', title: 'Chat' },
+      { id: 'settings', type: 'route', url: '/settings/general', title: 'Settings' }
+    ]
+    render(<MainWindowNavigationHarness />)
+    mocks.ipcListeners.get('navigation.open_route_requested')!({ to: '/settings/skills' })
+    expect(mocks.updateTab).toHaveBeenCalledWith(
+      'active-1',
+      expect.objectContaining({ url: '/app/skills-connectors?tab=skill' })
+    )
+    expect(mocks.setActiveTab).not.toHaveBeenCalled()
+  })
+
   it('retargets the existing Notes tab instead of opening another editor', () => {
     mocks.tabs = [{ id: 'notes-1', type: 'route', url: '/app/notes', title: 'Notes' }]
     render(<MainWindowNavigationHarness />)

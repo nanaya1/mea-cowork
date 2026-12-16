@@ -9,9 +9,30 @@ vi.mock('@renderer/i18n/resolver', () => ({
   default: { t: (key: string) => enUS[key as keyof typeof enUS] ?? key }
 }))
 
+import { OPEN_MAIN_ROUTE_EVENT, type OpenMainRouteEvent } from '../mainWindowNavigation'
 import { toast } from '../toast'
 
 afterEach(() => toast.closeAll())
+
+it('opens the connector catalog from an MCP failure instead of the hidden settings page', async () => {
+  const key = toast.errorFromException(new Error('Connection refused'), {
+    category: 'mcp',
+    mcpServer: { id: 'server-1', name: 'Fetch' }
+  })
+  const shown = toast.getToastQueue().toasts.find((item) => item.key === key)!
+  let destination: string | undefined
+  const onRoute = (event: Event) => {
+    event.preventDefault()
+    destination = (event as OpenMainRouteEvent).detail.path
+  }
+  window.addEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+  try {
+    await shown.action!.onClick()
+    expect(destination).toBe('/app/skills-connectors?tab=connector')
+  } finally {
+    window.removeEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
+  }
+})
 
 describe('provider entitlement toasts', () => {
   it('shows permission without a billing action and preserves real quota recovery', () => {

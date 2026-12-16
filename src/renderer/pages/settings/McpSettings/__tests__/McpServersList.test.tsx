@@ -70,6 +70,13 @@ vi.mock('../QuickCreateMcpServerDialog', () => ({
     return null
   }
 }))
+vi.mock('../McpSettings', () => ({
+  default: ({ serverId, autoEnable }: { serverId: string; autoEnable?: boolean }) => (
+    <h2>
+      {autoEnable ? 'Confirm' : 'Edit'} {serverId}
+    </h2>
+  )
+}))
 vi.mock('../McpServerCard', () => ({ default: ({ server }: { server: McpServer }) => <span>{server.name}</span> }))
 
 vi.mock('react-i18next', async (importOriginal) => {
@@ -188,6 +195,24 @@ describe('McpServersList protocol install', () => {
     await mocks.quickCreateOnCreate!({ name: 'created-server' })
 
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/settings/mcp/settings/created-server-id' })
+  })
+
+  it('opens linked server details in the signed-in catalog without requesting activation', async () => {
+    mocks.pendingProtocolInstalls = []
+    mocks.servers = protocolServers.map((server) => ({ ...server, id: server.name }))
+    render(<McpCatalog installed initialServerId="first-server" />)
+    expect(await screen.findByRole('heading', { name: 'Edit first-server' })).toBeVisible()
+  })
+
+  it('opens run confirmation for the last installed connector inside the catalog', async () => {
+    const user = userEvent.setup()
+    mocks.refetch.mockImplementationOnce(async () => {
+      mocks.servers = protocolServers.map((server) => ({ ...server, id: `${server.name}-id` }))
+    })
+    render(<McpCatalog installed protocolInstallRequestId="request-1" />)
+    await user.click(await screen.findByRole('button', { name: 'settings.mcp.install' }))
+    expect(await screen.findByRole('heading', { name: 'Confirm second-server-id' })).toBeVisible()
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it('waits for install confirmation, creates in order, and requests run confirmation for the last server', async () => {

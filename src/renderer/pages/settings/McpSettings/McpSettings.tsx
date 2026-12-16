@@ -70,10 +70,11 @@ const EMPTY_MCP_TOOLS: McpTool[] = []
 interface McpSettingsContentProps {
   server: McpServer
   updateMcpServer: ReturnType<typeof useMcpServer>['updateMcpServer']
+  autoEnable?: boolean
   onClose?: () => void
 }
 
-const McpSettingsContent: React.FC<McpSettingsContentProps> = ({ server, updateMcpServer, onClose }) => {
+const McpSettingsContent: React.FC<McpSettingsContentProps> = ({ server, updateMcpServer, autoEnable, onClose }) => {
   const { t } = useTranslation()
   // MEA: catalog 变体会在弹窗中嵌入本组件，此时 MCP 设置路由不在激活匹配链中。
   // 停用原路由 API 读取（与 McpServersList 同款修复）：本组件除
@@ -412,19 +413,20 @@ const McpSettingsContent: React.FC<McpSettingsContentProps> = ({ server, updateM
   })
 
   useEffect(() => {
-    if (search.autoEnable !== 'true' || !server) return
+    if ((!autoEnable && search.autoEnable !== 'true') || !server) return
     if (handledAutoEnableServerIdRef.current === server.id) return
 
     handledAutoEnableServerIdRef.current = server.id
-    void navigate({
-      to: '/settings/mcp/settings/$serverId',
-      params: { serverId: server.id },
-      search: {},
-      replace: true
-    })
+    if (!autoEnable)
+      void navigate({
+        to: '/settings/mcp/settings/$serverId',
+        params: { serverId: server.id },
+        search: {},
+        replace: true
+      })
 
     autoEnableProtocolServer()
-  }, [navigate, search.autoEnable, server])
+  }, [autoEnable, navigate, search.autoEnable, server])
 
   // Handle toggling a tool on/off
   const handleToggleTool = useCallback(
@@ -729,10 +731,11 @@ const McpSettingsContent: React.FC<McpSettingsContentProps> = ({ server, updateM
 
 interface McpSettingsProps {
   serverId?: string
+  autoEnable?: boolean
   onClose?: () => void
 }
 
-const McpSettings: React.FC<McpSettingsProps> = ({ serverId: serverIdProp, onClose }) => {
+const McpSettings: React.FC<McpSettingsProps> = ({ serverId: serverIdProp, autoEnable, onClose }) => {
   const params = useParams({ strict: false })
   const serverId = serverIdProp ?? params.serverId
   const { server, isLoading, updateMcpServer } = useMcpServer(serverId ?? '')
@@ -741,7 +744,15 @@ const McpSettings: React.FC<McpSettingsProps> = ({ serverId: serverIdProp, onClo
     return null
   }
 
-  return <McpSettingsContent key={server.id} server={server} updateMcpServer={updateMcpServer} onClose={onClose} />
+  return (
+    <McpSettingsContent
+      key={server.id}
+      server={server}
+      updateMcpServer={updateMcpServer}
+      autoEnable={autoEnable}
+      onClose={onClose}
+    />
+  )
 }
 
 const Container = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
