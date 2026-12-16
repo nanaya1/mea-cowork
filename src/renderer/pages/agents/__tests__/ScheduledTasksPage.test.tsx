@@ -4,12 +4,8 @@ import i18next from 'i18next'
 import type { ComponentProps } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { CommandProvider } from '@renderer/components/command/CommandProvider'
-import { useCommandRuntime } from '@renderer/hooks/command'
-import type * as TabHooks from '@renderer/hooks/tab'
 import { TabIdContext } from '@renderer/hooks/tab/useCurrentTab'
 import { clearConversationLocate, requestConversationLocate } from '@renderer/hooks/useConversationLocateRequest'
-import { WindowFrameContext } from '@renderer/hooks/useWindowFrame'
 
 import type AgentChat from '../AgentChat'
 import ScheduledTasksPage from '../ScheduledTasksPage'
@@ -17,14 +13,9 @@ import ScheduledTasksPage from '../ScheduledTasksPage'
 vi.unmock('@cherrystudio/ui')
 
 const state = vi.hoisted(() => ({
-  active: true,
   visible: true,
   notificationId: undefined as string | undefined,
   runStatus: 'failed' as 'failed' | 'completed'
-}))
-vi.mock('@renderer/hooks/tab', async (importOriginal) => ({
-  ...(await importOriginal<typeof TabHooks>()),
-  useIsActiveTab: () => state.active
 }))
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({ useSearch: () => ({ taskId: 'task', notificationId: state.notificationId }) }),
@@ -45,18 +36,20 @@ vi.mock('@renderer/hooks/agent/useTaskConversation', () => ({
   })
 }))
 vi.mock('../useAgentConversationBootstrap', () => ({ useAgentConversationBootstrap: (value: unknown) => value }))
-vi.mock('../components/ScheduledTaskSidebar', () => ({ ScheduledTaskGroup: () => null }))
+vi.mock('../components/ScheduledTaskSidebar', () => ({
+  ScheduledTaskGroup: () => null,
+  ScheduledTaskActions: () => null
+}))
 vi.mock('../AgentChat', () => ({
   default: ({
     locateMessageId,
     locateToEnd,
     onLocateMessageHandled,
-    paneOpen,
     conversationToolbar
   }: ComponentProps<typeof AgentChat>) => (
     <>
       <header>{conversationToolbar}</header>
-      <button type="button" aria-expanded={paneOpen} onClick={onLocateMessageHandled}>
+      <button type="button" onClick={onLocateMessageHandled}>
         {locateMessageId ?? (locateToEnd ? 'latest' : 'no request')}
       </button>
     </>
@@ -66,7 +59,6 @@ vi.mock('../AgentChat', () => ({
 afterEach(() => {
   clearConversationLocate('task-tab')
   state.visible = true
-  state.active = true
   state.notificationId = undefined
   state.runStatus = 'failed'
   MockUseDataApiUtils.resetMocks()
@@ -135,38 +127,3 @@ it.each([
     }
   }
 )
-
-function ToggleCommand() {
-  const runtime = useCommandRuntime()
-  return (
-    <button type="button" onClick={() => runtime.execute('app.sidebar.toggle')}>
-      toggle sidebar
-    </button>
-  )
-}
-
-it('toggles the task sidebar through the command only while its tab is active', () => {
-  const page = () => (
-    <CommandProvider>
-      <WindowFrameContext value={{ mode: 'window' }}>
-        <TabIdContext value="task-tab">
-          <ScheduledTasksPage />
-        </TabIdContext>
-      </WindowFrameContext>
-      <ToggleCommand />
-    </CommandProvider>
-  )
-  const view = render(page())
-  const pane = () => screen.getByRole('button', { name: 'no request' })
-  expect(pane()).toHaveAttribute('aria-expanded', 'false')
-  act(() => screen.getByRole('button', { name: 'toggle sidebar' }).click())
-  expect(pane()).toHaveAttribute('aria-expanded', 'true')
-  state.active = false
-  view.rerender(page())
-  act(() => screen.getByRole('button', { name: 'toggle sidebar' }).click())
-  expect(pane()).toHaveAttribute('aria-expanded', 'true')
-  state.active = true
-  view.rerender(page())
-  act(() => screen.getByRole('button', { name: 'toggle sidebar' }).click())
-  expect(pane()).toHaveAttribute('aria-expanded', 'false')
-})

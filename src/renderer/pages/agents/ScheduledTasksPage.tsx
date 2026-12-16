@@ -1,25 +1,41 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { ArrowLeft, Clock3, Menu, Plus } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Tooltip } from '@cherrystudio/ui'
-import { ResourceList } from '@renderer/components/chat/resourceList/base'
-import { ConversationNavigationPane } from '@renderer/components/chat/shell/ConversationNavigationPane'
-import { ConversationSidebarToggleButton } from '@renderer/components/chat/shell/ConversationSidebarToggleButton'
+import {
+  Button,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Tooltip
+} from '@cherrystudio/ui'
+import NavbarIcon from '@renderer/components/NavbarIcon'
+import { catalogGridClass } from '@renderer/components/resourceCatalog/CatalogCard'
+import {
+  catalogSecondaryListClass,
+  secondaryTabClassName
+} from '@renderer/components/resourceCatalog/CatalogHeaderControls'
+import { getTriggerSummary } from '@renderer/components/ScheduledTask/scheduleForm'
 import { formatTaskCardTime, TaskRunSummaryLine } from '@renderer/components/ScheduledTask/TaskRunSummaryLine'
 import { useQuery } from '@renderer/data/hooks/useDataApi'
-import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useTaskConversation } from '@renderer/hooks/agent/useTaskConversation'
 import { TASKS_PAGE_LIMIT, useAllTasks, useCreateTask, useTask } from '@renderer/hooks/agent/useTasks'
-import { useCommandHandler } from '@renderer/hooks/command'
-import { useCurrentTabId, useIsActiveTab } from '@renderer/hooks/tab'
+import { useCurrentTabId } from '@renderer/hooks/tab'
 import { useConversationLocateRequest } from '@renderer/hooks/useConversationLocateRequest'
-import { useConversationShellPaneState } from '@renderer/hooks/useConversationShellPaneState'
 import type { AppRouter } from '@renderer/types/router'
 
 import AgentChat from './AgentChat'
-import { ScheduledTaskGroup } from './components/ScheduledTaskSidebar'
+import { ScheduledTaskActions, ScheduledTaskGroup } from './components/ScheduledTaskSidebar'
 import { useAgentConversationBootstrap } from './useAgentConversationBootstrap'
 
 const TaskFormDialog = lazy(() =>
@@ -57,15 +73,18 @@ export default function ScheduledTasksPage() {
     sessionSource: conversation.session ? 'query' : 'none'
   })
   const currentTabId = useCurrentTabId()
-  const isActiveTab = useIsActiveTab()
   const { locateMessageId, locateToEnd, clearLocate } = useConversationLocateRequest({
     navigationTabId: currentTabId ?? undefined,
     activeConversationId: conversation.result?.session?.id,
     visibleConversationId: bootstrap.session?.id
   })
-  const [paneOpen, setPaneOpen] = usePreference('topic.tab.show')
-  const shell = useConversationShellPaneState({ persistedPaneOpen: paneOpen, setPersistedPaneOpen: setPaneOpen })
-  useCommandHandler('app.sidebar.toggle', shell.toggleShellPane, { enabled: isActiveTab })
+  // MEA:scheduled-task-notification-route The catalog replaces the toggleable task pane.
+  // const isActiveTab = useIsActiveTab()
+  // const [paneOpen, setPaneOpen] = usePreference('topic.tab.show')
+  // const shell = useConversationShellPaneState({ persistedPaneOpen: paneOpen, setPersistedPaneOpen: setPaneOpen })
+  // useCommandHandler('app.sidebar.toggle', shell.toggleShellPane, { enabled: isActiveTab })
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const [filter, setFilter] = useState('all')
   // Keep the lazy form mounted after first use so Dialog can finish its exit animation.
   const [createOpen, setCreateOpen] = useState<boolean>()
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -94,48 +113,139 @@ export default function ScheduledTasksPage() {
   const handleTaskDeleted = async (id: string) => {
     if (taskId === id) await navigate({ to: '/app/scheduled-tasks', search: {}, replace: true })
   }
+  const backToTasks = () => {
+    void navigate({ to: '/app/scheduled-tasks', search: {}, replace: true })
+  }
   const changeCreateOpen = (open: boolean) => {
     setCreateOpen(open)
     if (!open) requestAnimationFrame(() => triggerRef.current?.focus())
   }
-  const pane = (
-    <ConversationNavigationPane className="border-r-[0.5px] border-border bg-background p-1.5 text-foreground">
-      <ResourceList.Header>
-        <ResourceList.HeaderItem
-          ref={triggerRef}
-          icon={<Plus />}
-          label={t('scheduledTasks.add')}
-          onClick={() => setCreateOpen(true)}
-        />
-      </ResourceList.Header>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-3">
-        {(
-          [
-            ['active', active],
-            ['paused', paused],
-            ['completed', completed]
-          ] as const
-        ).map(([status, source]) => (
-          <ScheduledTaskGroup
+  const groups = [
+    { status: 'active', source: active, label: t('agent.tasks.status.active') },
+    { status: 'paused', source: paused, label: t('agent.tasks.pause') },
+    { status: 'completed', source: completed, label: t('agent.tasks.status.completed') }
+  ] as const
+  const visibleGroups = groups.filter(({ status, source }) =>
+    filter === 'all' ? source.isLoading || source.error || source.total > 0 : filter === status
+  )
+  const catalog = (
+    <Tabs value={filter} onValueChange={setFilter} className="flex min-h-0 flex-1 flex-col gap-3 bg-background">
+      <header className="flex shrink-0 items-center justify-between gap-3 px-6 pt-4">
+        <h2 className="text-xl font-semibold">{t('settings.scheduledTasks.title')}</h2>
+        <Button className="h-8" ref={triggerRef} onClick={() => setCreateOpen(true)}>
+          <Plus className="size-4" />
+          {t('scheduledTasks.add')}
+        </Button>
+      </header>
+      <TabsList className={`${catalogSecondaryListClass} px-6`} aria-label={t('settings.scheduledTasks.title')}>
+        <TabsTrigger
+          value="all"
+          className={secondaryTabClassName}
+          title={`${t('common.all')} · ${active.total + paused.total + completed.total}`}>
+          {t('common.all')}
+        </TabsTrigger>
+        {groups.map(({ status, source, label }) => (
+          <TabsTrigger
             key={status}
-            status={status}
-            source={source}
-            selectedTaskId={taskId}
-            agents={names}
-            onSelect={selectTask}
-            onDeleted={handleTaskDeleted}
-          />
+            value={status}
+            className={secondaryTabClassName}
+            title={`${label} · ${source.total}`}>
+            {label}
+          </TabsTrigger>
         ))}
-      </div>
-    </ConversationNavigationPane>
+      </TabsList>
+      <TabsContent key={filter} value={filter} className="min-h-0 overflow-y-auto px-6 pt-1 pb-6">
+        <div className={catalogGridClass}>
+          {visibleGroups.map(({ status, source }) => (
+            <ScheduledTaskGroup
+              key={status}
+              status={status}
+              source={source}
+              agents={names}
+              onSelect={selectTask}
+              onDeleted={handleTaskDeleted}
+            />
+          ))}
+          {!visibleGroups.length && (
+            <p className="col-span-full py-10 text-center text-sm text-muted-foreground">
+              {t('settings.scheduledTasks.noTasksTitle')}
+            </p>
+          )}
+        </div>
+      </TabsContent>
+    </Tabs>
   )
   const selectedRun = conversation.result?.selectedRun
-  const toolbar = (
-    <div className="flex min-h-(--navbar-height) flex-wrap items-center gap-2 px-3 py-1.5">
-      <ConversationSidebarToggleButton sidebarOpen={shell.shellPaneOpen} onSidebarToggle={shell.toggleShellPane} />
-      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+  const agentName = selectedTask && names.get(selectedTask.agentId)
+  const taskHeader = (
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-4 py-2">
+      <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="px-2 text-sm text-muted-foreground"
+          aria-label={t('common.back')}
+          onClick={backToTasks}>
+          <ArrowLeft className="size-4" />
+          {t('settings.scheduledTasks.title')}
+        </Button>
+        <Popover open={switcherOpen} onOpenChange={setSwitcherOpen}>
+          <PopoverTrigger asChild>
+            <NavbarIcon tone="conversation" aria-label={t('settings.scheduledTasks.title')}>
+              <Menu />
+            </NavbarIcon>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            sideOffset={8}
+            aria-label={t('settings.scheduledTasks.title')}
+            className="flex max-h-[min(70vh,var(--radix-popover-content-available-height))] w-88 max-w-[90vw] flex-col gap-3 rounded-xl p-3">
+            <h2 className="px-1 text-base font-semibold">{t('settings.scheduledTasks.title')}</h2>
+            <div className="min-h-0 space-y-2 overflow-y-auto">
+              {groups.map(({ status, source }) => (
+                <ScheduledTaskGroup
+                  key={status}
+                  status={status}
+                  source={source}
+                  currentTaskId={taskId}
+                  agents={names}
+                  onSelect={(id) => {
+                    setSwitcherOpen(false)
+                    if (id !== taskId) selectTask(id)
+                  }}
+                />
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+        <span aria-hidden="true" className="mx-2 h-5 w-px bg-border" />
+      </div>
+      <h2 className="min-w-0 flex-1 truncate text-base font-semibold" title={selectedTask?.name}>
         {selectedTask?.name ?? t('settings.scheduledTasks.title')}
-      </span>
+      </h2>
+      {selectedTask && (
+        <ScheduledTaskActions
+          key={selectedTask.id}
+          task={selectedTask}
+          agentName={agentName ?? undefined}
+          onDeleted={() => handleTaskDeleted(selectedTask.id)}
+        />
+      )}
+    </header>
+  )
+  const toolbar = (
+    <div className="flex min-h-(--navbar-height) flex-wrap items-center gap-3 px-4 py-1.5">
+      {agentName && (
+        <span className="max-w-40 truncate text-xs text-muted-foreground" title={agentName}>
+          {agentName}
+        </span>
+      )}
+      {selectedTask?.trigger && (
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock3 className="size-3.5 shrink-0" />
+          <span className="truncate">{getTriggerSummary(selectedTask.trigger, t)}</span>
+        </span>
+      )}
       {selectedTask?.runSummary && (
         <Tooltip content={resultError} placement="bottom" asChild>
           <span className="text-xs" tabIndex={resultError ? 0 : undefined}>
@@ -143,6 +253,7 @@ export default function ScheduledTasksPage() {
           </span>
         </Tooltip>
       )}
+      <span className="flex-1" aria-hidden="true" />
       {conversation.result && (!!conversation.result.logs.length || !!selectedRun) && (
         <Select value={runId ?? conversation.result.runId ?? ''} onValueChange={selectRun}>
           <SelectTrigger className="w-auto max-w-full" aria-label={t('scheduledTasks.conversation')}>
@@ -254,23 +365,21 @@ export default function ScheduledTasksPage() {
     )
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <AgentChat
-        conversationBootstrap={bootstrap}
-        locateMessageId={locateMessageId}
-        locateToEnd={locateToEnd}
-        onLocateMessageHandled={clearLocate}
-        pane={pane}
-        paneOpen={shell.shellPaneOpen}
-        panePosition="left"
-        showLeftPane
-        onPaneCollapse={() => shell.setShellPaneOpenManually(false)}
-        onPaneAutoCollapseChange={shell.handlePaneAutoCollapseChange}
-        paneManualToggle={shell.paneManualToggle}
-        showResourceListControls={false}
-        conversationToolbar={toolbar}
-        centerSurface={!conversation.session ? { content: storedResult } : null}
-      />
-      {conversation.session && !!error && (
+      {taskId && taskHeader}
+      {taskId ? (
+        <AgentChat
+          conversationBootstrap={bootstrap}
+          locateMessageId={locateMessageId}
+          locateToEnd={locateToEnd}
+          onLocateMessageHandled={clearLocate}
+          showResourceListControls={false}
+          conversationToolbar={toolbar}
+          centerSurface={!conversation.session ? { content: storedResult } : null}
+        />
+      ) : (
+        catalog
+      )}
+      {taskId && conversation.session && !!error && (
         <div role="alert" className="flex items-center gap-2 px-3 py-1 text-sm">
           {t('agent.tasks.logs.loadError')}
           <Button variant="ghost" onClick={conversation.retry}>
@@ -305,9 +414,11 @@ export default function ScheduledTasksPage() {
             onOpenChange={changeCreateOpen}
             onCreate={async (agentId, form) => {
               const created = await createTask(agentId, form)
-              if (!created) return false
-              selectTask(created.id)
-              return true
+              // MEA:scheduled-task-notification-route Keep the current list and filter after creation.
+              // if (!created) return false
+              // selectTask(created.id)
+              // return true
+              return !!created
             }}
           />
         </Suspense>

@@ -60,19 +60,12 @@ it('selects by keyboard and pauses without invoking a run or cancel command', as
   const select = vi.fn()
   request.mockResolvedValue({ ...task, enabled: false, status: 'paused' })
   render(
-    <ScheduledTaskGroup
-      status="active"
-      source={source()}
-      selectedTaskId="task"
-      agents={new Map([['agent', 'Writer']])}
-      onSelect={select}
-    />
+    <ScheduledTaskGroup status="active" source={source()} agents={new Map([['agent', 'Writer']])} onSelect={select} />
   )
   const row = screen.getByRole('button', { name: /Daily report Writer/ })
   row.focus()
   await user.keyboard('{Enter}')
   expect(select).toHaveBeenCalledWith('task')
-  expect(row).toHaveAttribute('aria-pressed', 'true')
   await user.click(screen.getByRole('button', { name: 'More Daily report' }))
   expect(request).not.toHaveBeenCalled()
   await user.click(screen.getByRole('menuitem', { name: 'Pause' }))
@@ -94,41 +87,6 @@ it('keeps the other group usable when one fails and exposes group-specific retry
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
   expect(failed.refetch).toHaveBeenCalledTimes(1)
   expect(ready.refetch).not.toHaveBeenCalled()
-})
-
-it('collapses each group independently and restores the selected task with the keyboard', async () => {
-  const user = userEvent.setup()
-  const select = vi.fn()
-  render(
-    <>
-      <ScheduledTaskGroup
-        status="active"
-        source={source()}
-        selectedTaskId="task"
-        agents={new Map()}
-        onSelect={select}
-      />
-      <ScheduledTaskGroup
-        status="paused"
-        source={source({ tasks: [], total: 0, hasNext: false })}
-        agents={new Map()}
-        onSelect={select}
-      />
-    </>
-  )
-  const active = screen.getByRole('region', { name: 'Active' })
-  const paused = screen.getByRole('region', { name: 'Paused' })
-  const toggle = within(active).getByRole('button', { name: 'Active 51' })
-  await user.click(toggle)
-  expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  expect(within(active).queryByRole('button', { name: /Daily report/ })).not.toBeInTheDocument()
-  expect(within(active).queryByRole('navigation')).not.toBeInTheDocument()
-  expect(within(paused).getByText('No tasks in this group.')).toBeVisible()
-  await user.keyboard('{Enter}')
-  expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  expect(within(active).getByRole('button', { name: /Daily report agent/ })).toHaveAttribute('aria-pressed', 'true')
-  expect(within(active).getByRole('navigation')).toBeVisible()
-  expect(select).not.toHaveBeenCalled()
 })
 
 it('runs a paused task only from the explicit run action, without resuming or selecting it', async () => {
@@ -209,6 +167,9 @@ it('allows missed execution and editing without a misleading resume action', asy
   )
   const missed = screen.getByRole('region', { name: 'Paused' })
   expect(within(missed).getByText('Missed scheduled time')).toBeVisible()
+  expect(
+    within(missed).getByRole('button', { name: /Daily report agent.*Missed scheduled time.*Paused/ })
+  ).toBeVisible()
   await user.click(within(missed).getByRole('button', { name: 'More Daily report' }))
   expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
   expect(screen.queryByRole('menuitem', { name: 'Continue' })).not.toBeInTheDocument()

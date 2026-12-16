@@ -7,9 +7,11 @@ import type { ComponentProps } from 'react'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 
+import type { TaskFormDialog } from '@renderer/components/ScheduledTask/TaskFormDialog'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { createSWRTestWrapper } from '@renderer/data/hooks/__tests__/testUtils'
 import en from '@renderer/i18n/locales/en-us.json'
+import { ipcApi } from '@renderer/ipc'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { ScheduledTaskListItem } from '@shared/data/api/schemas/agents'
 
@@ -19,10 +21,23 @@ import ScheduledTasksPage from '../ScheduledTasksPage'
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useDataApi')
 vi.mock('../useAgentConversationBootstrap', () => ({ useAgentConversationBootstrap: (value: unknown) => value }))
+vi.mock('@renderer/components/ScheduledTask/TaskFormDialog', () => ({
+  TaskFormDialog: ({ open, onCreate, onOpenChange }: ComponentProps<typeof TaskFormDialog>) =>
+    open && onCreate ? (
+      <button
+        type="button"
+        onClick={async () => {
+          const { agentId, name, prompt, trigger, workspace, timeoutMinutes, reuseSession } = task('active', 99)
+          if (await onCreate(agentId, { name, prompt, trigger, workspace, timeoutMinutes, reuseSession }))
+            onOpenChange(false)
+        }}>
+        Save
+      </button>
+    ) : null
+}))
 vi.mock('../AgentChat', () => ({
-  default: ({ pane, conversationToolbar, conversationBootstrap, centerSurface }: ComponentProps<typeof AgentChat>) => (
+  default: ({ conversationToolbar, conversationBootstrap, centerSurface }: ComponentProps<typeof AgentChat>) => (
     <>
-      {pane}
       {conversationToolbar}
       <output aria-label="Conversation">{conversationBootstrap?.session?.name}</output>
       {centerSurface?.content}
@@ -181,6 +196,23 @@ it('offers manual task creation from the workspace', async () => {
   expect(screen.queryByRole('button', { name: en['settings.scheduledTasks.agentCreate'] })).not.toBeInTheDocument()
 })
 
+it('refreshes the selected list after creation without opening the new task', async () => {
+  const user = userEvent.setup()
+  const { router, tasks } = await openPage()
+  const created = task('active', 99)
+  vi.spyOn(ipcApi, 'request').mockImplementationOnce(async () => {
+    tasks.unshift(created)
+    return created as never
+  })
+  await user.click(screen.getByRole('tab', { name: 'Active' }))
+  await user.click(screen.getByRole('button', { name: en['scheduledTasks.add'] }))
+  await user.click(await screen.findByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('button', { name: /^active task 99 / })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Active', selected: true })).toBeVisible()
+  expect(router.state.location.search.taskId).toBeUndefined()
+})
+
 it('combines paused and missed tasks into one paginated group while keeping other pages independent', async () => {
   const user = userEvent.setup()
   await openPage()
@@ -188,8 +220,8 @@ it('combines paused and missed tasks into one paginated group while keeping othe
   const paused = await screen.findByRole('region', { name: 'Paused' })
   await within(completed).findByRole('button', { name: /completed task 49 Owner completed-owner-49/ })
   expect(screen.queryByRole('region', { name: 'Missed' })).not.toBeInTheDocument()
-  expect(within(completed).getByRole('button', { name: 'Completed 51' })).toBeVisible()
-  expect(within(paused).getByRole('button', { name: 'Paused 102' })).toBeVisible()
+  expect(within(completed).getByText('Completed · 51')).toBeVisible()
+  expect(within(paused).getByText('Paused · 102')).toBeVisible()
   expect(within(paused).getByRole('button', { name: /paused task 24 Owner paused-owner-24/ })).toBeVisible()
   expect(within(paused).getByRole('button', { name: /missed task 24 Owner missed-owner-24/ })).toHaveTextContent(
     'Missed scheduled time'
@@ -218,10 +250,40 @@ it('opens completed history and retains its conversation when the task changes s
   await act(async () => {
     MockDataApiUtils.emitDataChange([{ endpoint: '/agent-tasks', kind: 'projection', entityIds: ['completed-0'] }])
   })
-  await within(screen.getByRole('region', { name: 'Paused' })).findByRole('button', { name: /completed task 0 / })
-  expect(within(completed).queryByRole('button', { name: /completed task 0 / })).not.toBeInTheDocument()
   expect(router.state.location.search).toMatchObject({ taskId: 'completed-0', runId: 'older' })
   expect(screen.getByRole('status', { name: 'Conversation' })).toHaveTextContent('Older report')
+  await user.click(screen.getByRole('button', { name: en['common.back'] }))
+  await within(await screen.findByRole('region', { name: 'Paused' })).findByRole('button', {
+    name: /completed task 0 /
+  })
+  expect(
+    within(screen.getByRole('region', { name: 'Completed' })).queryByRole('button', { name: /completed task 0 / })
+  ).not.toBeInTheDocument()
+  expect(router.state.location.search.taskId).toBeUndefined()
+  expect(router.state.location.search.runId).toBeUndefined()
+})
+
+it('keeps missed tasks in the paused tab and restores the filter and page after leaving a conversation', async () => {
+  const user = userEvent.setup()
+  await openPage()
+  await user.click(screen.getByRole('tab', { name: en['agent.tasks.pause'] }))
+  const paused = await screen.findByRole('region', { name: 'Paused' })
+  expect(screen.queryByRole('region', { name: 'Active' })).not.toBeInTheDocument()
+  await user.click(await within(paused).findByRole('button', { name: 'Next' }))
+  const missed = await within(paused).findByRole('button', { name: /missed task 49 / })
+  expect(missed).toHaveTextContent('Missed scheduled time')
+  await user.click(missed)
+  expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  const header = within(await screen.findByRole('banner'))
+  expect(header.getByRole('heading', { name: 'missed task 49' })).toBeVisible()
+  await user.click(header.getByRole('button', { name: 'More missed task 49' }))
+  expect(await screen.findByRole('menuitem', { name: en['scheduledTasks.runNow'] })).toBeVisible()
+  expect(screen.queryByRole('menuitem', { name: en['scheduledTasks.resume'] })).not.toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  await user.click(await screen.findByRole('button', { name: en['common.back'] }))
+  expect(await screen.findByRole('tab', { name: en['agent.tasks.pause'], selected: true })).toBeVisible()
+  expect(await screen.findByRole('button', { name: /^missed task 49 / })).toBeVisible()
+  expect(screen.getByText('2 / 3')).toBeVisible()
 })
 
 it.each(['completed', 'missed'] as const)(
@@ -261,6 +323,27 @@ it.each(['missing', 'unlinked'] as const)(
     expect(screen.queryByText('old sentinel', { exact: false })).not.toBeInTheDocument()
   }
 )
+
+it('keeps the current run when reselecting a task and clears it when switching tasks', async () => {
+  const user = userEvent.setup()
+  const { router } = await openPage()
+  await act(async () =>
+    router.navigate({ to: '/app/scheduled-tasks', search: { taskId: 'completed-0', runId: 'older' } })
+  )
+  await waitFor(() => expect(screen.getByRole('status', { name: 'Conversation' })).toHaveTextContent('Older report'))
+  const switcher = screen.getByRole('button', { name: en['settings.scheduledTasks.title'] })
+  await user.click(switcher)
+  const dialog = await screen.findByRole('dialog', { name: en['settings.scheduledTasks.title'] })
+  expect(within(dialog).queryByRole('button', { name: en['scheduledTasks.add'] })).not.toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { current: 'page', name: /completed task 0 / }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(router.state.location.search.runId).toBe('older')
+  await user.click(switcher)
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /active task 0 / }))
+  await waitFor(() => expect(router.state.location.search.taskId).toBe('active-0'))
+  expect(router.state.location.search.runId).toBeUndefined()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
 
 it('retains the selected option outside loaded history', async () => {
   const user = userEvent.setup()

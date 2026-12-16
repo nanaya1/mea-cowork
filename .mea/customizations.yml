@@ -104,7 +104,7 @@ customizations:
   - id: scheduled-task-notification-route
     title: 保留计划任务页面并从通知打开运行结果
     owner: renderer
-    behavior: 侧栏和常规任务详情沿用 MEA 页面。完成通知打开 2.2.3 结果页，并使用通知对应的运行 ID 定位结果。
+    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。
     markers:
       - MEA:scheduled-task-notification-route
     touchpoints:
@@ -114,10 +114,13 @@ customizations:
       - src/renderer/routes/app/scheduled-tasks.tsx
       - src/renderer/routes/app/scheduled-tasks.index.tsx
       - src/renderer/pages/agents/ScheduledTasksPage.tsx
+      - src/renderer/pages/agents/components/ScheduledTaskSidebar.tsx
       - src/renderer/pages/settings/TasksSettings.tsx
     tests:
       - src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts
       - src/renderer/pages/agents/__tests__/ScheduledTasksPage.endStates.test.tsx
+      - src/renderer/pages/agents/__tests__/ScheduledTasksPage.test.tsx
+      - src/renderer/pages/agents/components/__tests__/ScheduledTaskSidebar.test.tsx
 
   - id: xuelang-oauth-model-sync
     title: 雪浪授权后自动补齐账号可用模型

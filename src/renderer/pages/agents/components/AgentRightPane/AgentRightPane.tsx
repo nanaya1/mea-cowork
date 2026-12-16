@@ -109,6 +109,7 @@ import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 import { useAgentMessageListProviderValue } from '../../messages/agentMessageListAdapter'
 import { AgentBrowserView } from './AgentBrowserView'
+import { AgentFileNavigationContext, AgentRightPaneActionsContext } from './agentRightPaneContexts'
 import {
   type AgentPreviewUrlCandidate,
   type AgentPreviewUrlFrontier,
@@ -257,7 +258,7 @@ type RequestFileSelection = (
 ) => void
 export type AgentFileNavigationRequest = (transition: () => void) => void
 
-interface AgentRightPaneActions {
+export interface AgentRightPaneActions {
   isAgentToolFlowActive: (toolCallId: string) => boolean
   canOpenAgentToolFlow: boolean
   canOpenArtifactFile: boolean
@@ -315,8 +316,6 @@ interface AgentRightPaneScopeProps extends Omit<AgentRightPaneMeta, 'conversatio
 const AgentRightPaneMetaContext = createContext<AgentRightPaneMeta | null>(null)
 const AgentRightPaneRuntimeContext = createContext<AgentRightPaneRuntime | null>(null)
 const AgentRightPaneFileStateContext = createContext<AgentRightPaneFileState | null>(null)
-const AgentRightPaneActionsContext = createContext<AgentRightPaneActions | null>(null)
-const AgentFileNavigationContext = createContext<AgentFileNavigationRequest | null>(null)
 
 function useAgentRightPaneMeta(): AgentRightPaneMeta {
   const value = use(AgentRightPaneMetaContext)

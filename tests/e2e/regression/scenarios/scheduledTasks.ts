@@ -81,10 +81,9 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
     agentId = AgentEntitySchema.parse(created.data).id
     await page.reload()
     await openLaunchpadApp(page, 'Scheduled Tasks')
-    const showSidebar = page.getByRole('button', { name: 'Show Sidebar', exact: true })
+    const back = page.getByRole('button', { name: 'Back', exact: true })
     const addTask = page.getByRole('button', { name: 'Add scheduled task', exact: true })
-    await expect(addTask.or(showSidebar)).toBeVisible()
-    if (await showSidebar.isVisible()) await showSidebar.click()
+    await expect(addTask).toBeVisible()
     await screenshot('MP-58 scheduled tasks before creation')
     await addTask.click()
     const dialog = page.getByRole('dialog', { name: 'New scheduled task', exact: true })
@@ -104,9 +103,9 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
     await dialog.getByRole('textbox', { name: 'Interval', exact: true }).fill('5')
     await dialog.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(dialog).toBeHidden()
+    await expect(addTask).toBeVisible()
     const card = page.getByRole('region', { name: 'Active', exact: true }).getByRole('button').filter({ hasText: name })
     await expect(card).toContainText('Every 5 minutes')
-    await expect(card).toHaveAttribute('aria-pressed', 'true')
     await screenshot('MP-58 saved task in active group')
     const taskId = await page.evaluate(async (name) => {
       const response = await window.api.dataApi.request({
@@ -120,7 +119,6 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
       if (rows.length !== 1) throw new Error('The scheduled task must have one persisted identity')
       return rows[0].id
     }, name)
-    await card.click()
     const readTask = async () => {
       const response = await page.evaluate(
         (taskId) => window.api.dataApi.request({ id: 'mp58-read', method: 'GET', path: `/agent-tasks/${taskId}` }),
@@ -147,6 +145,7 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
     const openActions = async () => page.getByRole('button', { name: `More ${name}`, exact: true }).click()
     await openActions()
     await page.getByRole('menuitem', { name: 'Run now', exact: true }).click()
+    await card.click()
     const request = await server.nextRequest(60_000)
     expect(JSON.stringify(request.body.messages)).toContain('输出当前时间')
     await expect(page.getByText('Running', { exact: true })).toBeVisible()
@@ -166,6 +165,7 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
     await expect(page.getByRole('combobox', { name: 'Execution conversation', exact: true })).toBeVisible()
     await expect(page.getByText(answer, { exact: true })).toBeVisible()
     await screenshot('MP-58 completed execution conversation')
+    await back.click()
     const beforePause = await readTask()
     await openActions()
     await page.getByRole('menuitem', { name: 'Pause', exact: true }).click()
@@ -187,7 +187,6 @@ export async function scheduledTasks(app: RegressionApp, page: Page, testInfo: T
     const resumed = await readTask()
     expect(Date.parse(resumed.nextRun!)).toBeGreaterThan(Date.now())
     expect(Date.parse(resumed.nextRun!)).toBeGreaterThan(Date.parse(beforePause.nextRun!))
-    await expect(card).toHaveAttribute('aria-pressed', 'true')
     await screenshot('MP-58 resumed with refreshed next run')
   } finally {
     if (task)
