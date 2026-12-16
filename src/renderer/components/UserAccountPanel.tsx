@@ -10,17 +10,15 @@ import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { isEmoji } from '@renderer/utils/naming'
 
 import { AppearanceMenu } from './layout/AppearanceMenu'
-import { NotificationCenterButton } from './NotificationCenter'
+import { HelpMenu } from './layout/HelpMenu'
 
 export function UserAccountPanel({
   displayName,
   onRequestClose,
-  onNotificationsOpen,
   children
 }: {
   displayName?: string
   onRequestClose?: () => void
-  onNotificationsOpen?: () => void
   children?: ReactNode
 }) {
   const [userName] = usePreference('app.user.name')
@@ -68,16 +66,8 @@ export function UserAccountPanel({
         </Button>
       </ColFlex>
       <ColFlex className="border-border-subtle gap-0.5 border-t py-1">
-        <NotificationCenterButton
-          onRequestClose={() => {
-            onNotificationsOpen?.()
-            onRequestClose?.()
-          }}
-        />
         <AppearanceMenu onRequestClose={onRequestClose} />
-        {children}
-      </ColFlex>
-      <ColFlex className="border-border-subtle border-t pt-1">
+        <HelpMenu onRequestClose={onRequestClose} />
         <Button
           className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5"
           onClick={handleOpenSettings}
@@ -91,6 +81,7 @@ export function UserAccountPanel({
           />
         </Button>
       </ColFlex>
+      <ColFlex className="border-border-subtle border-t pt-1 empty:hidden">{children}</ColFlex>
     </ColFlex>
   )
 }

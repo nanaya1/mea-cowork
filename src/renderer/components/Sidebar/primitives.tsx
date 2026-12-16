@@ -85,7 +85,6 @@ export function UserAvatar({ user, className }: { user: SidebarUser; className?:
           </div>
         )}
       </div>
-      {user.indicator}
     </div>
   )
 }

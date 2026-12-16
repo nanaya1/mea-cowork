@@ -1,4 +1,4 @@
-import { Columns2, Settings } from 'lucide-react'
+import { Columns2 } from 'lucide-react'
 import React from 'react'
 
 import { UserAvatar } from './primitives'
@@ -50,6 +50,7 @@ function IconFooter({
         </SidebarTooltip>
       )}
       {actions}
+      {user?.action}
       {user && (
         <SidebarTooltip content={user.name}>
           {renderUserTrigger(
@@ -97,15 +98,7 @@ function FullFooter({
               </span>
             </button>
           )}
-          {user.onSettingsClick && (
-            <button
-              type="button"
-              aria-label={user.settingsLabel}
-              onClick={user.onSettingsClick}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-              <Settings size={15} strokeWidth={1.6} />
-            </button>
-          )}
+          {user.action}
         </div>
       )}
     </div>

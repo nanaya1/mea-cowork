@@ -1,7 +1,7 @@
 import { arrayMove } from '@dnd-kit/sortable'
 import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
@@ -43,9 +43,8 @@ import {
 import { cn } from '@renderer/utils/style'
 import { APP_NAME } from '@shared/utils/constants'
 
-import { HelpMenu } from '../layout/HelpMenu'
 import { GlobalSearchButton, SidebarCollapseButton, SidebarShellActions } from '../layout/ShellTabBarActions'
-import { useNotificationCenter } from '../NotificationCenter'
+import { NotificationCenterButton } from '../NotificationCenter'
 import type { ResolvedSidebarEntry } from '../Sidebar'
 import {
   getSidebarDisplayWidth,
@@ -169,9 +168,6 @@ export default function Sidebar({
     (isLocalUser ? userName : undefined) ||
     t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) })
   const sidebarDescription = isLocalUser ? t('workspace.localUser') : undefined
-  const notificationCenter = useNotificationCenter()
-  const unreadDescriptionId = useId()
-  const openingNotifications = useRef(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const closeUserMenu = useCallback(() => setUserMenuOpen(false), [])
   useEffect(() => {
@@ -180,30 +176,15 @@ export default function Sidebar({
     return () => window.removeEventListener('blur', closeUserMenu)
   }, [closeUserMenu, userMenuOpen])
 
-  const renderUserTrigger = (trigger: ReactElement) => (
-    <PopoverTrigger
-      asChild
-      data-notification-anchor="left"
-      aria-describedby={notificationCenter?.hasUnread ? unreadDescriptionId : undefined}>
-      {trigger}
-    </PopoverTrigger>
-  )
+  const renderUserTrigger = (trigger: ReactElement) => <PopoverTrigger asChild>{trigger}</PopoverTrigger>
   const sidebarUser = useMemo<SidebarUser>(
     () => ({
       name: sidebarDisplayName,
       description: sidebarDescription,
       avatar: avatar || undefined,
-      indicator: notificationCenter?.hasUnread ? (
-        <span className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-destructive">
-          <span id={unreadDescriptionId} className="sr-only">
-            {t('notification.center.unread')}
-          </span>
-        </span>
-      ) : undefined,
-      settingsLabel: t('settings.title'),
-      onSettingsClick: () => openSettingsTab()
+      action: <NotificationCenterButton />
     }),
-    [avatar, sidebarDescription, notificationCenter?.hasUnread, sidebarDisplayName, t, unreadDescriptionId]
+    [avatar, sidebarDescription, sidebarDisplayName]
   )
   const sidebarLogo = useMemo(() => <img src={AppLogo} alt="" className="h-full w-full object-cover" />, [])
 
@@ -646,21 +627,9 @@ export default function Sidebar({
             align="start"
             side="top"
             sideOffset={8}
-            className="w-56 rounded-md p-0"
-            onCloseAutoFocus={(event) => {
-              if (openingNotifications.current) {
-                event.preventDefault()
-                openingNotifications.current = false
-              }
-            }}>
-            <UserAccountPanel
-              displayName={sidebarDisplayName}
-              onRequestClose={closeUserMenu}
-              onNotificationsOpen={() => {
-                openingNotifications.current = true
-              }}>
+            className="w-56 rounded-md p-0">
+            <UserAccountPanel displayName={sidebarDisplayName} onRequestClose={closeUserMenu}>
               <SidebarAccountMenu close={closeUserMenu} />
-              <HelpMenu onRequestClose={closeUserMenu} />
             </UserAccountPanel>
           </PopoverContent>
         )}

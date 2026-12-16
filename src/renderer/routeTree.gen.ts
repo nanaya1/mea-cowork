@@ -22,6 +22,7 @@ import { Route as AppLaunchpadRouteImport } from './routes/app/launchpad'
 import { Route as AppMarketplaceRouteImport } from './routes/app/marketplace'
 import { Route as AppNewTaskRouteImport } from './routes/app/new-task'
 import { Route as AppNotesRouteImport } from './routes/app/notes'
+import { Route as AppNotificationsRouteImport } from './routes/app/notifications'
 import { Route as AppReleaseNotesRouteImport } from './routes/app/release-notes'
 import { Route as AppResourcesRouteImport } from './routes/app/resources'
 import { Route as AppScheduledTasksRouteImport } from './routes/app/scheduled-tasks'
@@ -145,6 +146,11 @@ const AppNewTaskRoute = AppNewTaskRouteImport.update({
 const AppNotesRoute = AppNotesRouteImport.update({
   id: '/notes',
   path: '/notes',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReleaseNotesRoute = AppReleaseNotesRouteImport.update({
@@ -462,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/app/marketplace': typeof AppMarketplaceRoute
   '/app/new-task': typeof AppNewTaskRoute
   '/app/notes': typeof AppNotesRoute
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/release-notes': typeof AppReleaseNotesRoute
   '/app/resources': typeof AppResourcesRoute
   '/app/scheduled-tasks': typeof AppScheduledTasksRouteWithChildren
@@ -535,6 +542,7 @@ export interface FileRoutesByTo {
   '/app/marketplace': typeof AppMarketplaceRoute
   '/app/new-task': typeof AppNewTaskRoute
   '/app/notes': typeof AppNotesRoute
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/release-notes': typeof AppReleaseNotesRoute
   '/app/resources': typeof AppResourcesRoute
   '/app/skills-connectors': typeof AppSkillsConnectorsRoute
@@ -606,6 +614,7 @@ export interface FileRoutesById {
   '/app/marketplace': typeof AppMarketplaceRoute
   '/app/new-task': typeof AppNewTaskRoute
   '/app/notes': typeof AppNotesRoute
+  '/app/notifications': typeof AppNotificationsRoute
   '/app/release-notes': typeof AppReleaseNotesRoute
   '/app/resources': typeof AppResourcesRoute
   '/app/scheduled-tasks': typeof AppScheduledTasksRouteWithChildren
@@ -682,6 +691,7 @@ export interface FileRouteTypes {
     | '/app/marketplace'
     | '/app/new-task'
     | '/app/notes'
+    | '/app/notifications'
     | '/app/release-notes'
     | '/app/resources'
     | '/app/scheduled-tasks'
@@ -755,6 +765,7 @@ export interface FileRouteTypes {
     | '/app/marketplace'
     | '/app/new-task'
     | '/app/notes'
+    | '/app/notifications'
     | '/app/release-notes'
     | '/app/resources'
     | '/app/skills-connectors'
@@ -825,6 +836,7 @@ export interface FileRouteTypes {
     | '/app/marketplace'
     | '/app/new-task'
     | '/app/notes'
+    | '/app/notifications'
     | '/app/release-notes'
     | '/app/resources'
     | '/app/scheduled-tasks'
@@ -982,6 +994,13 @@ declare module '@tanstack/react-router' {
       path: '/notes'
       fullPath: '/app/notes'
       preLoaderRoute: typeof AppNotesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/notifications': {
+      id: '/app/notifications'
+      path: '/notifications'
+      fullPath: '/app/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/release-notes': {
@@ -1425,6 +1444,7 @@ interface AppRouteChildren {
   AppMarketplaceRoute: typeof AppMarketplaceRoute
   AppNewTaskRoute: typeof AppNewTaskRoute
   AppNotesRoute: typeof AppNotesRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
   AppReleaseNotesRoute: typeof AppReleaseNotesRoute
   AppResourcesRoute: typeof AppResourcesRoute
   AppScheduledTasksRoute: typeof AppScheduledTasksRouteWithChildren
@@ -1449,6 +1469,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMarketplaceRoute: AppMarketplaceRoute,
   AppNewTaskRoute: AppNewTaskRoute,
   AppNotesRoute: AppNotesRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
   AppReleaseNotesRoute: AppReleaseNotesRoute,
   AppResourcesRoute: AppResourcesRoute,
   AppScheduledTasksRoute: AppScheduledTasksRouteWithChildren,

@@ -380,10 +380,6 @@ const AppShellContent = () => {
   )
 
   const showTabBar = !isMac || isFocusedTabView || isSidebarHidden
-  useEffect(() => {
-    if (isSettingsTabActive) document.documentElement.style.setProperty('--notification-left', '6px')
-  }, [isSettingsTabActive])
-
   const contentColumn = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {showTabBar ? tabBar : null}

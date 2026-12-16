@@ -66,8 +66,6 @@ export interface SidebarUser {
   name: string
   description?: string
   avatar?: string
-  indicator?: ReactNode
+  action?: ReactNode
   onClick?: () => void
-  settingsLabel?: string
-  onSettingsClick?: () => void
 }

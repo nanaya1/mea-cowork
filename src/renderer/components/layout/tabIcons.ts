@@ -1,4 +1,5 @@
 import {
+  Bell,
   BookOpen,
   Code,
   Clock,
@@ -39,6 +40,7 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/files': Folder,
   '/app/code': Code,
   '/app/notes': NotepadText,
+  '/app/notifications': Bell,
   '/app/release-notes': Sparkles,
   '/settings': Settings
 }

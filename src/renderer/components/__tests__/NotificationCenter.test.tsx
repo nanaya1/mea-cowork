@@ -8,11 +8,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TabsContext, type TabsContextValue } from '@renderer/hooks/tab'
 import type { NotificationRecord } from '@shared/data/types/notification'
 
-import { NotificationCenterButton, NotificationCenterProvider } from '../NotificationCenter'
+import { NotificationCenterButton, NotificationCenterPage, NotificationCenterProvider } from '../NotificationCenter'
+import { SidebarFooter } from '../Sidebar/SidebarFooter'
 import { UserAccountPanel } from '../UserAccountPanel'
 
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useDataApi')
+
+const tabs = { activeTab: { id: 'tab-1', url: '/app/chat' }, updateTab: vi.fn() } as unknown as TabsContextValue
 
 describe('NotificationCenter reading', () => {
   beforeEach(async () => {
@@ -22,43 +25,29 @@ describe('NotificationCenter reading', () => {
     await getI18n().changeLanguage('en-us')
   })
 
-  it('shows only an unread dot and closes on toggle, Escape and outside pointer interaction without marking read', async () => {
-    mockDataApiService.get.mockImplementation(async (path) =>
-      path === '/notifications' ? { items: [] } : { count: 120 }
-    )
+  it('navigates the active tab to notifications without showing a drawer', async () => {
+    mockDataApiService.get.mockResolvedValue({ count: 120 })
     const user = userEvent.setup()
-    const outside = vi.fn()
     render(
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <NotificationCenterProvider>
-          <NotificationCenterButton />
-          <button type="button" onClick={outside}>
-            Outside action
-          </button>
-        </NotificationCenterProvider>
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TabsContext value={tabs}>
+          <NotificationCenterProvider>
+            <NotificationCenterButton />
+          </NotificationCenterProvider>
+        </TabsContext>
       </SWRConfig>
     )
-    const bell = await screen.findByRole('button', { name: /Notifications/ })
-    await user.click(bell)
-    expect(await screen.findByRole('dialog')).toBeVisible()
+    await user.click(await screen.findByRole('button', { name: 'Notifications' }))
+    expect(tabs.updateTab).toHaveBeenCalledWith(
+      'tab-1',
+      expect.objectContaining({ url: '/app/notifications', title: 'Notification center' })
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText('120')).not.toBeInTheDocument()
-    expect(screen.queryByText('99+')).not.toBeInTheDocument()
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
-    expect(document.querySelector('[data-slot="drawer-overlay"]')).toBeNull()
-    expect(mockDataApiService.patch).not.toHaveBeenCalled()
-    await user.click(bell)
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await user.click(bell)
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await user.click(bell)
-    await user.click(screen.getByRole('button', { name: 'Outside action' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(outside).toHaveBeenCalledOnce()
     expect(mockDataApiService.patch).not.toHaveBeenCalled()
   })
 
-  it('keeps unread state on the account-menu entry until notifications are marked read', async () => {
+  it.each(['full', 'icon'] as const)('keeps unread state on the %s sidebar bell until marked read', async (layout) => {
     let unread = 2
     mockDataApiService.get.mockImplementation(async (path) =>
       path === '/notifications/unread-count' ? { count: unread } : { items: [] }
@@ -67,68 +56,26 @@ describe('NotificationCenter reading', () => {
       unread = 0
       return undefined
     })
-    const closeMenu = vi.fn()
     const user = userEvent.setup()
     render(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <NotificationCenterProvider>
-          <UserAccountPanel onRequestClose={closeMenu} />
-        </NotificationCenterProvider>
+        <TabsContext value={tabs}>
+          <NotificationCenterProvider>
+            <NotificationCenterPage onDismissRequested={vi.fn()} />
+            <SidebarFooter layout={layout} user={{ name: 'Alice', action: <NotificationCenterButton /> }} />
+            <UserAccountPanel />
+          </NotificationCenterProvider>
+        </TabsContext>
       </SWRConfig>
     )
     const entry = await screen.findByRole('button', { name: 'Notifications' })
     await waitFor(() => expect(entry).toHaveAccessibleDescription(getI18n().t('notification.center.unread')))
     await user.click(entry)
-    expect(closeMenu).toHaveBeenCalledOnce()
-    expect(await screen.findByRole('dialog')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Notification center' })).toBeVisible()
     expect(entry).toHaveAccessibleDescription(getI18n().t('notification.center.unread'))
     expect(mockDataApiService.patch).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Mark all as read' }))
     await waitFor(() => expect(entry).not.toHaveAttribute('aria-describedby'))
-  })
-
-  it.each([
-    ['left', undefined],
-    ['right', 'right']
-  ] as const)('opens the drawer from the %s side of its trigger', async (side, drawerSide) => {
-    mockDataApiService.get.mockImplementation(async (path) =>
-      path === '/notifications' ? { items: [] } : { count: 0 }
-    )
-    const user = userEvent.setup()
-    render(
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <NotificationCenterProvider>
-          <NotificationCenterButton drawerSide={drawerSide} />
-        </NotificationCenterProvider>
-      </SWRConfig>
-    )
-    await user.click(await screen.findByRole('button', { name: /Notifications/ }))
-    const drawer = await screen.findByRole('dialog')
-    expect(drawer).toHaveAttribute('data-vaul-drawer-direction', side)
-    expect(drawer.style.getPropertyValue(side)).toBe('0px')
-  })
-
-  it('closes when the user navigates to another page', async () => {
-    mockDataApiService.get.mockImplementation(async (path) =>
-      path === '/notifications' ? { items: [] } : { count: 0 }
-    )
-    const user = userEvent.setup()
-    const page = (url: string) =>
-      ({ activeTabId: 'tab-1', tabs: [{ id: 'tab-1', type: 'route', url, title: url }] }) as unknown as TabsContextValue
-    const app = (url: string) => (
-      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <TabsContext value={page(url)}>
-          <NotificationCenterProvider>
-            <NotificationCenterButton />
-          </NotificationCenterProvider>
-        </TabsContext>
-      </SWRConfig>
-    )
-    const { rerender } = render(app('/app/chat'))
-    await user.click(await screen.findByRole('button', { name: /Notifications/ }))
-    expect(await screen.findByRole('dialog')).toBeVisible()
-    rerender(app('/settings/provider'))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it.each([
@@ -225,9 +172,12 @@ describe('NotificationCenter reading', () => {
       const user = userEvent.setup()
       render(
         <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-          <NotificationCenterProvider>
-            <NotificationCenterButton />
-          </NotificationCenterProvider>
+          <TabsContext value={tabs}>
+            <NotificationCenterProvider>
+              <NotificationCenterPage onDismissRequested={vi.fn()} />
+              <NotificationCenterButton />
+            </NotificationCenterProvider>
+          </TabsContext>
         </SWRConfig>
       )
       await user.click(await screen.findByRole('button', { name: /Notifications/ }))
@@ -272,9 +222,12 @@ describe('NotificationCenter reading', () => {
     const user = userEvent.setup()
     render(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-        <NotificationCenterProvider>
-          <NotificationCenterButton />
-        </NotificationCenterProvider>
+        <TabsContext value={tabs}>
+          <NotificationCenterProvider>
+            <NotificationCenterPage onDismissRequested={vi.fn()} />
+            <NotificationCenterButton />
+          </NotificationCenterProvider>
+        </TabsContext>
       </SWRConfig>
     )
     await user.click(await screen.findByRole('button', { name: 'Notifications' }))

@@ -17,6 +17,23 @@ beforeEach(async () => {
 })
 
 describe('UserAccountPanel', () => {
+  it('orders appearance, help and settings before the separate account action', () => {
+    render(
+      <UserAccountPanel>
+        <button type="button">退出登录</button>
+      </UserAccountPanel>
+    )
+
+    const labels = ['外观', '帮助', '设置', '退出登录']
+    expect(
+      screen
+        .getAllByRole('button')
+        .slice(1)
+        .map((button) => labels.find((label) => button.textContent?.includes(label)))
+    ).toEqual(labels)
+    expect(screen.getByText('退出登录').parentElement).toHaveClass('border-t')
+  })
+
   it('shows the signed-in account name over the migrated local nickname', () => {
     MockUsePreferenceUtils.setPreferenceValue('app.user.name', 'MEA local profile')
     render(<UserAccountPanel displayName="Alice Chen" />)

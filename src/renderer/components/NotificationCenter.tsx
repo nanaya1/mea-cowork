@@ -1,11 +1,11 @@
-import { Bell, CalendarClock, Check, ChevronRight } from 'lucide-react'
+import { Bell, CalendarClock, Check } from 'lucide-react'
 import { createContext, lazy, Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, Drawer, DrawerContent, DrawerTitle, ScrollArea } from '@cherrystudio/ui'
+import { Button, ScrollArea } from '@cherrystudio/ui'
 import { useDataChange, useInfiniteFlatItems, useInfiniteQuery, useMutation, useQuery } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
-import { useOptionalTabsContext } from '@renderer/hooks/tab'
+import { navigateActiveTab, useTabs } from '@renderer/hooks/tab'
 import { useAppUpdateState } from '@renderer/hooks/useAppUpdateState'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
@@ -18,27 +18,18 @@ import { NotificationTitle } from './NotificationTitle'
 
 const logger = loggerService.withContext('NotificationCenter')
 const ReleaseNotes = lazy(() => import('./ReleaseNotes').then((module) => ({ default: module.ReleaseNotes })))
-type DrawerSide = 'left' | 'right'
 const NotificationCenterContext = createContext<{
-  open: boolean
   hasUnread: boolean
-  toggle: (side: DrawerSide) => void
+  open: () => void
 } | null>(null)
-
-const visibleTrigger = () =>
-  Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[data-notification-anchor], [data-notification-trigger]')
-  ).find((button) => button.getClientRects().length > 0)
 
 function NotificationItem({
   record,
   initiallyExpanded = false,
-  onNavigate,
   onDismiss
 }: {
   record: NotificationRecord
   initiallyExpanded?: boolean
-  onNavigate: () => void
   onDismiss: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -93,7 +84,6 @@ function NotificationItem({
         setExpanded(!expanded)
       } else {
         await ipcApi.request('notification.activate', { id: record.id })
-        onNavigate()
       }
     } catch (error) {
       logger.error('Failed to activate notification', error as Error)
@@ -218,11 +208,9 @@ function NotificationItem({
 
 function NotificationList({
   requestedId,
-  onNavigate,
   onDismissRequested
 }: {
   requestedId: string | null
-  onNavigate: () => void
   onDismissRequested: () => void
 }) {
   const { t } = useTranslation()
@@ -283,7 +271,6 @@ function NotificationList({
             key={`${record.id}:${requestedId === record.id}`}
             record={record}
             initiallyExpanded={requestedId === record.id}
-            onNavigate={onNavigate}
             onDismiss={record.id === requestedId ? onDismissRequested : () => {}}
           />
         ))}
@@ -297,162 +284,91 @@ function NotificationList({
   )
 }
 
-export function useNotificationCenter() {
-  return use(NotificationCenterContext)
-}
-
-export function NotificationCenterButton({
-  onRequestClose,
-  drawerSide = 'left'
-}: {
-  onRequestClose?: () => void
-  drawerSide?: DrawerSide
-}) {
+export function NotificationCenterButton() {
   const { t } = useTranslation()
   const unreadDescriptionId = useId()
-  const center = useNotificationCenter()
+  const center = use(NotificationCenterContext)
   if (!center) return null
   return (
     <Button
       type="button"
       variant="ghost"
-      size="sm"
-      data-notification-trigger={drawerSide}
-      className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5"
+      size="icon-sm"
+      className="relative size-7 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
       aria-label={t('settings.notification.title')}
       aria-describedby={center.hasUnread ? unreadDescriptionId : undefined}
-      aria-expanded={center.open}
-      aria-controls="notification-center"
-      onClick={() => {
-        center.toggle(drawerSide)
-        onRequestClose?.()
-      }}>
-      <Bell className="!text-muted-foreground size-4" aria-hidden="true" />
-      <span className="min-w-0 flex-1 text-left">{t('settings.notification.title')}</span>
+      onClick={center.open}>
+      <Bell size={15} strokeWidth={1.6} aria-hidden="true" />
       {center.hasUnread && (
-        <span className="size-1.5 shrink-0 rounded-full bg-destructive">
+        <span className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive">
           <span id={unreadDescriptionId} className="sr-only" aria-hidden="true">
             {t('notification.center.unread')}
           </span>
         </span>
       )}
-      <span className="shrink-0 text-muted-foreground">
-        <ChevronRight className="size-4" aria-hidden="true" />
-      </span>
     </Button>
   )
 }
 
 export function NotificationCenterProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [side, setSide] = useState<DrawerSide>('left')
-  const [requestedId, setRequestedId] = useState<string | null>(null)
-  const returnFocus = useRef(false)
-  const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null)
+  const tabs = useTabs()
   const { data: unread, refetch } = useQuery('/notifications/unread-count')
-  const { trigger: markAllRead, isLoading: markingAllRead } = useMutation('POST', '/notifications/read-all', {
-    refresh: ['/notifications', '/notifications/unread-count']
-  })
   useDataChange('/notifications/unread-count', () => {
     void refetch()
   })
-  useIpcOn('notification.open', ({ id }) => {
-    setRequestedId(id)
-    setSide(
-      (visibleTrigger()?.dataset.notificationAnchor ?? visibleTrigger()?.dataset.notificationTrigger) === 'right'
-        ? 'right'
-        : 'left'
-    )
-    setOpen(true)
-  })
-  const changeOpen = (value: boolean) => {
-    setOpen(value)
-    if (!value) setRequestedId(null)
+  const open = (id?: string) => {
+    const url = id ? `/app/notifications?id=${encodeURIComponent(id)}` : '/app/notifications'
+    if (tabs.activeTab?.url === url) return
+    const options = { title: t('notification.center.title') }
+    if (tabs.activeTab?.url.startsWith('/settings')) {
+      tabs.openTab(url, options)
+      return
+    }
+    navigateActiveTab(tabs, url, options)
   }
-  const tabs = useOptionalTabsContext()
-  const page = `${tabs?.activeTabId}:${tabs?.tabs.find((tab) => tab.id === tabs.activeTabId)?.url}`
-  const [openedPage, setOpenedPage] = useState(page)
-  if (page !== openedPage) {
-    setOpenedPage(page)
-    if (open) changeOpen(false)
-  }
+  useIpcOn('notification.open', ({ id }) => open(id))
   return (
-    <NotificationCenterContext
-      value={{
-        open,
-        hasUnread: (unread?.count ?? 0) > 0,
-        toggle: (nextSide) => {
-          setSide(nextSide)
-          changeOpen(!open)
-        }
-      }}>
+    <NotificationCenterContext value={{ hasUnread: (unread?.count ?? 0) > 0, open: () => open() }}>
       {children}
-      <div
-        ref={setPortalContainer}
-        data-notification-viewport
-        className="pointer-events-none fixed z-50 overflow-hidden rounded-[12px]"
-        style={{
-          left: 'var(--notification-left, 0px)',
-          top: 'max(44px, env(titlebar-area-height, 0px))',
-          bottom: '6px',
-          right: '6px'
-        }}
-      />
-      <Drawer open={open} onOpenChange={changeOpen} direction={side} modal={false}>
-        <DrawerContent
-          id="notification-center"
-          aria-describedby={undefined}
-          showOverlay={false}
-          portalContainer={portalContainer}
-          style={{
-            [side]: 0,
-            top: 0,
-            bottom: 0,
-            width: 'min(384px, 100%)',
-            maxWidth: 'none'
-          }}
-          className="pointer-events-auto absolute overflow-hidden rounded-[12px] border-[0.5px] border-border bg-popover text-popover-foreground shadow-lg motion-reduce:transition-none motion-reduce:animate-none"
-          onEscapeKeyDown={() => {
-            returnFocus.current = true
-          }}
-          onPointerDownOutside={(event) => {
-            if (event.target instanceof Element && event.target.closest('[data-notification-trigger]'))
-              event.preventDefault()
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            if (returnFocus.current) {
-              visibleTrigger()?.focus()
-              returnFocus.current = false
-            }
-          }}>
-          <div className="flex shrink-0 items-center gap-2 px-6 pt-3 pb-1">
-            <DrawerTitle className="mr-auto text-sm font-medium">{t('notification.center.title')}</DrawerTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="px-0"
-              disabled={!unread?.count}
-              loading={markingAllRead}
-              onClick={() =>
-                void markAllRead().catch((error) => {
-                  logger.error('Failed to mark notifications read', error as Error)
-                  toast.error(t('notification.center.error'))
-                })
-              }>
-              {t('notification.center.mark_all_read')}
-            </Button>
-          </div>
-          <ScrollArea contentProps={{ className: 'px-4' }} className="min-h-0 flex-1">
-            <NotificationList
-              requestedId={requestedId}
-              onNavigate={() => changeOpen(false)}
-              onDismissRequested={() => setRequestedId(null)}
-            />
-          </ScrollArea>
-        </DrawerContent>
-      </Drawer>
     </NotificationCenterContext>
+  )
+}
+
+export function NotificationCenterPage({
+  requestedId = null,
+  onDismissRequested
+}: {
+  requestedId?: string | null
+  onDismissRequested: () => void
+}) {
+  const { t } = useTranslation()
+  const center = use(NotificationCenterContext)
+  const { trigger: markAllRead, isLoading: markingAllRead } = useMutation('POST', '/notifications/read-all', {
+    refresh: ['/notifications', '/notifications/unread-count']
+  })
+  return (
+    <section className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col">
+      <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-3">
+        <h1 className="mr-auto text-lg font-semibold">{t('notification.center.title')}</h1>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="px-0"
+          disabled={!center?.hasUnread}
+          loading={markingAllRead}
+          onClick={() =>
+            void markAllRead().catch((error) => {
+              logger.error('Failed to mark notifications read', error as Error)
+              toast.error(t('notification.center.error'))
+            })
+          }>
+          {t('notification.center.mark_all_read')}
+        </Button>
+      </div>
+      <ScrollArea contentProps={{ className: 'px-4' }} className="min-h-0 flex-1">
+        <NotificationList requestedId={requestedId} onDismissRequested={onDismissRequested} />
+      </ScrollArea>
+    </section>
   )
 }
