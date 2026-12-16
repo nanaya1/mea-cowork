@@ -248,6 +248,8 @@ it('opens completed history and retains its conversation when the task changes s
   await waitFor(() => expect(screen.getByRole('status', { name: 'Conversation' })).toHaveTextContent('Older report'))
   expect(screen.queryByText(/failure sentinel/)).not.toBeInTheDocument()
   const failed = screen.getByText(en['agent.tasks.logs.failed'])
+  expect(failed).toHaveClass('text-error-subtle-foreground')
+  expect(failed.querySelector('.lucide-info')).toBeInTheDocument()
   await user.hover(failed)
   expect(await screen.findByRole('tooltip')).toHaveTextContent('failure sentinel second line')
   await user.unhover(failed)

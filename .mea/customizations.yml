@@ -104,7 +104,7 @@ customizations:
   - id: scheduled-task-notification-route
     title: 保留计划任务页面并从通知打开运行结果
     owner: renderer
-    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。
+    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。失败状态使用红色文字，有错误详情时在状态旁显示信息图标，悬停或聚焦可查看详情。
     markers:
       - MEA:scheduled-task-notification-route
     touchpoints:

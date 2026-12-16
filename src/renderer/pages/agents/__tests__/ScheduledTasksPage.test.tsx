@@ -118,6 +118,7 @@ it.each([
       .t(runStatus === 'failed' ? 'agent.tasks.runSummary.failed' : 'agent.tasks.runSummary.completed', { time: '' })
       .trim()
     const summary = screen.getByText((text) => text.startsWith(label)).parentElement!
+    expect(Boolean(summary.querySelector('.lucide-info'))).toBe(visible)
     if (visible) {
       act(() => summary.focus())
       expect(await screen.findByRole('tooltip')).toHaveTextContent('Execution failed')

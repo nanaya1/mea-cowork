@@ -1,5 +1,5 @@
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { ArrowLeft, Clock3, Menu, Plus } from 'lucide-react'
+import { ArrowLeft, Clock3, Info, Menu, Plus } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -275,8 +275,11 @@ export default function ScheduledTasksPage() {
       )}
       {(runId ? selectedRun : selectedTask?.runSummary) && (
         <Tooltip content={hint} placement="bottom" asChild>
-          <span className="text-xs" tabIndex={hint ? 0 : undefined}>
+          <span
+            className={`text-xs ${status === 'failed' ? 'text-error-subtle-foreground' : ''} ${hint ? 'inline-flex cursor-help items-center gap-1' : ''}`}
+            tabIndex={hint ? 0 : undefined}>
             {runId ? runLabel : selectedTask?.runSummary && <TaskRunSummaryLine summary={selectedTask.runSummary} />}
+            {hint && <Info aria-hidden className="size-3.5 shrink-0 text-error-subtle-foreground" />}
           </span>
         </Tooltip>
       )}
