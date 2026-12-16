@@ -92,6 +92,7 @@ export async function applyPersonalModelSnapshot(
   }
 
   const existingIds = new Set(modelService.list({ providerId }).map(({ id }) => parseUniqueModelId(id).modelId))
+  const revoked = [...existingIds].filter((id) => !modelIds.has(id))
   const syncedModels = endpoint
     ? [...modelIds].map((modelId) => ({
         dto: { providerId, modelId, endpointTypes: [endpoint] },
@@ -100,6 +101,8 @@ export async function applyPersonalModelSnapshot(
     : []
 
   application.get('DbService').withWriteTx((tx) => {
+    // MEA:personal-profile-startup Remove stale entries before adding models, keeping live foreign keys intact.
+    modelService.removeRevokedXuelangModels(revoked)
     // MEA:personal-profile-startup Legacy sync stored empty capabilities without a preset.
     for (const { dto, registryData } of syncedModels) {
       if (!existingIds.has(dto.modelId) || !registryData.presetModel) continue
@@ -117,12 +120,18 @@ export async function applyPersonalModelSnapshot(
         .run()
     }
     modelService.create(syncedModels.filter(({ dto }) => !existingIds.has(dto.modelId)))
+    /*
     for (const modelId of new Set([...existingIds, ...modelIds])) {
       const enabled = modelIds.has(modelId)
       modelService.update(providerId, modelId, {
         isEnabled: enabled,
         ...(enabled && endpoint ? { endpointTypes: [endpoint] } : {})
       })
+    }
+    */
+    // MEA:personal-profile-startup Only assigned models remain available.
+    for (const { dto } of syncedModels) {
+      modelService.update(providerId, dto.modelId, { isEnabled: true, endpointTypes: dto.endpointTypes })
     }
     const syncedKeys = new Set(snapshot.providers.map(({ apiKey }) => apiKey))
     const localKeys = providerService
@@ -157,6 +166,11 @@ export async function applyPersonalModelSnapshot(
     { endpoint: '/models', kind: 'membership' }
   ])
   const preferenceService = application.get('PreferenceService')
+  const revokedIds = new Set<string>(revoked.map((id) => createUniqueModelId(providerId, id)))
+  for (const key of ['feature.quick_assistant.model_id', 'feature.translate.model_id'] as const) {
+    const id = preferenceService.get(key)
+    if (id && revokedIds.has(id)) await preferenceService.set(key, null)
+  }
   const currentDefault = preferenceService.get('chat.default_model_id')
   const db = application.get('DbService').getDb()
   const currentModel = currentDefault ? modelService.findByIdTx(db, currentDefault) : null

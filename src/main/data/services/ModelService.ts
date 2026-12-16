@@ -13,6 +13,7 @@ import { isEqual } from 'es-toolkit/compat'
 import { application } from '@application'
 import type { ModelLookupResult } from '@cherrystudio/provider-registry'
 import { inferReasoningOwnedBy } from '@cherrystudio/provider-registry'
+import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
 import type { InsertUserModelRow, UserModelRow } from '@data/db/schemas/userModel'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -37,6 +38,7 @@ import { loggerService } from '@logger'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { CreateModelDto, ListModelsQuery, UpdateModelDto } from '@shared/data/api/schemas/models'
 import { isManagedCherryAiDefaultModel } from '@shared/data/presets/cherryai'
+import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type {
   EndpointType,
   Modality,
@@ -1177,6 +1179,28 @@ class ModelService {
     })
 
     return result.models
+  }
+
+  // MEA:personal-profile-startup Cowork revocations also apply to local and default models.
+  removeRevokedXuelangModels(modelIds: string[]): void {
+    if (!modelIds.length) return
+    const references = application
+      .get('DbService')
+      .getDb()
+      .select({ id: knowledgeBaseTable.embeddingModelId })
+      .from(knowledgeBaseTable)
+      .all()
+    const required = new Set(references.map(({ id }) => id))
+    const toRemove: string[] = []
+    for (const modelId of modelIds) {
+      const id = createUniqueModelId(XUELANG_PROVIDER_ID, modelId)
+      if (required.has(id)) {
+        this.update(XUELANG_PROVIDER_ID, modelId, { isEnabled: false, isHidden: true })
+      } else {
+        toRemove.push(id)
+      }
+    }
+    if (toRemove.length) this.applyProviderModelReconcile(XUELANG_PROVIDER_ID, { toAdd: [], toRemove })
   }
 
   private applyProviderModelReconcile(

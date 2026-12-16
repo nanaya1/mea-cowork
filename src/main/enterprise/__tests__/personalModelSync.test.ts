@@ -5,6 +5,7 @@ import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceServi
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
+import { knowledgeBaseTable } from '@data/db/schemas/knowledge'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
@@ -53,7 +54,7 @@ describe('personal Xuelang model sync', () => {
       .run()
   })
 
-  it('uses the existing provider, then removes revoked credentials and disables the model on an empty snapshot', async () => {
+  it('uses the existing provider, then removes revoked credentials and removes the model on an empty snapshot', async () => {
     await expect(applyPersonalModelSnapshot(snapshot, identity)).resolves.toBe(1)
     expect(providerService.getApiKeys('xuelang', { enabled: true })).toMatchObject([
       { id: 'cowork:9:42', key: 'test-assigned-key' }
@@ -65,7 +66,40 @@ describe('personal Xuelang model sync', () => {
 
     await expect(applyPersonalModelSnapshot({ ...snapshot, providers: [] }, identity)).resolves.toBe(0)
     expect(providerService.getApiKeys('xuelang')).toEqual([{ id: 'local', key: 'test-local-key', isEnabled: false }])
-    expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(false)
+    // expect(modelService.getByKey('xuelang', 'assigned-model').isEnabled).toBe(false)
+    expect(modelService.list({ providerId: 'xuelang' })).toEqual([])
+  })
+
+  it('removes stale models including previously disabled rows and clears revoked defaults', async () => {
+    modelService.create(['old', 'disabled'].map((modelId) => ({ dto: { providerId: 'xuelang', modelId } })))
+    modelService.update('xuelang', 'disabled', { isEnabled: false })
+    const preferences = application.get('PreferenceService')
+    await preferences.set('feature.quick_assistant.model_id', 'xuelang::old')
+    await preferences.set('feature.translate.model_id', 'xuelang::disabled')
+    await applyPersonalModelSnapshot(snapshot, identity)
+    expect(modelService.list({ providerId: 'xuelang' }).map(({ id }) => id)).toEqual(['xuelang::assigned-model'])
+    expect(preferences.get('feature.quick_assistant.model_id')).toBeNull()
+    expect(preferences.get('feature.translate.model_id')).toBeNull()
+  })
+
+  it('keeps a required knowledge reference without blocking removal of other revoked models', async () => {
+    modelService.create(['embedding', 'old'].map((modelId) => ({ dto: { providerId: 'xuelang', modelId } })))
+    db.db
+      .insert(knowledgeBaseTable)
+      .values({
+        orderKey: 'a0',
+        name: 'Docs',
+        dimensions: 1536,
+        embeddingModelId: 'xuelang::embedding',
+        status: 'completed',
+        chunkSize: 1024,
+        chunkOverlap: 200
+      })
+      .run()
+    await applyPersonalModelSnapshot({ ...snapshot, providers: [] }, identity)
+    expect(modelService.list({ providerId: 'xuelang' })).toMatchObject([
+      { id: 'xuelang::embedding', isEnabled: false, isHidden: true }
+    ])
   })
 
   it('preserves credentials, model availability and the default while preparation is incomplete', async () => {
