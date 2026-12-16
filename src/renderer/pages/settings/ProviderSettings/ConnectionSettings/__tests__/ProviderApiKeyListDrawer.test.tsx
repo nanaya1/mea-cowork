@@ -108,6 +108,12 @@ describe('ProviderApiKeyListDrawer', () => {
     })
   })
 
+  it('keeps the prefix and suffix of an already masked managed key', () => {
+    mockKeys = [{ id: 'cowork:9:42', key: 'sk****9aa9', isEnabled: true }]
+    render(<ProviderApiKeyListDrawer providerId="xuelang" open readOnly onClose={vi.fn()} />)
+    expect(screen.getByText('sk****9aa9')).toBeInTheDocument()
+  })
+
   it('never renders a short stored key as plain text', () => {
     mockKeys = [{ id: 'key-1', key: 'short', isEnabled: true }]
 

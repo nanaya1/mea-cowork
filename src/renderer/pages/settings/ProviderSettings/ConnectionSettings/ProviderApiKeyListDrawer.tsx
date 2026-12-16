@@ -8,12 +8,12 @@ import { Button, Input, Switch, Tooltip } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { useProviderApiKeys, useProviderMutations } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
-import { maskApiKey } from '@renderer/utils/api'
 import type { ApiKeyEntry } from '@shared/data/types/provider'
 
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard'
 import ProviderSettingsDrawer from '../primitives/ProviderSettingsDrawer'
 import { apiKeyListClasses } from '../primitives/ProviderSettingsPrimitives'
+import { maskStoredApiKey } from './maskStoredApiKey'
 
 interface ProviderApiKeyListDrawerProps {
   readOnly?: boolean
@@ -191,9 +191,7 @@ export default function ProviderApiKeyListDrawer({
                 {readOnly ? (
                   <div className={apiKeyListClasses.keyTextBlock}>
                     {entry.label && <div className={apiKeyListClasses.keyLabel}>{entry.label}</div>}
-                    <div className={apiKeyListClasses.keyValue}>
-                      {maskApiKey(entry.key) === entry.key ? '••••••••' : maskApiKey(entry.key)}
-                    </div>
+                    <div className={apiKeyListClasses.keyValue}>{maskStoredApiKey(entry.key)}</div>
                   </div>
                 ) : editingId === entry.id && draft ? (
                   <ApiKeyDraftRow
@@ -316,7 +314,6 @@ interface ApiKeyDisplayRowProps {
 
 function ApiKeyDisplayRow({ entry, saving, onEdit, onRemove, onToggleEnabled }: ApiKeyDisplayRowProps) {
   const { t } = useTranslation()
-  const maskedKey = maskApiKey(entry.key)
   const [copied, copy] = useCopyToClipboard()
   const handleCopy = useCallback(() => {
     void copy(entry.key)
@@ -331,7 +328,7 @@ function ApiKeyDisplayRow({ entry, saving, onEdit, onRemove, onToggleEnabled }: 
           title={t('settings.provider.api_key.copy')}
           className={`${apiKeyListClasses.keyValue} block cursor-pointer text-left transition-colors hover:text-foreground`}
           onClick={handleCopy}>
-          {maskedKey === entry.key ? '••••••••' : maskedKey}
+          {maskStoredApiKey(entry.key)}
         </button>
       </div>
       <div className={apiKeyListClasses.keyRowActions}>

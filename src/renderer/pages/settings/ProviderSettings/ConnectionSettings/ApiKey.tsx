@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { Button, InputGroup, InputGroupAddon, InputGroupInput, Tooltip } from '@cherrystudio/ui'
 import { useProvider, useProviderApiKeys } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
-import { maskApiKey } from '@renderer/utils/api'
 import { cn } from '@renderer/utils/style'
 
 import { useAuthenticationApiKey } from '../hooks/providerSetting/useAuthenticationApiKey'
@@ -16,6 +15,7 @@ import { ProviderModelCheck } from '../ModelList'
 import ProviderField from '../primitives/ProviderField'
 import ProviderSection from '../primitives/ProviderSection'
 import { apiKeyListClasses, fieldClasses, ProviderHelpLink } from '../primitives/ProviderSettingsPrimitives'
+import { maskStoredApiKey } from './maskStoredApiKey'
 import ProviderApiKeyListDrawer from './ProviderApiKeyListDrawer'
 
 interface ApiKeyProps {
@@ -23,11 +23,6 @@ interface ApiKeyProps {
   onRequestModelPullGuide?: () => void
   onOpenApiSetup?: () => void
   onContinueApiSetup?: () => void
-}
-
-function maskStoredApiKey(key: string) {
-  const maskedKey = maskApiKey(key)
-  return maskedKey === key ? '••••••••' : maskedKey
 }
 
 export default function ApiKey({
@@ -194,7 +189,7 @@ export default function ApiKey({
                     </button>
                   </span>
                 </Tooltip>
-                {!readOnly && <ProviderModelCheck onAddModels={onContinueApiSetup} />}
+                <ProviderModelCheck onAddModels={readOnly ? undefined : onContinueApiSetup} />
               </div>
             ) : (
               <div className={fieldClasses.inputRow}>

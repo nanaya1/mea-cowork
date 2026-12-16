@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ProviderHeader from '../ProviderHeader'
+
+const request = vi.hoisted(() => vi.fn())
+vi.mock('@renderer/ipc', () => ({ ipcApi: { request } }))
+vi.mock('@renderer/services/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const useProviderMock = vi.fn()
 const useProviderMetaMock = vi.fn()
@@ -78,6 +82,18 @@ describe('ProviderHeader', () => {
     })
   })
 
+  it('syncs managed Xuelang credentials and models from the header', async () => {
+    request.mockImplementation(async (route) => (route === 'enterprise.personal.status' ? { signedIn: true } : 1))
+    render(<ProviderHeader providerId="xuelang" />)
+    const button = screen.getByRole('button', { name: 'message.tools.activity.sync' })
+    expect(button.textContent).toBe('')
+    expect(screen.getByText('message.tools.activity.sync')).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(button).toBeDisabled()
+    expect(request).toHaveBeenCalledWith('enterprise.personal.sync_models')
+    await waitFor(() => expect(button).toBeEnabled())
+  })
+
   it('shows the custom provider name without inventing a website link', () => {
     useProviderMock.mockReturnValue({
       provider: {
@@ -109,6 +125,7 @@ describe('ProviderHeader', () => {
     })
 
     render(<ProviderHeader providerId="openai" />)
+    expect(screen.queryByText('message.tools.activity.sync')).toBeNull()
 
     const officialLinks = screen.getAllByRole('link', { name: 'OpenAI · settings.provider.oauth.official_website' })
 

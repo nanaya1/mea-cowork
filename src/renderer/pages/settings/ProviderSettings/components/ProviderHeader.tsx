@@ -1,9 +1,11 @@
-import { Bolt } from 'lucide-react'
+import { Bolt, RefreshCw } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSWRConfig } from 'swr'
 
 import { Button, Switch, Tooltip } from '@cherrystudio/ui'
 import { useProvider } from '@renderer/hooks/useProvider'
+import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 
 import { useProviderEnable } from '../hooks/providerSetting/useProviderEnable'
@@ -23,6 +25,23 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
   const { toggleProviderEnabled } = useProviderEnable(providerId)
   const [apiOptionsOpen, setApiOptionsOpen] = useState(false)
   const [isTogglingEnabled, setIsTogglingEnabled] = useState(false)
+
+  const { mutate } = useSWRConfig()
+  const [syncing, setSyncing] = useState(false)
+
+  // MEA:personal-profile-startup Refresh credentials and models without opening the model picker.
+  const syncAccount = async () => {
+    setSyncing(true)
+    try {
+      const count = await ipcApi.request('enterprise.personal.sync_models')
+      if (count !== null) toast.success(t('common.success'))
+    } catch {
+      toast.error(t('settings.models.manage.sync_pull_failed'))
+    } finally {
+      setSyncing(false)
+      void mutate('enterprise.personal.model_setup_status')
+    }
+  }
 
   const handleToggleEnabled = useCallback(
     async (enabled: boolean) => {
@@ -65,6 +84,20 @@ export default function ProviderHeader({ providerId }: ProviderHeaderProps) {
                   meta.fancyProviderName
                 )}
               </h1>
+              {readOnly && (
+                <Tooltip content={t('message.tools.activity.sync')}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0 rounded-lg p-0 text-muted-foreground shadow-none hover:bg-accent/40 hover:text-foreground"
+                    aria-label={t('message.tools.activity.sync')}
+                    disabled={syncing}
+                    onClick={() => void syncAccount()}>
+                    <RefreshCw className={syncing ? 'size-3.5 animate-spin' : 'size-3.5'} aria-hidden />
+                  </Button>
+                </Tooltip>
+              )}
               {!readOnly && meta.showApiOptionsButton && (
                 <Tooltip content={t('settings.provider.api.options.label')}>
                   <Button

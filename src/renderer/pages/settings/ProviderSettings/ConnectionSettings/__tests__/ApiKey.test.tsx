@@ -49,8 +49,13 @@ vi.mock('../ProviderApiKeyListDrawer', () => ({
   default: ({ open }: any) => (open ? <div role="dialog" aria-label="settings.provider.api.key.list.title" /> : null)
 }))
 
-vi.mock('../../ModelList', () => ({
-  ProviderModelCheck: () => <button type="button" aria-label="settings.models.check.button_caption" />
+const openModelCheck = vi.fn()
+vi.mock('../../ModelList', async () => ({
+  ProviderModelCheck: (await import('../../ModelList/ProviderModelCheck')).default
+}))
+vi.mock('../../ModelList/ModelCheckDialog', () => ({ default: () => null }))
+vi.mock('../../ModelList/modelListHealthContext', () => ({
+  useModelListHealthRun: () => ({ models: [{ id: 'xuelang::assigned' }], isModelChecking: false, openModelCheck })
 }))
 
 vi.mock('react-i18next', () => ({
@@ -82,12 +87,24 @@ describe('ApiKey', () => {
     })
   })
 
+  it('preserves the masked Xuelang key returned by the main process', () => {
+    useCoworkManagedProviderMock.mockReturnValue(true)
+    useProviderApiKeysMock.mockReturnValue({
+      data: { keys: [{ id: 'cowork:9:42', key: 'sk****9aa9', isEnabled: true }] }
+    })
+    render(<ApiKey providerId="xuelang" />)
+    expect(screen.getByText('sk****9aa9')).toBeInTheDocument()
+  })
+
   it('shows the masked key in the shared field without managed key actions', () => {
     useCoworkManagedProviderMock.mockReturnValue(true)
     useProviderApiKeysMock.mockReturnValue({
       data: { keys: [{ id: 'key-1', key: '123456789012345678901234', isEnabled: true }] }
     })
     render(<ApiKey providerId="xuelang" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.models.check.button_caption' }))
+    expect(openModelCheck).toHaveBeenCalledOnce()
 
     fireEvent.click(screen.getByText('12****1234'))
     expect(screen.getByRole('dialog', { name: 'settings.provider.api.key.list.title' })).toBeInTheDocument()
