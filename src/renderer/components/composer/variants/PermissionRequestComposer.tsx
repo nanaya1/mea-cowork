@@ -23,6 +23,7 @@ import type { McpToolResponse, NormalToolResponse } from '@renderer/types/mcpToo
 import { cn } from '@renderer/utils/style'
 
 import type { ComposerOverride } from '../ComposerContext'
+import { ConfirmationLayout } from './ConfirmationLayout'
 import type { PermissionRequestComposerRequest } from './permissionRequestComposerRequest'
 import { getPermissionRiskEffects, type PermissionRiskEffect } from './permissionRisk'
 
@@ -299,11 +300,7 @@ export default function PermissionRequestComposer({
   useHotkeys('esc', () => void deny(), { preventDefault: true, ignoreEventWhen: isHandledElsewhere }, [deny])
 
   return (
-    <div
-      data-composer-viewport-inset-target=""
-      // pointer-events-auto: the composer dock stack is click-through; override
-      // composers re-enable interaction on their own root.
-      className={cn('pointer-events-auto relative z-2 flex flex-col px-4.5 pt-0 pb-4.5', className)}>
+    <ConfirmationLayout className={className}>
       <div
         className="rounded-[17px] border-[0.5px] border-border p-2.5 shadow-[0_1px_5px_rgba(15,23,42,0.05)] backdrop-blur dark:shadow-[0_1px_5px_rgba(0,0,0,0.14)]"
         style={{ backgroundColor: 'color-mix(in srgb, var(--background) 88%, transparent)' }}>
@@ -448,6 +445,6 @@ export default function PermissionRequestComposer({
           </Button>
         </div>
       </div>
-    </div>
+    </ConfirmationLayout>
   )
 }

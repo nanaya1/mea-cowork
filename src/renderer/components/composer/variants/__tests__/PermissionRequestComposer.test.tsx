@@ -97,8 +97,21 @@ function makeRequest(overrides: Partial<PermissionRequestComposerRequest> = {}):
   }
 }
 
+vi.mock('@renderer/components/chat/layout/ChatLayoutModeContext', () => ({
+  useChatLayoutMode: () => ({ sidePaddingPx: 20, railGutterPx: 12 })
+}))
+
+vi.mock('@renderer/data/hooks/usePreference', () => ({ usePreference: () => [true] }))
+
 describe('PermissionRequestComposer', () => {
   // Catch evidence disclosure accidentally granting permission through the global Enter shortcut.
+  it('matches the narrow input column including the anchor gutter', () => {
+    const { container } = render(<PermissionRequestComposer request={makeRequest()} onRespond={vi.fn()} />)
+    const column = container.querySelector('[data-composer-viewport-inset-target]')?.closest('.narrow-mode')
+    expect(column).toHaveClass('active', 'max-w-[calc(800px+3rem)]')
+    expect(column).toHaveStyle({ paddingLeft: '32px', paddingRight: '32px' })
+  })
+
   it('shows execution facts and lets the user inspect evidence before granting one invocation', async () => {
     const user = userEvent.setup()
     const onRespond = vi.fn()

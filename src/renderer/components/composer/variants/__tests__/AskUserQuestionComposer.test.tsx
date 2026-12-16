@@ -71,11 +71,24 @@ function makeRequest(requestQuestions = questions): AskUserQuestionComposerReque
   }
 }
 
+vi.mock('@renderer/components/chat/layout/ChatLayoutModeContext', () => ({
+  useChatLayoutMode: () => ({ sidePaddingPx: 20, railGutterPx: 12 })
+}))
+
+vi.mock('@renderer/data/hooks/usePreference', () => ({ usePreference: () => [true] }))
+
 describe('AskUserQuestionComposer', () => {
   // Unsubmitted answers are cached per approval id, so the harness must not leak
   // one test's draft into the next one.
   beforeEach(() => {
     MockCacheUtils.resetMocks()
+  })
+
+  it('matches the narrow input column including the anchor gutter', () => {
+    const { container } = render(<AskUserQuestionComposer request={makeRequest(questions)} onRespond={vi.fn()} />)
+    const column = container.querySelector('[data-composer-viewport-inset-target]')?.closest('.narrow-mode')
+    expect(column).toHaveClass('active', 'max-w-[calc(800px+3rem)]')
+    expect(column).toHaveStyle({ paddingLeft: '32px', paddingRight: '32px' })
   })
 
   it('keeps a 2000-character option description complete with wrapping and bounded scrolling', () => {

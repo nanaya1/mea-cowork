@@ -11,6 +11,7 @@ import { cn } from '@renderer/utils/style'
 import type { ComposerOverride } from '../ComposerContext'
 import type { AskUserQuestionComposerRequest } from './askUserQuestionComposerRequest'
 import { readAskUserQuestionDraftCache, writeAskUserQuestionDraftCache } from './askUserQuestionDraftCache'
+import { ConfirmationLayout } from './ConfirmationLayout'
 
 export type { AskUserQuestionComposerRequest } from './askUserQuestionComposerRequest'
 
@@ -243,12 +244,7 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
   if (!currentQuestion) return null
 
   return (
-    <div
-      ref={rootRef}
-      data-composer-viewport-inset-target=""
-      // pointer-events-auto: the composer dock stack is click-through; override
-      // composers re-enable interaction on their own root.
-      className={cn('pointer-events-auto relative z-2 flex flex-col px-4.5 pt-0 pb-4.5', className)}>
+    <ConfirmationLayout ref={rootRef} className={className}>
       <div
         className="flex min-h-0 flex-col overflow-y-auto overscroll-contain rounded-[17px] border-[0.5px] border-border p-2.5 backdrop-blur"
         style={{
@@ -396,6 +392,6 @@ export default function AskUserQuestionComposer({ request, onRespond, className 
           </Button>
         </div>
       </div>
-    </div>
+    </ConfirmationLayout>
   )
 }
