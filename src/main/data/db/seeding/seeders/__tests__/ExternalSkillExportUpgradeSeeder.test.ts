@@ -50,7 +50,7 @@ describe('ExternalSkillExportUpgradeSeeder', () => {
     expect(value()).toBe(false)
   })
 
-  it('enables exports for an existing installation without skills and preserves a later opt-out', () => {
+  it('keeps exports off for an existing installation without a preference', () => {
     dbh.db.insert(preferenceTable).values({ scope: 'default', key: 'app.language', value: 'en-US' }).run()
     dbh.db
       .insert(appStateTable)
@@ -58,8 +58,7 @@ describe('ExternalSkillExportUpgradeSeeder', () => {
       .run()
     const runner = new SeedRunner(dbh.db)
     runner.runAll(selected)
-    expect(value()).toBe(true)
-    dbh.db.update(preferenceTable).set({ value: false }).where(eq(preferenceTable.key, key)).run()
+    expect(value()).toBe(false)
     runner.runAll(selected)
     expect(value()).toBe(false)
   })

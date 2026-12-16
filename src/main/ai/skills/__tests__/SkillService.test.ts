@@ -20,6 +20,7 @@ import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
 import { agentSkillTable } from '@data/db/schemas/agentSkill'
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { loggerService } from '@logger'
+import * as exportPolicy from '@main/ai/skills/externalSkillExports'
 import { isWin } from '@main/core/platform'
 import { skillHandlers } from '@main/ipc/handlers/skill'
 import type * as MarkdownParserModule from '@main/utils/markdownParser'
@@ -177,6 +178,12 @@ describe('SkillService', () => {
   }
 
   describe('external export preference', () => {
+    // Keep upstream export behavior covered independently of MEA's product policy.
+    beforeEach(() => {
+      const capability = vi.spyOn(exportPolicy, 'supportsExternalSkillExports').mockReturnValue(true)
+      return () => capability.mockRestore()
+    })
+
     let root: string
     let storage: string
     let mirror: string
@@ -1069,6 +1076,7 @@ describe('SkillService', () => {
       const getPathSpy = vi.spyOn(application, 'getPath').mockImplementation((key: string, filename?: string) => {
         const roots: Record<string, string> = {
           'sys.home': home,
+          'external.agents.skills': path.join(home, '.agents', 'skills'),
           'feature.agents.skills': dataSkillsRoot,
           'feature.agents.claude.skills': mirrorRoot
         }
@@ -1184,6 +1192,25 @@ describe('SkillService', () => {
           placements: [expect.objectContaining({ directoryPath: userLink })]
         })
       ])
+    })
+
+    it('imports from ~/.agents/skills without modifying external entries even with a legacy opt-in', async () => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('agent.skills.external_export.enabled', true)
+      const external = path.join(home, '.agents', 'skills')
+      const original = path.join(external, 'large-skill')
+      await fs.promises.mkdir(external, { recursive: true })
+      await fs.promises.rename(sourceSkillDir, original)
+      vi.mocked(findAllSkillDirectories).mockImplementation(async (dir) =>
+        dir === external ? [{ folderPath: original, sourcePath: 'large-skill' }] : []
+      )
+
+      const installed = await skillService.importSystem({ directoryPath: original })
+      expect(installed.namespace).toBe('agents')
+      await skillService.syncExternalExports()
+      for (const root of [external, dataSkillsRoot, mirrorRoot]) {
+        expect(await fs.promises.readFile(path.join(root, 'large-skill', 'SKILL.md'), 'utf8')).toBe('# Large skill')
+      }
+      expect(await fs.promises.readdir(external)).toEqual(['large-skill'])
     })
 
     it('imports a system skill into the managed library without changing agent associations', async () => {
@@ -2996,6 +3023,12 @@ describe('SkillService', () => {
   })
 
   describe('skill mirror', () => {
+    // Keep upstream export behavior covered independently of MEA's product policy.
+    beforeEach(() => {
+      const capability = vi.spyOn(exportPolicy, 'supportsExternalSkillExports').mockReturnValue(true)
+      return () => capability.mockRestore()
+    })
+
     let skillService: SkillService
     let dataSkillsRoot: string
     let mirrorRoot: string

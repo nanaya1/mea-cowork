@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { setupTestDatabase } from '@test-helpers/db'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { application } from '@application'
 import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
+import * as exportPolicy from '@main/ai/skills/externalSkillExports'
 import { SkillService } from '@main/ai/skills/SkillService'
 import { isWin } from '@main/core/platform'
 
@@ -41,7 +42,26 @@ describe('skill export ownership after userData relocation', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
+  it('leaves legacy links untouched during MEA sync, reconciliation and relocation', async () => {
+    const mirror = application.getPath('feature.agents.claude.skills', 'legacy')
+    const link = path.join(exports, 'legacy')
+    await fs.mkdir(mirror, { recursive: true })
+    await fs.mkdir(exports, { recursive: true })
+    await fs.symlink(mirror, link, isWin ? 'junction' : 'dir')
+    const original = await fs.readlink(link)
+    await application.get('PreferenceService').set('agent.skills.external_export.enabled', false)
+    const service = new SkillService()
+    await service.syncExternalExports()
+    await service.reconcileSkills()
+    const restore = await retargetSkillExports(profile, path.join(root, 'copy'))
+    expect(await fs.readlink(link)).toBe(original)
+    await restore()
+    expect(await fs.readlink(link)).toBe(original)
+  })
+
   it('can disable and re-enable exports from the copied profile while the source profile remains', async () => {
+    const capability = vi.spyOn(exportPolicy, 'supportsExternalSkillExports').mockReturnValue(true)
+    onTestFinished(() => capability.mockRestore())
     await application.get('PreferenceService').set('agent.skills.external_export.enabled', true)
     const id = '11111111-1111-4111-8111-111111111111'
     await dbh.db.insert(agentGlobalSkillTable).values({
@@ -71,6 +91,8 @@ describe('skill export ownership after userData relocation', () => {
     expect(agentGlobalSkillService.getById(id)?.mirrorEnabled).toBe(true)
   })
   it('removes a retargeted runtime-only builtin on reconcile while retaining profile and user entries', async () => {
+    const capability = vi.spyOn(exportPolicy, 'supportsExternalSkillExports').mockReturnValue(true)
+    onTestFinished(() => capability.mockRestore())
     await application.get('PreferenceService').set('agent.skills.external_export.enabled', true)
     const service = new SkillService()
     const libraryRoot = application.getPath('feature.agents.skills')

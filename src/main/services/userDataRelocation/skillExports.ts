@@ -2,12 +2,14 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 
 import { application } from '@application'
+import { supportsExternalSkillExports } from '@main/ai/skills/externalSkillExports'
 import { isWin } from '@main/core/platform'
 
 import { isErrno, normalizeForCompare } from './validation'
 
 /** Retarget only links to the corresponding Cherry-owned skill, returning a rollback operation. */
 export async function retargetSkillExports(from: string, to: string): Promise<() => Promise<void>> {
+  if (!supportsExternalSkillExports()) return () => Promise.resolve()
   const exportsRoot = application.getPath('external.agents.skills')
   const entries = await fsp.readdir(exportsRoot, { withFileTypes: true }).catch((error) => {
     if (isErrno(error, 'ENOENT')) return []

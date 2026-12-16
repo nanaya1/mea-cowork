@@ -5,11 +5,11 @@ import { preferenceTable } from '@data/db/schemas/preference'
 import type { DbType, ISeeder } from '../../types'
 import { hashObject } from '../hashObject'
 
-const EXPORT_PREFERENCE = { scope: 'default', key: 'agent.skills.external_export.enabled', value: true } as const
+const EXPORT_PREFERENCE = { scope: 'default', key: 'agent.skills.external_export.enabled', value: false } as const
 
 export class ExternalSkillExportUpgradeSeeder implements ISeeder {
   readonly name = 'externalSkillExportUpgrade'
-  readonly description = 'Preserve external skill exports for existing installations'
+  readonly description = 'Keep external skill exports off for existing MEA installations without a preference'
   readonly version = hashObject(EXPORT_PREFERENCE)
 
   run(db: DbType): void {

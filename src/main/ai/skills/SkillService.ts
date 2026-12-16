@@ -44,6 +44,7 @@ import { skillInstallIdentity, subscriptionMemberSource } from '@shared/utils/sk
 
 import { isBuiltinSkillDisabledByDefault } from './builtinSkillDefaults'
 import { downloadMarketplaceSkill, downloadSkillPackage, getMarketplaceSkill } from './cherrySkillMarketplace'
+import { supportsExternalSkillExports } from './externalSkillExports'
 import {
   assertSkillDirectoryWithinLimits,
   MAX_SKILL_SIZE,
@@ -1076,6 +1077,7 @@ export class SkillService {
   }
 
   private async setExportEnabled(folderName: string, enabled: boolean): Promise<void> {
+    if (!supportsExternalSkillExports()) return
     const appEnabled = application.get('PreferenceService').get('agent.skills.external_export.enabled') !== false
     const skill = enabled && appEnabled ? agentGlobalSkillService.getByFolderName(folderName) : null
     const shouldExport = enabled && appEnabled && skill !== null && isSkillExternallyExportable(skill)
@@ -1106,6 +1108,7 @@ export class SkillService {
   }
 
   private async pruneExternalExports(): Promise<void> {
+    if (!supportsExternalSkillExports()) return
     const root = path.resolve(application.getPath('external.agents.skills'))
     let entries: string[]
     try {
@@ -1139,6 +1142,7 @@ export class SkillService {
 
   /** Project the export directory to match the current preference + per-skill choices. */
   async syncExternalExports(): Promise<void> {
+    if (!supportsExternalSkillExports()) return
     await this.mutationLock.runExclusive(async () => {
       const enabled = application.get('PreferenceService').get('agent.skills.external_export.enabled') !== false
       const skills = agentGlobalSkillService.listAll()
