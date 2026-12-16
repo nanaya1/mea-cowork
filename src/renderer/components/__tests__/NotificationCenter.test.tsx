@@ -161,12 +161,9 @@ describe('NotificationCenter reading', () => {
       mockDataApiService.get.mockImplementation(async (path) => {
         if (path === '/notifications') return { items: records }
         if (path === '/notifications/unread-count') return { count: 3 }
-        if (path === '/agent-sessions/session') return { agentId: 'agent' }
-        if (path === '/agents/agent') return { name: 'Current agent', configuration: { avatar: '🍒' } }
-        if (path === '/agent-sessions/topic') return { agentId: 'completed-agent' }
-        if (path === '/agents/completed-agent') return { name: 'Completed source', configuration: { avatar: '🍒' } }
-        if (path === '/topics/topic') return { assistantId: 'assistant' }
-        if (path === '/assistants/assistant') return { name: 'Completed source', emoji: '🤖' }
+        if (path === '/agent-sessions/session') return { name: 'Renamed task' }
+        if (path === '/agent-sessions/topic') return { name: 'Queued task' }
+        if (path === '/topics/topic') return { name: 'Queued conversation' }
         throw new Error('Deleted source')
       })
       const user = userEvent.setup()
@@ -181,8 +178,8 @@ describe('NotificationCenter reading', () => {
         </SWRConfig>
       )
       await user.click(await screen.findByRole('button', { name: /Notifications/ }))
-      expect(await screen.findByText('Current agent')).toBeVisible()
-      expect(await screen.findByText('Completed source')).toBeVisible()
+      expect(await screen.findByText('Renamed task')).toBeVisible()
+      expect(await screen.findByText(source === 'agent' ? 'Queued task' : 'Queued conversation')).toBeVisible()
       expect(await screen.findByText('Saved scheduled task')).toBeVisible()
       expect(screen.getByRole('list', { name: 'Notification center' })).not.toHaveTextContent(/[🍒🤖]/u)
       for (const label of ['Failed', hasReply ? 'Brief reply excerpt' : 'Completed', 'Interrupted'])
@@ -197,6 +194,49 @@ describe('NotificationCenter reading', () => {
       expect(mockDataApiService.patch).not.toHaveBeenCalled()
     }
   )
+
+  it('groups runs by local calendar day and keeps their result separate from the current schedule', async () => {
+    const today = new Date()
+    today.setHours(12, 0, 0, 0)
+    const yesterday = new Date(today)
+    yesterday.setDate(today.getDate() - 1)
+    const records: NotificationRecord[] = [today.getTime(), today.getTime() - 60000, yesterday.getTime()].map(
+      (createdAt, index) => ({
+        id: crypto.randomUUID(),
+        eventKey: 'run-' + index,
+        category: 'system',
+        kind: 'task-result',
+        title: 'Old name',
+        message: 'Old plan',
+        createdAt,
+        readAt: null,
+        dismissedAt: null,
+        target: {
+          kind: 'scheduled-task',
+          taskId: 'daily',
+          result: { source: 'scheduled-task', status: index === 0 ? 'failed' : 'succeeded', name: 'Old name' }
+        }
+      })
+    )
+    mockDataApiService.get.mockImplementation(async (path) =>
+      path === '/notifications'
+        ? { items: records }
+        : { name: 'Daily report', trigger: { kind: 'cron', expr: '45 20 * * *' } }
+    )
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <NotificationCenterPage onDismissRequested={vi.fn()} />
+      </SWRConfig>
+    )
+    const list = await screen.findByRole('list')
+    expect(await within(list).findByRole('heading', { name: 'Today' })).toBeVisible()
+    expect(within(list).getByRole('heading', { name: 'Yesterday' })).toBeVisible()
+    await waitFor(() => expect(within(list).getAllByText('Daily at 20:45')).toHaveLength(3))
+    expect(within(list).getAllByText('Daily report')).toHaveLength(3)
+    expect(within(list).getByText('Failed')).toBeVisible()
+    expect(within(list).getAllByText('Completed')).toHaveLength(2)
+    expect(list).not.toHaveTextContent('Old plan')
+  })
 
   it.each([null, 1])('only persists unread announcements (readAt=%s)', async (readAt) => {
     const content =

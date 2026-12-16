@@ -33,6 +33,7 @@ import { TASKS_PAGE_LIMIT, useAllTasks, useCreateTask, useTask } from '@renderer
 import { useCurrentTabId } from '@renderer/hooks/tab'
 import { useConversationLocateRequest } from '@renderer/hooks/useConversationLocateRequest'
 import type { AppRouter } from '@renderer/types/router'
+import { redactSecretText, redactSecretTokens } from '@shared/utils/redaction'
 
 import AgentChat from './AgentChat'
 import { ScheduledTaskActions, ScheduledTaskGroup } from './components/ScheduledTaskSidebar'
@@ -57,15 +58,6 @@ export default function ScheduledTasksPage() {
     enabled: !!notificationId,
     swrOptions: { shouldRetryOnError: false }
   })
-  const resultError =
-    selectedTask?.runSummary?.status === 'failed' &&
-    notificationId &&
-    notification?.id === notificationId &&
-    !notificationError &&
-    notification.target?.kind === 'scheduled-task' &&
-    notification.target.taskId === selectedTask?.id
-      ? notification.target.result?.errorSummary
-      : undefined
   const conversation = useTaskConversation(selectedTask, runId)
   const bootstrap = useAgentConversationBootstrap({
     session: conversation.session,
@@ -176,6 +168,41 @@ export default function ScheduledTasksPage() {
     </Tabs>
   )
   const selectedRun = conversation.result?.selectedRun
+  // The latest run can fail before creating a session, leaving an older conversation visible.
+  const run = runId ? selectedRun : (conversation.result?.logs[0] ?? selectedRun)
+  const matchingResult =
+    selectedTask &&
+    notificationId &&
+    notification?.id === notificationId &&
+    !notificationError &&
+    notification.target?.kind === 'scheduled-task' &&
+    notification.target.taskId === selectedTask.id &&
+    (!notification.target.runId || notification.target.runId === (runId ?? run?.id))
+      ? notification.target.result
+      : undefined
+  const status = runId
+    ? (selectedRun?.status ?? matchingResult?.status)
+    : (selectedTask?.runSummary?.status ?? run?.status)
+  const failure =
+    status === 'failed'
+      ? (run?.status === 'failed' ? run.error?.trim() : undefined) || matchingResult?.errorSummary?.trim()
+      : undefined
+  const hint = failure ? redactSecretTokens(redactSecretText(failure)) : undefined
+  const storedError = hint ?? (selectedRun?.error ? redactSecretTokens(redactSecretText(selectedRun.error)) : undefined)
+  const runLabel =
+    selectedRun &&
+    t(
+      (
+        {
+          pending: 'agent.tasks.runSummary.queued',
+          delayed: 'agent.tasks.runSummary.queued',
+          completed: 'agent.tasks.logs.completed',
+          failed: 'agent.tasks.logs.failed',
+          cancelled: 'agent.tasks.logs.cancelled',
+          running: 'agent.tasks.logs.running'
+        } as const
+      )[selectedRun.status]
+    )
   const agentName = selectedTask && names.get(selectedTask.agentId)
   const taskHeader = (
     <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border px-4 py-2">
@@ -246,10 +273,10 @@ export default function ScheduledTasksPage() {
           <span className="truncate">{getTriggerSummary(selectedTask.trigger, t)}</span>
         </span>
       )}
-      {selectedTask?.runSummary && (
-        <Tooltip content={resultError} placement="bottom" asChild>
-          <span className="text-xs" tabIndex={resultError ? 0 : undefined}>
-            <TaskRunSummaryLine summary={selectedTask.runSummary} />
+      {(runId ? selectedRun : selectedTask?.runSummary) && (
+        <Tooltip content={hint} placement="bottom" asChild>
+          <span className="text-xs" tabIndex={hint ? 0 : undefined}>
+            {runId ? runLabel : selectedTask?.runSummary && <TaskRunSummaryLine summary={selectedTask.runSummary} />}
           </span>
         </Tooltip>
       )}
@@ -306,6 +333,7 @@ export default function ScheduledTasksPage() {
                   ? t('agent.tasks.reuseSession.pending')
                   : t('scheduledTasks.noConversation')}
       </p>
+      {hint && !pending && <p className="whitespace-pre-wrap break-words select-text">{hint}</p>}
       {!!error && (
         <Button
           variant="outline"
@@ -331,18 +359,7 @@ export default function ScheduledTasksPage() {
           {t('agent.tasks.logs.runAt')}: {formatTaskCardTime(selectedRun.startedAt)}
         </p>
         <p>
-          {t('agent.tasks.logs.status')}:{' '}
-          {selectedRun.status === 'pending' || selectedRun.status === 'delayed'
-            ? t('agent.tasks.runSummary.queued')
-            : t(
-                selectedRun.status === 'completed'
-                  ? 'agent.tasks.logs.completed'
-                  : selectedRun.status === 'failed'
-                    ? 'agent.tasks.logs.failed'
-                    : selectedRun.status === 'cancelled'
-                      ? 'agent.tasks.logs.cancelled'
-                      : 'agent.tasks.logs.running'
-              )}
+          {t('agent.tasks.logs.status')}: {runLabel}
         </p>
         {selectedRun.result !== null && (
           <section className="mt-4">
@@ -350,15 +367,13 @@ export default function ScheduledTasksPage() {
             <p className="whitespace-pre-wrap break-words">{selectedRun.result}</p>
           </section>
         )}
-        {selectedRun.error !== null && (
+        {storedError && (
           <section className="mt-4">
             <h2>{t('common.error')}</h2>
-            <p className="whitespace-pre-wrap break-words">{selectedRun.error}</p>
+            <p className="whitespace-pre-wrap break-words">{storedError}</p>
           </section>
         )}
-        {selectedRun.result === null && selectedRun.error === null && (
-          <p className="mt-4">{t('scheduledTasks.noStoredResult')}</p>
-        )}
+        {selectedRun.result === null && !storedError && <p className="mt-4">{t('scheduledTasks.noStoredResult')}</p>}
       </div>
     ) : (
       empty

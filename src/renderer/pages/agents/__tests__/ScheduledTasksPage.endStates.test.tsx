@@ -246,6 +246,11 @@ it('opens completed history and retains its conversation when the task changes s
     await router.navigate({ to: '/app/scheduled-tasks', search: { taskId: 'completed-0', runId: 'older' } })
   })
   await waitFor(() => expect(screen.getByRole('status', { name: 'Conversation' })).toHaveTextContent('Older report'))
+  expect(screen.queryByText(/failure sentinel/)).not.toBeInTheDocument()
+  const failed = screen.getByText(en['agent.tasks.logs.failed'])
+  await user.hover(failed)
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('failure sentinel second line')
+  await user.unhover(failed)
   tasks.find((item) => item.id === 'completed-0')!.status = 'missed'
   await act(async () => {
     MockDataApiUtils.emitDataChange([{ endpoint: '/agent-tasks', kind: 'projection', entityIds: ['completed-0'] }])
@@ -342,6 +347,7 @@ it('keeps the current run when reselecting a task and clears it when switching t
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /active task 0 / }))
   await waitFor(() => expect(router.state.location.search.taskId).toBe('active-0'))
   expect(router.state.location.search.runId).toBeUndefined()
+  expect(screen.queryByText(/failure sentinel/)).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 

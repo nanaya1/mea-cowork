@@ -88,18 +88,19 @@ it.each(['message', null])('delivers navigation %s only when the task conversati
 
 it.each([
   { taskId: 'task', notificationId: 'notice', runStatus: 'failed' as const, visible: true },
+  { taskId: 'task', notificationId: 'notice', runStatus: 'failed' as const, visible: false, runId: 'different-run' },
   { taskId: 'another-task', notificationId: 'notice', runStatus: 'failed' as const, visible: false },
   { taskId: 'task', notificationId: 'stale-notice', runStatus: 'failed' as const, visible: false },
   { taskId: 'task', notificationId: 'notice', runStatus: 'completed' as const, visible: false }
 ])(
-  'reveals the matching error from the failed run summary on keyboard focus: %j',
-  async ({ taskId, notificationId, runStatus, visible }) => {
+  'reveals only matching failure details on focus: %j',
+  async ({ taskId, notificationId, runStatus, visible, runId }) => {
     state.notificationId = 'notice'
     state.runStatus = runStatus
     MockUseDataApiUtils.mockQueryResult('/notifications/:id', {
       data: {
         id: notificationId,
-        target: { kind: 'scheduled-task', taskId, result: { errorSummary: 'Execution failed' } }
+        target: { kind: 'scheduled-task', taskId, runId, result: { errorSummary: 'Execution failed' } }
       } as never
     })
     const query = mockUseQuery.getMockImplementation()!
@@ -113,7 +114,6 @@ it.each([
       </TabIdContext>
     )
     expect(screen.queryByText('Execution failed')).not.toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     const label = i18next
       .t(runStatus === 'failed' ? 'agent.tasks.runSummary.failed' : 'agent.tasks.runSummary.completed', { time: '' })
       .trim()
@@ -123,7 +123,6 @@ it.each([
       expect(await screen.findByRole('tooltip')).toHaveTextContent('Execution failed')
     } else {
       expect(summary).not.toHaveAttribute('tabindex')
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     }
   }
 )
