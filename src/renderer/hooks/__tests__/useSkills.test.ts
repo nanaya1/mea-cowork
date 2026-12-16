@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.unmock('@data/hooks/useCache')
+
 const useQueryMock = vi.hoisted(() => vi.fn())
 const useDataChangeMock = vi.hoisted(() => vi.fn())
 const invalidateMock = vi.hoisted(() => vi.fn())
@@ -106,6 +108,23 @@ describe('useInstalledSkills', () => {
     listLocalSkillsMock.mockResolvedValue({ success: true, data: [] })
 
     stubSkillRoutes()
+  })
+
+  it('backfills matching SkillHub descriptions for Chinese without changing package metadata', async () => {
+    const { default: i18n } = await import('@renderer/i18n/resolver')
+    await act(() => i18n.changeLanguage('zh-CN'))
+    const skill = createSkill({ source: 'marketplace', sourceUrl: 'skillhub:demo@1' })
+    useQueryMock.mockReturnValue({ data: [skill, createSkill({ sourceUrl: 'skillhub:old@2' })] })
+    skillMocks.request.mockImplementation(async (_, { id }) => ({ id, version: '1', description: '市场描述' }))
+    const { result, rerender } = renderHook(() => useInstalledSkills())
+    await waitFor(() => expect(result.current.skills[0].description).toBe('市场描述'))
+    expect(result.current.skills[1].description).toBe('First skill')
+    expect(skill.description).toBe('First skill')
+    useQueryMock.mockReturnValue({ data: [{ ...skill }] })
+    rerender()
+    expect(result.current.skills[0].description).toBe('市场描述')
+    await act(() => i18n.changeLanguage('en-US'))
+    expect(result.current.skills[0].description).toBe('First skill')
   })
 
   it('reads skills with DataApi scoped to the agent', () => {

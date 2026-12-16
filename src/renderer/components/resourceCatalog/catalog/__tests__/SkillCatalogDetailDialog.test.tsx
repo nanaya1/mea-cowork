@@ -3,11 +3,12 @@ import '@testing-library/jest-dom/vitest'
 import { readFileSync } from 'node:fs'
 
 import { MockUseDataApiUtils } from '@test-mocks/renderer/useDataApi'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SWRConfig } from 'swr'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { cacheService } from '@data/CacheService'
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { OPEN_MAIN_ROUTE_EVENT, type OpenMainRouteEvent } from '@renderer/services/mainWindowNavigation'
 
@@ -122,6 +123,7 @@ it('retains SkillHub metadata and the complete original guide after retrying a f
   let failed = false
   MockUseDataApiUtils.mockQueryData('/skills', [])
   vi.mocked(window.api.ipcApi.request).mockImplementation(async (route) => {
+    if (route === 'skill.skillhub.install') return { ok: true, data: { exportConflicts: [] } }
     if (route === 'skill.skillhub.filters') return { ok: true, data: { industries: [], domains: [] } }
     if (route === 'skill.skillhub.list') return { ok: true, data: { records: [item], pages: 1 } }
     if (route === 'skill.skillhub.detail') {
@@ -156,4 +158,8 @@ it('retains SkillHub metadata and the complete original guide after retrying a f
   expect(dialog.getAllByRole('listitem')).toHaveLength(2)
   await user.click(dialog.getByRole('button', { name: '显示原文' }))
   expect(dialog.getByText(/## Getting started/).textContent).toBe(guide)
+  await user.click(dialog.getByRole('button', { name: '安装' }))
+  await waitFor(() =>
+    expect(cacheService.getPersist('skills.skillhub.descriptions')['skillhub:report@v1.2']).toBe('Full description')
+  )
 })

@@ -4,6 +4,7 @@ import useSWR, { useSWRConfig } from 'swr'
 
 import { useDataChange, useInvalidateCache, useQuery } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
+import { useSkillHubDescriptions } from '@renderer/hooks/useSkillHubDescriptions'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { searchSkills } from '@renderer/utils/skillSearch'
@@ -70,7 +71,8 @@ export function useSkillCatalog(search?: string, enabled = true) {
   const refetch = useCallback(() => {
     void mutate()
   }, [mutate])
-  return { data: data ?? [], error, isLoading, isRefreshing: isValidating, refetch }
+  const skills = useSkillHubDescriptions(data ?? [])
+  return { data: skills, error, isLoading, isRefreshing: isValidating, refetch }
 }
 
 async function refreshSkillsBestEffort(invalidate: ReturnType<typeof useInvalidateSkills>): Promise<void> {
@@ -142,7 +144,7 @@ export function useInstalledSkills(agentId?: string, options: { enabled?: boolea
   }, [refetch])
 
   return {
-    skills: data ?? (EMPTY_SKILLS as InstalledSkill[]),
+    skills: useSkillHubDescriptions(data ?? (EMPTY_SKILLS as InstalledSkill[])),
     loading: isLoading,
     refreshing: isRefreshing,
     error: error?.message ?? null,

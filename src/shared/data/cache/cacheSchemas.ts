@@ -484,6 +484,7 @@ export type RendererPersistCacheSchema = {
   'ui.agent.file_pane.tree_width': number
   'settings.provider.last_selected_provider_id': string | null
   'settings.provider.filter_mode': 'all' | 'agent' | 'enabled' | 'disabled'
+  'skills.skillhub.descriptions': Record<string, string>
   'settings.skills.enabled_only': boolean
   'settings.device_connections.step': 'download' | 'connect' | 'complete'
   // Usage statistics view selections, persisted so leaving and re-entering the page restores
@@ -552,6 +553,7 @@ export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   'ui.agent.file_pane.tree_width': 256,
   'settings.provider.last_selected_provider_id': null,
   'settings.provider.filter_mode': 'all',
+  'skills.skillhub.descriptions': {},
   'settings.skills.enabled_only': false,
   'settings.device_connections.step': 'download',
   'settings.usage.window': '30d',

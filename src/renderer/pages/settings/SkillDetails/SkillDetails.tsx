@@ -26,6 +26,7 @@ import { SkillSourceBadge } from '@renderer/components/resourceCatalog/catalog'
 import { SettingDescription, SettingsContentBody } from '@renderer/components/SettingsPrimitives'
 import { useDataChange, useQuery } from '@renderer/data/hooks/useDataApi'
 import { useSkillMutationsById } from '@renderer/hooks/resourceCatalog'
+import { useSkillHubDescriptions } from '@renderer/hooks/useSkillHubDescriptions'
 import { useSkillLauncher } from '@renderer/hooks/useSkillLauncher'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
@@ -43,7 +44,8 @@ export function SkillDetails({ skillId }: { skillId: string }) {
   const launchSkill = useSkillLauncher()
   // Received from the list route; handed back on return so the list restores the active tab.
   const { scope }: { scope?: 'all' | 'system' | 'builtin' } = useSearch({ strict: false })
-  const { data: skill, isLoading, error, refetch } = useQuery('/skills/:skillId', { params: { skillId } })
+  const { data: installed, isLoading, error, refetch } = useQuery('/skills/:skillId', { params: { skillId } })
+  const [skill] = useSkillHubDescriptions(installed ? [installed] : [])
   const { updateGlobalEnabled, setMirrorEnabled, uninstallSkill, isUpdating } = useSkillMutationsById(skillId)
   const [appExternalExportEnabled] = usePreference('agent.skills.external_export.enabled')
   const mirrorToggleId = useId()

@@ -5,6 +5,7 @@ import useSWRInfinite from 'swr/infinite'
 import type * as z from 'zod'
 
 import { Button, ScrollArea } from '@cherrystudio/ui'
+import { rememberSkillHubDescription } from '@renderer/hooks/useSkillHubDescriptions'
 import { useInstalledSkills, useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
@@ -76,11 +77,16 @@ export function SkillHubCatalogView({ search }: { search: string }) {
   const installDisabled = Boolean(installing) || installed.loading || Boolean(installed.error)
   const current = detail.data ?? selected
 
-  async function install(id: string, version: string, name: string) {
+  const currentDescription =
+    current?.description ?? (current?.version === selected?.version ? selected?.description : undefined)
+
+  async function install(item: z.infer<typeof skillHubItem>) {
+    const { id, version, name } = item
     if (installing) return
     setInstalling(id)
     try {
       const { exportConflicts } = await ipcApi.request('skill.skillhub.install', { id, version })
+      rememberSkillHubDescription(item)
       const title = t('settings.skills.installSuccess', { name })
       if (exportConflicts.length) {
         toast.warning({
@@ -177,7 +183,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
                     differentVersion ? t('workspace.skillhub.version_available', { version: item.version }) : undefined
                   }
                   onOpen={() => setSelected(item)}
-                  onInstall={() => void install(item.id, item.version, item.name)}
+                  onInstall={() => void install(item)}
                 />
               )
             })}
@@ -201,7 +207,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
         <SkillCatalogDetailDialog
           name={current.name}
           avatar={{ colorKey: selected.id, name: selected.name, iconUrl: selected.iconUrl }}
-          description={current.description ?? selected.description}
+          description={currentDescription}
           version={current.version}
           fields={[
             [t('marketplace.author'), current.author ?? selected.author],
@@ -215,7 +221,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           installed={Boolean(installedSkill(current.id))}
           installing={installing === current.id}
           disabled={installDisabled}
-          onInstall={() => void install(current.id, current.version, current.name)}
+          onInstall={() => void install({ ...current, description: currentDescription })}
           onClose={() => setSelected(null)}
         />
       )}
