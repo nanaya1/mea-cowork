@@ -893,6 +893,31 @@ describe('NotificationService', () => {
     })
   })
 
+  it('filters unread records before applying the page limit and cursor', () => {
+    const now = Date.now()
+    for (const [index, name] of ['read', 'new', 'dismissed', 'older'].entries()) {
+      const row = notificationRecordService.create({
+        eventKey: name,
+        title: name,
+        message: name,
+        kind: 'task-completion',
+        category: 'system',
+        createdAt: now - index,
+        readAt: name === 'read' ? now : null
+      })!
+      if (name === 'dismissed') notificationRecordService.dismiss(row.id)
+    }
+    const first = notificationRecordService.list({ filter: 'unread', limit: 1 })
+    expect(first.items.map((row) => row.title)).toEqual(['new'])
+    expect(first.nextCursor).toBeDefined()
+    notificationRecordService.markRead(first.items[0].id)
+    const next = notificationRecordService.list({ filter: 'unread', limit: 1, cursor: first.nextCursor })
+    expect(next.items.map((row) => row.title)).toEqual(['older'])
+    expect(next.nextCursor).toBeUndefined()
+    expect(notificationRecordService.unreadCount()).toBe(1)
+    expect(notificationRecordService.list().items).toHaveLength(3)
+  })
+
   it('persists completions with OS delivery off and never resurrects a dismissed duplicate', () => {
     mocks.preferenceValues['app.notification.assistant.enabled'] = false
     emitCompletion()

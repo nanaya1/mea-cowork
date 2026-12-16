@@ -12,6 +12,7 @@ function Notifications() {
   const navigate = Route.useNavigate()
   return (
     <NotificationCenterPage
+      key={id}
       requestedId={id}
       onDismissRequested={() => void navigate({ search: { id: undefined }, replace: true })}
     />

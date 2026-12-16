@@ -31,7 +31,7 @@ import { useNotificationTaskIdentity } from './NotificationTaskIdentity'
 const logger = loggerService.withContext('NotificationCenter')
 const ReleaseNotes = lazy(() => import('./ReleaseNotes').then((module) => ({ default: module.ReleaseNotes })))
 const NotificationCenterContext = createContext<{
-  hasUnread: boolean
+  unreadCount: number
   open: () => void
 } | null>(null)
 
@@ -68,10 +68,12 @@ function notificationType({ target, kind, category }: NotificationRecord, t: TFu
 function NotificationItem({
   record,
   initiallyExpanded = false,
+  onExpandRead,
   onDismiss
 }: {
   record: NotificationRecord
   initiallyExpanded?: boolean
+  onExpandRead?: (id: string) => void
   onDismiss: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -153,7 +155,8 @@ function NotificationItem({
     try {
       if (expandable) {
         if (unread) await markRead({ params: { id: record.id }, body: { read: true } })
-        setExpanded(!expanded)
+        if (!expanded && onExpandRead) onExpandRead(record.id)
+        else setExpanded(!expanded)
       } else {
         await ipcApi.request('notification.activate', { id: record.id })
       }
@@ -289,13 +292,16 @@ function NotificationItem({
 }
 
 function NotificationList({
+  unreadOnly,
   requestedId,
   onDismissRequested
 }: {
+  unreadOnly: boolean
   requestedId: string | null
   onDismissRequested: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const center = use(NotificationCenterContext)
   const [today, setToday] = useState(() => new Date())
   useEffect(() => {
     const next = new Date(today)
@@ -306,8 +312,26 @@ function NotificationList({
   const yesterday = new Date(today)
   yesterday.setDate(today.getDate() - 1)
   const { pages, hasNext, loadNext, isLoading, isRefreshing, error, refresh } = useInfiniteQuery('/notifications', {
-    limit: 50
+    limit: 50,
+    swrOptions: { revalidateOnMount: true },
+    query: unreadOnly ? { filter: 'unread' } : undefined
   })
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || !hasNext || isRefreshing || error) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect()
+          loadNext()
+        }
+      },
+      { root: node.closest('[data-slot="scroll-area-viewport"]'), rootMargin: '0px 0px 120px 0px' }
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasNext, isRefreshing, error, loadNext, pages.length])
   const items = useInfiniteFlatItems(pages)
   const {
     data: requested,
@@ -323,11 +347,13 @@ function NotificationList({
     if (requestedId) void refetchRequested()
   })
   const requestedRecord = !requestedError && requestedId && requested?.id === requestedId ? requested : undefined
-  const visibleItems = requestedRecord
+  const records = requestedRecord
     ? [...items.filter((item) => item.id !== requestedId), requestedRecord].sort(
         (a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)
       )
     : items
+  // Older main processes ignore the unread query until restarted.
+  const visibleItems = unreadOnly ? records.filter((record) => record.readAt === null) : records
   const listRef = useRef<HTMLUListElement>(null)
   useEffect(() => {
     if (requestedRecord) listRef.current?.querySelector('[data-requested="true"]')?.scrollIntoView({ block: 'nearest' })
@@ -345,16 +371,10 @@ function NotificationList({
           {t('common.loading')}
         </p>
       )}
-      {error && (
-        <div role="alert" className="space-y-2 p-4 text-sm text-muted-foreground">
-          <p>{t('notification.center.error')}</p>
-          <Button variant="outline" onClick={() => void refresh()}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      )}
-      {!isLoading && !error && visibleItems.length === 0 && (
-        <p className="p-8 text-center text-sm text-muted-foreground">{t('notification.center.empty')}</p>
+      {!isLoading && !error && !hasNext && visibleItems.length === 0 && (
+        <p className="p-8 text-center text-sm text-muted-foreground">
+          {unreadOnly ? t('notification.center.empty_unread') : t('notification.center.empty')}
+        </p>
       )}
       <ul ref={listRef} aria-label={t('notification.center.title')}>
         {visibleItems.map((record, index) => {
@@ -378,16 +398,28 @@ function NotificationList({
                 key={`${record.id}:${requestedId === record.id}`}
                 record={record}
                 initiallyExpanded={requestedId === record.id}
+                onExpandRead={unreadOnly ? center?.open : undefined}
                 onDismiss={record.id === requestedId ? onDismissRequested : () => {}}
               />
             </li>
           )
         })}
       </ul>
-      {hasNext && (
-        <Button variant="ghost" className="my-2 w-full" loading={isRefreshing} onClick={loadNext}>
-          {t('notification.center.load_more')}
-        </Button>
+      {error && (
+        <div role="alert" className="space-y-2 p-4 text-sm text-muted-foreground">
+          <p>{t('notification.center.error')}</p>
+          <Button variant="outline" onClick={() => void refresh()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      )}
+      {!hasNext && !error && visibleItems.length > 0 && pages.length > 1 && (
+        <p className="py-3 text-center text-xs text-muted-foreground">{t('notification.center.end')}</p>
+      )}
+      {hasNext && !error && (
+        <div ref={sentinel} role="status" className="min-h-10 py-2 text-center text-sm text-muted-foreground">
+          {isRefreshing && t('common.loading')}
+        </div>
       )}
     </>
   )
@@ -405,10 +437,10 @@ export function NotificationCenterButton() {
       size="icon-sm"
       className="relative size-7 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
       aria-label={t('settings.notification.title')}
-      aria-describedby={center.hasUnread ? unreadDescriptionId : undefined}
+      aria-describedby={center.unreadCount > 0 ? unreadDescriptionId : undefined}
       onClick={center.open}>
       <Bell size={15} strokeWidth={1.6} aria-hidden="true" />
-      {center.hasUnread && (
+      {center.unreadCount > 0 && (
         <span className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive">
           <span id={unreadDescriptionId} className="sr-only" aria-hidden="true">
             {t('notification.center.unread')}
@@ -438,7 +470,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
   }
   useIpcOn('notification.open', ({ id }) => open(id))
   return (
-    <NotificationCenterContext value={{ hasUnread: (unread?.count ?? 0) > 0, open: () => open() }}>
+    <NotificationCenterContext value={{ unreadCount: unread?.count ?? 0, open: () => open() }}>
       {children}
     </NotificationCenterContext>
   )
@@ -453,18 +485,33 @@ export function NotificationCenterPage({
 }) {
   const { t } = useTranslation()
   const center = use(NotificationCenterContext)
+  const [unreadOnly, setUnreadOnly] = useState(false)
   const { trigger: markAllRead, isLoading: markingAllRead } = useMutation('POST', '/notifications/read-all', {
     refresh: ['/notifications', '/notifications/unread-count']
   })
   return (
     <section className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col">
-      <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-3">
-        <h1 className="mr-auto text-lg font-semibold">{t('notification.center.title')}</h1>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 pt-5 pb-3">
+        <h1 className="text-lg font-semibold">{t('notification.center.title')}</h1>
+        <div className="mr-auto flex items-center gap-1">
+          {[false, true].map((only) => (
+            <Button
+              key={String(only)}
+              size="sm"
+              variant="ghost"
+              aria-pressed={only === unreadOnly}
+              className="text-muted-foreground aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-foreground"
+              onClick={() => setUnreadOnly(only)}>
+              {only ? t('notification.center.unread') : t('common.all')}
+              {only && <span className="tabular-nums">{center?.unreadCount ?? 0}</span>}
+            </Button>
+          ))}
+        </div>
         <Button
           variant="ghost"
           size="sm"
           className="px-0"
-          disabled={!center?.hasUnread}
+          disabled={!center?.unreadCount}
           loading={markingAllRead}
           onClick={() =>
             void markAllRead().catch((error) => {
@@ -475,8 +522,12 @@ export function NotificationCenterPage({
           <CheckCheck aria-hidden className="size-4" /> {t('notification.center.mark_all_read')}
         </Button>
       </div>
-      <ScrollArea contentProps={{ className: 'px-4' }} className="min-h-0 flex-1">
-        <NotificationList requestedId={requestedId} onDismissRequested={onDismissRequested} />
+      <ScrollArea key={String(unreadOnly)} contentProps={{ className: 'px-4' }} className="min-h-0 flex-1">
+        <NotificationList
+          unreadOnly={unreadOnly}
+          requestedId={unreadOnly ? null : requestedId}
+          onDismissRequested={onDismissRequested}
+        />
       </ScrollArea>
     </section>
   )

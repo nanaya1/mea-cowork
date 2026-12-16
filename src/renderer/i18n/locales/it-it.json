@@ -3167,6 +3167,8 @@
   "notification.center.announcement": "Annuncio",
   "notification.center.dismiss": "Elimina questa notifica",
   "notification.center.empty": "Nessuna notifica",
+  "notification.center.empty_unread": "Nessuna notifica non letta",
+  "notification.center.end": "Tutte le notifiche sono state mostrate",
   "notification.center.error": "Impossibile caricare le notifiche",
   "notification.center.load_more": "Carica altro",
   "notification.center.mark_all_read": "Segna tutte come lette",

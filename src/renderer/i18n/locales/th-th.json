@@ -3167,6 +3167,8 @@
   "notification.center.announcement": "ประกาศ",
   "notification.center.dismiss": "ลบการแจ้งเตือนนี้",
   "notification.center.empty": "ไม่มีการแจ้งเตือน",
+  "notification.center.empty_unread": "ไม่มีการแจ้งเตือนที่ยังไม่ได้อ่าน",
+  "notification.center.end": "แสดงการแจ้งเตือนทั้งหมดแล้ว",
   "notification.center.error": "ไม่สามารถโหลดการแจ้งเตือนได้",
   "notification.center.load_more": "โหลดเพิ่มเติม",
   "notification.center.mark_all_read": "ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว",

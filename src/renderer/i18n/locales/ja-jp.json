@@ -3231,6 +3231,8 @@
   "notification.center.announcement": "お知らせ",
   "notification.center.dismiss": "この通知を削除",
   "notification.center.empty": "通知はありません",
+  "notification.center.empty_unread": "未読の通知はありません",
+  "notification.center.end": "すべての通知を表示しました",
   "notification.center.error": "通知を読み込めませんでした",
   "notification.center.load_more": "さらに読み込む",
   "notification.center.mark_all_read": "すべて既読にする",

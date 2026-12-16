@@ -3231,6 +3231,8 @@
   "notification.center.announcement": "Anúncio",
   "notification.center.dismiss": "Eliminar esta notificação",
   "notification.center.empty": "Sem notificações",
+  "notification.center.empty_unread": "Sem notificações por ler",
+  "notification.center.end": "Todas as notificações foram apresentadas",
   "notification.center.error": "Não foi possível carregar as notificações",
   "notification.center.load_more": "Carregar mais",
   "notification.center.mark_all_read": "Marcar todas como lidas",

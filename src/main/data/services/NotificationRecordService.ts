@@ -97,14 +97,19 @@ class NotificationRecordService {
   }
 
   list(query: Partial<ListNotificationsQuery> = {}): NotificationPage {
-    const { category, cursor: rawCursor, limit } = ListNotificationsQuerySchema.parse(query)
+    const { category, filter, cursor: rawCursor, limit } = ListNotificationsQuerySchema.parse(query)
     const ordering = keysetOrdering(table.createdAt, table.id, { major: 'desc', tie: 'desc' })
     const cursor = decodeListCursor(rawCursor, asNumericKey, 'notifications')
     const rows = this.db
       .select()
       .from(table)
       .where(
-        and(visible(), category ? eq(table.category, category) : undefined, cursor ? ordering.where(cursor) : undefined)
+        and(
+          visible(),
+          filter === 'unread' ? isNull(table.readAt) : undefined,
+          category ? eq(table.category, category) : undefined,
+          cursor ? ordering.where(cursor) : undefined
+        )
       )
       .orderBy(...ordering.orderBy)
       .limit(limit + 1)

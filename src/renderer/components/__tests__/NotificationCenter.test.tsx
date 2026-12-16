@@ -1,5 +1,5 @@
 import { MockDataApiUtils, mockDataApiService } from '@test-mocks/renderer/DataApiService'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { getI18n } from 'react-i18next'
 import { SWRConfig } from 'swr'
@@ -23,6 +23,76 @@ describe('NotificationCenter reading', () => {
     vi.clearAllMocks()
     vi.mocked(window.api.ipcApi.request).mockResolvedValue({ ok: true, data: undefined })
     await getI18n().changeLanguage('en-us')
+  })
+
+  it('loads the next cursor on scroll and finds unread notifications outside the first page', async () => {
+    let enter: (() => void) | undefined
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver')
+    Object.defineProperty(globalThis, 'IntersectionObserver', {
+      configurable: true,
+      value: class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          enter = () =>
+            this.callback(
+              [{ target, isIntersecting: true } as IntersectionObserverEntry],
+              this as unknown as IntersectionObserver
+            )
+        }
+        disconnect() {}
+      }
+    })
+    try {
+      const read = {
+        id: crypto.randomUUID(),
+        title: 'Read report',
+        readAt: Date.now(),
+        createdAt: Date.now(),
+        kind: 'system',
+        category: 'system',
+        message: 'Ready',
+        target: null
+      }
+      const unread = {
+        ...read,
+        id: crypto.randomUUID(),
+        title: 'Older unread report',
+        readAt: null,
+        createdAt: read.createdAt - 1
+      }
+      mockDataApiService.get.mockImplementation(async (path, options) => {
+        if (path === '/notifications/unread-count') return { count: 1 }
+        const query = options?.query
+        if (query?.filter === 'unread') return { items: [unread, read] }
+        if (query?.cursor === 'older') return { items: [unread] }
+        return { items: [read], nextCursor: 'older' }
+      })
+      const user = userEvent.setup()
+      render(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <TabsContext value={tabs}>
+            <NotificationCenterProvider>
+              <NotificationCenterPage onDismissRequested={vi.fn()} />
+            </NotificationCenterProvider>
+          </TabsContext>
+        </SWRConfig>
+      )
+      expect(await screen.findByText('Read report')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: /Unread 1/ }))
+      expect(await screen.findByText('Older unread report')).toBeVisible()
+      expect(screen.queryByText('Read report')).not.toBeInTheDocument()
+      enter = undefined
+      await user.click(screen.getByRole('button', { name: 'All' }))
+      await waitFor(() => expect(enter).toBeDefined())
+      expect(screen.queryByText('Older unread report')).not.toBeInTheDocument()
+      act(() => enter?.())
+      expect(await screen.findByText('Older unread report')).toBeVisible()
+      expect(screen.getByText('Read report')).toBeVisible()
+      expect(screen.getAllByRole('heading', { name: 'Today' })).toHaveLength(1)
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'IntersectionObserver', original)
+      else Reflect.deleteProperty(globalThis, 'IntersectionObserver')
+    }
   })
 
   it('navigates the active tab to notifications without showing a drawer', async () => {

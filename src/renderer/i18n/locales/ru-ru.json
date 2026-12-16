@@ -3233,6 +3233,8 @@
   "notification.center.announcement": "Объявление",
   "notification.center.dismiss": "Удалить это уведомление",
   "notification.center.empty": "Нет уведомлений",
+  "notification.center.empty_unread": "Нет непрочитанных уведомлений",
+  "notification.center.end": "Показаны все уведомления",
   "notification.center.error": "Не удалось загрузить уведомления",
   "notification.center.load_more": "Загрузить ещё",
   "notification.center.mark_all_read": "Отметить все как прочитанные",
