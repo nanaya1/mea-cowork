@@ -99,7 +99,7 @@ const importJson = async (config: unknown) => {
   fireEvent.change(screen.getByRole('textbox', { name: 'server config' }), {
     target: { value: JSON.stringify(config) }
   })
-  await user.click(screen.getByRole('button', { name: 'library.system_skill.import' }))
+  await user.click(screen.getByRole('button', { name: 'common.confirm' }))
 
   return { onSuccess, onClose }
 }

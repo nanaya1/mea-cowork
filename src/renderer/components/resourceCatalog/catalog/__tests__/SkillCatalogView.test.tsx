@@ -349,6 +349,7 @@ describe('SkillCatalogView', () => {
     const menu = screen.getByRole('menu')
     const items = within(menu).getAllByRole('menuitem')
     expect(items.some((item) => /Organization skills/.test(item.textContent ?? ''))).toBe(false)
-    expect(within(menu).getByRole('menuitem', { name: 'Online search' })).toBeVisible()
+    expect(within(menu).queryByRole('menuitem', { name: 'Online search' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'System search' })).not.toBeInTheDocument()
   })
 })

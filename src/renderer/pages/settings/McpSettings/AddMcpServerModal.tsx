@@ -373,7 +373,7 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
           <DialogHeader className="shrink-0 gap-2 text-left">
             <DialogTitle className="flex items-center gap-2.5 pr-6 text-xl leading-7">
               <FileJson className="size-5" />
-              {t('settings.mcp.addServer.importFrom.jsonTitle')}
+              {t('workspace.resources.addConnector')}
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-5">
               {t('settings.mcp.addServer.importFrom.tooltip')}
@@ -475,7 +475,7 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
           </Button>
           {isJson ? (
             <Button type="submit" form="add-mcp-server-form" loading={loading} disabled={loading}>
-              {t('library.system_skill.import')}
+              {t('common.confirm')}
             </Button>
           ) : (
             <Button onClick={() => handleOk()} disabled={loading || !packageFile}>

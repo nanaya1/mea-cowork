@@ -375,7 +375,7 @@ describe('MCP JSON export', () => {
     const search = header.getByRole('textbox', { name: 'Search MCP servers' })
     const openImport = async () => {
       await user.click(header.getByRole('button', { name: 'Add Connector' }))
-      const dialog = screen.getByRole('dialog', { name: 'settings.mcp.addServer.importFrom.jsonTitle' })
+      const dialog = screen.getByRole('dialog', { name: 'Add Connector' })
       expect(within(dialog).getByRole('textbox', { name: 'json' })).toBeVisible()
       await user.keyboard('{Escape}')
       await waitFor(() => expect(dialog).not.toBeInTheDocument())

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  FolderSearch,
   Import,
   Library,
   Pencil,
@@ -182,20 +181,12 @@ function AssistantAddActions({ onNew, onImport, onExportAssistants, onOpenLibrar
 
 interface SkillAddActionsProps {
   onCreateWithAgent?: () => void
-  onSearchMarketplace: () => void
-  onSearchSystem?: () => void
   /** [enterprise] T0 企业技能目录入口；未提供时隐藏菜单项 */
   onOpenOrgSkills?: () => void
   onImportLocal: () => void
 }
 
-function SkillAddActions({
-  onCreateWithAgent,
-  onSearchMarketplace,
-  onSearchSystem,
-  onOpenOrgSkills,
-  onImportLocal
-}: SkillAddActionsProps) {
+function SkillAddActions({ onCreateWithAgent, onOpenOrgSkills, onImportLocal }: SkillAddActionsProps) {
   const { t } = useTranslation()
 
   // [enterprise] 企业技能目录提升为顶层可见按钮（原先是下拉首项，不易发现）
@@ -228,16 +219,6 @@ function SkillAddActions({
                 <span>{t('library.skill_add.create_with_agent')}</span>
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem onSelect={onSearchMarketplace} className="gap-2">
-              <Search size={13} />
-              <span>{t('library.skill_add.online_search')}</span>
-            </DropdownMenuItem>
-            {onSearchSystem ? (
-              <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
-                <FolderSearch size={13} />
-                <span>{t('library.skill_add.system_search')}</span>
-              </DropdownMenuItem>
-            ) : null}
             <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
               <Import size={13} />
               <span>{t('library.skill_add.local_import')}</span>
@@ -264,16 +245,6 @@ function SkillAddActions({
             <span>{t('library.skill_add.create_with_agent')}</span>
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={onSearchMarketplace} className="gap-2">
-          <Search size={13} />
-          <span>{t('library.skill_add.online_search')}</span>
-        </DropdownMenuItem>
-        {onSearchSystem ? (
-          <DropdownMenuItem onSelect={onSearchSystem} className="gap-2">
-            <FolderSearch size={13} />
-            <span>{t('library.skill_add.system_search')}</span>
-          </DropdownMenuItem>
-        ) : null}
         <DropdownMenuItem onSelect={onImportLocal} className="gap-2">
           <Import size={13} />
           <span>{t('library.skill_add.local_import')}</span>
@@ -298,8 +269,6 @@ export const ResourceGrid: FC<Props> = ({
   onImportAssistant,
   onExportAssistants,
   onOpenAssistantLibrary,
-  onOpenSkillMarketplace,
-  onOpenSystemSkills,
   onCreateSkillWithAgent,
   onLaunchSkill,
   onOpenOrgSkills,
@@ -458,8 +427,6 @@ export const ResourceGrid: FC<Props> = ({
   ) : activeResourceType === 'skill' ? (
     <SkillAddActions
       onCreateWithAgent={onCreateSkillWithAgent}
-      onSearchMarketplace={onOpenSkillMarketplace}
-      onSearchSystem={onOpenSystemSkills}
       onOpenOrgSkills={onOpenOrgSkills}
       onImportLocal={() => onCreate('skill')}
     />

@@ -655,7 +655,7 @@ describe('ResourceGrid assistant add actions', () => {
 })
 
 describe('ResourceGrid skill add actions', () => {
-  it('renders skill actions inline and dispatches online, system, or local actions', async () => {
+  it('hides search actions and keeps local skill import available', async () => {
     const user = userEvent.setup()
     const onCreate = vi.fn()
     const onOpenSkillMarketplace = vi.fn()
@@ -672,22 +672,13 @@ describe('ResourceGrid skill add actions', () => {
 
     await user.click(screen.getByRole('button', { name: '添加技能' }))
 
-    expect(screen.getByRole('menuitem', { name: '在线搜索' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: '在线搜索' })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '本地导入' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: '系统搜索' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('menuitem', { name: '在线搜索' }))
-
-    expect(onOpenSkillMarketplace).toHaveBeenCalledTimes(1)
-    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menuitem', { name: '系统搜索' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('menuitem', { name: '本地导入' }))
 
     expect(onCreate).toHaveBeenCalledWith('skill')
-
-    await user.click(screen.getByRole('menuitem', { name: '系统搜索' }))
-
-    expect(onOpenSystemSkills).toHaveBeenCalledTimes(1)
   })
 
   it('hides system search when no current agent is available', () => {
