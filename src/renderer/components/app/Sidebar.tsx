@@ -43,6 +43,7 @@ import {
 import { cn } from '@renderer/utils/style'
 import { APP_NAME } from '@shared/utils/constants'
 
+import { ClientUpdateButton } from '../ClientUpdateButton'
 import { HelpMenu } from '../layout/HelpMenu'
 import { GlobalSearchButton, SidebarCollapseButton, SidebarShellActions } from '../layout/ShellTabBarActions'
 import { useNotificationCenter } from '../NotificationCenter'
@@ -207,6 +208,7 @@ export default function Sidebar({
           </span>
         </span>
       ) : undefined,
+      renderAction: (settings) => <ClientUpdateButton placement="top" fallback={settings} />,
       settingsLabel: t('settings.title'),
       onSettingsClick: () => openSettingsTab()
     }),

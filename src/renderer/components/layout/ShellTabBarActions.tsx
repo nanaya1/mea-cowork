@@ -12,6 +12,7 @@ import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { isMac } from '@renderer/utils/platform'
 import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 
+import { ClientUpdateButton } from '../ClientUpdateButton'
 import { WindowControls } from '../WindowControls'
 
 const logger = loggerService.withContext('ShellTabBarActions')
@@ -118,7 +119,7 @@ export function ShellTabBarActions() {
   return (
     <div className="flex h-full shrink-0 items-stretch">
       <div className="flex items-center gap-1 pr-2 [-webkit-app-region:no-drag]">
-        <AppUpdateButton />
+        {ENABLE_CHERRY_OFFICIAL_SERVICES ? <AppUpdateButton /> : sidebarLayout !== 'full' && <ClientUpdateButton />}
         {isSidebarHidden && (
           <CommandTooltip command="app.settings.open" label={t('settings.title')} placement="bottom" delay={800}>
             <Button

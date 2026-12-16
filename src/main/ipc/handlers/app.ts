@@ -6,6 +6,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
+import { WindowType } from '@main/core/window/types'
 import { cacheCleanupService } from '@main/services/cacheCleanup'
 import { requestDataReset } from '@main/services/dataReset'
 import { regionService } from '@main/services/RegionService'
@@ -18,6 +19,12 @@ import type { IpcHandlersFor } from '@shared/ipc/types'
 
 export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
   'app.mobile.get_android_download_url': async () => getAndroidDownloadUrl(await regionService.getCountry()),
+  'app.client_update': async (input, { senderId }) => {
+    const manager = application.get('WindowManager')
+    const sender = senderId && manager.getWindow(senderId)
+    if (!sender || !manager.getWindowsByType(WindowType.Main).includes(sender)) throw Error('Main window required')
+    return (await import('@main/services/ClientUpdateService')).clientUpdateService.run(input)
+  },
   'app.get_info': async () => ({
     version: app.getVersion(),
     isPackaged: app.isPackaged,

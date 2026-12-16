@@ -70,6 +70,15 @@ function FullFooter({
   onExtensionsClick,
   renderUserTrigger = (trigger) => trigger
 }: FooterProps) {
+  const settings = user?.onSettingsClick && (
+    <button
+      type="button"
+      aria-label={user.settingsLabel}
+      onClick={user.onSettingsClick}
+      className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      <Settings size={15} strokeWidth={1.6} />
+    </button>
+  )
   return (
     <div className="space-y-1 border-sidebar-border border-t px-2 py-2 [-webkit-app-region:no-drag]">
       {extensionsLabel && (
@@ -97,15 +106,7 @@ function FullFooter({
               </span>
             </button>
           )}
-          {user.onSettingsClick && (
-            <button
-              type="button"
-              aria-label={user.settingsLabel}
-              onClick={user.onSettingsClick}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-              <Settings size={15} strokeWidth={1.6} />
-            </button>
-          )}
+          {user.renderAction ? user.renderAction(settings) : settings}
         </div>
       )}
     </div>

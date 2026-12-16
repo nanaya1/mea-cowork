@@ -849,6 +849,25 @@ export class Application {
     return this.quitPreventionHolds.size === 0
   }
 
+  // MEA:manual-update-download Schedule restart only after normal quit guards and window close succeed.
+  public async quitForInstalledUpdate(): Promise<void> {
+    if (this._isQuitting || this.isShuttingDown || this.quitGuardsPending || !this.canQuit()) return
+    this.quitGuardsPending = true
+    try {
+      if (!(await this.checkQuitGuards()) || this._isQuitting || this.isShuttingDown || !this.canQuit()) return
+      this.quitGuardsPassed = true
+      const restart = () => app.relaunch()
+      app.once('will-quit', restart)
+      setTimeout(() => app.removeListener('will-quit', restart), 30000).unref()
+      this.quit()
+    } catch (error) {
+      this.quitGuardsPassed = false
+      logger.error('Could not restart after update', error as Error)
+    } finally {
+      this.quitGuardsPending = false
+    }
+  }
+
   /**
    * Graceful quit through the Electron quit event chain.
    * before-quit checks preventQuit holds, then will-quit runs shutdown().
