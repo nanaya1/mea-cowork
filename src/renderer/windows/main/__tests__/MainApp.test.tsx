@@ -77,11 +77,33 @@ describe('MainWindowContent', () => {
     render(<MainWindowContent />)
 
     expect(await screen.findByTestId('app-shell')).toBeInTheDocument()
+    expect(getPersonalStatus).not.toHaveBeenCalledWith('app.client_update', { action: 'status' })
     expect(screen.queryByTestId('onboarding-page')).not.toBeInTheDocument()
   })
 
   afterEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('opens the update dialog from the login page during a background download', async () => {
+    getPersonalStatus.mockImplementation(async (route) =>
+      route === 'app.client_update'
+        ? { revision: 1, phase: 'downloading', target: 'pkg', received: 45, size: 100 }
+        : { signedIn: false }
+    )
+    const show = vi.fn()
+    window.addEventListener('mea-open-update', show, { once: true })
+    MockUsePreferenceUtils.setPreferenceValue('app.onboarding.provider_setup.status', 'skipped')
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <MainWindowContent />
+      </SWRConfig>
+    )
+    const button = await screen.findByRole('button', { name: '正在下载 45%' })
+    expect(button).toHaveClass('nodrag')
+    fireEvent.click(button)
+    expect(show).toHaveBeenCalledOnce()
+    expect(getPersonalStatus).toHaveBeenCalledWith('app.client_update', { action: 'status' })
   })
 
   it('requires sign-in even when the old first-run setup was skipped', async () => {

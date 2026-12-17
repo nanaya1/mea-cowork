@@ -484,7 +484,7 @@ customizations:
   - id: manual-update-download
     title: MEA Cowork unpublished update guidance
     owner: renderer
-    behavior: Enterprise updates read versionCode from the installed package.json, use the stable client distribution API and verify SHA-256 and publisher identity before user-confirmed installer launch. Unsigned builds warn before opening an unsigned package. The expanded sidebar shows updates alongside notifications. Other layouts show updates in the title bar. The shared Dialog and ReleaseNotes render enterprise updates without querying Cherry history. Verified downloads open the install dialog. Optional availability and installation reminders are dismissed independently per target until app exit. No Cherry update requests or unattended installation.
+    behavior: Enterprise updates read versionCode from the installed package.json, use the stable client distribution API and verify SHA-256 and publisher identity before user-confirmed installer launch. Unsigned builds warn before opening an unsigned package. Before sign-in, the top-right update button shows download progress and reopens the dialog. The expanded sidebar shows updates alongside notifications. Other layouts show updates in the title bar. The shared Dialog and ReleaseNotes render enterprise updates without querying Cherry history. Verified downloads open the install dialog. Optional availability and installation reminders are dismissed independently per target until app exit. No Cherry update requests or unattended installation.
     markers:
       - MEA:manual-update-download
     touchpoints:
@@ -506,6 +506,7 @@ customizations:
       - src/renderer/windows/main/MainApp.tsx
       - src/renderer/pages/settings/AboutSettings/AboutSettings.tsx
     tests:
+      - src/renderer/windows/main/__tests__/MainApp.test.tsx
       - src/renderer/components/__tests__/ClientUpdateDialog.test.tsx
       - src/main/services/__tests__/ClientUpdateService.test.ts
       - src/main/services/__tests__/clientDistribution.test.ts
