@@ -82,14 +82,14 @@ export async function prepareMacRuntime(paths: RunPaths, targetRoot: string): Pr
       { encoding: 'utf8' }
     )
     const candidates = [...identities.matchAll(/\b([A-Fa-f0-9]{40}) "(Developer ID Application: [^"]+)"/g)]
-    const requested = process.env.CHERRY_E2E_MAC_SIGN_IDENTITY
+    const requested = process.env.MEACOWORK_E2E_MAC_SIGN_IDENTITY
     const matches = candidates.filter((match) => !requested || match[1] === requested || match[2] === requested)
     if (matches.length !== 1)
-      throw new Error('Set CHERRY_E2E_MAC_SIGN_IDENTITY to one installed Developer ID Application identity')
+      throw new Error('Set MEACOWORK_E2E_MAC_SIGN_IDENTITY to one installed Developer ID Application identity')
     cpSync(source, app, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE })
     const workspaceId = createHash('sha256').update(realpathSync(targetRoot)).digest('hex').slice(0, 12)
-    const name = `Cherry Studio E2E ${workspaceId}`
-    const identifier = `com.cherrystudio.e2e.${workspaceId}`
+    const name = `雪浪工匠 E2E ${workspaceId}`
+    const identifier = `com.meacowork.e2e.${workspaceId}`
     const bundleIdentities = [
       { path: join(app, 'Contents', 'Info.plist'), identifier, name, displayName: name },
       ...['', ' (Renderer)', ' (GPU)', ' (Plugin)'].map((suffix) => ({

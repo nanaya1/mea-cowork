@@ -3,7 +3,34 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, w
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-export const repositories = { desktop: 'CherryHQ/cherry-studio', website: 'CherryHQ/cherry-studio-website' }
+export function resolveRepositories(env = process.env) {
+  const desktop = env.MEACOWORK_REPOSITORY
+  const website = env.MEACOWORK_WEBSITE_REPOSITORY
+  for (const [name, value] of Object.entries({
+    MEACOWORK_REPOSITORY: desktop,
+    MEACOWORK_WEBSITE_REPOSITORY: website
+  })) {
+    if (!value || !/^[a-z0-9][a-z0-9-]*\/[a-z0-9_.-]+$/i.test(value) || /\/(?:\.|\.\.)$|\.git$/i.test(value)) {
+      throw new Error(`${name} must be an owner/repository name`)
+    }
+  }
+  if (desktop.toLowerCase() === website.toLowerCase()) throw new Error('Documentation repositories must be distinct')
+  if (desktop.split('/')[0].toLowerCase() !== website.split('/')[0].toLowerCase()) {
+    throw new Error('Both documentation repositories must have the same GitHub owner')
+  }
+  return { desktop, website }
+}
+
+// Local content checks can run without access to either remote.
+export const repositories = {
+  get desktop() {
+    return resolveRepositories().desktop
+  },
+  get website() {
+    return resolveRepositories().website
+  }
+}
+
 export const roots = { desktop: 'docs/website', website: 'docs-site' }
 export const contentNames = ['content', 'locales.json', 'page-aliases.json', 'shadowed-baseline.json']
 export const planPath = '.github/website-docs-sync-plan.json'

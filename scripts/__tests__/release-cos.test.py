@@ -7,7 +7,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 sdk = types.ModuleType("qcloud_cos")
@@ -24,9 +24,20 @@ exceptions.CosServiceError = MissingObject
 spec = importlib.util.spec_from_file_location(
     "release_cos", Path(__file__).resolve().parents[1] / "release" / "release-cos.py"
 )
-release = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {"qcloud_cos": sdk, "qcloud_cos.cos_exception": exceptions}):
-    spec.loader.exec_module(release)
+COS_ENV = {"TENCENT_COS_BUCKET": "test-bucket-1234567890", "TENCENT_COS_REGION": "ap-beijing"}
+
+
+def load_release(env):
+    module = importlib.util.module_from_spec(spec)
+    with (
+        patch.dict(sys.modules, {"qcloud_cos": sdk, "qcloud_cos.cos_exception": exceptions}),
+        patch.dict(os.environ, env, clear=True),
+    ):
+        spec.loader.exec_module(module)
+    return module
+
+
+release = load_release(COS_ENV)
 
 
 class Store:
@@ -62,6 +73,32 @@ class ReleaseCosTests(unittest.TestCase):
         os.chdir(directory)
         self.enterContext(patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_ID": "200", "RELEASE_SHA": "a" * 40, "TAG": "v2.2.1"}))
 
+    def test_missing_or_invalid_cos_settings_fail_before_client_creation(self):
+        for name in COS_ENV:
+            for value in (None, "   ", "https://invalid.example/"):
+                env = COS_ENV.copy()
+                if value is None:
+                    del env[name]
+                else:
+                    env[name] = value
+                with self.subTest(name=name, value=value), patch.object(sdk, "CosS3Client") as client:
+                    with self.assertRaisesRegex(ValueError, name):
+                        load_release(env)
+                    client.assert_not_called()
+
+    def test_summary_signs_only_current_cn_installers(self):
+        installer = "MEA-Cowork-CN-2.2.1-win-x64-setup.exe"
+        names = [installer, "MEA-Cowork-2.2.1-win-x64-setup.exe", "MEA-Cowork-CN-2.2.0-win-x64-setup.exe"]
+        release.write_json(self.store, f"{self.prefix}/cn/windows.json",
+                           {name: {"key": name, "size": 1024} for name in names})
+        self.store.get_presigned_download_url = Mock(return_value="https://example.com/download")
+        with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "summary.md"}):
+            release.summarize(self.store, self.prefix, "v2.2.1")
+        self.store.get_presigned_download_url.assert_called_once_with(
+            Bucket=COS_ENV["TENCENT_COS_BUCKET"], Key=installer, Expired=86400
+        )
+        self.assertIn("Windows | x64 | 2.2.1", Path("summary.md").read_text(encoding="utf-8"))
+
     def test_failed_upload_does_not_publish_partial_inventory(self):
         Path("one").write_bytes(b"first")
         Path("two").write_bytes(b"second")
@@ -80,7 +117,7 @@ class ReleaseCosTests(unittest.TestCase):
         self.assertEqual(self.store.objects[inventory["global/windows/one.exe"]["key"]], b"first")
         self.assertEqual(self.store.objects[inventory["global/windows/two.exe"]["key"]], b"second")
 
-    def test_upload_uses_shanghai_only_for_windows(self):
+    def test_upload_uses_configured_regional_endpoint_only_for_windows(self):
         targets = [(platform, []) for platform in release.PLATFORMS] + [
             ("windows", ["all"]),
             ("mac", ["x64"]),
@@ -102,7 +139,9 @@ class ReleaseCosTests(unittest.TestCase):
                     patch.object(release, "CosS3Client", return_value=self.store),
                 ):
                     release.main()
-                    endpoint = "ap-shanghai" if platform == "windows" else "accelerate"
+                    self.assertEqual(config.call_args.kwargs["Region"], COS_ENV["TENCENT_COS_REGION"])
+                    self.assertEqual(release.BUCKET, COS_ENV["TENCENT_COS_BUCKET"])
+                    endpoint = release.REGION if platform == "windows" else "accelerate"
                     self.assertEqual(config.call_args.kwargs["Domain"], f"{release.BUCKET}.cos.{endpoint}.myqcloud.com")
                     group = f"{edition}/{platform}"
                     if architecture and architecture[0] != "all":
@@ -137,7 +176,7 @@ class ReleaseCosTests(unittest.TestCase):
 
     def populate_targets(self):
         for edition in release.EDITIONS:
-            product = "Cherry-Studio" if edition == "global" else "Cherry-Studio-CN"
+            product = "MEA-Cowork" if edition == "global" else "MEA-Cowork-CN"
             channel = "latest" if edition == "global" else "latest-cn"
             for platform in release.PLATFORMS:
                 for group in release.inventory_groups(platform):
@@ -199,9 +238,9 @@ class ReleaseCosTests(unittest.TestCase):
         self.run_cli("download-target", "mac", "arm64")
         self.assertEqual(
             {file.name for file in Path("github-release-artifacts").iterdir()},
-            {"Cherry-Studio-2.2.1-mac-arm64.zip"},
+            {"MEA-Cowork-2.2.1-mac-arm64.zip"},
         )
-        self.assertEqual(Path("github-release-artifacts/Cherry-Studio-2.2.1-mac-arm64.zip").read_bytes(), b"arm64")
+        self.assertEqual(Path("github-release-artifacts/MEA-Cowork-2.2.1-mac-arm64.zip").read_bytes(), b"arm64")
 
     def run_cli(self, *arguments):
         with (

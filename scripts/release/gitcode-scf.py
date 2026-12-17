@@ -13,8 +13,19 @@ from tencentcloud.common.profile.client_profile import ClientProfile
 from tencentcloud.common.profile.http_profile import HttpProfile
 from tencentcloud.scf.v20180416 import models, scf_client
 
-FUNCTION = {"FunctionName": "cherry-release-sync", "Namespace": "default"}
-REGION = "ap-shanghai"
+
+def required_setting(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise SystemExit(f"{name} is required for release sync")
+    return value
+
+
+FUNCTION = {
+    "FunctionName": required_setting("TENCENT_SCF_FUNCTION_NAME"),
+    "Namespace": required_setting("TENCENT_SCF_NAMESPACE"),
+}
+REGION = required_setting("TENCENT_SCF_REGION")
 TIMEOUT = 300
 
 
@@ -58,7 +69,7 @@ def deploy(scf, dependencies):
     for _ in range(30):
         function = scf.GetFunction(request(models.GetFunctionRequest))
         if function.Status == "Active":
-            print(f"Deployed {REGION}/default/cherry-release-sync")
+            print(f"Deployed {REGION}/{FUNCTION['Namespace']}/{FUNCTION['FunctionName']}")
             return
         if function.Status in ("CreateFailed", "UpdateFailed"):
             break

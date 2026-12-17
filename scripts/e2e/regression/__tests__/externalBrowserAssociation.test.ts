@@ -32,7 +32,7 @@ let windowInspectionError:
   | undefined
 
 beforeEach(() => {
-  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'cherry-browser-association-')))
+  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'meacowork-browser-association-')))
   htmlHandler = safari
   runningBundles = [chrome, safari]
   windowIds = { [safari]: 1, [chrome]: 1 }

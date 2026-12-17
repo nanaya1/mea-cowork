@@ -461,7 +461,7 @@ test(...caseDefinition('MP-10'), async ({ app, mainWindow }, testInfo) => {
     )
     const enabledMessageId = await sendChatMarker(
       page,
-      `Use web search to find the latest Cherry Studio release as of ${new Date().toISOString().slice(0, 10)}. Cite at least one retrieved source. End with SEARCH_ON_DONE.`,
+      `Use web search to find the latest Node.js release as of ${new Date().toISOString().slice(0, 10)}. Cite at least one retrieved source. End with SEARCH_ON_DONE.`,
       'SEARCH_ON_DONE',
       false
     )
@@ -503,7 +503,7 @@ test(...caseDefinition('MP-10'), async ({ app, mainWindow }, testInfo) => {
     )
     const disabledMessageId = await sendChatMarker(
       page,
-      'Without using web search or citing earlier sources, what is the latest Cherry Studio release today? State if you cannot verify it. End with SEARCH_OFF_DONE.',
+      'Without using web search or citing earlier sources, what is the latest Node.js release today? State if you cannot verify it. End with SEARCH_OFF_DONE.',
       'SEARCH_OFF_DONE',
       false
     )

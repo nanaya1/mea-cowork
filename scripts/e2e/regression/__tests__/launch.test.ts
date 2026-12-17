@@ -5,6 +5,12 @@ import { join } from 'node:path'
 
 import { vi } from 'vitest'
 
+// These mocked process records describe the default ports, even during an isolated native run.
+vi.hoisted(() => {
+  vi.stubEnv('MEACOWORK_CDP_PORT', undefined)
+  vi.stubEnv('MEACOWORK_INSPECTOR_PORT', undefined)
+})
+
 const { execFileSync, spawn } = vi.hoisted(() => ({ execFileSync: vi.fn(), spawn: vi.fn() }))
 vi.mock('node:child_process', () => ({ execFileSync, spawn }))
 
@@ -23,7 +29,7 @@ beforeEach(() => vi.clearAllMocks())
 it.each(['macos', 'windows'] as const)(
   'isolates the %s profile and launches Node directly to retain process-group ownership',
   async (platform) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-prepared-launch-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-prepared-launch-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     vi.stubEnv('CS_DEV_PROFILE_ROOT', '/unrelated/developer-profile')
@@ -43,7 +49,7 @@ it.each(['macos', 'windows'] as const)(
       json: async () => [
         { type: 'page', title: 'Starting pooled window', url: '' },
         { type: 'page', title: 'Unready window', url: 'not a URL' },
-        { type: 'page', title: 'Cherry Studio', url: 'http://localhost:5173/windows/main/index.html' }
+        { type: 'page', title: '雪浪工匠', url: 'http://localhost:5173/windows/main/index.html' }
       ]
     }))
     try {
@@ -127,10 +133,10 @@ it.each(['macos', 'windows'] as const)(
 )
 
 it('starts Windows installers with both owned inspector and renderer CDP ports', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
-  writeFileSync(paths.installation, JSON.stringify({ executablePath: 'C:\\Cherry\\Cherry Studio.exe' }))
+  writeFileSync(paths.installation, JSON.stringify({ executablePath: 'C:\\MEACowork\\MEA Cowork.exe' }))
   let launched = false
   execFileSync.mockImplementation(() => (launched ? '42001' : ''))
   spawn.mockImplementation(() => {
@@ -143,8 +149,8 @@ it('starts Windows installers with both owned inspector and renderer CDP ports',
     json: async () => [
       {
         type: 'page',
-        title: 'Cherry Studio',
-        url: 'file:///C:/Cherry/resources/app.asar/out/renderer/windows/main/index.html'
+        title: '雪浪工匠',
+        url: 'file:///C:/MEACowork/resources/app.asar/out/renderer/windows/main/index.html'
       }
     ]
   }))
@@ -181,7 +187,7 @@ it('starts Windows installers with both owned inspector and renderer CDP ports',
 })
 
 it('refuses to launch when another process owns the inspector port', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-inspector-owned-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-inspector-owned-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   execFileSync.mockImplementation((file: string, args: string[]) =>
@@ -205,7 +211,7 @@ it('refuses to launch when another process owns the inspector port', async () =>
 })
 
 it('retains launch ownership and both errors so cleanup can retry after the runner exits', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-failure-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-failure-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   let childAlive = true
@@ -264,7 +270,7 @@ it('retains launch ownership and both errors so cleanup can retry after the runn
 it.each([true, false])(
   'escalates an unresponsive owned group and reports failure if needed (kill succeeds: %s)',
   async (killSucceeds) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-timeout-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-timeout-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     writeFileSync(
@@ -318,7 +324,7 @@ it.each([
 ] as const)(
   'recovers the requested %s profile after its owned launch exits (main was ready: %s)',
   async (platform, wasReady) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-pending-restart-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-pending-restart-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     writeFileSync(
@@ -351,7 +357,7 @@ it.each([
     })
     vi.stubGlobal('fetch', async () => ({
       ok: true,
-      json: async () => [{ type: 'page', title: 'Cherry Studio', url: 'http://localhost:5173/windows/main/index.html' }]
+      json: async () => [{ type: 'page', title: '雪浪工匠', url: 'http://localhost:5173/windows/main/index.html' }]
     }))
     try {
       if (!wasReady) expect(() => readAppRecord(paths)).toThrow('has not finished launching')
@@ -372,7 +378,7 @@ it.each([
 )
 
 it('blocks a recorded recovery failure and clears a failure recorded during a successful launch', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-marker-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-marker-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   const options = {
@@ -411,7 +417,7 @@ it('blocks a recorded recovery failure and clears a failure recorded during a su
 })
 
 it('restarts the isolated profile after an owned pre-main launch has exited', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-pending-restart-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-pending-restart-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   writeFileSync(
@@ -443,7 +449,7 @@ it('restarts the isolated profile after an owned pre-main launch has exited', as
   })
   vi.stubGlobal('fetch', async () => ({
     ok: true,
-    json: async () => [{ type: 'page', title: 'Cherry Studio', url: 'http://localhost:5173/windows/main/index.html' }]
+    json: async () => [{ type: 'page', title: '雪浪工匠', url: 'http://localhost:5173/windows/main/index.html' }]
   }))
   try {
     expect(() => readAppRecord(paths)).toThrow('has not finished launching')
@@ -459,7 +465,7 @@ it('restarts the isolated profile after an owned pre-main launch has exited', as
 
 // A synchronous process probe can observe exit before Node delivers the child's exit event.
 it('preserves the natural exit code when the OS probe wins the child event race', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-preboot-exit-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-preboot-exit-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   const child = Object.assign(new EventEmitter(), { pid: 42000, exitCode: null as number | null, unref() {} })

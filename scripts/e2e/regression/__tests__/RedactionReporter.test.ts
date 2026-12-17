@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import JSZip from 'jszip'
 
 it('redacts step titles and failures before JSON, HTML and blob reporters serialize them', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-report-redaction-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-report-redaction-'))
   const require = createRequire(import.meta.url)
   const secret = 'mock-key-not-checked'
   const config = join(directory, 'playwright.config.ts')

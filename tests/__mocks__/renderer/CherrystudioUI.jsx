@@ -140,6 +140,9 @@ export const MockCherrystudioUI = {
   Label: ({ children, ...props }) => <label {...props}>{children}</label>,
   // Content deliberately dropped: a tooltip is not an accessible name, so a trigger that
   // depends on it for meaning is a bug the test should catch, not one the mock hides.
+  HelpTooltip: ({ content }) => (
+    <span role="img" aria-label={typeof content === 'string' ? content : undefined} tabIndex={0} />
+  ),
   NormalTooltip: ({ children }) => <>{children}</>,
   RowFlex: ({ children, ...props }) => <div {...props}>{children}</div>,
   Scrollbar: ({ children, ...props }) => <div {...props}>{children}</div>,

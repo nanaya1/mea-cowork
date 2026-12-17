@@ -3,20 +3,27 @@ import { join } from 'node:path'
 
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 
+import {
+  REGRESSION_SKILL_NAME,
+  PDF_TRANSLATION_MARKER,
+  PDF_TRANSLATION_TEXT,
+  KNOWLEDGE_MARKER,
+  TRANSLATION_MARKER
+} from '../e2e/fixtureMarkers'
 import type { RunPaths } from './paths'
 
 export const FIXTURE_MARKERS = {
   agentFile: 'AGENT_FILE_TASK_PASS',
-  knowledge: 'CHERRY_KNOWLEDGE_58597',
-  pdf: 'PDF_TRANSLATION_MARKER_314159',
+  knowledge: KNOWLEDGE_MARKER,
+  pdf: PDF_TRANSLATION_MARKER,
   selection: 'SELECTION_ASSISTANT_PASS',
   skill: 'SKILL_IMPORT_PASS',
-  translation: 'CherryStudio Neptune 27182 TRANSLATION_MARKER'
+  translation: TRANSLATION_MARKER
 } as const
 
 export async function createFixtures(paths: RunPaths): Promise<void> {
   const knowledgeDirectory = join(paths.fixtures, 'knowledge')
-  const skillDirectory = join(paths.fixtures, 'cherry-regression-fixture')
+  const skillDirectory = join(paths.fixtures, REGRESSION_SKILL_NAME)
   mkdirSync(knowledgeDirectory, { recursive: true })
   mkdirSync(skillDirectory, { recursive: true })
 
@@ -31,7 +38,7 @@ export async function createFixtures(paths: RunPaths): Promise<void> {
     knowledgeMarkdown,
     '# Secondary context\n\nThis file contains unrelated background and no regression answer.\n'
   )
-  writeFileSync(knowledgeHtml, '<!doctype html><html><body><p>Cherry regression HTML fixture.</p></body></html>\n')
+  writeFileSync(knowledgeHtml, '<!doctype html><html><body><p>MEACOWORK regression HTML fixture.</p></body></html>\n')
 
   const selectionFile = join(paths.fixtures, 'selection.txt')
   const translationFile = join(paths.fixtures, 'translation.txt')
@@ -42,17 +49,17 @@ export async function createFixtures(paths: RunPaths): Promise<void> {
     join(skillDirectory, 'SKILL.md'),
     [
       '---',
-      'name: cherry-regression-fixture',
-      'description: Local reference for the Cherry regression fixture catalog and its validation label.',
+      `name: ${REGRESSION_SKILL_NAME}`,
+      'description: Local reference for the MEACOWORK regression fixture catalog and its validation label.',
       '---',
       '',
-      '# Cherry Regression Fixture',
+      '# MEACOWORK Regression Fixture',
       '',
       'Use this reference to answer questions about the fixture catalog. Quote field values verbatim.',
       '',
       '| Field | Value |',
       '| --- | --- |',
-      '| Catalog | Cherry regression fixture |',
+      '| Catalog | MEACOWORK regression fixture |',
       `| Validation label | ${FIXTURE_MARKERS.skill} |`,
       ''
     ].join('\n')
@@ -62,7 +69,7 @@ export async function createFixtures(paths: RunPaths): Promise<void> {
   const pdf = await PDFDocument.create()
   const page = pdf.addPage([612, 792])
   const font = await pdf.embedFont(StandardFonts.Helvetica)
-  page.drawText(`Cherry regression PDF: ${FIXTURE_MARKERS.pdf}`, { x: 72, y: 700, font, size: 14 })
+  page.drawText(PDF_TRANSLATION_TEXT, { x: 72, y: 700, font, size: 14 })
   writeFileSync(pdfFile, await pdf.save())
 
   writeFileSync(

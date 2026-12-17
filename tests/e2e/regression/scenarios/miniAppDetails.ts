@@ -78,13 +78,14 @@ export async function miniAppDetails(page: Page, testInfo: TestInfo): Promise<vo
   const openGuest = async () => {
     await openLaunchpadApp(page, 'MiniApp')
     await page.getByRole('main').getByRole('button', { name, exact: true }).click()
-    await expect(page.locator(`webview[src^="cherry-miniapp://${appId}/"]`)).toBeAttached()
+    await expect(page.locator(`webview[src^="meacowork-miniapp://${appId}/"]`)).toBeAttached()
+    await expect.poll(() => guest('typeof window.meacowork').catch(() => 'not-ready')).toBe('object')
     await expect.poll(() => guest('typeof window.cherry').catch(() => 'not-ready')).toBe('object')
   }
   const guest = (script: string) =>
     page.evaluate(
       async ({ appId, script }) => {
-        const view = document.querySelector(`webview[src^="cherry-miniapp://${appId}/"]`) as unknown as {
+        const view = document.querySelector(`webview[src^="meacowork-miniapp://${appId}/"]`) as unknown as {
           executeJavaScript: (code: string) => Promise<unknown>
         }
         return view.executeJavaScript(script)
@@ -94,8 +95,8 @@ export async function miniAppDetails(page: Page, testInfo: TestInfo): Promise<vo
   const writeSandbox = async () => {
     expect(
       await guest(`(async () => {
-      await cherry.storage.set('mp101', 'sandbox-marker');
-      await cherry.file.save('mp101.txt', btoa('sandbox-file'));
+      await meacowork.storage.set('mp101', 'sandbox-marker');
+      await meacowork.file.save('mp101.txt', btoa('sandbox-file'));
       return (await cherry.storage.get('mp101')).value;
     })()`)
     ).toBe('sandbox-marker')

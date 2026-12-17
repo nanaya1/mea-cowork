@@ -1,12 +1,13 @@
 import { expect, type Page } from '@playwright/test'
 
+import { APP_READY_SELECTOR } from '../appReady'
 import { inspectOwnedAppEnvironment } from '../regression/debugBridge'
 import type { AppRecord } from '../regression/lifecycle'
 import { QaError, type Result } from './report'
 
 export interface ChineseVerificationOptions {
   /**
-   * Assert a Chinese-only on-screen marker. Only valid while onboarding or the main shell is rendered.
+   * Assert a Chinese-only on-screen marker. Only valid while the login page or the main shell is rendered.
    * When false only the app.language preference is verified; the visible language is not asserted, so a
    * late reload that renders English while the preference stays zh-CN goes unverified.
    */
@@ -26,16 +27,15 @@ export async function ensureChinese(
       })
       await page.reload({ timeout: 60_000, waitUntil: 'domcontentloaded' })
       // Reload drops the mounted UI; wait for the app surface so callers do not race the remount.
-      await page
-        .locator('[data-ui~="app.shell"], [data-ui~="app.onboarding-page"]')
-        .first()
-        .waitFor({ state: 'visible', timeout: 30_000 })
+      await page.locator(APP_READY_SELECTOR).first().waitFor({ state: 'visible', timeout: 30_000 })
     }
     const language = await page.evaluate(async () => window.api.preference.get('app.language'))
     if (language !== 'zh-CN') throw new Error(`Expected app.language zh-CN, observed ${language}`)
     if (!requireVisibleMarker) return
     const marker = page
-      .getByRole('combobox', { name: '语言', exact: true })
+      .locator('section[aria-labelledby="personal-login-title"]')
+      .getByRole('button', { name: '登录', exact: true })
+      .or(page.getByText('新建任务', { exact: true }))
       .or(page.getByRole('button', { name: '启动台', exact: true }))
       .filter({ visible: true })
     await expect(marker.first()).toBeVisible({ timeout: 15_000 })

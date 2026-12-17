@@ -17,6 +17,8 @@ function controller() {
     QA_TIMEOUT_MINUTES: '45',
     QA_RUN_DIR: directory,
     QA_OUT: resolve(directory, 'report'),
+    GITHUB_REPOSITORY: '',
+    MEACOWORK_REPOSITORY: '',
     GITHUB_OUTPUT: undefined
   }
   return {
@@ -31,6 +33,20 @@ function controller() {
     cleanup: () => rmSync(directory, { recursive: true, force: true })
   }
 }
+
+it.each(['resolve', 'release'])('stops %s with an input error when no repository is configured', (command) => {
+  const cli = controller()
+  try {
+    if (command === 'release') cli.env.QA_MODE = 'tag'
+    expect(cli.execute(command)).toBe(2)
+    expect(readResult(cli.env.QA_OUT)).toMatchObject({
+      failureStage: 'input',
+      errors: [{ code: 'REPOSITORY_REQUIRED' }]
+    })
+  } finally {
+    cli.cleanup()
+  }
+})
 
 // Catch CLI boundaries reducing every failure to code 1 or inventing a pass.
 it('emits code 2 and a v1 input report without resolving an invalid request', () => {

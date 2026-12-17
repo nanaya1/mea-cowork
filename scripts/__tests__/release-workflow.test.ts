@@ -497,6 +497,20 @@ describe('release history synchronization', () => {
     return fixture
   }
 
+  it('starts with an empty history and skips blank release notes', () => {
+    const { repo } = createPreparedReleaseFixture('1.1.0')
+    const builderPath = path.join(repo, 'electron-builder.yml')
+    const historyPath = path.join(repo, 'resources/meacowork/release-history.json')
+    const options = { builderPath, historyPath, version: '1.1.0' }
+    write(repo, 'resources/meacowork/release-history.json', '[]\n')
+    write(repo, 'electron-builder.yml', 'releaseInfo:\n  releaseNotes: |\n')
+    expect(syncReleaseHistory(options)).toBeNull()
+    expect(JSON.parse(fs.readFileSync(historyPath, 'utf8'))).toEqual([])
+    write(repo, 'electron-builder.yml', 'releaseInfo:\n  releaseNotes: |\n    MEA Cowork\n')
+    syncReleaseHistory(options)
+    expect(JSON.parse(fs.readFileSync(historyPath, 'utf8'))).toEqual([{ version: '1.1.0', releaseNotes: 'MEA Cowork' }])
+  })
+
   it('derives a stable history entry that satisfies the byte-exact validator', () => {
     const fixture = syncFixture('1.1.0')
     expect(() => validatePreparedRelease({ cwd: fixture.repo, targetVersion: '1.1.0' })).not.toThrow()
@@ -894,7 +908,7 @@ describe('release publication state', () => {
     const body = composeReleaseBody({
       builderContent,
       generatedNotes: "## What's Changed\n- Fix one\n\n## New Contributors\n- @new",
-      productName: 'Cherry Studio',
+      productName: 'MEA Cowork',
       repository: 'CherryHQ/cherry-studio',
       tag: 'v1.2.0'
     })
@@ -905,15 +919,15 @@ describe('release publication state', () => {
       14
     )
     expect(body).toContain(
-      '[Installer](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/Cherry-Studio-1.2.0-win-x64-setup.exe)'
+      '[Installer](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/MEA-Cowork-1.2.0-win-x64-setup.exe)'
     )
     expect(body).toContain(
-      '[RPM](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/Cherry-Studio-1.2.0-linux-arm64.rpm)'
+      '[RPM](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/MEA-Cowork-1.2.0-linux-arm64.rpm)'
     )
     expect(body).not.toMatch(/\.(?:blockmap|ya?ml|json)\)/)
     expect(body).toContain('<summary>Release Notes</summary>\n\nEnglish notes\n\n</details>')
     expect(body).toContain('| Platform | Architecture | Download |\n| --- | --- | --- |')
-    expect(body).not.toMatch(/下载|发布说明|简体中文|中文说明|China Edition|Cherry-Studio-CN-/)
+    expect(body).not.toMatch(/下载|发布说明|简体中文|中文说明|China Edition|MEA-Cowork-CN-/)
     expect(body.indexOf('| macOS | Apple silicon (arm64) |')).toBeLessThan(body.indexOf('| macOS | Intel (x64) |'))
     expect(body).not.toContain('<!--LANG:')
     expect(body).not.toContain('## Release Notes')
@@ -925,7 +939,7 @@ describe('release publication state', () => {
     const bodyWithoutChanges = composeReleaseBody({
       builderContent,
       generatedNotes: '',
-      productName: 'Cherry Studio',
+      productName: 'MEA Cowork',
       repository: 'CherryHQ/cherry-studio',
       tag: 'v1.2.0'
     })
@@ -1231,6 +1245,26 @@ describe('release publication state', () => {
 describe('release workflow gates', () => {
   const workflowRoot = path.resolve(import.meta.dirname, '../..', '.github/workflows')
 
+  it.each([
+    ['auto-release-build', ['dispatch']],
+    ['auto-update-catalog', ['auto-update-catalog']],
+    ['backport-release-fixes', ['classify', 'backport', 'track-backport-pr']],
+    ['ci-cancel-closed-pr', ['cancel']],
+    ['deploy-release-sync-scf', ['deploy']],
+    ['nightly-build', ['cleanup-artifacts', 'nightly-build', 'Build-Summary']],
+    ['post-release', ['sync-release-metadata']],
+    ['preview-release', ['resolve']],
+    ['release', ['prepare', 'sync-to-gitcode']],
+    ['release-packages', ['release']]
+  ] as const)('requires the configured repository for %s', (name, jobs) => {
+    const workflow = parse(fs.readFileSync(path.join(workflowRoot, `${name}.yml`), 'utf8'))
+    for (const job of jobs) {
+      expect(workflow.jobs[job].if).toContain(
+        "vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY"
+      )
+    }
+  })
+
   it('publishes npm packages without creating remote tags or GitHub releases', () => {
     const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release-packages.yml'), 'utf8'))
     const changesets = workflow.jobs.release.steps.find((step: { id?: string }) => step.id === 'changesets')
@@ -1325,6 +1359,21 @@ describe('release workflow gates', () => {
     expect(releaseWorkflow.jobs['finalize-build'].steps[0].with.ref).toBe('${{ github.workflow_sha }}')
   })
 
+  it('uses the builder product name for both release bodies and the CN cleanup prefix', () => {
+    const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release.yml'), 'utf8'))
+    const { productName } = parse(fs.readFileSync('electron-builder.yml', 'utf8'))
+    const steps = workflow.jobs['finalize-build'].steps
+    const bodies = steps.filter((step: { run?: string }) =>
+      step.run?.includes('node scripts/release/compose-release-body.js')
+    )
+    expect(bodies).toHaveLength(2)
+    for (const step of bodies) {
+      expect(step.run).toContain(`"${productName}"`)
+    }
+    const cleanup = steps.find((step: { name?: string }) => step.name === 'Revalidate current release head')
+    expect(cleanup.run).toContain(`startswith("${productName.replaceAll(' ', '-')}-CN-")`)
+  })
+
   it('builds previews without environment approval while retaining signing and service credentials', () => {
     const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'preview-release.yml'), 'utf8'))
     const buildJob = workflow.jobs.build
@@ -1339,9 +1388,15 @@ describe('release workflow gates', () => {
       APPLE_ID: '${{ secrets.APPLE_ID }}',
       CSC_LINK: '${{ secrets.CSC_LINK }}'
     })
-    const bundleStep = workflow.jobs.bundle.steps.find((step: { name?: string }) => step.name === 'Build JS bundle')
-    expect(bundleStep.env.MAIN_VITE_CHERRYAI_CLIENT_SECRET).toBe('${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}')
   })
+
+  it.each(['release.yml', 'preview-release.yml', 'nightly-build.yml'])(
+    'omits the retired signing secret from %s',
+    (filename) => {
+      const workflow = fs.readFileSync(path.join(workflowRoot, filename), 'utf8')
+      expect(workflow).not.toContain('MAIN_VITE_CHERRYAI_CLIENT_SECRET')
+    }
+  )
 
   it('keeps preview packages in Actions artifacts without GitHub release publishing', () => {
     const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'preview-release.yml'), 'utf8'))
@@ -1384,7 +1439,7 @@ describe('release workflow gates', () => {
         edition,
         platform,
         architecture: architecture === 'all' ? undefined : architecture,
-        productName: 'Cherry Studio',
+        productName: parse(fs.readFileSync('electron-builder.yml', 'utf8')).productName,
         version
       })
       fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true })
@@ -1442,10 +1497,10 @@ describe('release workflow gates', () => {
     expect(job.if).toContain('always()')
     expect(job.permissions.actions).toBe('read')
     const artifacts = [
-      { id: 101, name: 'Cherry-Studio-2.0.14-preview-1234567-win-x64-setup.exe', size_in_bytes: 1048576 },
-      { id: 102, name: 'Cherry-Studio-CN-2.0.14-preview-1234567-mac-arm64.dmg', size_in_bytes: 2621440 },
-      { id: 103, name: 'Cherry-Studio-2.0.14-preview-1234567-linux-arm64.AppImage', size_in_bytes: 3145728 },
-      { id: 104, name: 'Cherry-Studio-2.0.14-preview-1234567-win-arm64-setup.exe', expired: true },
+      { id: 101, name: 'MEA-Cowork-2.0.14-preview-1234567-win-x64-setup.exe', size_in_bytes: 1048576 },
+      { id: 102, name: 'MEA-Cowork-CN-2.0.14-preview-1234567-mac-arm64.dmg', size_in_bytes: 2621440 },
+      { id: 103, name: 'MEA-Cowork-2.0.14-preview-1234567-linux-arm64.AppImage', size_in_bytes: 3145728 },
+      { id: 104, name: 'MEA-Cowork-2.0.14-preview-1234567-win-arm64-setup.exe', expired: true },
       { id: 105, name: 'unrelated.zip' }
     ]
     let output = ''
@@ -1490,6 +1545,14 @@ describe('release workflow gates', () => {
     }
   })
 
+  it('limits nightly cleanup to the current artifact prefix', () => {
+    const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'nightly-build.yml'), 'utf8'))
+    const cleanup = workflow.jobs['cleanup-artifacts'].steps.find(
+      (step: { name: string }) => step.name === 'Delete old artifacts'
+    )
+    expect(cleanup.run).toContain('startswith("meacowork-nightly-")')
+  })
+
   it.each([
     ['windows', 'windows-2022', 'win', '-setup.exe'],
     ['mac', 'macos-latest', 'mac', '.dmg'],
@@ -1504,7 +1567,7 @@ describe('release workflow gates', () => {
     const expected = getExpectedReleaseArtifacts({
       edition: 'global',
       platform,
-      productName: 'Cherry Studio',
+      productName: 'MEA Cowork',
       version: '2.1.6'
     })
     for (const file of [...expected.files, ...expected.manifests.map((manifest) => manifest.file)]) {
@@ -1522,8 +1585,8 @@ describe('release workflow gates', () => {
 
     const stagedFiles = fs.readdirSync(path.join(root, 'renamed-artifacts')).sort()
     expect(stagedFiles).toEqual([
-      `cherry-studio-nightly-20261015-${filePlatform}-arm64${suffix}`,
-      `cherry-studio-nightly-20261015-${filePlatform}-x64${suffix}`
+      `meacowork-nightly-20261015-${filePlatform}-arm64${suffix}`,
+      `meacowork-nightly-20261015-${filePlatform}-x64${suffix}`
     ])
     const selectedFiles: string[] = []
     for (const upload of uploads) {
@@ -1539,7 +1602,7 @@ describe('release workflow gates', () => {
       const file = selected[0]
       const arch = file.includes('-arm64') ? 'arm64' : 'x64'
       expect(fs.readFileSync(path.join(root, 'renamed-artifacts', file), 'utf8')).toBe(
-        `Cherry-Studio-2.1.6-${filePlatform}-${arch}${suffix}`
+        `MEA-Cowork-2.1.6-${filePlatform}-${arch}${suffix}`
       )
       selectedFiles.push(...selected)
     }
@@ -1560,48 +1623,48 @@ describe('release workflow gates', () => {
       const installers = [
         {
           id: 101,
-          name: 'cherry-studio-nightly-20261015-win-x64-setup.exe',
+          name: 'meacowork-nightly-20261015-win-x64-setup.exe',
           size_in_bytes: 1048576,
           row: '| Windows | x64 | 2026-10-15 | 1.0 MiB |'
         },
         {
           id: 102,
-          name: 'cherry-studio-nightly-20261015-win-arm64-setup.exe',
+          name: 'meacowork-nightly-20261015-win-arm64-setup.exe',
           size_in_bytes: 2621440,
           row: '| Windows | arm64 | 2026-10-15 | 2.5 MiB |'
         },
         {
           id: 103,
-          name: 'cherry-studio-nightly-20261014-mac-x64.dmg',
+          name: 'meacowork-nightly-20261014-mac-x64.dmg',
           size_in_bytes: 3145728,
           row: '| macOS | x64 | 2026-10-14 | 3.0 MiB |'
         },
         {
           id: 104,
-          name: 'cherry-studio-nightly-20261014-mac-arm64.dmg',
+          name: 'meacowork-nightly-20261014-mac-arm64.dmg',
           size_in_bytes: 4194304,
           row: '| macOS | arm64 | 2026-10-14 | 4.0 MiB |'
         },
         {
           id: 105,
-          name: 'cherry-studio-nightly-20261014-linux-x64.AppImage',
+          name: 'meacowork-nightly-20261014-linux-x64.AppImage',
           size_in_bytes: 5242880,
           row: '| Linux | x64 | 2026-10-14 | 5.0 MiB |'
         },
         {
           id: 106,
-          name: 'cherry-studio-nightly-20261014-linux-arm64.AppImage',
+          name: 'meacowork-nightly-20261014-linux-arm64.AppImage',
           size_in_bytes: 6291456,
           row: '| Linux | arm64 | 2026-10-14 | 6.0 MiB |'
         }
       ]
       const excluded = [
-        { id: 201, name: 'cherry-studio-nightly-20261013-win-x64-setup.exe', expired: true },
-        { id: 202, name: 'cherry-studio-nightly-20261015-windows-2022' },
-        { id: 203, name: 'cherry-studio-nightly-20261015-win-x64-portable.exe' },
-        { id: 204, name: 'cherry-studio-nightly-20261014-mac-arm64.zip' },
-        { id: 205, name: 'cherry-studio-nightly-20261014-linux-x64.deb' },
-        { id: 206, name: 'cherry-studio-nightly-20261014-linux-arm64.rpm' },
+        { id: 201, name: 'meacowork-nightly-20261013-win-x64-setup.exe', expired: true },
+        { id: 202, name: 'meacowork-nightly-20261015-windows-2022' },
+        { id: 203, name: 'meacowork-nightly-20261015-win-x64-portable.exe' },
+        { id: 204, name: 'meacowork-nightly-20261014-mac-arm64.zip' },
+        { id: 205, name: 'meacowork-nightly-20261014-linux-x64.deb' },
+        { id: 206, name: 'meacowork-nightly-20261014-linux-arm64.rpm' },
         { id: 207, name: 'SHA256SUMS.txt' },
         { id: 208, name: 'latest.yml' },
         { id: 209, name: 'unrelated.zip' }

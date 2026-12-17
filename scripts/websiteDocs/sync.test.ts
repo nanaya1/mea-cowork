@@ -5,7 +5,7 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { contentTree, git, repositories, roots, scratch } from './content.mjs'
+import { contentTree, git, repositories, resolveRepositories, roots, scratch } from './content.mjs'
 import { stateBranch, statePath, syncBranch } from './github.mjs'
 import { reconcile } from './sync.mjs'
 
@@ -25,7 +25,25 @@ afterEach(() => {
   while (cleanups.length) cleanups.pop()!()
 })
 
+describe('documentation repository configuration', () => {
+  const desktop = 'example/desktop'
+  const website = 'example/docs'
+  it.each([
+    [undefined, website],
+    [desktop, ''],
+    [desktop, 'other/docs'],
+    [desktop, 'example/DESKTOP'],
+    [desktop, 'example/docs\nother'],
+    [desktop, 'example/..'],
+    [desktop, 'https://github.com/example/docs']
+  ])('rejects invalid targets %s and %s', (client, site) => {
+    expect(() => resolveRepositories({ MEACOWORK_REPOSITORY: client, MEACOWORK_WEBSITE_REPOSITORY: site })).toThrow()
+  })
+})
+
 function githubFixture() {
+  vi.stubEnv('MEACOWORK_REPOSITORY', 'example/desktop')
+  vi.stubEnv('MEACOWORK_WEBSITE_REPOSITORY', 'example/docs')
   const dirs = { desktop: scratch(), website: scratch() }
   const temp = mkdtempSync(path.join(tmpdir(), 'cherry-docs-api-'))
   cleanups.push(() => {
@@ -138,7 +156,7 @@ function githubFixture() {
       }
       return respond({ data: { createCommitOnBranch: { commit: { oid } } } })
     }
-    const match = /^repos\/(CherryHQ\/cherry-studio(?:-website)?)\/(.*)$/.exec(endpoint)
+    const match = /^repos\/(example\/(?:desktop|docs))\/(.*)$/.exec(endpoint)
     if (!match) throw new Error(`Unexpected API endpoint: ${endpoint}`)
     const side: Side = match[1] === repositories.desktop ? 'desktop' : 'website'
     const route = match[2]
@@ -169,6 +187,7 @@ function githubFixture() {
       return respond({}, 201)
     }
     if (route === 'pulls' && method === 'GET') {
+      expect(parsed.searchParams.get('head')).toBe(`example:${syncBranch}`)
       const latest = prs[side].at(-1)
       if (latest?.state === 'open') latest.head.sha = revision(side, syncBranch)!
       return respond(latest ? [latest] : [])

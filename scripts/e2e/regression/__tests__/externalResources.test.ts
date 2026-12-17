@@ -27,7 +27,7 @@ const target = () => ({
 const ledger = () => JSON.parse(readFileSync(join(paths.private, 'external-resources.json'), 'utf8')) as unknown[]
 
 beforeEach(() => {
-  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'cherry-external-cleanup-')))
+  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'meacowork-external-cleanup-')))
   desktop = { processes: [], windows: [] }
   stalled = false
   native.mockReset().mockImplementation((_platform, request: ExternalAppRequest) => {

@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 from qcloud_cos import CosConfig, CosS3Client
 
 release_cos = importlib.import_module("release-cos")
-REGION = "ap-shanghai"
 
 
 def main_handler(event, context):
@@ -30,7 +29,7 @@ def main_handler(event, context):
         raise ValueError("Unexpected GitCode attachment upload headers")
 
     client = CosS3Client(CosConfig(
-        Region=REGION,
+        Region=release_cos.REGION,
         SecretId=os.environ["TENCENTCLOUD_SECRETID"],
         SecretKey=os.environ["TENCENTCLOUD_SECRETKEY"],
         Token=os.environ["TENCENTCLOUD_SESSIONTOKEN"],

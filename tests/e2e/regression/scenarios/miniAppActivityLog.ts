@@ -58,7 +58,7 @@ export async function miniAppActivityLog(app: RegressionApp, page: Page, testInf
     await page.getByRole('menuitem', { name: 'View details', exact: true }).click()
     await expect(detail).toBeVisible()
   }
-  const guest = page.locator(`webview[src^="cherry-miniapp://${appId}/"]`)
+  const guest = page.locator(`webview[src^="meacowork-miniapp://${appId}/"]`)
   const execute = (script: string) =>
     guest.evaluate(async (element, script) => {
       const view = element as HTMLElement & { executeJavaScript: (script: string) => Promise<unknown> }

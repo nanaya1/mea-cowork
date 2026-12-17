@@ -9,7 +9,7 @@ on:
 
 jobs:
   auto-update-catalog:
-    if: github.repository == 'CherryHQ/cherry-studio'
+    if: vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY
     runs-on: ubuntu-latest
     name: Auto Update Catalog
     permissions:

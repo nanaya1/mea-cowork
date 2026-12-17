@@ -197,7 +197,7 @@ it('grants only the permission card for the isolated signed application', async 
     electronPid: 42,
     executablePath: macRuntimeExecutable(paths)
   } as AppRecord)
-  const name = 'Cherry Studio E2E 012345abcdef'
+  const name = '雪浪工匠 E2E 012345abcdef'
   command.mockReturnValue(name)
   const allowed: string[] = []
   const card = (applicationName: string) => {

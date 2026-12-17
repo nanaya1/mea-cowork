@@ -1,6 +1,7 @@
 import { createOpenAI } from '@ai-sdk/openai'
 import { embed, embedMany } from 'ai'
 
+import { KNOWLEDGE_MARKER } from '../../fixtureMarkers'
 import { EMBEDDING_MODEL, startEmbeddingMock } from '../embeddingMock'
 
 let mock: Awaited<ReturnType<typeof startEmbeddingMock>>
@@ -17,7 +18,7 @@ const similarity = (left: number[], right: number[]) =>
 it.each([
   {
     query: 'What is the regression knowledge answer?',
-    source: 'The regression knowledge answer is CHERRY_KNOWLEDGE_58597. Its source file is ground-truth.txt.',
+    source: `The regression knowledge answer is ${KNOWLEDGE_MARKER}. Its source file is ground-truth.txt.`,
     distractor: 'This file contains unrelated background and no regression answer.'
   },
   {

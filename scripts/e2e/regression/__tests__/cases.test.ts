@@ -73,7 +73,7 @@ describe('regression execution plan', () => {
     expect(cacheIndex).toBeGreaterThan(-1)
     expect(cacheIndex).toBeLessThan(installIndex)
     expect(cache.with.path).toBe(`${install.env.npm_config_cache}/_cacache`)
-    expect(install.env.npm_config_cache).toBe('${{ runner.temp }}/cherry-code-tools-npm')
+    expect(install.env.npm_config_cache).toBe('${{ runner.temp }}/meacowork-code-tools-npm')
     for (const dimension of ['runner.os', 'runner.arch', 'env.NODE_VERSION']) {
       expect(cache.with.key).toContain(`\${{ ${dimension} }}`)
     }
@@ -107,11 +107,11 @@ describe('regression execution plan', () => {
     const steps = workflow.jobs.test.steps as Array<{ name: string; if?: string; run?: string }>
     const prepare = steps.findIndex((step) => step.name === 'Prepare application runtime once')
     expect(prepare).toBeGreaterThan(steps.findIndex((step) => step.name === 'Install application dependencies'))
-    expect(prepare).toBeLessThan(steps.findIndex((step) => step.name === 'Launch controlled Cherry Studio once'))
+    expect(prepare).toBeLessThan(steps.findIndex((step) => step.name === 'Launch the controlled application once'))
     expect(steps[prepare].if).toBe("needs.resolve.outputs.mode == 'branch'")
     const build = steps.findIndex((step) => step.name === 'Build application once')
     expect(build).toBeGreaterThan(prepare)
-    expect(build).toBeLessThan(steps.findIndex((step) => step.name === 'Launch controlled Cherry Studio once'))
+    expect(build).toBeLessThan(steps.findIndex((step) => step.name === 'Launch the controlled application once'))
     expect(steps[build].if).toBe("needs.resolve.outputs.mode == 'branch'")
     const commands = steps.flatMap((step) => step.run?.split('\n') ?? [])
     expect(commands.filter((command) => command.includes('electron-vite build'))).toHaveLength(1)
@@ -217,7 +217,7 @@ it.each([
   'custom-provider-chat,polish-prompts,browser-recovery',
   'notes-smoke,startup-smoke,notes-smoke'
 ] as const)('discovers the selected %s cases through Playwright without matching another task prefix', (task) => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-enumeration-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-enumeration-'))
   try {
     const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
     const args = [cli, 'test', '--config', 'playwright.regression.config.ts', '--list', '--reporter=json']
@@ -228,7 +228,7 @@ it.each([
       execFileSync(process.execPath, args, {
         encoding: 'utf8',
         timeout: 20_000,
-        env: { ...process.env, CHERRY_TEST_RUN_DIR: directory }
+        env: { ...process.env, MEACOWORK_TEST_RUN_DIR: directory }
       })
     ) as JSONReport
     const collect = (suites: JSONReportSuite[]): Array<{ id: string | undefined; tasks: string[]; phase: string }> =>

@@ -12,6 +12,7 @@ import { readRun, updateRunMetadata, writeRun } from './state'
 import type { Platform } from './types'
 
 const require = createRequire(import.meta.url)
+export const MOCK_CONTROL_PATH = '/__meacowork_mock'
 export const AIMOCK_VERSION: string = JSON.parse(
   readFileSync(join(dirname(require.resolve('@copilotkit/aimock')), '..', 'package.json'), 'utf8')
 ).version
@@ -41,7 +42,7 @@ export async function verifyMockProvider(paths: RunPaths): Promise<MockRecord> {
   if (record.version !== AIMOCK_VERSION || findListeningPid(record.platform, record.port) !== record.pid) {
     throw new Error('Mock provider version or listener does not match its ownership record')
   }
-  const response = await fetch(`http://127.0.0.1:${record.port}/__cherry_mock`, {
+  const response = await fetch(`http://127.0.0.1:${record.port}${MOCK_CONTROL_PATH}`, {
     headers: { Authorization: `Bearer ${record.token}` },
     signal: AbortSignal.timeout(2_000)
   })
@@ -108,7 +109,7 @@ export async function stopMockProvider(paths: RunPaths): Promise<void> {
   if (isAlive(record.pid)) {
     assertWorker(record)
     if (findListeningPid(record.platform, record.port) === record.pid) {
-      await fetch(`http://127.0.0.1:${record.port}/__cherry_mock`, {
+      await fetch(`http://127.0.0.1:${record.port}${MOCK_CONTROL_PATH}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${record.token}` },
         signal: AbortSignal.timeout(2_000)
@@ -128,7 +129,7 @@ export async function stopMockProvider(paths: RunPaths): Promise<void> {
 
 export async function assertMockRequests(paths: RunPaths): Promise<void> {
   const record = await verifyMockProvider(paths)
-  const response = await fetch(`http://127.0.0.1:${record.port}/__cherry_mock`, {
+  const response = await fetch(`http://127.0.0.1:${record.port}${MOCK_CONTROL_PATH}`, {
     headers: { Authorization: `Bearer ${record.token}` },
     signal: AbortSignal.timeout(2_000)
   })

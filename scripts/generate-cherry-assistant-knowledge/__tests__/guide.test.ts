@@ -69,7 +69,7 @@ describe('Cherry Assistant guide', () => {
 
     expect(agent.instructions['en-US']).toContain('built-in general-purpose Agent and onboarding guide')
     expect(agent.instructions['en-US']).toContain('complete any request using the available tools')
-    expect(agent.instructions['en-US']).toContain('taking particular ownership of helping them succeed with MEA Cowork')
+    expect(agent.instructions['en-US']).toContain('taking particular ownership of helping them succeed with 雪浪工匠')
     expect(agent.instructions['en-US']).toContain(
       'Use `meacowork-studio-feedback` unless the user explicitly asks for a GitHub Issue'
     )
@@ -89,8 +89,8 @@ describe('Cherry Assistant guide', () => {
     }
     const soul = fs.readFileSync(SOUL_PATH, 'utf-8')
 
-    expect(agent.instructions['en-US']).toContain('getting started with MEA Cowork')
-    expect(agent.instructions['zh-CN']).toContain('帮助用户开始使用 MEA Cowork')
+    expect(agent.instructions['en-US']).toContain('getting started with 雪浪工匠')
+    expect(agent.instructions['zh-CN']).toContain('帮助用户开始使用雪浪工匠')
     expect(soul).toContain('Warm, patient, and practical')
     expect(soul).toContain("Mirror the user's terminology and level of formality")
     expect(soul).not.toContain("Match the user's language")
@@ -106,8 +106,8 @@ describe('Cherry Assistant guide', () => {
     }
     const soul = fs.readFileSync(SOUL_PATH, 'utf-8')
 
-    expect(agent.instructions['en-US']).toContain('introduce yourself as MEA Cowork')
-    expect(agent.instructions['zh-CN']).toContain('自我介绍为 MEA Cowork')
+    expect(agent.instructions['en-US']).toContain('introduce yourself as 雪浪工匠')
+    expect(agent.instructions['zh-CN']).toContain('自我介绍为雪浪工匠')
     expect(agent.instructions['en-US']).toContain('serve as its built-in general-purpose Agent')
     expect(agent.instructions['en-US']).not.toContain("You are Cherry Studio's built-in onboarding Agent")
     expect(soul).not.toContain('Cherry Assistant')
@@ -139,10 +139,10 @@ describe('Cherry Assistant guide', () => {
     expect(prompt).not.toContain('mcp__assistant-files__move_to_trash')
   })
 
-  it('registers the MEA Cowork marketplace skill in both agent definitions', () => {
+  it('registers the 雪浪工匠 marketplace skill in both agent definitions', () => {
     const marketplace = fs.readFileSync(MARKETPLACE_PATH, 'utf-8')
     expect(marketplace).toMatch(/^name: meacowork-skill-marketplace$/m)
-    expect(marketplace).toContain('# MEA Cowork Skill Marketplace')
+    expect(marketplace).toContain('# 雪浪工匠 Skill Marketplace')
     for (const definition of [AGENT_TEMPLATE_PATH, AGENT_PATH]) {
       const agent = JSON.parse(fs.readFileSync(definition, 'utf-8')) as { skills: string[] }
       expect(agent.skills).toContain('meacowork-skill-marketplace')
@@ -167,7 +167,7 @@ describe('Cherry Assistant guide', () => {
     expect(marketplace).toContain('回到原始任务')
   })
 
-  it('hands MEA Cowork feedback drafts to the user-owned review dialog', () => {
+  it('hands 雪浪工匠 feedback drafts to the user-owned review dialog', () => {
     const agent = JSON.parse(fs.readFileSync(AGENT_TEMPLATE_PATH, 'utf-8')) as {
       instructions: Record<'en-US' | 'zh-CN', string>
       skills: string[]
@@ -187,6 +187,11 @@ describe('Cherry Assistant guide', () => {
     expect(feedback).not.toContain('自动提交')
     expect(issueReporter).toContain('只有用户明确要求提交到 GitHub')
     expect(issueReporter).toContain('不得运行 `gh auth status`')
+    expect(issueReporter).not.toContain('CherryHQ/cherry-studio')
+    expect(issueReporter).toContain('未指定仓库或目标不明确时，仅本地存档')
+    expect(issueReporter).toContain('未指定仓库时保持本地待提交状态')
+    expect(issueReporter).toContain('gh search issues "关键词" --repo "OWNER/REPO"')
+    expect(issueReporter).toContain('gh issue create --repo "OWNER/REPO"')
   })
 
   it('declares only skills that are bundled with Cherry Assistant', () => {
@@ -232,13 +237,13 @@ describe('Cherry Assistant guide', () => {
     expect(supportingPrompts).not.toContain('q={query}')
   })
 
-  it('generates a dedicated MEA Cowork feedback Agent with only the four support skills', () => {
+  it('generates a dedicated 雪浪工匠 feedback Agent with only the four support skills', () => {
     const template = JSON.parse(fs.readFileSync(SUPPORT_AGENT_TEMPLATE_PATH, 'utf-8'))
     const generated = JSON.parse(fs.readFileSync(SUPPORT_AGENT_PATH, 'utf-8'))
 
     expect(generated).toEqual(
       expect.objectContaining({
-        name: { 'en-US': 'MEA Cowork', 'zh-CN': '产品反馈' },
+        name: { 'en-US': '雪浪工匠', 'zh-CN': '产品反馈' },
         configuration: expect.objectContaining({
           avatar: '🧰',
           permission_mode: 'acceptEdits',
@@ -250,7 +255,7 @@ describe('Cherry Assistant guide', () => {
     )
     expect(generated.instructions['en-US']).toContain('Your scope has four parts')
     expect(generated.instructions['en-US']).toContain('Never introduce yourself as a general-purpose AI')
-    expect(generated.instructions['en-US']).toContain('direct the user to MEA Cowork Assistant')
+    expect(generated.instructions['en-US']).toContain('direct the user to 雪浪工匠 Assistant')
     expect(generated.instructions['zh-CN']).toContain('答疑解惑')
     expect(generated.instructions['zh-CN']).toContain('使用帮助')
     expect(generated.instructions['zh-CN']).toContain('问题排查')

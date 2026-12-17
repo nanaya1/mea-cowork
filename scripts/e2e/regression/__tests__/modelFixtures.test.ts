@@ -9,12 +9,13 @@ import { generateText, stepCountIs, tool } from 'ai'
 import { afterEach, beforeEach } from 'vitest'
 import * as z from 'zod'
 
+import { REGRESSION_SKILL_NAME, PDF_TRANSLATION_TEXT, KNOWLEDGE_MARKER } from '../../fixtureMarkers'
 import { addModelFixtures } from '../modelFixtures'
 
 let mock: LLMock
 let directory: string
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'cherry-model-fixtures-'))
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-model-fixtures-'))
   mock = new LLMock({ port: 0, host: '127.0.0.1', strict: true, logLevel: 'silent' })
   addModelFixtures(mock)
   await mock.start()
@@ -102,13 +103,12 @@ it('passes the listed knowledge base ID to retrieval and quotes the returned sou
       }),
       kb_search: tool({
         inputSchema: z.object({ query: z.string(), baseIds: z.tuple([z.literal('case-owned-base')]) }),
-        execute: () =>
-          JSON.stringify([{ id: 'source-1', title: 'ground-truth.txt', content: 'CHERRY_KNOWLEDGE_58597' }])
+        execute: () => JSON.stringify([{ id: 'source-1', title: 'ground-truth.txt', content: KNOWLEDGE_MARKER }])
       })
     },
     stopWhen: stepCountIs(4)
   })
-  expect(result.text).toContain('CHERRY_KNOWLEDGE_58597')
+  expect(result.text).toContain(KNOWLEDGE_MARKER)
   expect(result.text).toContain('ground-truth.txt')
   expect(result.text).toContain('[cite:source-1]')
   expect(result.steps).toHaveLength(3)
@@ -131,7 +131,7 @@ it('reads the advertised skill location even when its storage directory is an op
   const path = join(directory, 'opaque-install-id', 'SKILL.md')
   const result = await generateText({
     model: openai(),
-    system: `<available_skills><skill><name>cherry-regression-fixture</name><location>${path}</location></skill></available_skills>`,
+    system: `<available_skills><skill><name>${REGRESSION_SKILL_NAME}</name><location>${path}</location></skill></available_skills>`,
     prompt: 'Using the selected local skill reference, quote the Validation label field from its fixture catalog.',
     tools: {
       read: tool({
@@ -148,12 +148,11 @@ it('reads the advertised skill location even when its storage directory is an op
 it('loads a Claude skill through its native tool instead of guessing an installation path', async () => {
   const result = await generateText({
     model: openai(),
-    system: '- cherry-regression-fixture: Local validation catalog.',
-    prompt:
-      'Use the cherry-regression-fixture skill. Using the selected local skill reference, quote the Validation label field from its fixture catalog.',
+    system: `- ${REGRESSION_SKILL_NAME}: Local validation catalog.`,
+    prompt: `Use the ${REGRESSION_SKILL_NAME} skill. Using the selected local skill reference, quote the Validation label field from its fixture catalog.`,
     tools: {
       Skill: tool({
-        inputSchema: z.object({ skill: z.literal('cherry-regression-fixture') }),
+        inputSchema: z.object({ skill: z.literal(REGRESSION_SKILL_NAME) }),
         execute: () => '| Validation label | SKILL_IMPORT_PASS |'
       })
     },
@@ -182,9 +181,37 @@ it('ends an auxiliary next-prompt prediction without executing the quoted conver
 it('detects the fixture document language from the actual system envelope instead of echoing its content', async () => {
   const result = await generateText({
     model: openai(),
-    system:
-      "Your task is to precisely identify the language used in the user's input text.\n<text>\nCherry regression PDF: PDF_TRANSLATION_MARKER_314159\n</text>",
+    system: `Your task is to precisely identify the language used in the user's input text.\n<text>\n${PDF_TRANSLATION_TEXT}\n</text>`,
     prompt: 'follow system prompt'
   })
   expect(result.text).toBe('en-us')
+})
+
+it('requests the Node.js release only when web search is enabled', async () => {
+  const queries: string[] = []
+  const tools = {
+    web_search: tool({
+      inputSchema: z.object({ query: z.string() }),
+      execute: async ({ query }) => {
+        queries.push(query)
+        return 'https://nodejs.org/en/download'
+      }
+    })
+  }
+  const enabled = await generateText({
+    model: openai(),
+    prompt:
+      'Use web search to find the latest Node.js release as of 2026-01-01. Cite at least one retrieved source. End with SEARCH_ON_DONE.',
+    tools,
+    stopWhen: stepCountIs(3)
+  })
+  expect(enabled.text).toContain('SEARCH_ON_DONE')
+  const disabled = await generateText({
+    model: openai(),
+    prompt:
+      'Without using web search or citing earlier sources, what is the latest Node.js release today? State if you cannot verify it. End with SEARCH_OFF_DONE.',
+    tools
+  })
+  expect(disabled.text).toContain('SEARCH_OFF_DONE')
+  expect(queries).toEqual(['latest Node.js release'])
 })

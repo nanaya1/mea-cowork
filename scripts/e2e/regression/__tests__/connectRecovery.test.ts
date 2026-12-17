@@ -40,7 +40,7 @@ afterEach(() => {
 const OWNERSHIP_ERROR = 'does not own the main-process inspector'
 
 function staleRegressionApp(): { app: RegressionApp; record: Lifecycle.AppRecord; relaunched: Lifecycle.AppRecord } {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-connect-recovery-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-connect-recovery-'))
   directories.push(directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
@@ -82,7 +82,7 @@ function staleRegressionApp(): { app: RegressionApp; record: Lifecycle.AppRecord
 it('relaunches the owned app and reconnects when the ownership gate fails', async () => {
   const { app, record, relaunched } = staleRegressionApp()
   assertIsolationMock
-    .mockRejectedValueOnce(new Error(`Owned Cherry Studio instance ${OWNERSHIP_ERROR}`))
+    .mockRejectedValueOnce(new Error(`Controlled application ${OWNERSHIP_ERROR}`))
     .mockResolvedValue(undefined)
   restartAppMock.mockResolvedValue(relaunched)
 
@@ -105,7 +105,7 @@ it('relaunches the owned app and reconnects when the ownership gate fails', asyn
 
 it('throws the original ownership error when the relaunch itself fails', async () => {
   const { app } = staleRegressionApp()
-  assertIsolationMock.mockRejectedValue(new Error(`Owned Cherry Studio instance ${OWNERSHIP_ERROR}`))
+  assertIsolationMock.mockRejectedValue(new Error(`Controlled application ${OWNERSHIP_ERROR}`))
   restartAppMock.mockRejectedValue(new Error('CDP port 9222 is already owned by another process'))
 
   const failure = app.window('/windows/main/index.html').then(
@@ -130,7 +130,7 @@ it('throws the original ownership error when the relaunch itself fails', async (
 
 it('refuses to connect when the relaunched instance still fails the ownership gate', async () => {
   const { app, relaunched } = staleRegressionApp()
-  assertIsolationMock.mockRejectedValue(new Error(`Owned Cherry Studio instance ${OWNERSHIP_ERROR}`))
+  assertIsolationMock.mockRejectedValue(new Error(`Controlled application ${OWNERSHIP_ERROR}`))
   restartAppMock.mockResolvedValue(relaunched)
 
   await expect(app.window('/windows/main/index.html')).rejects.toThrow(OWNERSHIP_ERROR)
@@ -142,9 +142,9 @@ it('recovers at most once per app instance', async () => {
   const { app, relaunched } = staleRegressionApp()
   assertIsolationMock
     .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(new Error(`Owned Cherry Studio instance ${OWNERSHIP_ERROR}`))
+    .mockRejectedValueOnce(new Error(`Controlled application ${OWNERSHIP_ERROR}`))
     .mockResolvedValueOnce(undefined)
-    .mockRejectedValue(new Error(`Owned Cherry Studio instance ${OWNERSHIP_ERROR}`))
+    .mockRejectedValue(new Error(`Controlled application ${OWNERSHIP_ERROR}`))
   restartAppMock.mockResolvedValue(relaunched)
 
   await expect(app.window('/windows/main/index.html')).resolves.toBeDefined()

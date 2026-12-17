@@ -254,7 +254,7 @@ test(...caseDefinition('MP-141'), async ({ app, mainWindow: page }, testInfo) =>
     await expect(settings().getByText('Network access is allowed', { exact: true })).toBeVisible()
     await expect(
       settings().getByText(
-        'Scan with the Cherry Studio mobile app. The invitation is single-use and expires in 2 minutes.',
+        'Scan with the 雪浪工匠 mobile app. The invitation is single-use and expires in 2 minutes.',
         { exact: true }
       )
     ).toBeVisible()

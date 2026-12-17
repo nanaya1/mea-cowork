@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test'
 import type { CreateModelDto } from '../../../src/shared/data/api/schemas/models'
 import type { CreateProviderDto } from '../../../src/shared/data/api/schemas/providers'
 import { createUniqueModelId } from '../../../src/shared/data/types/model'
+import { requireWorkspace } from '../appReady'
 import type { EmbeddingProviderConfig } from '../regression/embeddingMock'
 
 export interface ProfileConfig {
@@ -19,12 +20,14 @@ export async function prepareAuthenticatedProfile(
   config: ProfileConfig,
   embedding: EmbeddingProviderConfig
 ): Promise<void> {
+  await requireWorkspace(page)
+
   const providerId = `qa-chat-${randomUUID()}`
   const providers: Array<{ provider: CreateProviderDto; model: CreateModelDto }> = [
     {
       provider: {
         providerId,
-        name: 'Cherry QA Provider',
+        name: '雪浪工匠测试服务商',
         defaultChatEndpoint: 'openai-chat-completions',
         endpointConfigs: {
           'openai-chat-completions': { baseUrl: config.baseUrl },
@@ -39,7 +42,7 @@ export async function prepareAuthenticatedProfile(
   providers.push({
     provider: {
       providerId: embeddingId,
-      name: 'Cherry QA Embedding',
+      name: '雪浪工匠测试嵌入服务商',
       endpointConfigs: { 'openai-embeddings': { baseUrl: embedding.baseUrl } },
       apiKeys: [{ id: randomUUID(), key: embedding.apiKey, isEnabled: true }]
     },
@@ -78,7 +81,6 @@ export async function prepareAuthenticatedProfile(
       await window.api.preference.setMultiple({
         'chat.default_model_id': chatModelId,
         'feature.translate.model_id': chatModelId,
-        'app.onboarding.provider_setup.status': 'completed',
         'app.privacy.data_collection.enabled': false
       })
     },

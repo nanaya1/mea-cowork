@@ -1,14 +1,15 @@
 import { expect, type Page } from '@playwright/test'
 
+import { requireWorkspace } from '../../../scripts/e2e/appReady'
 import { dismissTransientDialogs, selectSidebarApp } from './helpers/navigation'
 
 export async function prepareScenario(page: Page): Promise<void> {
+  await requireWorkspace(page)
   await page.bringToFront()
   await dismissTransientDialogs(page)
   await page.evaluate(async () => {
     await window.api.preference.setMultiple({
       'app.language': 'en-US',
-      'app.onboarding.provider_setup.status': 'skipped',
       'app.privacy.data_collection.enabled': false,
       'topic.tab.show': true,
       'feature.quick_assistant.enabled': false,

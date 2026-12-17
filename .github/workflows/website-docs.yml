@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+env:
+  MEACOWORK_REPOSITORY: ${{ vars.MEACOWORK_REPOSITORY }}
+  MEACOWORK_WEBSITE_REPOSITORY: ${{ vars.MEACOWORK_WEBSITE_REPOSITORY }}
+
 concurrency:
   group: website-docs-check-${{ github.ref }}
   cancel-in-progress: true
@@ -25,6 +29,9 @@ concurrency:
 jobs:
   content:
     name: Website docs content
+    if: >-
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
+      vars.MEACOWORK_WEBSITE_REPOSITORY != '' && github.repository != vars.MEACOWORK_WEBSITE_REPOSITORY
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,7 +50,11 @@ jobs:
 
   plan:
     name: Website docs plan
-    if: github.event_name == 'pull_request' && github.head_ref == 'docs-sync/content' && github.event.pull_request.head.repo.full_name == 'CherryHQ/cherry-studio'
+    if: >-
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
+      vars.MEACOWORK_WEBSITE_REPOSITORY != '' && github.repository != vars.MEACOWORK_WEBSITE_REPOSITORY &&
+      github.event_name == 'pull_request' && github.head_ref == 'docs-sync/content' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

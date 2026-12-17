@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   cancel:
-    if: github.repository == 'CherryHQ/cherry-studio'
+    if: vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

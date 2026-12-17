@@ -9,7 +9,6 @@ import { checkTranslationValues, validate, validateSource } from '../i18n-check-
 const repoRoot = join(import.meta.dirname, '..', '..')
 const shippedBrandSurfaces = [
   'src/main/i18n/locales',
-  'src/main/services/tokenDanceOAuth.ts',
   'src/renderer/i18n/locales',
   'resources/meacowork/release-history.json',
   'resources/skills/meacowork-browser/SKILL.md',

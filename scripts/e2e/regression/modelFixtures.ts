@@ -1,4 +1,7 @@
 import type { ChatCompletionRequest, ChatMessage, FixtureResponse, LLMock } from '@copilotkit/aimock'
+import { escapeRegExp } from 'es-toolkit'
+
+import { REGRESSION_SKILL_NAME, PDF_TRANSLATION_TEXT, KNOWLEDGE_MARKER, TRANSLATION_MARKER } from '../fixtureMarkers'
 
 const text = (message: ChatMessage) =>
   typeof message.content === 'string'
@@ -148,7 +151,7 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
       const value = text(result)
       if (!value.startsWith('[')) continue
       const hit = (JSON.parse(value) as Array<{ id: string; title?: string; content: string }>).find(
-        (item) => item.content?.includes('CHERRY_KNOWLEDGE_58597') && item.title === 'ground-truth.txt'
+        (item) => item.content?.includes(KNOWLEDGE_MARKER) && item.title === 'ground-truth.txt'
       )
       if (hit) return { content: `${hit.content}\n${hit.title} [cite:${hit.id}]` }
     }
@@ -189,7 +192,7 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
     return { content: 'ORCHID 314159265' }
   }
   if (
-    /Use web search to find the latest Cherry Studio release as of|Use web_search to find the latest BBC world news|Discover web_fetch with tool_search if necessary/.test(
+    /Use web search to find the latest Node\.js release as of|Use web_search to find the latest BBC world news|Discover web_fetch with tool_search if necessary/.test(
       prompt
     )
   ) {
@@ -210,7 +213,7 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
     }
     const params = fetchPage
       ? { url: 'https://example.com/' }
-      : { query: prompt.includes('BBC') ? 'latest BBC world news' : 'latest Cherry Studio release' }
+      : { query: prompt.includes('BBC') ? 'latest BBC world news' : 'latest Node.js release' }
     if (tools.includes(target)) return call(target, params)
     if (output.includes(`- ${target} `)) return call('tool_invoke', { name: target, params })
     return call('tool_search', { query: target, verbose: true })
@@ -221,11 +224,7 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
     )
   )
     return { content: 'Newer information has not been verified.' }
-  if (
-    prompt.includes(
-      'Without using web search or citing earlier sources, what is the latest Cherry Studio release today?'
-    )
-  )
+  if (prompt.includes('Without using web search or citing earlier sources, what is the latest Node.js release today?'))
     return { content: 'I cannot verify the latest release. SEARCH_OFF_DONE' }
   const uppercase = prompt.match(
     /Convert "(orchid-[a-z0-9-]+)" to uppercase\.\s+Append the literal suffix -EDITED to your answer\.$/
@@ -277,13 +276,13 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
   if (prompt === '输出当前时间') return { content: 'Mock clock: 2026-11-16T00:00:00Z' }
   if (
     prompt.includes('skill-sample') ||
-    prompt.includes('cherry-regression-fixture') ||
+    prompt.includes(REGRESSION_SKILL_NAME) ||
     prompt.includes('Validation label field from its fixture catalog')
   ) {
     const marker = output.match(/QA-SAMPLE-SKILL-OK|SKILL_IMPORT_PASS/)?.[0]
     if (marker) return { content: marker }
     const context = request.messages.map(text).join('\n')
-    const skill = prompt.includes('skill-sample') ? 'skill-sample' : 'cherry-regression-fixture'
+    const skill = prompt.includes('skill-sample') ? 'skill-sample' : REGRESSION_SKILL_NAME
     const launchedSkill = request.messages.some((message) =>
       (message.tool_calls ?? []).some(
         (tool) => tool.function.name === 'Skill' && JSON.parse(tool.function.arguments).skill === skill
@@ -318,8 +317,9 @@ function modelResponse(request: ChatCompletionRequest): FixtureResponse {
 export function addModelFixtures(mock: LLMock): void {
   mock.addFixture({
     match: {
-      systemMessage:
-        /^Your task is to precisely identify the language used in the user's input text[\s\S]*<text>\s*(?:CherryStudio Neptune 27182 TRANSLATION_MARKER|Cherry regression PDF: PDF_TRANSLATION_MARKER_314159)\s*<\/text>/
+      systemMessage: new RegExp(
+        String.raw`^Your task is to precisely identify the language used in the user's input text[\s\S]*<text>\s*(?:${escapeRegExp(TRANSLATION_MARKER)}|${escapeRegExp(PDF_TRANSLATION_TEXT)})\s*</text>`
+      )
     },
     response: { content: 'en-us' }
   })
@@ -346,7 +346,8 @@ export function addModelFixtures(mock: LLMock): void {
           ) ||
           prompt === 'MP144 preserve queued original A' ||
           Boolean(plan(prompt)) ||
-          /CLAUDE_AGENT_RUNTIME_PASS|MP19_RECEIVED|MP144_(?:QUEUE_ACK|EDIT_ACK|STEER_ACK)|skill-sample|cherry-regression-fixture|Validation label field from its fixture catalog|Convert "orchid-|Read the attached MCP resource and reply with its project verification code only|这份 PDF 第二页的关键字是什么|图片里写的 OCR 关键字是什么|你是测试助手，回答简短|Quote the full label and numeric code in the newly attached image|总结这个文件，请保留项目的英文名称|这是一条不带附件的新消息|图里写了什么|Use web search to find the latest Cherry Studio release as of|Use web_search to find the latest BBC world news|Discover web_fetch with tool_search if necessary|Web search is now disabled|Without using web search or citing earlier sources|Call the everything MCP server get-sum tool with a=31415 and b=27182|What is the regression knowledge answer\? Include the exact marker/.test(
+          prompt.includes(REGRESSION_SKILL_NAME) ||
+          /CLAUDE_AGENT_RUNTIME_PASS|MP19_RECEIVED|MP144_(?:QUEUE_ACK|EDIT_ACK|STEER_ACK)|skill-sample|Validation label field from its fixture catalog|Convert "orchid-|Read the attached MCP resource and reply with its project verification code only|这份 PDF 第二页的关键字是什么|图片里写的 OCR 关键字是什么|你是测试助手，回答简短|Quote the full label and numeric code in the newly attached image|总结这个文件，请保留项目的英文名称|这是一条不带附件的新消息|图里写了什么|Use web search to find the latest Node\.js release as of|Use web_search to find the latest BBC world news|Discover web_fetch with tool_search if necessary|Web search is now disabled|Without using web search or citing earlier sources|Call the everything MCP server get-sum tool with a=31415 and b=27182|What is the regression knowledge answer\? Include the exact marker/.test(
             prompt
           ) ||
           prompt === 'Reply with the single word OK.' ||

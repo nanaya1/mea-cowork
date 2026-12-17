@@ -8,7 +8,7 @@ import { runInNewContext } from 'node:vm'
 const script = fileURLToPath(new URL('../macPermissionObserver.jxa', import.meta.url))
 
 it.skipIf(process.platform !== 'darwin')('compiles the CI permission observer without opening applications', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-permission-syntax-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-permission-syntax-'))
   try {
     const compiled = join(directory, 'observer.scpt')
     execFileSync('osacompile', ['-l', 'JavaScript', '-o', compiled, script])
@@ -32,7 +32,7 @@ it.skipIf(process.platform !== 'darwin').each([
 })
 
 it.skipIf(process.platform !== 'darwin')('rejects a run outside the disposable runner directory', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-permission-boundary-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-permission-boundary-'))
   try {
     const result = spawnSync('osascript', ['-l', 'JavaScript', script, directory], {
       env: {
@@ -54,7 +54,7 @@ it.skipIf(process.platform !== 'darwin')('rejects a run outside the disposable r
 it.each([
   ['“osascript” wants access to control “Preview”.', 'desktop-automation'],
   ['“hosted-compute-agent” wants access to control “Safari”.', 'desktop-automation'],
-  ['“Cherry Studio E2E abc123” wants access to control “Google Chrome”.', 'desktop-automation'],
+  ['“雪浪工匠 E2E abc123” wants access to control “Google Chrome”.', 'desktop-automation'],
   ['“osascript” wants access to control “Terminal”.', 'terminal-automation'],
   ['“osascript” wants access to control “System Events”.', 'terminal-automation'],
   ['“Unknown app” wants access to control “Preview”.', null],

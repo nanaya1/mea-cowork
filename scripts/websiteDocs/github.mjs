@@ -30,7 +30,7 @@ export async function head(side, branch = 'main') {
 
 export async function latestPr(side) {
   const prs = await api(
-    `repos/${repositories[side]}/pulls?state=all&head=CherryHQ:${syncBranch}&base=main&sort=created&direction=desc&per_page=1`
+    `repos/${repositories[side]}/pulls?state=all&head=${repositories[side].split('/')[0]}:${syncBranch}&base=main&sort=created&direction=desc&per_page=1`
   )
   if (!Array.isArray(prs)) throw new Error('Cannot read synchronization pull requests')
   return prs[0]

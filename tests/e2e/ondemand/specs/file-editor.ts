@@ -15,7 +15,7 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 export default async function fileEditor(context: ScenarioContext): Promise<void> {
   const { page } = context
   await context.ensureChinese()
-  const fixture = await mkdtemp(join(tmpdir(), 'cherry-file-editor-'))
+  const fixture = await mkdtemp(join(tmpdir(), 'meacowork-file-editor-'))
   const name = `file-editor-${Date.now()}`
   const original = '\uFEFFconst greeting = "你好 🥟";\r\nconst answer = 42;  \r\n\r\n'
   const addition = '// verified 中文 🥟'

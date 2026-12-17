@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import { REGRESSION_ASSISTANT_DESCRIPTION, REGRESSION_ASSISTANT_NAME } from '../../../../scripts/e2e/fixtureMarkers'
 import type { RegressionApp } from '../RegressionApp'
 import { ensureCustomChatProvider, selectVisibleModel } from './models'
 import { selectSidebarApp } from './navigation'
 import { closeSettings } from './settings'
 
 export function customAssistantName(app: RegressionApp): string {
-  return app.resourceName('Cherry Regression Assistant 31415')
+  return app.resourceName(REGRESSION_ASSISTANT_NAME)
 }
 
 export async function ensureCustomAssistant(app: RegressionApp, page: Page): Promise<void> {
@@ -22,7 +23,7 @@ export async function ensureCustomAssistant(app: RegressionApp, page: Page): Pro
     await chatView.getByRole('button', { name: 'Add Assistant', exact: true }).click({ noWaitAfter: true })
     await page.getByRole('option', { name: 'New Assistant', exact: true }).click()
     await page.getByPlaceholder('Enter a name', { exact: true }).fill(name)
-    await page.getByRole('textbox', { name: 'Description', exact: true }).fill('Cherry Regression Test Assistant')
+    await page.getByRole('textbox', { name: 'Description', exact: true }).fill(REGRESSION_ASSISTANT_DESCRIPTION)
     await page.locator('[aria-label="Choose avatar"]').click()
     await page.locator('button[aria-label="star-struck"]').first().click()
     await page.locator('[aria-label="Model"]').click()

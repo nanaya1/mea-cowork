@@ -76,7 +76,7 @@ export async function toolSettings(app: RegressionApp, page: Page, testInfo: Tes
     const assertSearchCount = async (expected: number) => {
       const id = await sendChatMarker(
         page,
-        'Call web_search exactly once with the query "Cherry Studio Electron GitHub". Do not call web_fetch. After the tool returns, include SEARCH_COMPLETE in your answer.',
+        'Call web_search exactly once with the query "Electron framework GitHub". Do not call web_fetch. After the tool returns, include SEARCH_COMPLETE in your answer.',
         'SEARCH_COMPLETE',
         false
       )

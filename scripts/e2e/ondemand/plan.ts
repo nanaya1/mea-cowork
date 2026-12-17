@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import * as z from 'zod'
 
 import { isPathInside } from '../regression/paths'
+import { QaError } from './report'
 
 export const safeName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/)
 const text = z.string().min(1)
@@ -132,6 +133,19 @@ export function scenarioPath(name: string): string {
   const file = realpathSync(join(root, `${name}.ts`))
   if (!isPathInside(root, file)) throw new Error('Spec must be inside the reviewed specs directory')
   return file
+}
+
+export function readRepository(env: NodeJS.ProcessEnv = process.env): string {
+  const repository = env.GITHUB_REPOSITORY?.trim() || env.MEACOWORK_REPOSITORY?.trim()
+  if (!repository) {
+    throw new QaError(
+      'input',
+      2,
+      'REPOSITORY_REQUIRED',
+      'Set GITHUB_REPOSITORY or MEACOWORK_REPOSITORY to owner/repository'
+    )
+  }
+  return repository
 }
 
 export function readRequest(env: NodeJS.ProcessEnv = process.env) {

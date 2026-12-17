@@ -17,7 +17,7 @@ afterEach(() => {
 function artifacts(platform: string, architecture: string, edition = 'global') {
   const directory = mkdtempSync(path.join(tmpdir(), 'release-upload-'))
   roots.push(directory)
-  const product = edition === 'cn' ? 'Cherry-Studio-CN' : 'Cherry-Studio'
+  const product = edition === 'cn' ? 'MEA-Cowork-CN' : 'MEA-Cowork'
   const channel = edition === 'cn' ? 'latest-cn' : 'latest'
   const base = `${product}-2.2.1-${platform}-${architecture}`
   const extensions = platform === 'mac' ? ['zip', 'zip.blockmap', 'dmg'] : ['AppImage', 'deb', 'rpm']

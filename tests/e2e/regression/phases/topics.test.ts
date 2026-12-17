@@ -11,6 +11,7 @@ import type { IpcResult } from '@shared/ipc/errors/IpcError'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
+import { DATABASE_FILENAME } from '../../../../src/main/core/paths/databaseNames'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { expect, test } from '../fixture'
 import { sendChatMarker } from '../helpers/chat'
@@ -84,7 +85,7 @@ test(...caseDefinition('MP-05'), async ({ app, mainWindow }, testInfo) => {
       app.record.profile,
       ...(app.record.mode === 'branch' ? ['userData'] : []),
       'Data',
-      'cherrystudio.sqlite'
+      DATABASE_FILENAME
     )
   const query = (sql: string, parameters: string[] = []) => {
     const database = new DatabaseSync(databasePath(), { readOnly: true })

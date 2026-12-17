@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, stat, writeFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { escapeRegExp } from 'es-toolkit'
 import JSZip from 'jszip'
 
 import { AssistantSchema } from '@shared/data/types/assistant'
@@ -9,12 +10,14 @@ import type { BranchMessagesResponse } from '@shared/data/types/message'
 import { createUniqueModelId } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import type { IpcResult } from '@shared/ipc/errors/IpcError'
+import { BACKUP_FILE_NAME_PREFIX } from '@shared/utils/constants'
 
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { readOwnedRecord } from '../../../../scripts/e2e/regression/lifecycle'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
 import { chooseNativeFile, dismissNativeMessageBox } from '../../../../scripts/e2e/regression/systemAutomation'
+import { DATABASE_FILENAME } from '../../../../src/main/core/paths/databaseNames'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { test, expect } from '../fixture'
 import { sendChatMarker } from '../helpers/chat'
@@ -36,7 +39,7 @@ test(...caseDefinition('MP-115'), async ({ app, mainWindow: page }, testInfo) =>
     await writeFile(path, await captureMaskedScreenshot(page, getSensitiveConfigValues()))
     await testInfo.attach(name, { path, contentType: 'image/png' })
   }
-  // Backup archives embed Data/cherrystudio.sqlite, whose provider rows hold the real API keys, so
+  // Backup archives include the database containing provider API keys, so
   // they are written outside every uploaded artifact root.
   const directory = await mkdtemp(join(app.paths.private, 'MP-115-local-backups-'))
   const keys = [
@@ -159,14 +162,14 @@ test(...caseDefinition('MP-115'), async ({ app, mainWindow: page }, testInfo) =>
     for (let index = 0; index < 2; index++) {
       await backupButton.click()
       const name = await backupDialog.getByRole('textbox').inputValue()
-      expect(name).toMatch(/^cherry-studio\..+\.zip$/)
+      expect(name).toMatch(new RegExp(String.raw`^${escapeRegExp(BACKUP_FILE_NAME_PREFIX)}\..+\.zip$`))
       expect(backups.map((backup) => backup.name)).not.toContain(name)
       await backupDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
       await expect(backupDialog).toBeHidden({ timeout: 90_000 })
       const bytes = await readFile(join(directory, name))
       const archive = await JSZip.loadAsync(bytes)
       expect(archive.file('metadata.json')).not.toBeNull()
-      const database = archive.file('Data/cherrystudio.sqlite')
+      const database = archive.file(`Data/${DATABASE_FILENAME}`)
       expect(database, 'Backup must contain the database holding chat history and settings').not.toBeNull()
       expect((await database!.async('nodebuffer')).subarray(0, 16).toString()).toBe('SQLite format 3\0')
       backups.push({ name, size: bytes.length, hash: createHash('sha256').update(bytes).digest('hex') })
@@ -340,7 +343,7 @@ test(...caseDefinition('MP-116'), async ({ app, mainWindow: page }, testInfo) =>
     await (await confirmRestore('MP-116-newer.zip')).getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(
       page.getByText(
-        'This backup was created by a newer version of Cherry Studio and cannot be restored on this version. Please update Cherry Studio and try again.',
+        'This backup was created by a newer version of 雪浪工匠 and cannot be restored on this version. Please update 雪浪工匠 and try again.',
         { exact: true }
       )
     ).toBeVisible()

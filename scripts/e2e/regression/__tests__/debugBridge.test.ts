@@ -15,6 +15,12 @@ import {
 import type { AppRecord } from '../lifecycle'
 import { getRunPaths } from '../paths'
 
+// These mocked process records describe the default ports, even during an isolated native run.
+vi.hoisted(() => {
+  vi.stubEnv('MEACOWORK_CDP_PORT', undefined)
+  vi.stubEnv('MEACOWORK_INSPECTOR_PORT', undefined)
+})
+
 const { evaluateCdpExpressionMock, execFileSyncMock, registerShortcutMock } = vi.hoisted(() => ({
   evaluateCdpExpressionMock: vi.fn(),
   execFileSyncMock: vi.fn(),
@@ -107,9 +113,7 @@ describe('owned application debug bridge', () => {
                   return {
                     target: basename(path) === 'foreign.lnk' ? 'D:\\other.exe' : executable,
                     appUserModelId:
-                      basename(path) === 'packaged.lnk'
-                        ? 'com.cherryai.cherrystudio.cn'
-                        : 'com.cherryai.cherrystudio.cn.Development',
+                      basename(path) === 'packaged.lnk' ? 'com.meacowork.desktop' : 'com.meacowork.desktop.Development',
                     toastActivatorClsid: '{CB9A879E-C6D7-4A6D-AD9A-E660721BB679}'
                   }
                 }

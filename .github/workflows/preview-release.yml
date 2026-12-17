@@ -25,7 +25,7 @@ permissions:
 jobs:
   resolve:
     name: Resolve preview branch
-    if: github.repository == 'CherryHQ/cherry-studio'
+    if: vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY
     runs-on: ubuntu-latest
     outputs:
       asset_sha: ${{ steps.source.outputs.asset_sha }}
@@ -121,15 +121,11 @@ jobs:
         run: pnpm run ${{ matrix.edition == 'cn' && 'build:release:cn' || 'build:release' }}
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-          MAIN_VITE_CHERRYAI_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}
-          MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET }}
           SENTRY_SOURCE_MAP_UPLOAD: "true"
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           MAIN_VITE_MINERU_API_KEY: ${{ secrets.MAIN_VITE_MINERU_API_KEY }}
-          RENDERER_VITE_AIHUBMIX_SECRET: ${{ secrets.RENDERER_VITE_AIHUBMIX_SECRET }}
-          RENDERER_VITE_PPIO_APP_SECRET: ${{ secrets.RENDERER_VITE_PPIO_APP_SECRET }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -303,7 +299,7 @@ jobs:
             edition: process.env.EDITION,
             platform: process.env.PLATFORM,
             architecture: process.env.ARCH === 'all' ? undefined : process.env.ARCH,
-            productName: 'Cherry Studio',
+            productName: 'MEA Cowork',
             version: require('./package.json').version
           })
           NODE
@@ -359,7 +355,7 @@ jobs:
             const platforms = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
             const rows = [];
             for (const artifact of artifacts.sort((a, b) => a.name.localeCompare(b.name))) {
-              const match = /^Cherry-Studio(-CN)?-(\d+\.\d+\.\d+-preview-[0-9a-f]{7})-(win|mac|linux)-(x64|arm64)(?:-setup\.exe|\.dmg|\.AppImage)$/.exec(artifact.name);
+              const match = /^MEA-Cowork(-CN)?-(\d+\.\d+\.\d+-preview-[0-9a-f]{7})-(win|mac|linux)-(x64|arm64)(?:-setup\.exe|\.dmg|\.AppImage)$/.exec(artifact.name);
               if (artifact.expired || !match) continue;
               const [, cn, version, platform, arch] = match;
               const size = `${(artifact.size_in_bytes / 1024 / 1024).toFixed(1)} MiB`;

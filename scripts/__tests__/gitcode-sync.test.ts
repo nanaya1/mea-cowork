@@ -107,6 +107,9 @@ describe('GitCode sync recovery', () => {
         GITCODE_OWNER: 'owner',
         GITCODE_REPO: 'repo',
         GITCODE_TOKEN: 'test-token',
+        TENCENT_SCF_FUNCTION_NAME: 'test-sync',
+        TENCENT_SCF_NAMESPACE: 'test-namespace',
+        TENCENT_SCF_REGION: 'ap-beijing',
         ...env
       }
     })
@@ -118,8 +121,19 @@ describe('GitCode sync recovery', () => {
       .map((line) => JSON.parse(line))
   }
 
+  it.each(['TENCENT_SCF_FUNCTION_NAME', 'TENCENT_SCF_NAMESPACE', 'TENCENT_SCF_REGION'])(
+    'stops before writing to GitCode when %s is blank',
+    (setting) => {
+      const result = run({ RELEASE_FROM_COS: 'true', RELEASE_VIA_SCF: 'true', [setting]: '  ' })
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain(setting)
+      expect(existsSync(path.join(root, 'requests.jsonl'))).toBe(false)
+      expect(existsSync(path.join(root, 'scf-requests.txt'))).toBe(false)
+    }
+  )
+
   it('dry-runs the complete payload without making any GitCode request', () => {
-    const result = run({ DRY_RUN: 'true', GITCODE_TOKEN: '' })
+    const result = run({ DRY_RUN: 'true', GITCODE_TOKEN: '', RELEASE_VIA_SCF: 'true', TENCENT_SCF_REGION: '' })
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain('CN.exe')
     expect(result.stdout).toContain('latest-cn.yml')

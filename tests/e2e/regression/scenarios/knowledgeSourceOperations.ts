@@ -20,11 +20,10 @@ export async function knowledgeSourceOperations(app: RegressionApp, page: Page, 
   const paths = [testInfo.outputPath('MP-65-source-a.txt'), testInfo.outputPath('MP-65-source-b.txt')]
   const firstMarker = 'MP65_SOURCE_A_BEGIN'
   const lastMarker = 'MP65_SOURCE_A_END'
+  const sourceText = 'MEACOWORK knowledge source operations preserve document provenance.'
   const content = [
     firstMarker,
-    ...Array.from({ length: 1500 }, (_, index) =>
-      `MP65 section ${index}: Cherry Studio knowledge source operations preserve document provenance. `.repeat(6)
-    ),
+    ...Array.from({ length: 1500 }, (_, index) => `MP65 section ${index}: ${sourceText} `.repeat(6)),
     lastMarker
   ].join('\n\n')
   await writeFile(paths[0], content)
@@ -117,7 +116,7 @@ export async function knowledgeSourceOperations(app: RegressionApp, page: Page, 
     await action('Preview Source')
     const preview = panel.getByRole('region', { name: basename(paths[0]), exact: true })
     await expect(preview).toContainText(firstMarker)
-    await expect(preview).toContainText('Cherry Studio knowledge source operations preserve document provenance.')
+    await expect(preview).toContainText(sourceText)
     // The virtualized editor renders its lines in a shadow root; Playwright text locators pierce it.
     const previewScroll = preview.locator('[data-radix-scroll-area-viewport]')
     await expect(async () => {

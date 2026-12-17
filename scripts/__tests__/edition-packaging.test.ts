@@ -110,7 +110,8 @@ describe('edition packaging', () => {
       },
       publish: expect.objectContaining({
         provider: 'generic',
-        url: 'https://releases.cherry-ai.com',
+        url: 'https://updates.meacowork.invalid',
+        useMultipleRangeRequest: false,
         channel: 'latest-cn'
       })
     })

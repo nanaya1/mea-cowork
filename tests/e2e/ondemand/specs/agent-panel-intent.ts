@@ -22,7 +22,7 @@ export default async function agentPanelIntent(context: ScenarioContext): Promis
   }))
   const providerId = `panel-intent-${Date.now()}`
   const server = await startMockChatServer()
-  const directory = await mkdtemp(join(tmpdir(), 'cherry-panel-intent-'))
+  const directory = await mkdtemp(join(tmpdir(), 'meacowork-panel-intent-'))
   let agentId: string | undefined
   let workspaceId: string | undefined
   try {

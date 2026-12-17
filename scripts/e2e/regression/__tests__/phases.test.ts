@@ -20,7 +20,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 })
 
 it('keeps the shared application available across selected phases', async () => {
-  const paths = getRunPaths(mkdtempSync(join(tmpdir(), 'cherry-combined-phase-')))
+  const paths = getRunPaths(mkdtempSync(join(tmpdir(), 'meacowork-combined-phase-')))
   const exitCode = process.exitCode
   ensureRunDirectories(paths)
   const server = createServer((_request, response) => response.end('owned application'))
@@ -83,7 +83,7 @@ it('keeps the shared application available across selected phases', async () => 
 })
 
 it('fails the platform gate when the real Playwright subprocess cannot acquire its owned application', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-phase-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-phase-'))
   const paths = getRunPaths(directory)
   const exitCode = process.exitCode
   ensureRunDirectories(paths)

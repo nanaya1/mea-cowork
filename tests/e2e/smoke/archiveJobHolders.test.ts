@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { v7 as uuidv7 } from 'uuid'
 
+import { DATABASE_FILENAME } from '../../../src/main/core/paths/databaseNames'
 import type { IpcResult } from '../../../src/shared/ipc/errors/IpcError'
 import type { OutputFor } from '../../../src/shared/ipc/types'
 import { LATEST_PRIVACY_POLICY_VERSION } from '../../../src/shared/utils/constants'
@@ -39,7 +40,7 @@ test('Archive names the image-generation job blocking permanent deletion', async
     )
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('app.get_info failed')
-    const dbPath = join(result.data.appDataPath, 'Data', 'cherrystudio.sqlite')
+    const dbPath = join(result.data.appDataPath, 'Data', DATABASE_FILENAME)
     await access(dbPath)
     const relativePath = relative(await realpath(process.env.CS_DEV_PROFILE_ROOT!), await realpath(dbPath))
     expect(relativePath).not.toBe('')
