@@ -1,5 +1,9 @@
 ## Guiding Principles (MUST FOLLOW)
 
+### 雪浪工匠定制与合并
+
+合入上游或修改产品定制前，先读[上游合并指南](docs/mea/上游合并指南.md)，按改动范围核对[品牌定制说明](docs/mea/品牌定制说明.md)、[功能裁剪清单](docs/mea/功能裁剪清单.md)和[客户端更新说明](docs/mea/客户端更新说明.md)。行为变化时同步维护[定制清单](.mea/customizations.yml)及对应说明，按[回归验证清单](docs/mea/回归验证清单.md)验证并标明未验证项。
+
 ### Mindset
 
 How to approach any coding task in this repo.
