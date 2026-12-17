@@ -9,17 +9,6 @@ const { netFetchMock, getCatalogVersionMock, notifyDataChangeMock, readActiveMan
     writeSnapshotMock: vi.fn()
   }))
 
-vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  ENABLE_CHERRY_OFFICIAL_SERVICES: true
-}))
-
-vi.mock('@main/services/AppUpdaterService', () => ({ RELEASE_HISTORY_URL: 'https://updates.example' }))
-vi.mock('@main/services/cherryCloud/CherryCloudService', () => ({
-  resolveCherryCloudApiOrigin: () => 'https://cloud.example'
-}))
-vi.mock('@main/services/diagnostics', () => ({ DIAGNOSTIC_UPLOAD_URL: 'https://diagnostics.example' }))
-
 vi.mock('@logger', () => ({
   loggerService: {
     withContext: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() })
@@ -33,15 +22,7 @@ vi.mock('@main/core/lifecycle', () => ({
   Phase: { WhenReady: 'whenReady' }
 }))
 
-vi.mock('@application', async () => {
-  const { mockApplicationFactory } = await import('@test-mocks/main/application')
-  const result = mockApplicationFactory()
-  const originalGet = result.application.get.getMockImplementation()!
-  result.application.get.mockImplementation((name: string) =>
-    name === 'ProxyService' ? { appliedProxyKey: 'direct||' } : originalGet(name)
-  )
-  return result
-})
+vi.mock('@main/core/window/dataSpaceSession', () => ({ fetchFromDataSpace: netFetchMock }))
 vi.mock('@main/utils/systemInfo', () => ({ generateUserAgent: () => 'test-ua' }))
 vi.mock('@main/data/services/ProviderRegistryService', () => ({
   providerRegistryService: { getCatalogVersion: getCatalogVersionMock }
@@ -71,17 +52,14 @@ vi.mock('electron', () => ({
   net: { fetch: netFetchMock }
 }))
 
-import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
-
 import { REGISTRY_SCHEMA_VERSION } from '@cherrystudio/provider-registry/node'
 
 import { builtinEndpoints } from '../network/endpoints'
-import {
-  ProviderRegistryUpdaterService,
-  REGISTRY_URL_GITCODE,
-  resolveRegistryBaseUrl
-} from '../ProviderRegistryUpdaterService'
-import { regionService } from '../RegionService'
+import { ProviderRegistryUpdaterService } from '../ProviderRegistryUpdaterService'
+
+class TestRegistryUpdater extends ProviderRegistryUpdaterService {
+  protected override readonly registryRoot = 'https://registry.example'
+}
 
 const response = (body: string, ok = true) => ({ ok, status: ok ? 200 : 404, text: async () => body })
 
@@ -94,7 +72,6 @@ function mockRemote(
     manifest?: string | null
     dataVersion?: string
     dataOk?: boolean
-    country?: string | null
   } = {}
 ) {
   const {
@@ -103,8 +80,7 @@ function mockRemote(
     revision = 2,
     manifest,
     dataVersion = 'v2',
-    dataOk = true,
-    country = 'US'
+    dataOk = true
   } = opts
   const files = { 'models.json': dataVersion, 'providers.json': dataVersion, 'provider-models.json': dataVersion }
   const manifestBody =
@@ -112,10 +88,6 @@ function mockRemote(
       ? JSON.stringify({ minAppVersion, sourceAppVersion, revision, schemaVersion: REGISTRY_SCHEMA_VERSION, files })
       : manifest
   netFetchMock.mockImplementation(async (url: string) => {
-    if (url.startsWith('https://api.ipinfo.io/')) {
-      if (country === null) throw new Error('Region lookup unavailable')
-      return { ok: true, json: async () => ({ country_code: country }) }
-    }
     if (url.endsWith('/manifest.json')) {
       return manifestBody === null ? response('', false) : response(manifestBody)
     }
@@ -129,13 +101,12 @@ describe('ProviderRegistryUpdaterService.check', () => {
   beforeEach(() => {
     netFetchMock.mockReset()
     getCatalogVersionMock.mockReset()
-    MockMainCacheServiceUtils.resetMocks()
     notifyDataChangeMock.mockReset()
     readActiveManifestMock.mockReset()
     writeSnapshotMock.mockReset()
     getCatalogVersionMock.mockReturnValue('v1') // current on-disk catalog is at v1
     readActiveManifestMock.mockReturnValue(null)
-    service = new ProviderRegistryUpdaterService()
+    service = new TestRegistryUpdater()
   })
 
   it('applies only remote-safe model metadata and notifies mounted DataApi projections', async () => {
@@ -298,24 +269,15 @@ describe('ProviderRegistryUpdaterService.check', () => {
     expect(netFetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/models.json'), expect.anything())
   })
 
-  it.each(['US', 'CN', null])('diagnoses the updater mirror with a cold country cache (%s)', async (country) => {
-    mockRemote({ country })
-    const endpoints = await builtinEndpoints()
-    const url = endpoints.find((endpoint) => endpoint.id === 'registry')!.url
-    await service.check()
-    expect(netFetchMock).toHaveBeenCalledWith(url, expect.anything())
-    expect(url).toContain(country === 'US' ? 'raw.githubusercontent.com' : 'raw.gitcode.com')
-  })
+  it('skips startup scheduling, manual updates and diagnostics without a registry source', async () => {
+    const local = new ProviderRegistryUpdaterService()
+    local['onReady']()
+    await local.check()
 
-  it('uses the GitCode fallback when country detection fails without caching a guessed country', async () => {
-    mockRemote({ country: null })
-
-    await service.check()
-
-    expect(netFetchMock).toHaveBeenCalledWith(expect.stringContaining('raw.gitcode.com'), expect.anything())
-    expect(regionService.getCachedCountry()).toBeNull()
-    await expect(resolveRegistryBaseUrl()).resolves.toBe(REGISTRY_URL_GITCODE)
-    expect(writeSnapshotMock).toHaveBeenCalledTimes(1)
+    expect(await builtinEndpoints()).toEqual([])
+    expect(netFetchMock).not.toHaveBeenCalled()
+    expect(writeSnapshotMock).not.toHaveBeenCalled()
+    expect(notifyDataChangeMock).not.toHaveBeenCalled()
   })
 
   it('fetches from the schema-version dir so old apps only receive compatible data', async () => {

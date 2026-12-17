@@ -33,7 +33,7 @@ export function registerCliTools(server: McpServer): void {
     CLI_LIST_TOOL_NAME,
     {
       description:
-        'List MEA Cowork-managed CLIs (bundled, mise, custom, Code CLI presets). Does not inspect the system PATH.',
+        'List CLIs managed by 雪浪工匠 (bundled, mise, custom, Code CLI presets). Does not inspect the system PATH.',
       inputSchema: z.strictObject({})
     },
     async (_args, ctx) =>
@@ -58,7 +58,7 @@ export function registerCliTools(server: McpServer): void {
     CLI_INSTALL_TOOL_NAME,
     {
       description:
-        'Install a CLI into MEA Cowork’s isolated mise environment. Use a name from cli_search; requires user approval.',
+        'Install a CLI in the isolated mise environment managed by 雪浪工匠. Use a name from cli_search. User approval is required.',
       inputSchema: cliInstallInputSchema
     },
     async (definition, ctx) => {

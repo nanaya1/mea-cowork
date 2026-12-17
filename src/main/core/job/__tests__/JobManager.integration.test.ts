@@ -196,6 +196,7 @@ describe('JobManager integration', () => {
           type: 'task.abandon',
           status: 'running',
           queue: 'task.abandon',
+          createdAt: now - 2000,
           scheduledAt: now - 1000,
           startedAt: now - 800,
           attempt: 0,
@@ -208,6 +209,7 @@ describe('JobManager integration', () => {
           type: 'task.abandon',
           status: 'delayed',
           queue: 'task.abandon',
+          createdAt: now - 2000,
           scheduledAt: now + 60_000,
           attempt: 0,
           maxAttempts: 1,
@@ -275,6 +277,7 @@ describe('JobManager integration', () => {
             status: 'running',
             queue: 'task.retry',
             scheduleId: schedule.id,
+            createdAt: now - 10_000,
             scheduledAt: now - 9_000,
             startedAt: now - 8_000,
             attempt: 0,
@@ -289,6 +292,7 @@ describe('JobManager integration', () => {
             status: 'completed',
             queue: 'task.retry',
             scheduleId: schedule.id,
+            createdAt: now - 4000,
             scheduledAt: now - 3_500,
             startedAt: now - 3_000,
             finishedAt: newerFinishedAt,
@@ -332,6 +336,7 @@ describe('JobManager integration', () => {
             type: 'task.retry',
             status: 'running',
             queue: 'task.retry',
+            createdAt: now - 2000,
             scheduledAt: now - 1000,
             startedAt: now - 800,
             attempt: 0,
@@ -344,6 +349,7 @@ describe('JobManager integration', () => {
             type: 'task.retry',
             status: 'delayed',
             queue: 'task.retry',
+            createdAt: now - 2000,
             scheduledAt: now + 60_000,
             attempt: 0,
             maxAttempts: 2,
@@ -466,6 +472,7 @@ describe('JobManager integration', () => {
           type: 'queued.abandon',
           status: 'running',
           queue: 'queued.leftover',
+          createdAt: Date.now() - 2000,
           scheduledAt: Date.now() - 1000,
           startedAt: Date.now() - 800,
           input: { message: 'leftover' }
@@ -524,6 +531,7 @@ describe('JobManager integration', () => {
           type: 'claimed.abandon',
           status: 'pending',
           queue: 'claimed.abandon',
+          createdAt: Date.now() - 2000,
           scheduledAt: Date.now() - 1000,
           recovery: 'abandon',
           input: { message: 'leftover' }
@@ -565,6 +573,7 @@ describe('JobManager integration', () => {
           status: 'running',
           queue: 'keyed.abandon',
           idempotencyKey: 'keyed.abandon:item',
+          createdAt: Date.now() - 2000,
           scheduledAt: Date.now() - 1000,
           startedAt: Date.now() - 800,
           input: { message: 'leftover' }
@@ -664,12 +673,15 @@ describe('JobManager integration', () => {
     it('orphan running jobs (handler no longer registered) are cancelled', async () => {
       const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
 
+      // A leftover must predate the strict startup cutoff, even when setup takes less than 1 ms.
+      const previousRun = Date.now() - 1000
       await dbh.insert(jobTable).values({
         type: 'task.gone',
         status: 'running',
         queue: 'task.gone',
-        scheduledAt: Date.now(),
-        startedAt: Date.now(),
+        createdAt: previousRun,
+        scheduledAt: previousRun,
+        startedAt: previousRun,
         attempt: 0,
         maxAttempts: 1,
         input: 'orphan',
@@ -700,6 +712,7 @@ describe('JobManager integration', () => {
           type: 'task.f13',
           status: 'pending',
           queue: 'task.f13',
+          createdAt: Date.now() - 2000,
           scheduledAt: Date.now() - 1000,
           attempt: 0,
           maxAttempts: 1,

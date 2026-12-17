@@ -20,7 +20,7 @@ describe('Pi Windows shell environment', () => {
     if (!original) throw new Error('The unified application mock must provide paths')
     vi.spyOn(application, 'getPath').mockImplementation((key, ...args) => {
       if (key === 'feature.binary.data') return 'C:\\Cherry\\binary'
-      if (key === 'cherry.bin') return 'C:\\Cherry\\bin'
+      if (key === 'meacowork.bin') return 'C:\\Cherry\\bin'
       return original(key, ...args)
     })
   })

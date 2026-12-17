@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-
-import { useQuickPanel } from '@renderer/components/QuickPanel'
 import { MockUseCacheUtils } from '@test-mocks/renderer/useCache'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { type ReactNode, useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { useQuickPanel } from '@renderer/components/QuickPanel'
 
 // Pin the mode on so this suite keeps asserting single-tab bar behavior even if
 // the production constant is ever flipped back.
@@ -43,12 +43,16 @@ vi.mock('@renderer/hooks/useMacTransparentWindow', () => ({
 }))
 
 vi.mock('@renderer/utils/platform', () => ({
+  isLinux: false,
   get isMac() {
     return mocks.platformState.isMac
   }
 }))
 
+vi.mock('@renderer/hooks/useNumberShortcutHints', () => ({ useNumberShortcutHints: () => new Map() }))
+
 vi.mock('@renderer/hooks/command', () => ({
+  useCommandRuntime: () => ({ registerHandler: () => () => {} }),
   useCommandHandler: (command: string, handler: () => void, options?: { enabled?: boolean }) => {
     mocks.commandHandlers.set(command, { handler, options })
   }
@@ -88,6 +92,7 @@ vi.mock('@renderer/hooks/tab', () => ({
 }))
 
 vi.mock('../../app/Sidebar', () => ({
+  SidebarTitleBarIdentity: () => null,
   default: function Sidebar() {
     useQuickPanel()
     return <aside data-testid="sidebar" />

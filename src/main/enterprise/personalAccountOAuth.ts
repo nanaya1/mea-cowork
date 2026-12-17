@@ -97,9 +97,9 @@ async function requestTokens(
   if (!response.ok) {
     const result = await response.json().catch(() => null)
     if (params.grant_type === 'refresh_token' && response.status === 400 && result?.error === 'invalid_grant') {
-      throw new PersonalOAuthExpiredError('Cowork session expired')
+      throw new PersonalOAuthExpiredError('雪浪工匠 session expired')
     }
-    throw new Error(`Cowork OAuth token request failed (${response.status})`)
+    throw new Error(`雪浪工匠 OAuth token request failed (${response.status})`)
   }
   const tokens = tokenResponse.parse(await response.json())
   return {
@@ -159,7 +159,7 @@ export function cancelPersonalOAuth(attemptId: string): boolean {
 }
 
 export async function startPersonalOAuth(activate: (session: PersonalOAuthSession) => Promise<boolean>) {
-  if (attempt?.phase === 'activating') throw new Error('Cowork account is activating')
+  if (attempt?.phase === 'activating') throw new Error('雪浪工匠 account is activating')
   if (attempt) cancelPersonalOAuth(attempt.id)
 
   const config = oauthConfig()
@@ -179,7 +179,7 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
     controller: new AbortController(),
     phase: 'waiting'
   }
-  if (!transport.tryAcquire()) throw new Error('Cowork OAuth callback is busy')
+  if (!transport.tryAcquire()) throw new Error('雪浪工匠 OAuth callback is busy')
   attempt = active
   lastError = null
   const timeout = setTimeout(() => {
@@ -190,7 +190,7 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
   const code = transport.waitForAuthorizationCode(active.id, active.controller.signal)
   void finishPersonalOAuth(active, code, activate)
   await transport.ready
-  if (attempt !== active) throw new Error('Cowork sign-in was superseded')
+  if (attempt !== active) throw new Error('雪浪工匠 sign-in was superseded')
   void shell.openExternal(active.url).catch(() => {
     // The pending URL stays available when the system browser fails to start.
   })
@@ -220,7 +220,7 @@ async function finishPersonalOAuth(
       headers: { Authorization: `Bearer ${credential.accessToken}` },
       signal: AbortSignal.any([signal, AbortSignal.timeout(networkTimeout)])
     })
-    if (!response.ok) throw new Error('Could not verify Cowork account')
+    if (!response.ok) throw new Error('Could not verify 雪浪工匠 account')
     const account = identitySchema.parse(await response.json())
     if (attempt !== active || signal.aborted) return
     active.phase = 'activating'

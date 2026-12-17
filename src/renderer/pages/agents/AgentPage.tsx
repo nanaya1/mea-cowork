@@ -58,12 +58,6 @@ import type { AgentFileNavigationRequest } from './components/AgentRightPane'
 import { AgentTabRuntime } from './components/AgentTabRuntime'
 import { Sessions } from './components/sessions'
 import {
-  createFeedbackComposerLaunch,
-  FEEDBACK_INTENT_GUARD_TTL_MS,
-  type FeedbackComposerLaunch,
-  getFeedbackIntentGuardCacheKey
-} from './feedbackComposerLaunch'
-import {
   createSkillComposerLaunch,
   getSkillIntentGuardCacheKey,
   SKILL_INTENT_GUARD_TTL_MS,
@@ -209,16 +203,6 @@ const AgentPage = () => {
   const lastRecordedRecentSessionRef = useRef<string | undefined>(undefined)
   const [sessionRevealRequest, setSessionRevealRequest] = useState<ResourceListRevealRequest>()
   const sessionRevealRequestIdRef = useRef(0)
-  const routeFeedbackComposerLaunch = useMemo<FeedbackComposerLaunch | null>(
-    () =>
-      isFeedbackIntent && routeSessionId
-        ? createFeedbackComposerLaunch(routeSessionId, t('settings.about.feedback.agent.description'))
-        : null,
-    [isFeedbackIntent, routeSessionId, t]
-  )
-  const [feedbackComposerLaunch, setFeedbackComposerLaunch] = useState<FeedbackComposerLaunch | null>(
-    routeFeedbackComposerLaunch
-  )
   const [skillComposerLaunch, setSkillComposerLaunch] = useState<SkillComposerLaunch | null>(null)
   const routeTaskComposerLaunch = useMemo<TaskComposerLaunch | null>(
     () =>
@@ -764,47 +748,11 @@ const AgentPage = () => {
     }
   }, [currentTabId])
 
-  const runFeedbackIntent = useEffectEvent(async (intentGuardCacheKey: string) => {
-    closeSurface()
-    clearLocate()
-    setMissingAgentSelection(false)
-    try {
-      if (!routeSessionId || !routeFeedbackComposerLaunch) {
-        throw new Error('Feedback intent is missing its prepared session')
-      }
-      try {
-        await invalidateCache(['/agents', '/agent-sessions', `/agent-sessions/${routeSessionId}`])
-      } catch (err) {
-        logger.warn('Failed to refresh Agent cache for prepared feedback session', err as Error, {
-          sessionId: routeSessionId
-        })
-      }
-      setFeedbackComposerLaunch(routeFeedbackComposerLaunch)
-    } catch (err) {
-      setFeedbackComposerLaunch(null)
-      logger.error('Failed to prepare MEA Cowork feedback session', err as Error)
-      toast.error(t('settings.about.feedback.agent_error'))
-      showMissingAgentSelection()
-    } finally {
-      try {
-        await navigate({
-          to: '/app/agents',
-          search: routeSessionId ? { sessionId: routeSessionId } : {},
-          replace: true
-        })
-      } finally {
-        cacheService.deleteCasual(intentGuardCacheKey)
-      }
-    }
-  })
-
+  // Old feedback links may open existing history, but must never prefill a feedback skill.
   useEffect(() => {
     if (!isFeedbackIntent || !currentTabId) return
-    const intentGuardCacheKey = getFeedbackIntentGuardCacheKey(currentTabId)
-    if (cacheService.hasCasual(intentGuardCacheKey)) return
-    cacheService.setCasual(intentGuardCacheKey, true, FEEDBACK_INTENT_GUARD_TTL_MS)
-    void runFeedbackIntent(intentGuardCacheKey)
-  }, [currentTabId, isFeedbackIntent, routeSessionId])
+    void navigate({ to: '/app/agents', search: routeSessionId ? { sessionId: routeSessionId } : {}, replace: true })
+  }, [currentTabId, isFeedbackIntent, navigate, routeSessionId])
 
   const runSkillIntent = useEffectEvent(async (intentGuardCacheKey: string) => {
     closeSurface()
@@ -885,27 +833,23 @@ const AgentPage = () => {
   }, [currentTabId, isTaskIntent, routeSessionId])
 
   const visibleSessionId = visibleSession?.id
-  const feedbackLaunch = feedbackComposerLaunch ?? routeFeedbackComposerLaunch
-  const visibleFeedbackComposerLaunch = feedbackLaunch?.sessionId === visibleSessionId ? feedbackLaunch : null
   const visibleSkillComposerLaunch = skillComposerLaunch?.sessionId === visibleSessionId ? skillComposerLaunch : null
   const taskLaunch = taskComposerLaunch ?? routeTaskComposerLaunch
   const visibleTaskComposerLaunch = taskLaunch?.sessionId === visibleSessionId ? taskLaunch : null
   const composerLaunchOptions = useMemo<AgentComposerLaunchOptions | undefined>(() => {
-    const launch = visibleSkillComposerLaunch ?? visibleFeedbackComposerLaunch ?? visibleTaskComposerLaunch
+    const launch = visibleSkillComposerLaunch ?? visibleTaskComposerLaunch
     if (!launch) return undefined
     return {
       initialDraft: launch.initialDraft,
       onSent: () => {
         if (visibleSkillComposerLaunch) {
           setSkillComposerLaunch((current) => (current?.sessionId === launch.sessionId ? null : current))
-        } else if (visibleFeedbackComposerLaunch) {
-          setFeedbackComposerLaunch((current) => (current?.sessionId === launch.sessionId ? null : current))
         } else {
           setTaskComposerLaunch((current) => (current?.sessionId === launch.sessionId ? null : current))
         }
       }
     }
-  }, [visibleFeedbackComposerLaunch, visibleSkillComposerLaunch, visibleTaskComposerLaunch])
+  }, [visibleSkillComposerLaunch, visibleTaskComposerLaunch])
 
   const setActiveSessionAndClearTransient = useCallback(
     (sessionId: string | null, session?: AgentSessionEntity | null) => {

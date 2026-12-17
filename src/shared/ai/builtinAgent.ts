@@ -4,7 +4,7 @@ export const BUILTIN_AGENT_ROLE = {
   DOCTOR: 'doctor'
 } as const
 
-export const CHERRY_SUPPORT_AGENT_ID = 'cherry-support'
+export const SUPPORT_AGENT_ID = 'cherry-support'
 
 export type BuiltinAgentRole = (typeof BUILTIN_AGENT_ROLE)[keyof typeof BUILTIN_AGENT_ROLE]
 

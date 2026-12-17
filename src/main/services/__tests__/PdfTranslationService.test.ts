@@ -145,7 +145,7 @@ describe('PdfTranslationService', () => {
       }
     })
     apiGateway.createScopedCredential.mockResolvedValue({
-      baseUrl: 'http://127.0.0.1:23333',
+      baseUrl: 'http://127.0.0.1:24333',
       apiKey: 'cs-sk-test',
       dispose: disposeCredential
     })
@@ -178,7 +178,7 @@ describe('PdfTranslationService', () => {
     fs.rmSync(TEST_ROOT, { force: true, recursive: true })
   })
 
-  it('uses the manually installed BabelDOC, routes the selected model through Cherry Gateway, and returns the translated PDF', async () => {
+  it('uses the manually installed BabelDOC, routes the selected model through MEA Cowork Gateway, and returns the translated PDF', async () => {
     const service = new PdfTranslationService()
 
     const result = await service.translate({
@@ -862,7 +862,7 @@ describe('PdfTranslationService', () => {
       return mocks.spawn.mock.calls[0][2].env
     }
 
-    it("inherits Cherry's proxy decision and exempts the loopback gateway from it", async () => {
+    it('inherits the app proxy decision and exempts the loopback gateway from it', async () => {
       vi.stubEnv('HTTP_PROXY', 'http://127.0.0.1:7890')
       vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:7890')
       vi.stubEnv('NO_PROXY', 'localhost,*.local')
@@ -885,7 +885,7 @@ describe('PdfTranslationService', () => {
 
     it('strips the brackets an IPv6 gateway host carries', async () => {
       apiGateway.createScopedCredential.mockResolvedValue({
-        baseUrl: 'http://[::1]:23333',
+        baseUrl: 'http://[::1]:24333',
         apiKey: 'cs-sk-test',
         dispose: disposeCredential
       })
@@ -915,7 +915,7 @@ describe('PdfTranslationService', () => {
         vi.stubEnv(source, bypass)
       }
       apiGateway.createScopedCredential.mockResolvedValue({
-        baseUrl: `http://${gatewayHost}:23333`,
+        baseUrl: `http://${gatewayHost}:24333`,
         apiKey: 'cs-sk-test',
         dispose: disposeCredential
       })

@@ -372,7 +372,6 @@ vi.mock('react-i18next', () => {
     ({
       'agent.manage.title': '管理智能体',
       'agent.session.list.title': '任务',
-      'settings.about.feedback.agent.description': '使用内置的问题反馈 Agent 获取使用帮助或提交反馈。',
       'settings.skills.intentInvalid': 'Skill unavailable',
       'settings.skills.launchDraft': `Use ${options?.name ?? ''} Skill to help me.`
     })[key] ?? key
@@ -849,7 +848,7 @@ describe('AgentPage', () => {
     ipcMocks.request.mockResolvedValue(undefined)
   })
 
-  it('uses a prepared feedback session as a transient launch and skips the normal resume path', async () => {
+  it('opens legacy feedback history without creating a session or injecting a skill draft', async () => {
     // Opening must not depend on Cherry Support already being present in the renderer's stale Agent list.
     agentPageMocks.agents = []
     const previousSession = {
@@ -875,26 +874,13 @@ describe('AgentPage', () => {
 
     const view = render(<AgentPage />)
 
-    await waitFor(() => expect(agentPageMocks.composerLaunchOptions).toBeDefined())
+    expect(agentPageMocks.composerLaunchOptions).toBeUndefined()
     expect(agentPageMocks.activeSessionOptions?.activeSessionId).toBe('session-feedback')
     expect(agentPageMocks.dataApiPost).not.toHaveBeenCalled()
     expect(agentPageMocks.dataApiGet).not.toHaveBeenCalledWith(
       `/agent-sessions/${previousSession.id}/messages`,
       expect.anything()
     )
-    expect(agentPageMocks.composerLaunchOptions).toMatchObject({
-      initialDraft: {
-        text: 'Use the meacowork-studio-feedback skill.',
-        tokens: [
-          expect.objectContaining({
-            description: '使用内置的问题反馈 Agent 获取使用帮助或提交反馈。',
-            id: 'skill:meacowork-studio-feedback',
-            kind: 'skill',
-            promptText: 'Use the meacowork-studio-feedback skill.'
-          })
-        ]
-      }
-    })
     expect(agentPageMocks.navigate).toHaveBeenCalledWith({
       to: '/app/agents',
       search: { sessionId: 'session-feedback' },

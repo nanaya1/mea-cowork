@@ -475,7 +475,7 @@ function actionLabel(
     case 'relaunch':
       return t('settings.doctor.actions.relaunch')
     case 'report':
-      return t('settings.doctor.actions.report_problem')
+      return t('settings.doctor.panels.export')
     default:
       return assertNever(action)
   }

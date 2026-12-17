@@ -122,20 +122,6 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, loginOnly = false, pro
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { t } = useTranslation()
   const avatar = useAvatar()
-  // 「登录 / 退出樱桃云」入口暂时隐藏，详见下方对应 JSX 注释。
-  // const isCnEdition = getAppEdition() === 'cn'
-  // const {
-  //   status: cloudStatus,
-  //   loadState: cloudStatusLoadState,
-  //   reload: loadCloudStatus,
-  //   login: handleCloudLogin,
-  //   cancelLogin: handleCloudLoginCancel,
-  //   revokeSession: handleCloudLogout,
-  //   isCancellingLogin,
-  //   isRevokingSession,
-  //   isAuthorizing
-  // } = useCherryAccountSession(open)
-
   // [enterprise] T0 企业服务登录状态（登录走系统浏览器，回调经 meacowork://auth 深链）
   const {
     status: orgStatus,
@@ -328,62 +314,6 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, loginOnly = false, pro
             setEditing={loginOnly ? () => resolve({}) : setEditingAccount}
           />
         )}
-        {/* 「登录 / 退出樱桃云」入口暂时隐藏：连接 cloud.cherryai.com(.cn) 走 Cherry 厂商云。Mea Cowork 暂不开放登录。 */}
-        {/*
-        {isCnEdition || cloudStatus?.phase === 'signed-in' ? (
-          <RowFlex className="border-border-subtle border-t px-5 py-4">
-            {cloudStatusLoadState === 'error' ? (
-              <ColFlex className="w-full gap-2">
-                <div
-                  role="alert"
-                  className="rounded-lg border border-error-border bg-error-subtle px-3 py-2 text-center text-error-subtle-foreground text-xs">
-                  {t('error.http.503')}
-                </div>
-                <Button className="w-full" onClick={() => void loadCloudStatus()} variant="outline">
-                  {t('common.retry')}
-                </Button>
-              </ColFlex>
-            ) : cloudStatus?.phase === 'signed-in' ? (
-              <ColFlex className="w-full items-center gap-1.5">
-                <Button
-                  className="w-full"
-                  loading={isRevokingSession}
-                  onClick={() => void handleCloudLogout()}
-                  variant="outline">
-                  {t('settings.provider.cherry_cloud.logout')}
-                </Button>
-                {cloudStatus.displayName ? (
-                  <div role="status" className="max-w-full truncate text-foreground-tertiary text-xs leading-tight">
-                    {cloudStatus.displayName}
-                  </div>
-                ) : null}
-              </ColFlex>
-            ) : (
-              <ColFlex className="w-full gap-2">
-                <Button
-                  className="w-full"
-                  loading={cloudStatusLoadState === 'loading' || isAuthorizing}
-                  onClick={() => void handleCloudLogin()}
-                  variant="emphasis">
-                  {isAuthorizing
-                    ? t('settings.provider.cherry_cloud.signing_in')
-                    : t('settings.provider.cherry_cloud.login')}
-                </Button>
-                {isAuthorizing ? (
-                  <Button
-                    className="w-full"
-                    loading={isCancellingLogin}
-                    onClick={() => void handleCloudLoginCancel()}
-                    variant="outline">
-                    {t('common.cancel')}
-                  </Button>
-                ) : null}
-              </ColFlex>
-            )}
-          </RowFlex>
-        ) : null}
-        */}
-        {/* [enterprise] 官网账户登录入口（樱桃云入口同款布局） */}
         {/* 隐藏未登录/授权中的入口，保留已有会话的退出及状态重试。 */}
         {/* 原条件：orgLoadState !== 'loading' */}
         {!profileOnly &&

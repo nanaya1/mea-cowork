@@ -76,7 +76,7 @@ describe('AgentBrowserView', () => {
     expect(browserRuntime.get('session-a')).toMatchObject({ sourceUrl: url, securityProfile: profile })
   })
 
-  it('creates an empty browser and honors explicit page opens', () => {
+  it('opens the configured homepage and honors explicit page opens', () => {
     browserRuntime.declare('session-a', 'tab-a')
     const props = {
       sessionId: 'session-a',
@@ -85,7 +85,7 @@ describe('AgentBrowserView', () => {
       target: { id: 'agent-browser:session-a', label: 'Browser' }
     }
     const view = render(<AgentBrowserView {...props} />)
-    expect(browserRuntime.get('session-a')?.sourceUrl).toBe('about:blank')
+    expect(browserRuntime.get('session-a')?.sourceUrl).toBe('https://www.xuelangyun.com/')
     act(() => {
       browserRuntime.openPage('session-a', 'file:///workspace/index.html')
     })

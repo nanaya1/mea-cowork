@@ -20,7 +20,7 @@ import {
 
 const logger = loggerService.withContext('composerClipboard')
 
-export const COMPOSER_CLIPBOARD_FRAGMENT_MIME = 'web application/x-cherry-composer-fragment+json'
+export const COMPOSER_CLIPBOARD_FRAGMENT_MIME = 'web application/x-meacowork-composer-fragment+json'
 
 const COMPOSER_CLIPBOARD_FRAGMENT_VERSION = 1
 const COMPOSER_CLIPBOARD_FRAGMENT_MAX_LENGTH = 250_000
@@ -667,7 +667,8 @@ export function readComposerClipboardFragment(value: string): ComposerClipboardF
 export function readComposerClipboardFragmentFromDataTransfer(
   clipboardData: Pick<DataTransfer, 'getData'> | null | undefined
 ): ComposerClipboardFragment | null {
-  return readComposerClipboardFragment(clipboardData?.getData(COMPOSER_CLIPBOARD_FRAGMENT_MIME) || '')
+  if (!clipboardData) return null
+  return readComposerClipboardFragment(clipboardData.getData(COMPOSER_CLIPBOARD_FRAGMENT_MIME))
 }
 
 // Session cache: part of this renderer session's restoration context. Holds the

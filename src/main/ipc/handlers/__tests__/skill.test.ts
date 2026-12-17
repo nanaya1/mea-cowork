@@ -98,6 +98,17 @@ beforeEach(() => {
 })
 
 describe('skillHandlers', () => {
+  it('keeps legacy marketplace IPC offline and separate from normal installs', async () => {
+    expect(await skillHandlers['skill.marketplace.list']({ offset: 0, limit: 10 }, ctx)).toEqual({
+      items: [],
+      pagination: { offset: 0, limit: 10, total: 0, hasMore: false }
+    })
+    for (const route of ['skill.marketplace.detail', 'skill.marketplace.install'] as const) {
+      await expect(skillHandlers[route]({ id: 'old' }, ctx)).rejects.toThrow('雪浪工匠已停用该技能源')
+    }
+    expect(installMock).not.toHaveBeenCalled()
+  })
+
   it('routes export-only reconciliation without running full reconciliation', async () => {
     syncExternalExportsMock.mockResolvedValueOnce(undefined)
     await skillHandlers['skill.reconcile']({ externalExportsOnly: true }, ctx)

@@ -316,7 +316,11 @@ describe('desktop control ownership and user stop', () => {
     await stopping
     expect(service.getControls().find((row) => row.appId === 'app')?.status).toBe('stopped')
     const retry = service.createTask('owner', 'Conversation')
-    await expect(service.openApp(retry, 'app')).rejects.toMatchObject({ code: 'USER_STOPPED' })
+    await expect(service.openApp(retry, 'app')).rejects.toMatchObject({
+      code: 'USER_STOPPED',
+      message:
+        'The user stopped desktop control. Only the user can allow it again through 雪浪工匠 desktop controls. Do not retry or bypass the stop.'
+    })
     service.allowControl('owner', 'app')
     const reopened = await service.openApp(task, 'app')
     expect(reopened.id).not.toBe(app.id)

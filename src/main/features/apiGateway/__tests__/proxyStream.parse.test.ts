@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { StreamListener } from '@main/ai/streamManager/types'
 import { BaseService } from '@main/core/lifecycle'
-import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { createUniqueModelId } from '@shared/data/types/model'
 
 /**
@@ -237,7 +237,7 @@ describe('processMessage model-id parsing', () => {
   })
 
   it('routes Cherry Cloud messages for an internal request and attributes Agent session usage', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free', 'deepseek-free', CHERRY_CLOUD_MODEL_GROUP)
+    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free', 'deepseek-free', 'Cherry Cloud')
     mockIsInternalRequest.mockReturnValue(true)
     mockGetAgentSessionId.mockReturnValue('session-1')
     const responsePromise = processMessage({
@@ -278,7 +278,7 @@ describe('processMessage model-id parsing', () => {
 
 describe('internal requests without an Agent session', () => {
   it('serves a Cherry Cloud model without Agent usage attribution', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'translation-model', 'translation-model', CHERRY_CLOUD_MODEL_GROUP)
+    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'translation-model', 'translation-model', 'Cherry Cloud')
     mockIsInternalRequest.mockReturnValue(true)
     const responsePromise = processMessage({
       params: {
@@ -298,7 +298,7 @@ describe('internal requests without an Agent session', () => {
 })
 
 describe('internal Agent request selections', () => {
-  it.each([true, false])('accepts Cherry selections only with internal authentication: %s', async (trusted) => {
+  it.each([true, false])('accepts MEA Cowork selections only with internal authentication: %s', async (trusted) => {
     mockAvailableModel('p', 'm')
     mockIsInternalRequest.mockReturnValue(trusted)
     const response = processMessage({
@@ -306,9 +306,9 @@ describe('internal Agent request selections', () => {
       inputFormat: 'openai',
       outputFormat: 'openai',
       requestHeaders: new Headers({
-        'x-cherry-reasoning-effort': 'high',
-        'x-cherry-service-tier': 'flex',
-        'x-cherry-fast-mode': 'true'
+        'x-meacowork-reasoning-effort': 'high',
+        'x-meacowork-service-tier': 'flex',
+        'x-meacowork-fast-mode': 'true'
       })
     })
     await vi.waitFor(() => expect(captured.opts).toBeDefined())

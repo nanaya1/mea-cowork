@@ -6,7 +6,7 @@ import { Button, Dialog, Skeleton } from '@cherrystudio/ui'
 import { ipcApi } from '@renderer/ipc'
 import { openExternalWebsite } from '@renderer/services/website'
 import type { MarketplaceInstallResult, MarketplaceSkill } from '@shared/types/skillMarketplace'
-import { localizeMarketplaceText } from '@shared/utils/cherrySkillMarketplace'
+import { localizeMarketplaceText } from '@shared/utils/skillMarketplace'
 
 import {
   MarketplaceDetailBody,
@@ -53,21 +53,16 @@ export function MarketplaceSkillDialog({
     isLoading,
     mutate
   } = useSWR(
-    open && skill && fetchDetail
-      ? skill.subscription
-        ? ['skill.subscription.detail', skill.subscription.sourceId, skill.id]
-        : ['skill.marketplace.detail', skill.id]
+    open && skill?.subscription && fetchDetail
+      ? ['skill.subscription.detail', skill.subscription.sourceId, skill.id]
       : null,
-    () =>
-      skill!.subscription
-        ? ipcApi.request('skill.subscription.detail', { sourceId: skill!.subscription.sourceId, itemId: skill!.id })
-        : ipcApi.request('skill.marketplace.detail', { id: skill!.id }),
+    ([, sourceId, itemId]) => ipcApi.request('skill.subscription.detail', { sourceId, itemId }),
     {
       revalidateOnFocus: false,
       shouldRetryOnError: false,
       onSuccess: ({ id, members, membersKnown, isCollection }) => {
         void mutateCache<MarketplaceSkill[]>(
-          skill?.subscription ? ['skill.subscription.catalog', skill.subscription.sourceId] : 'skill.marketplace.list',
+          ['skill.subscription.catalog', skill!.subscription!.sourceId],
           (items) => items?.map((item) => (item.id === id ? { ...item, members, membersKnown, isCollection } : item)),
           { revalidate: false }
         )

@@ -28,7 +28,7 @@ import { syncPersonalModelConfig } from '@main/enterprise/personalAccountRuntime
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
 import { runDataReset } from '@main/services/dataReset'
 import { initSentry } from '@main/services/errorReporting'
-import { CHERRY_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
+import { MEACOWORK_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
 import { configureRemoteDebugging } from '@main/services/remoteDebugging'
 import { readUserDataRelocationState, runUserDataRelocation } from '@main/services/userDataRelocation'
 import { getApplicationId } from '@main/utils/appEdition'
@@ -50,7 +50,7 @@ const isolatedRestoreSession = relocation ? false : prepareBackupRestoreSession(
 initSentry()
 // Privileged schemes must be declared before the app is ready, and only ONCE per
 // process — startApp() itself awaits app.whenReady(), so this cannot move in there.
-protocol.registerSchemesAsPrivileged([CHERRY_MEDIA_SCHEME_DECLARATION, MINI_APP_SCHEME_DECLARATION])
+protocol.registerSchemesAsPrivileged([MEACOWORK_MEDIA_SCHEME_DECLARATION, MINI_APP_SCHEME_DECLARATION])
 
 const logger = loggerService.withContext('MainEntry')
 

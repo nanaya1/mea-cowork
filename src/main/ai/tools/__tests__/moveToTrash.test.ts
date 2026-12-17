@@ -165,6 +165,26 @@ describe('moveWorkspaceItemToTrash', () => {
     ).toBeUndefined()
   })
 
+  it('protects both macOS default profiles after relocation without blocking sibling workspaces', () => {
+    const workspace = '/Users/alice/Library/Application Support'
+    const context = {
+      platform: 'darwin' as const,
+      homeDirectory: '/Users/alice',
+      applicationDataDirectory: '/Volumes/Data/Relocated'
+    }
+
+    for (const name of ['MEA Cowork', 'CherryStudio']) {
+      const profile = `${workspace}/${name}`
+      expect(getProtectedTrashTargetReason(profile, workspace, context)).toContain('application-data')
+      expect(getProtectedTrashTargetReason(`${profile}/Data/db.sqlite`, workspace, context)).toContain(
+        'application-data'
+      )
+      expect(
+        getProtectedTrashTargetReason(`${profile}-Shared-Workspaces/notes.txt`, workspace, context)
+      ).toBeUndefined()
+    }
+  })
+
   it('allows macOS workspace content under ~/Library while keeping Library secrets protected', () => {
     const workspace = '/Users/alice/Library/Application Support/CherryStudio-Shared-Workspaces/w-default'
     const context = {
@@ -360,7 +380,7 @@ describe('moveWorkspaceItemToTrash', () => {
           return home
         case 'sys.downloads':
           return path.join(home, 'Downloads')
-        case 'cherry.home':
+        case 'meacowork.home':
           return path.join(home, '.cherrystudio')
         case 'app.userdata':
           return path.join(home, 'Library', 'Application Support', 'CherryStudio')
@@ -395,7 +415,7 @@ describe('moveWorkspaceItemToTrash', () => {
           return home
         case 'sys.downloads':
           return path.join(home, 'Downloads')
-        case 'cherry.home':
+        case 'meacowork.home':
           return path.join(home, '.cherrystudio')
         case 'app.userdata':
           return appData

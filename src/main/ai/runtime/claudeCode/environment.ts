@@ -13,9 +13,9 @@ import { loggerService } from '@logger'
 import { isLinux, isMac, isWin } from '@main/core/platform'
 import {
   type Environment,
-  hasStaleCherryProxyMarkers,
+  hasStaleMeaCoworkProxyMarkers,
   mergeAgentLoopbackProxyBypass,
-  stripInheritedCherryProxyMarkers
+  stripInheritedMeaCoworkProxyMarkers
 } from '@main/services/proxy/agentProxyEnvironment'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
 import { getBinaryPath } from '@main/utils/binaryResolver'
@@ -118,10 +118,12 @@ export async function getClaudeCodeLoginShellEnvironment(
   currentProxyEnvironment: Environment
 ): Promise<Record<string, string | undefined>> {
   let loginShellEnv = await getShellEnv()
-  if (hasStaleCherryProxyMarkers(loginShellEnv, currentProxyEnvironment)) {
+  if (hasStaleMeaCoworkProxyMarkers(loginShellEnv, currentProxyEnvironment)) {
     loginShellEnv = await refreshShellEnv()
   }
-  const env = stripInheritedCherryProxyMarkers(loginShellEnv)
+  const env = stripInheritedMeaCoworkProxyMarkers(loginShellEnv)
+  delete env.CHERRY_STUDIO_BUN_PATH
+  delete env.CHERRY_STUDIO_SKILLS_DIR
   // A login shell can drop the desktop-session bus inherited by packaged Electron.
   if (isLinux && process.env.DBUS_SESSION_BUS_ADDRESS) {
     env.DBUS_SESSION_BUS_ADDRESS = process.env.DBUS_SESSION_BUS_ADDRESS
@@ -161,8 +163,8 @@ export async function buildEnvironment(
     // (ClaudeRuntimeState.ts), which the CLI only emits when this flag is set.
     CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
     CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT: '1',
-    CHERRY_STUDIO_BUN_PATH: bunPath,
-    CHERRY_STUDIO_SKILLS_DIR: application.getPath('feature.agents.skills'),
+    MEACOWORK_BUN_PATH: bunPath,
+    MEACOWORK_SKILLS_DIR: application.getPath('feature.agents.skills'),
     // Identify MEA Cowork in the agent CLI's User-Agent (appends
     // `client-app/meacowork/<version>`) so gateways and analytics can
     // distinguish agent-mode traffic from a standalone Claude Code CLI.
@@ -189,6 +191,10 @@ export async function buildEnvironment(
       'CLAUDE_CODE_USE_VERTEX',
       'CLAUDE_CODE_GIT_BASH_PATH',
       'ENABLE_TOOL_SEARCH',
+      'MEACOWORK_NODE_PROXY_RULES',
+      'MEACOWORK_NODE_PROXY_BYPASS_RULES',
+      'MEACOWORK_BUN_PATH',
+      'MEACOWORK_SKILLS_DIR',
       'CHERRY_STUDIO_NODE_PROXY_RULES',
       'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES',
       'CHERRY_STUDIO_BUN_PATH',
@@ -217,10 +223,10 @@ export async function buildEnvironment(
   // Authorization / x-api-key), and a directly-supplied OAuth token. The
   // warm-query builder already skips injecting the API key for this provider.
   // The Agent SDK only falls through to macOS Keychain lookup when CLAUDE_CONFIG_DIR
-  // is absent; Cherry's isolated agent config dir would otherwise mask a valid
+  // is absent; MEA Cowork's isolated agent config dir would otherwise mask a valid
   // CLI login. Elsewhere credentials live in <CLAUDE_CONFIG_DIR>/.credentials.json,
   // so point at the user's real config dir (their shell's CLAUDE_CONFIG_DIR, or
-  // ~/.claude) rather than Cherry's relocated agent config.
+  // ~/.claude) rather than MEA Cowork's relocated agent config.
   if (isExternalCliProvider(provider)) {
     delete env.ANTHROPIC_API_KEY
     delete env.ANTHROPIC_AUTH_TOKEN

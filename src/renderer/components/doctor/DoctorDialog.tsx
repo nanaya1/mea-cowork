@@ -1,14 +1,9 @@
-import { ArrowLeft, History } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
-import { DiagnosticHistoryDialog } from '@renderer/components/feedback/DiagnosticHistoryDialog'
-import {
-  DiagnosticUploadPanel,
-  type DiagnosticUploadPanelHandle
-} from '@renderer/components/feedback/DiagnosticUploadPanel'
 import { useDoctorController } from '@renderer/hooks/doctor'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { POPUP_EXIT_MS, type PopupInjectedProps } from '@renderer/services/popup'
@@ -18,17 +13,14 @@ import type { DoctorPanel } from '@shared/utils/doctor'
 import { DoctorChecksPanel } from './DoctorChecksPanel'
 
 const DiagnosticBundlePanel = lazy(() => import('@renderer/components/feedback/DiagnosticBundlePanel'))
-const MEA_ENABLE_DIAGNOSTIC_UPLOAD = false
 const PANEL_DESCRIPTION_KEYS = {
   checks: 'settings.doctor.panel_descriptions.checks',
-  export: 'settings.doctor.panel_descriptions.export',
-  report: 'settings.doctor.panel_descriptions.report'
-} as const satisfies Record<DoctorPanel, string>
+  export: 'settings.doctor.panel_descriptions.export'
+} as const satisfies Record<Exclude<DoctorPanel, 'report'>, string>
 const PANEL_TITLE_KEYS = {
   checks: 'settings.doctor.title',
-  export: 'settings.doctor.panels.export',
-  report: 'settings.doctor.panels.report'
-} as const satisfies Record<DoctorPanel, string>
+  export: 'settings.doctor.panels.export'
+} as const satisfies Record<Exclude<DoctorPanel, 'report'>, string>
 
 export interface DoctorDialogParams {
   readonly initialPanel: DoctorPanel
@@ -40,19 +32,12 @@ type DoctorDialogProps = DoctorDialogParams & PopupInjectedProps<Record<string, 
 
 export function DoctorDialog({ initialDescription, initialPanel, initialRunTier, open, resolve }: DoctorDialogProps) {
   const { t } = useTranslation()
-  // MEA Cowork 保留诊断检查与本地导出，但不开放 Cherry 诊断上传入口。
-  const activeInitialPanel = !MEA_ENABLE_DIAGNOSTIC_UPLOAD && initialPanel === 'report' ? 'export' : initialPanel
-  const reportPanelRef = useRef<DiagnosticUploadPanelHandle>(null)
+  const activeInitialPanel = initialPanel === 'report' ? 'export' : initialPanel
   const panelHeadingRef = useRef<HTMLDivElement>(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
   const canReturnToChecks = activeInitialPanel === 'checks'
 
   const finishHandoff = useCallback(
-    async (action: () => void) => {
-      if (reportPanelRef.current) {
-        const canClose = await reportPanelRef.current.requestClose()
-        if (!canClose) return
-      }
+    (action: () => void) => {
       resolve({})
       window.setTimeout(action, POPUP_EXIT_MS)
     },
@@ -60,7 +45,7 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
   )
 
   const navigate = useCallback(
-    (target: DoctorNavigateTarget) => void finishHandoff(() => openSettingsTab(target)),
+    (target: DoctorNavigateTarget) => finishHandoff(() => openSettingsTab(target)),
     [finishHandoff]
   )
   const controller = useDoctorController({
@@ -70,40 +55,29 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
     initialRunTier,
     onNavigate: navigate,
     onPersonalLogin: () =>
-      void finishHandoff(() => {
+      finishHandoff(() => {
         void import('@renderer/components/UserPopup').then(({ default: UserPopup }) =>
           UserPopup.show({ loginOnly: true })
         )
       })
   })
   const { setPanelInteraction } = controller
-  const isExportPanel = controller.session.activePanel === 'export'
+  const isExportPanel = controller.session.activePanel !== 'checks'
+  const panel = isExportPanel ? 'export' : 'checks'
 
-  const close = useCallback(async () => {
+  const close = useCallback(() => {
     if (controller.isCloseBlocked) return
-    if (reportPanelRef.current) {
-      const canClose = await reportPanelRef.current.requestClose()
-      if (!canClose) return
-    }
     resolve({})
   }, [controller.isCloseBlocked, resolve])
 
-  const returnToChecks = useCallback(async () => {
+  const returnToChecks = useCallback(() => {
     if (!controller.canChangePanel) return
-    if (controller.session.activePanel === 'report' && reportPanelRef.current) {
-      const canClose = await reportPanelRef.current.requestClose()
-      if (canClose) controller.setPanel('checks')
-      return
-    }
+
     controller.setPanel('checks')
   }, [controller])
 
   const setBundleBusy = useCallback(
     (busy: boolean) => setPanelInteraction('bundle-operation', busy),
-    [setPanelInteraction]
-  )
-  const setReportBusy = useCallback(
-    (busy: boolean) => setPanelInteraction('report-operation', busy),
     [setPanelInteraction]
   )
   const finishSecondaryPanel = useCallback(() => {
@@ -114,15 +88,15 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
     resolve({})
   }, [canReturnToChecks, controller, resolve])
 
-  const panelTitle = t(PANEL_TITLE_KEYS[controller.session.activePanel])
-  const panelDescription = t(PANEL_DESCRIPTION_KEYS[controller.session.activePanel])
+  const panelTitle = t(PANEL_TITLE_KEYS[panel])
+  const panelDescription = t(PANEL_DESCRIPTION_KEYS[panel])
 
   useEffect(() => {
     panelHeadingRef.current?.focus()
   }, [controller.session.activePanel])
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && void close()}>
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && close()}>
       <DialogContent
         {...(!isExportPanel ? { 'aria-describedby': undefined } : {})}
         size="xl"
@@ -142,24 +116,13 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
               size="icon-sm"
               aria-label={t('settings.doctor.actions.back_to_checks')}
               disabled={!controller.canChangePanel}
-              onClick={() => void returnToChecks()}>
+              onClick={() => returnToChecks()}>
               <ArrowLeft className="size-4" aria-hidden />
             </Button>
           ) : null}
           <div ref={panelHeadingRef} tabIndex={-1} className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-1">
               <DialogTitle>{panelTitle}</DialogTitle>
-              {MEA_ENABLE_DIAGNOSTIC_UPLOAD && controller.session.activePanel === 'report' ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('settings.about.feedback.history.title')}
-                  title={t('settings.about.feedback.history.title')}
-                  onClick={() => setHistoryOpen(true)}>
-                  <History className="size-4 text-muted-foreground!" aria-hidden />
-                </Button>
-              ) : null}
             </div>
             {isExportPanel ? <DialogDescription>{panelDescription}</DialogDescription> : null}
           </div>
@@ -169,7 +132,7 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
           <DoctorChecksPanel controller={controller} />
         </div>
 
-        {controller.session.activePanel === 'export' ? (
+        {isExportPanel ? (
           <Suspense fallback={<PanelLoading />}>
             <DiagnosticBundlePanel
               appVersion={controller.viewModel.report?.basics.version ?? ''}
@@ -178,18 +141,7 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
             />
           </Suspense>
         ) : null}
-
-        {MEA_ENABLE_DIAGNOSTIC_UPLOAD && controller.session.activePanel === 'report' ? (
-          <DiagnosticUploadPanel
-            ref={reportPanelRef}
-            description={controller.session.descriptionDraft}
-            onBusyChange={setReportBusy}
-            onDescriptionChange={controller.setDescription}
-            onClose={finishSecondaryPanel}
-          />
-        ) : null}
       </DialogContent>
-      <DiagnosticHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
     </Dialog>
   )
 }

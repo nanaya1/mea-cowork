@@ -81,7 +81,7 @@ describe('Model handler validation', () => {
     await expect(patchModel({ params, body: { contextWindow: 128_000 } })).resolves.toEqual({
       contextWindow: 128_000
     })
-    await expect(patchModel({ params, body: { isEnabled: true } })).rejects.toThrow('Cowork manages this provider')
+    await expect(patchModel({ params, body: { isEnabled: true } })).rejects.toThrow('雪浪工匠 manages this provider')
   })
 
   it('allows bulk local visibility changes for managed models', async () => {

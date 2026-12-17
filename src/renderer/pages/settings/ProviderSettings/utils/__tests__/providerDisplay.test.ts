@@ -3,14 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { LOCAL_EMBEDDING_PROVIDER_ID } from '@shared/data/presets/localEmbedding'
 import type { Provider } from '@shared/data/types/provider'
 
-// Stub imported i18n and provider helpers so these tests stay focused on provider eligibility.
+// Stub imported i18n helpers so these tests stay focused on provider eligibility.
 vi.mock('@renderer/i18n', () => ({ default: { t: (k: string) => k } }))
 vi.mock('@renderer/i18n/label', () => ({ getProviderLabelKey: (id: string) => id }))
-vi.mock('@shared/utils/provider', () => ({
-  isCherryAIProvider: (p: Provider) => p.id === 'cherryai',
-  isLoginBasedProvider: (p: Provider) =>
-    p.authMethods !== undefined && p.authMethods.length > 0 && !p.authMethods.includes('api-key')
-}))
 
 const { isProviderSettingsListVisibleProvider } = await import('@renderer/utils/providerSettings')
 const provider = (id: string): Provider => ({ id }) as Provider
@@ -44,6 +39,19 @@ describe('getVisibleProviderWebsite', () => {
 describe('isProviderSettingsListVisibleProvider', () => {
   it('hides the internal local-embedding provider from the management list', () => {
     expect(isProviderSettingsListVisibleProvider(provider(LOCAL_EMBEDDING_PROVIDER_ID))).toBe(false)
+  })
+
+  it.each(['cherryai', 'cherryai-subscription', 'cherryin'])('hides retired %s IDs and linked instances', (id) => {
+    expect(isProviderSettingsListVisibleProvider(provider(id))).toBe(false)
+    expect(isProviderSettingsListVisibleProvider(presetSource({ id: 'custom', presetProviderId: id }))).toBe(false)
+  })
+
+  it.each(['xuelang', 'deepseek', 'zhipu', 'dashscope'])('shows the %s preset', (id) => {
+    expect(isProviderSettingsListVisibleProvider(presetSource({ id, presetProviderId: id }))).toBe(true)
+  })
+
+  it('keeps the 302.AI preset out of the settings list', () => {
+    expect(isProviderSettingsListVisibleProvider(presetSource({ id: '302ai', presetProviderId: '302ai' }))).toBe(false)
   })
 
   it('keeps a normal provider visible', () => {

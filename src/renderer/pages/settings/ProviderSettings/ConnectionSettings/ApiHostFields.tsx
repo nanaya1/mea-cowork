@@ -8,7 +8,6 @@ import { useCopyToClipboard } from '../hooks/useCopyToClipboard'
 import ProviderField from '../primitives/ProviderField'
 import ProviderSection from '../primitives/ProviderSection'
 import { fieldClasses } from '../primitives/ProviderSettingsPrimitives'
-import CherryInSettings from '../ProviderSpecific/CherryInSettings'
 
 function ApiHostEndpointButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation()
@@ -60,10 +59,7 @@ export function AzureApiVersionField({
 
 interface ApiHostFieldProps {
   readOnly?: boolean
-  providerIdForSettings: string
   apiHost: string
-  isCherryIN: boolean
-  isChineseUser: boolean
   isVertexAI: boolean
   isApiHostResettable: boolean
   onApiHostChange: (value: string) => void
@@ -74,10 +70,7 @@ interface ApiHostFieldProps {
 
 export function ApiHostField({
   readOnly = false,
-  providerIdForSettings,
   apiHost,
-  isCherryIN,
-  isChineseUser,
   isVertexAI,
   isApiHostResettable,
   onApiHostChange,
@@ -106,11 +99,53 @@ export function ApiHostField({
       }
       titleClassName="text-foreground"
       help={help}>
-      {!readOnly && isCherryIN && isChineseUser ? (
-        <div className={cn(fieldClasses.inputRow, 'group')}>
-          <div className="flex min-w-0 flex-1">
-            <CherryInSettings providerId={providerIdForSettings} />
-          </div>
+      <div className={cn(fieldClasses.inputRow, 'group')}>
+        <InputGroup className={`${fieldClasses.inputGroup} min-w-0 flex-1`}>
+          <InputGroupInput
+            className={cn(fieldClasses.input, 'font-mono tabular-nums')}
+            value={apiHost}
+            placeholder={t('settings.provider.api_host_placeholder')}
+            aria-label={t('settings.provider.api_host')}
+            title={trimmedApiHost}
+            readOnly={readOnly}
+            onChange={readOnly ? undefined : (event) => onApiHostChange(event.target.value)}
+            onBlur={readOnly ? undefined : onApiHostCommit}
+            autoComplete="off"
+          />
+          {trimmedApiHost ? (
+            <InputGroupAddon align="inline-end" className="-mr-0.5 pr-0">
+              <Tooltip content={t('common.copy')}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-5 shrink-0 rounded-md p-0 text-muted-foreground opacity-0 shadow-none transition-opacity group-hover:opacity-100 hover:bg-accent/50 hover:text-foreground focus-visible:opacity-100"
+                  aria-label={t('common.copy')}
+                  onClick={() => {
+                    void copyApiHost(trimmedApiHost)
+                  }}>
+                  {apiHostCopied ? <Check className="size-2.5 text-success" /> : <Copy className="size-2.5" />}
+                </Button>
+              </Tooltip>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        {!readOnly && isApiHostResettable ? (
+          <Tooltip content={t('settings.provider.api.url.reset')}>
+            <span className="inline-flex shrink-0">
+              <button
+                type="button"
+                className={fieldClasses.inputActionButton}
+                aria-label={t('settings.provider.api.url.reset')}
+                onClick={() => {
+                  onResetApiHost()
+                }}>
+                <RotateCcw size={14} />
+              </button>
+            </span>
+          </Tooltip>
+        ) : null}
+        {!readOnly && (
           <Tooltip content={t('settings.provider.request_configuration_tooltip')}>
             <span className="inline-flex shrink-0">
               <button
@@ -122,69 +157,8 @@ export function ApiHostField({
               </button>
             </span>
           </Tooltip>
-        </div>
-      ) : (
-        <div className={cn(fieldClasses.inputRow, 'group')}>
-          <InputGroup className={`${fieldClasses.inputGroup} min-w-0 flex-1`}>
-            <InputGroupInput
-              className={cn(fieldClasses.input, 'font-mono tabular-nums')}
-              value={apiHost}
-              placeholder={t('settings.provider.api_host_placeholder')}
-              aria-label={t('settings.provider.api_host')}
-              title={trimmedApiHost}
-              readOnly={readOnly}
-              onChange={readOnly ? undefined : (event) => onApiHostChange(event.target.value)}
-              onBlur={readOnly ? undefined : onApiHostCommit}
-              autoComplete="off"
-            />
-            {trimmedApiHost ? (
-              <InputGroupAddon align="inline-end" className="-mr-0.5 pr-0">
-                <Tooltip content={t('common.copy')}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="size-5 shrink-0 rounded-md p-0 text-muted-foreground opacity-0 shadow-none transition-opacity group-hover:opacity-100 hover:bg-accent/50 hover:text-foreground focus-visible:opacity-100"
-                    aria-label={t('common.copy')}
-                    onClick={() => {
-                      void copyApiHost(trimmedApiHost)
-                    }}>
-                    {apiHostCopied ? <Check className="size-2.5 text-success" /> : <Copy className="size-2.5" />}
-                  </Button>
-                </Tooltip>
-              </InputGroupAddon>
-            ) : null}
-          </InputGroup>
-          {!readOnly && isApiHostResettable ? (
-            <Tooltip content={t('settings.provider.api.url.reset')}>
-              <span className="inline-flex shrink-0">
-                <button
-                  type="button"
-                  className={fieldClasses.inputActionButton}
-                  aria-label={t('settings.provider.api.url.reset')}
-                  onClick={() => {
-                    onResetApiHost()
-                  }}>
-                  <RotateCcw size={14} />
-                </button>
-              </span>
-            </Tooltip>
-          ) : null}
-          {!readOnly && (
-            <Tooltip content={t('settings.provider.request_configuration_tooltip')}>
-              <span className="inline-flex shrink-0">
-                <button
-                  type="button"
-                  className={fieldClasses.inputActionButton}
-                  aria-label={t('settings.provider.request_configuration_tooltip')}
-                  onClick={onOpenRequestConfig}>
-                  <Settings size={14} aria-hidden />
-                </button>
-              </span>
-            </Tooltip>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </ProviderField>
   )
 }

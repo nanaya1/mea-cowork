@@ -18,7 +18,7 @@ vi.mock('@renderer/hooks/useOrgSkills', () => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
+  useTranslation: () => ({ i18n: { language: 'zh-CN' }, t: (key: string) => key })
 }))
 
 import { OrgSkillCatalogView } from '../OrgSkillCatalogView'

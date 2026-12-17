@@ -1079,7 +1079,7 @@ const TaskDetail: FC<{
   )
 
   return (
-    <SettingsContentColumn theme={theme} className="pt-4">
+    <SettingsContentColumn theme={theme} contentProps={{ className: 'pt-4' }}>
       <div>
         <SettingTitle className="flex-wrap gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1349,7 +1349,7 @@ const TaskFormDialog: FC<TaskFormDialogProps> = (props) => {
             {t(isEditing ? 'settings.scheduledTasks.editDescription' : 'settings.scheduledTasks.createDescription')}
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className="-m-1 max-h-[60vh] p-1 pr-3">
+        <ScrollArea className="-m-1 max-h-[60vh]" contentProps={{ className: 'p-1 pr-3' }}>
           <FieldGroup>
             <Field data-invalid={(submitted && !name.trim()) || undefined}>
               <FieldLabel required htmlFor="task-form-name">
@@ -1769,7 +1769,7 @@ const TasksSettings: FC<TasksSettingsProps> = ({ routeBase = '/settings/schedule
         </div>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1 px-6 pt-4 pb-3">
+      <ScrollArea className="min-h-0 flex-1" contentProps={{ className: 'px-6 pt-4 pb-3' }}>
         <div className="mx-auto w-full max-w-3xl">
           {tasks.length === 0 ? (
             <EmptyState

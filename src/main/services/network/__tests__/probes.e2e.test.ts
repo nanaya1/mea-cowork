@@ -90,9 +90,9 @@ describe('tlsHandshake against a real TLS server', () => {
 })
 
 describe('resolveHost', () => {
-  it('resolves localhost and fails an .invalid name as dns', async () => {
+  it('resolves localhost and classifies an overlong DNS label as a lookup failure', async () => {
     await expect(resolveHost('localhost', signal())).resolves.toMatchObject({ status: 'ok' })
-    await expect(resolveHost('cherry-doctor-test.invalid', signal())).resolves.toMatchObject({
+    await expect(resolveHost('a'.repeat(64) + '.invalid', signal())).resolves.toMatchObject({
       status: 'failed',
       kind: 'dns'
     })

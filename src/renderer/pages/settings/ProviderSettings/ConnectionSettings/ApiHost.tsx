@@ -96,11 +96,8 @@ export default function ApiHost({ providerId, onRequestModelPullGuide }: ApiHost
       <ApiHostSection id="setting-provider-api-host">
         {readOnly || !isAnthropicPrimaryEndpoint ? (
           <ApiHostField
-            providerIdForSettings={provider.id}
             apiHost={readOnly ? topology.primaryBaseUrl : apiHost}
             readOnly={readOnly}
-            isCherryIN={meta.isCherryIN}
-            isChineseUser={meta.isChineseUser}
             isVertexAI={provider.id === 'vertexai'}
             isApiHostResettable={hostPreview.isApiHostResettable}
             onApiHostChange={handleApiHostChange}

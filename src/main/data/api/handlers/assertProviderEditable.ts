@@ -8,6 +8,6 @@ export function isCoworkManagedProvider(providerId: string): boolean {
 
 export function assertProviderEditable(providerId: string): void {
   if (isCoworkManagedProvider(providerId)) {
-    throw DataApiErrorFactory.invalidOperation('edit provider configuration', 'Cowork manages this provider')
+    throw DataApiErrorFactory.invalidOperation('edit provider configuration', '雪浪工匠 manages this provider')
   }
 }

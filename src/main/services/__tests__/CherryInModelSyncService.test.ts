@@ -1,14 +1,11 @@
 import { setupTestDatabase } from '@test-helpers/db'
-import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { application } from '@application'
 import { userModelTable } from '@main/data/db/schemas/userModel'
 import { userProviderTable } from '@main/data/db/schemas/userProvider'
-import { modelService } from '@main/data/services/ModelService'
+import { providerRegistryService } from '@main/data/services/ProviderRegistryService'
 import { createUniqueModelId, type ListedModels } from '@shared/data/types/model'
-import { IpcChannel } from '@shared/IpcChannel'
 
 import { listModels } from '../../ai/provider/listModels'
 import { BaseService } from '../../core/lifecycle'
@@ -22,7 +19,7 @@ describe('CherryInModelSyncService', () => {
   const dbh = setupTestDatabase()
   let service: CherryInModelSyncService
 
-  function seedProvider(providerId = 'cherryin', isEnabled = true, hasKey = true) {
+  function seedProvider(providerId = 'xuelang', isEnabled = true, hasKey = true) {
     dbh.db
       .insert(userProviderTable)
       .values({
@@ -35,7 +32,7 @@ describe('CherryInModelSyncService', () => {
       .run()
   }
 
-  function seedModel(modelId = 'test-model', providerId = 'cherryin') {
+  function seedModel(modelId = 'test-model', providerId = 'xuelang') {
     dbh.db
       .insert(userModelTable)
       .values({
@@ -56,67 +53,33 @@ describe('CherryInModelSyncService', () => {
   }
 
   beforeEach(() => {
+    vi.spyOn(providerRegistryService, 'resolveModels').mockReturnValue([])
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-11-14T00:00:00Z'))
     BaseService.resetInstances()
-    MockMainCacheServiceUtils.resetMocks()
     vi.mocked(listModels).mockReset()
     vi.mocked(listModels).mockResolvedValue({
-      models: [{ apiModelId: 'test-model', endpointTypes: ['openai-responses'] }]
+      models: [{ apiModelId: 'test-model', name: 'Test', endpointTypes: ['openai-responses'] }]
     })
     service = new CherryInModelSyncService()
   })
 
   afterEach(async () => {
     await service._doStop()
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
-  it('refreshes only existing model endpoints, preserving model identity and settings', async () => {
-    seedProvider()
-    seedModel()
-    seedModel('not-returned')
-    const before = storedModel()
-    vi.mocked(listModels).mockResolvedValue({
-      models: [
-        { apiModelId: 'test-model', endpointTypes: ['anthropic-messages', 'openai-responses'] },
-        { apiModelId: 'new-model', endpointTypes: ['openai-responses'] }
-      ]
-    })
-
-    await service.check()
-
-    expect(storedModel()).toEqual({
-      ...before,
-      endpointTypes: ['anthropic-messages', 'openai-responses'],
-      updatedAt: expect.any(Number)
-    })
-    expect(storedModel('not-returned').endpointTypes).toEqual(['openai-chat-completions'])
-    expect(modelService.list({ providerId: 'cherryin' }).map((model) => model.apiModelId)).toEqual([
-      'test-model',
-      'not-returned'
-    ])
-    expect(modelService.getByKey('cherryin', 'test-model').endpointTypes).toEqual([
-      'anthropic-messages',
-      'openai-responses'
-    ])
-    expect(application.get('WindowManager').broadcast).toHaveBeenCalledWith(IpcChannel.DataApi_DataChanged, [
-      { endpoint: '/models', kind: 'projection' },
-      { endpoint: '/models/:uniqueModelId*' }
-    ])
-  })
-
-  it.each(['missing-provider', 'disabled-provider', 'missing-key', 'missing-models', 'other-provider'])(
+  it.each(['missing-provider', 'disabled-provider', 'missing-key', 'legacy-provider', 'other-provider'])(
     'does not request models for %s',
     async (state) => {
       if (state !== 'missing-provider') {
-        const providerId = state === 'other-provider' ? 'openai' : 'cherryin'
+        const providerId = state === 'other-provider' ? 'openai' : state === 'legacy-provider' ? 'cherryin' : 'xuelang'
         seedProvider(providerId, state !== 'disabled-provider', state !== 'missing-key')
-        if (state !== 'missing-models') seedModel('test-model', providerId)
+        seedModel('test-model', providerId)
       }
       await service.check()
       expect(listModels).not.toHaveBeenCalled()
-      expect(application.get('CacheService').getPersist('cherryin.models.last_attempt_at')).toBeNull()
     }
   )
 
@@ -131,49 +94,6 @@ describe('CherryInModelSyncService', () => {
     vi.mocked(listModels).mockResolvedValue(listing)
     await service.check()
     expect(storedModel()).toEqual(before)
-  })
-
-  it('keeps local data on failure and throttles retries across service restarts', async () => {
-    seedProvider()
-    seedModel()
-    const before = storedModel()
-    vi.mocked(listModels).mockRejectedValueOnce(new Error('offline'))
-    await service.check()
-    expect(storedModel()).toEqual(before)
-
-    await service._doStop()
-    BaseService.resetInstances()
-    service = new CherryInModelSyncService()
-    await service.check()
-    expect(listModels).toHaveBeenCalledTimes(1)
-
-    vi.setSystemTime(Date.now() + SIX_HOURS)
-    await service.check()
-    expect(storedModel().endpointTypes).toEqual(['openai-responses'])
-  })
-
-  it('does not write unchanged endpoints', async () => {
-    seedProvider()
-    seedModel()
-    const before = storedModel()
-    vi.mocked(listModels).mockResolvedValue({
-      models: [{ apiModelId: 'test-model', endpointTypes: ['openai-chat-completions'] }]
-    })
-    await service.check()
-    expect(storedModel()).toEqual(before)
-  })
-
-  it('throttles empty responses without delaying the first eligible request', async () => {
-    await service.check()
-    seedProvider()
-    seedModel()
-    vi.mocked(listModels).mockResolvedValueOnce({ models: [] })
-    await service.check()
-    await service.check()
-    expect(listModels).toHaveBeenCalledTimes(1)
-    vi.setSystemTime(Date.now() + SIX_HOURS)
-    await service.check()
-    expect(storedModel().endpointTypes).toEqual(['openai-responses'])
   })
 
   it('does not use disabled credentials', async () => {
@@ -226,7 +146,7 @@ describe('CherryInModelSyncService', () => {
     expect(storedModel().endpointTypes).toEqual(['openai-responses'])
 
     vi.mocked(listModels).mockResolvedValue({
-      models: [{ apiModelId: 'test-model', endpointTypes: ['anthropic-messages'] }]
+      models: [{ apiModelId: 'test-model', name: 'Test', endpointTypes: ['anthropic-messages'] }]
     })
     await vi.advanceTimersByTimeAsync(SIX_HOURS - 30_000)
     expect(storedModel().endpointTypes).toEqual(['openai-responses'])
@@ -252,11 +172,11 @@ describe('CherryInModelSyncService', () => {
       dbh.db
         .update(userProviderTable)
         .set({ isEnabled: false })
-        .where(eq(userProviderTable.providerId, 'cherryin'))
+        .where(eq(userProviderTable.providerId, 'xuelang'))
         .run()
     if (action === 'delete-model') dbh.db.delete(userModelTable).run()
     if (action === 'stop') await service._doStop()
-    complete({ models: [{ apiModelId: 'test-model', endpointTypes: ['openai-responses'] }] })
+    complete({ models: [{ apiModelId: 'test-model', name: 'Test', endpointTypes: ['openai-responses'] }] })
     await pending
 
     if (action === 'delete-model') expect(dbh.db.select().from(userModelTable).all()).toEqual([])

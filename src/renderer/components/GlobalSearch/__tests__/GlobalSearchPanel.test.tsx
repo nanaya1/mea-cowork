@@ -2126,7 +2126,7 @@ describe('GlobalSearchPanel', () => {
     fireEvent.change(input, { target: { value: 'assistantx' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(screen.queryByTestId('resource-edit-dialog-host')).not.toBeInTheDocument()
+    expect(mocks.eventEmit).not.toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', expect.anything())
     expect(mocks.openTab).not.toHaveBeenCalled()
     expect(mocks.onClose).not.toHaveBeenCalled()
 
@@ -2142,8 +2142,7 @@ describe('GlobalSearchPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-kind', 'assistant')
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-1')
+    expect(mocks.eventEmit).toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', { kind: 'assistant', id: 'assistant-1' })
   })
 
   it('does not open the active result when Enter lands during the deferred handoff', async () => {
@@ -2190,7 +2189,7 @@ describe('GlobalSearchPanel', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(screen.queryByTestId('resource-edit-dialog-host')).not.toBeInTheDocument()
+    expect(mocks.eventEmit).not.toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', expect.anything())
     expect(mocks.openTab).not.toHaveBeenCalled()
     expect(mocks.onClose).not.toHaveBeenCalled()
 
@@ -2209,8 +2208,7 @@ describe('GlobalSearchPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-kind', 'assistant')
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-1')
+    expect(mocks.eventEmit).toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', { kind: 'assistant', id: 'assistant-1' })
   })
 
   it('does not open the active result when the input DOM value runs ahead of the committed query', async () => {
@@ -2247,7 +2245,7 @@ describe('GlobalSearchPanel', () => {
     setValue?.call(input, 'assistantx')
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    expect(screen.queryByTestId('resource-edit-dialog-host')).not.toBeInTheDocument()
+    expect(mocks.eventEmit).not.toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', expect.anything())
     expect(mocks.openTab).not.toHaveBeenCalled()
     expect(mocks.onClose).not.toHaveBeenCalled()
 
@@ -2265,8 +2263,7 @@ describe('GlobalSearchPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-kind', 'assistant')
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-1')
+    expect(mocks.eventEmit).toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', { kind: 'assistant', id: 'assistant-1' })
   })
 
   it('swallows Enter while the aligned query fetch is in flight and activates once the response lands', async () => {
@@ -2310,7 +2307,7 @@ describe('GlobalSearchPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(screen.queryByTestId('resource-edit-dialog-host')).not.toBeInTheDocument()
+    expect(mocks.eventEmit).not.toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', expect.anything())
     expect(mocks.openTab).not.toHaveBeenCalled()
     expect(mocks.onClose).not.toHaveBeenCalled()
 
@@ -2336,8 +2333,7 @@ describe('GlobalSearchPanel', () => {
     await screen.findByRole('option', { name: /Refined Assistant/ })
     await user.keyboard('{Enter}')
 
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-kind', 'assistant')
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-2')
+    expect(mocks.eventEmit).toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', { kind: 'assistant', id: 'assistant-2' })
   })
 
   it('swallows Enter after the aligned query fetch fails and activates once a response lands', async () => {
@@ -2381,7 +2377,7 @@ describe('GlobalSearchPanel', () => {
     })
     await user.keyboard('{Enter}')
 
-    expect(screen.queryByTestId('resource-edit-dialog-host')).not.toBeInTheDocument()
+    expect(mocks.eventEmit).not.toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', expect.anything())
     expect(mocks.openTab).not.toHaveBeenCalled()
     expect(mocks.onClose).not.toHaveBeenCalled()
 
@@ -2407,8 +2403,7 @@ describe('GlobalSearchPanel', () => {
     await screen.findByRole('option', { name: /Refined Assistant/ })
     await user.keyboard('{Enter}')
 
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-kind', 'assistant')
-    expect(screen.getByTestId('resource-edit-dialog-host')).toHaveAttribute('data-id', 'assistant-2')
+    expect(mocks.eventEmit).toHaveBeenCalledWith('OPEN_RESOURCE_EDIT_DIALOG', { kind: 'assistant', id: 'assistant-2' })
   })
 
   it('swallows Enter while the message search shows its error state', async () => {

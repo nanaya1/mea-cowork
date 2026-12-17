@@ -5,10 +5,7 @@ import type { SettingsSearchEntry } from '../settingsSearch/types'
 export const route = '/settings/notifications'
 
 export const entries: SettingsSearchEntry[] = [
-  ...(ENABLE_CHERRY_OFFICIAL_SERVICES
-    ? (['system', 'usage', 'official'] as const)
-    : (['system', 'usage'] as const)
-  ).map((category) => ({
+  ...(['system', 'usage'] as const).map((category) => ({
     anchorId: `${category}-center`,
     titleKey: `notification.center.${category}`,
     groupKey: 'settings.notification.center'

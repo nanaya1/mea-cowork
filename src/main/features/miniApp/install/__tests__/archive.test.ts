@@ -7,9 +7,13 @@ import JSZip from 'jszip'
 import StreamZip from 'node-stream-zip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MINI_APP_MAX_EXTRACTED_BYTES, MINI_APP_MAX_PACKAGE_BYTES } from '@shared/types/miniAppManifest'
+import {
+  MINI_APP_MAX_EXTRACTED_BYTES,
+  MINI_APP_MAX_PACKAGE_BYTES,
+  MiniAppManifestSchema
+} from '@shared/types/miniAppManifest'
 
-import { extractMiniAppArchive, previewMiniAppArchive, sha256File } from '../archive'
+import { assertExtractedTree, extractMiniAppArchive, previewMiniAppArchive, sha256File } from '../archive'
 
 const MANIFEST = {
   id: 'com.example.mygame',
@@ -118,13 +122,17 @@ describe('archive', () => {
     await expect(extractMiniAppArchive(zipPath, dest())).rejects.toThrow(/symlink/i)
   })
 
-  it('rejects a package carrying the reserved __cherry directory', async () => {
+  it.each(['__meacowork', '__cherry'])('rejects reserved %s in archives and unpacked trees', async (dir) => {
     const zipPath = await writeZip((z) => {
       z.file('manifest.json', JSON.stringify(MANIFEST))
       z.file('index.html', '<h1>hi</h1>')
-      z.file('__cherry/theme.css', 'body{}')
+      z.file(`${dir}/theme.css`, 'body{}')
     })
-    await expect(extractMiniAppArchive(zipPath, dest())).rejects.toThrow(/__cherry/)
+    await expect(extractMiniAppArchive(zipPath, dest())).rejects.toThrow(dir)
+    const tree = dest()
+    fs.mkdirSync(path.join(tree, dir), { recursive: true })
+    fs.writeFileSync(path.join(tree, 'index.html'), 'ok')
+    await expect(assertExtractedTree(tree, MiniAppManifestSchema.parse(MANIFEST))).rejects.toThrow(dir)
   })
 
   it('rejects too many entries', async () => {

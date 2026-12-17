@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Provider } from '@shared/data/types/provider'
-import { isProviderSupportAuth } from '@shared/utils/provider'
 
 import { PROVIDER_SPECIFIC_SETTINGS_REGISTRY, type ProviderSpecificContext } from '../providerSpecificSettingsRegistry'
 
@@ -11,15 +10,12 @@ const showsAccountPanel = (provider: Pick<Provider, 'id' | 'apiKeys'>) => {
 }
 
 describe('API key provider account panels', () => {
-  it('requires manual SiliconFlow credentials and retains billing after a key is enabled', () => {
-    expect(isProviderSupportAuth({ id: 'silicon' })).toBe(false)
-    expect(showsAccountPanel({ id: 'silicon', apiKeys: [] })).toBe(false)
-    expect(showsAccountPanel({ id: 'silicon', apiKeys: [{ id: 'manual-key', isEnabled: true }] })).toBe(true)
-    expect(showsAccountPanel({ id: 'silicon', apiKeys: [{ id: 'disabled-key', isEnabled: false }] })).toBe(false)
-  })
-
-  it.each(['302ai', 'aihubmix', 'ppio', 'aionly', 'tokendance'])('keeps key acquisition available for %s', (id) => {
-    expect(isProviderSupportAuth({ id })).toBe(true)
-    expect(showsAccountPanel({ id, apiKeys: [] })).toBe(true)
-  })
+  it.each(['silicon', '302ai', 'aionly', 'ppio', 'aihubmix', 'tokendance'])(
+    'requires manual credentials for %s and retains billing after a key is enabled',
+    (id) => {
+      expect(showsAccountPanel({ id, apiKeys: [] })).toBe(false)
+      expect(showsAccountPanel({ id, apiKeys: [{ id: 'manual-key', isEnabled: true }] })).toBe(true)
+      expect(showsAccountPanel({ id, apiKeys: [{ id: 'disabled-key', isEnabled: false }] })).toBe(false)
+    }
+  )
 })

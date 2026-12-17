@@ -733,6 +733,7 @@ describe('MCP browser on shared sessions', () => {
     }
     try {
       const { tools } = await client.listTools()
+      expect(client.getServerVersion()?.name).toBe('@meacowork/browser')
       const names = tools.map((tool) => tool.name)
       expect(tools.find((tool) => tool.name === 'click')?.inputSchema.required).toEqual(['ref'])
       expect(tools.find((tool) => tool.name === 'type')?.inputSchema.required).toEqual(['ref', 'text'])

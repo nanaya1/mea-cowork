@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { SWRConfig } from 'swr'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as RendererIpc from '@renderer/ipc'
+
 import ProviderSetting from '../ProviderSetting'
 
 const useProviderMock = vi.fn()
@@ -11,7 +13,7 @@ const providerApiSetupModuleState = vi.hoisted(() => ({ loaded: false }))
 
 const request = vi.hoisted(() => vi.fn<(route: string) => Promise<unknown>>())
 vi.mock('@renderer/ipc', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/ipc')>()),
+  ...(await importOriginal<typeof RendererIpc>()),
   ipcApi: { request }
 }))
 
@@ -131,7 +133,7 @@ describe('ProviderSetting', () => {
 
     expect(await screen.findByText('当前账号没有可同步的 API 密钥。')).toBeInTheDocument()
     expect(screen.queryByText('authentication-section-xuelang-shared-draft-key')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '前往 Cowork 后台' }))
+    await user.click(screen.getByRole('button', { name: '前往雪浪工匠后台' }))
     expect(request).toHaveBeenCalledWith('enterprise.personal.open_model_portal')
   })
 
@@ -146,7 +148,7 @@ describe('ProviderSetting', () => {
     )
 
     expect(await screen.findByRole('status')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '前往 Cowork 后台' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '前往雪浪工匠后台' })).not.toBeInTheDocument()
     expect(screen.getByText('authentication-section-xuelang-shared-draft-key')).toBeInTheDocument()
   })
 

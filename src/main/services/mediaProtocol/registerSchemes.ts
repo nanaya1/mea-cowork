@@ -1,4 +1,4 @@
-import { CHERRY_MEDIA_SCHEME } from './types'
+import { MEACOWORK_MEDIA_SCHEME } from './types'
 
 /**
  * Privileged-scheme declaration for the media protocol. Composed with every other
@@ -7,8 +7,8 @@ import { CHERRY_MEDIA_SCHEME } from './types'
  * app is ready. Privileges unchanged from the `registerMediaSchemes` this replaces —
  * see git history for why each one is here.
  */
-export const CHERRY_MEDIA_SCHEME_DECLARATION = {
-  scheme: CHERRY_MEDIA_SCHEME,
+export const MEACOWORK_MEDIA_SCHEME_DECLARATION = {
+  scheme: MEACOWORK_MEDIA_SCHEME,
   privileges: {
     standard: true,
     secure: true,

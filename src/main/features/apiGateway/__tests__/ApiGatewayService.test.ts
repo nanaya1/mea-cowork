@@ -318,6 +318,10 @@ describe('ApiGatewayService internal gateway', () => {
     }
     mockGetActiveUsageContext.mockReturnValue(original)
     const root = service.captureAgentSessionUsage('session-1')
+    expect(root.headers).toEqual({
+      'x-meacowork-agent-session-id': 'session-1',
+      'x-meacowork-agent-usage-capture': expect.any(String)
+    })
     const child = service.captureAgentSessionUsage('session-1', 'child-session')
     mockGetActiveUsageContext.mockReturnValue({ ...original, assistantMessageId: 'next-message' })
     const headers = (capture: typeof root, apiKey = internal.apiKey) =>
@@ -328,7 +332,7 @@ describe('ApiGatewayService internal gateway', () => {
       source: original.source
     })
     const crossed = headers(root)
-    crossed.set('x-cherry-agent-session-id', 'another-session')
+    crossed.set('x-meacowork-agent-session-id', 'another-session')
     expect(service.resolveAgentSessionUsage(crossed)).toBeUndefined()
     expect(service.resolveAgentSessionUsage(headers(root, 'existing-key'))).toBeUndefined()
     root.release()

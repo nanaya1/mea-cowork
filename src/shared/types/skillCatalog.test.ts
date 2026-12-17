@@ -58,28 +58,28 @@ describe('SkillCatalogSnapshotSchema', () => {
   })
 
   it('rejects relationships that reference unknown codes', () => {
-    const invalid = structuredClone(snapshot)
+    const invalid = SkillCatalogSnapshotSchema.parse(snapshot)
     invalid.skills[0].industryCodes = ['unknown']
 
     expect(() => SkillCatalogSnapshotSchema.parse(invalid)).toThrow(/unknown industry/i)
   })
 
   it('requires complete default-locale translations for published entries', () => {
-    const invalid = structuredClone(snapshot) as any
+    const invalid = SkillCatalogSnapshotSchema.parse(snapshot) as any
     delete invalid.skills[0].translations['zh-CN']
 
     expect(() => SkillCatalogSnapshotSchema.parse(invalid)).toThrow(/defaultLocale/i)
   })
 
   it('rejects universal skills with explicit industry relationships', () => {
-    const invalid = structuredClone(snapshot)
+    const invalid = SkillCatalogSnapshotSchema.parse(snapshot)
     invalid.skills[0].industryScope = 'universal'
 
     expect(() => SkillCatalogSnapshotSchema.parse(invalid)).toThrow(/universal/i)
   })
 
   it('rejects paths that escape the snapshot root', () => {
-    const invalid = structuredClone(snapshot)
+    const invalid = SkillCatalogSnapshotSchema.parse(snapshot)
     invalid.skills[0].artifact.location = '../browser-use'
 
     expect(() => SkillCatalogSnapshotSchema.parse(invalid)).toThrow()

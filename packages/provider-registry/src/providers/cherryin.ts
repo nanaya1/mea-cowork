@@ -145,14 +145,7 @@ export default defineProvider({
     }
   ],
   metadata: {
-    website: {
-      // CherryIN 厂商云入口暂时隐藏。恢复时取消下方注释。
-      // billing: 'https://open.cherryin.ai/console/topup',
-      // apiKey: 'https://open.cherryin.ai/console/token',
-      // docs: 'https://open.cherryin.ai',
-      // models: 'https://open.cherryin.ai/pricing',
-      // official: 'https://open.cherryin.ai'
-    }
+    website: {}
   },
   overrides: [...deepSeekModelOverrides, ...qwenAudioCompatibilityOverrides]
 })

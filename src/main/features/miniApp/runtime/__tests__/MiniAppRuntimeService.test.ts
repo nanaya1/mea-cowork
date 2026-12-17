@@ -303,7 +303,7 @@ describe('attention state', () => {
         kind: 'app',
         presetMiniAppId: null,
         name: 'A',
-        url: `cherry-miniapp://${appId}/index.html`,
+        url: `meacowork-miniapp://${appId}/index.html`,
         status: 'enabled',
         orderKey: 'a0'
       })

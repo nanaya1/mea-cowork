@@ -5,10 +5,16 @@ import { assistantTable } from '@data/db/schemas/assistant'
 import { messageTable } from '@data/db/schemas/message'
 import { topicTable } from '@data/db/schemas/topic'
 import { insertWithOrderKey } from '@data/services/utils/orderKey'
-import { DEFAULT_ASSISTANT_SEED, getDefaultAssistantNameForLocale } from '@shared/data/presets/defaultAssistant'
+import {
+  DEFAULT_ASSISTANT_NAME,
+  DEFAULT_ASSISTANT_SEED,
+  getDefaultAssistantNameForLocale
+} from '@shared/data/presets/defaultAssistant'
 
 import type { DbOrTx, DbType, ISeeder } from '../../types'
 import { hashObject } from '../hashObject'
+
+const LEGACY_NAMES = ['默认助手', 'Cherry 助手', '工匠助手', 'Cherry Assistant']
 
 export class DefaultAssistantSeeder implements ISeeder {
   readonly name = 'defaultAssistant'
@@ -21,8 +27,8 @@ export class DefaultAssistantSeeder implements ISeeder {
       assistant: DEFAULT_ASSISTANT_SEED,
       topic: { name: '', empty: true },
       freshGuard: 'no active assistant/topic/message',
-      localizedName: '雪浪工匠 for every locale',
-      stockRename: 'unique stock name=>雪浪工匠+builtinRole',
+      localizedName: DEFAULT_ASSISTANT_NAME,
+      stockRename: LEGACY_NAMES,
       icon: DEFAULT_ASSISTANT_SEED.emoji
     })
   }
@@ -49,10 +55,7 @@ export class DefaultAssistantSeeder implements ISeeder {
     })
   }
 
-  /**
-   * Roll prior stock Chinese names forward to the current one. Exact-match only:
-   * any other name (including the English default and user renames) is preserved.
-   */
+  // MEA:product-identity Only an explicitly marked built-in can be recognized by the former product name.
   private renameStockNames(tx: DbOrTx): void {
     const [builtin] = tx
       .select({ id: assistantTable.id, name: assistantTable.name })
@@ -61,8 +64,8 @@ export class DefaultAssistantSeeder implements ISeeder {
       .limit(1)
       .all()
     if (builtin) {
-      if (['默认助手', 'Cherry 助手', '工匠助手', 'Cherry Assistant'].includes(builtin.name)) {
-        tx.update(assistantTable).set({ name: '雪浪工匠' }).where(eq(assistantTable.id, builtin.id)).run()
+      if (builtin.name === 'MEA Cowork' || LEGACY_NAMES.includes(builtin.name)) {
+        tx.update(assistantTable).set({ name: DEFAULT_ASSISTANT_NAME }).where(eq(assistantTable.id, builtin.id)).run()
       }
       return
     }
@@ -70,19 +73,14 @@ export class DefaultAssistantSeeder implements ISeeder {
     const candidates = tx
       .select({ id: assistantTable.id, name: assistantTable.name })
       .from(assistantTable)
-      .where(
-        and(
-          inArray(assistantTable.name, ['默认助手', 'Cherry 助手', '工匠助手', 'Cherry Assistant']),
-          isNull(assistantTable.deletedAt)
-        )
-      )
+      .where(and(inArray(assistantTable.name, LEGACY_NAMES), isNull(assistantTable.deletedAt)))
       .limit(2)
       .all()
     if (candidates.length !== 1) return
 
     const [candidate] = candidates
     tx.update(assistantTable)
-      .set({ builtinRole: 'assistant', name: '雪浪工匠' })
+      .set({ builtinRole: 'assistant', name: DEFAULT_ASSISTANT_NAME })
       .where(eq(assistantTable.id, candidate.id))
       .run()
   }

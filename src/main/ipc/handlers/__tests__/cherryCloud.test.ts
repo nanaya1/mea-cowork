@@ -1,50 +1,27 @@
-import { MockApplicationUtils } from '@test-mocks/main/application'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 
-const service = vi.hoisted(() => ({ startLogin: vi.fn(), startSubscription: vi.fn() }))
-vi.mock('@application', async () => {
-  const { mockApplicationFactory } = await import('@test-mocks/main/application')
-  return mockApplicationFactory()
-})
-
-import {
-  CherryCloudLoginUnavailableError,
-  CherryCloudPortalOpenError,
-  CherryCloudUpgradeRequiredError
-} from '@main/services/cherryCloud/CherryCloudService'
 import { cherryCloudErrorCodes } from '@shared/ipc/errors/cherryCloud'
-import { IpcError } from '@shared/ipc/errors/IpcError'
+import { cherryCloudAccountReceiptSchema } from '@shared/ipc/schemas/cherryCloud'
 
 import { cherryCloudHandlers } from '../cherryCloud'
 
-describe('cherryCloudHandlers', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    MockApplicationUtils.setService('CherryCloudService', service)
-  })
-  it.each([
-    [new CherryCloudLoginUnavailableError(), cherryCloudErrorCodes.LOGIN_SERVICE_UNAVAILABLE],
-    [new CherryCloudUpgradeRequiredError(), cherryCloudErrorCodes.UPGRADE_REQUIRED]
-  ])('preserves typed login failures across IPC: %s', async (failure, code) => {
-    service.startLogin.mockRejectedValueOnce(failure)
-    const error = await cherryCloudHandlers['cherry_cloud.login.start'](undefined, { senderId: 'w1' }).catch(
-      (caught: unknown) => caught
+const ctx = { senderId: 'w1' }
+
+it('keeps legacy clients signed out without exposing plans, models or notifications', async () => {
+  const receipt = await cherryCloudHandlers['cherry_cloud.account.get'](undefined, ctx)
+  expect(cherryCloudAccountReceiptSchema.parse(receipt).status.phase).toBe('signed-out')
+  expect(await cherryCloudHandlers['cherry_cloud.models.sync'](undefined, ctx)).toMatchObject({ entitledModelIds: [] })
+  expect(await cherryCloudHandlers['cherry_cloud.public_plans.get'](undefined, ctx)).toMatchObject({ plans: [] })
+  expect(await cherryCloudHandlers['cherry_cloud.notifications.active.get'](undefined, ctx)).toBe(false)
+})
+it('rejects legacy login, account website and subscription requests with the disabled service error', async () => {
+  const error = { code: cherryCloudErrorCodes.LOGIN_SERVICE_UNAVAILABLE, message: '雪浪工匠已禁用该服务' }
+  await expect(cherryCloudHandlers['cherry_cloud.login.start'](undefined, ctx)).rejects.toMatchObject(error)
+  await expect(cherryCloudHandlers['cherry_cloud.account_origin.get'](undefined, ctx)).rejects.toMatchObject(error)
+  await expect(
+    cherryCloudHandlers['cherry_cloud.subscription.start'](
+      { source: 'settings', flowId: '747c0feb-4471-4239-996b-413d96fc30dd' },
+      ctx
     )
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error).toHaveProperty('code', code)
-  })
-  it.each([
-    [new CherryCloudLoginUnavailableError(), cherryCloudErrorCodes.LOGIN_SERVICE_UNAVAILABLE],
-    [new CherryCloudUpgradeRequiredError(), cherryCloudErrorCodes.UPGRADE_REQUIRED],
-    [new CherryCloudPortalOpenError(new Error('browser failed')), cherryCloudErrorCodes.PORTAL_OPEN_FAILED]
-  ])('preserves subscription failure categories across IPC: %s', async (failure, code) => {
-    service.startSubscription.mockRejectedValueOnce(failure)
-    const input = { source: 'settings' as const, flowId: '00000000-0000-4000-8000-000000000001' }
-    const error = await cherryCloudHandlers['cherry_cloud.subscription.start'](input, { senderId: 'w1' }).catch(
-      (caught: unknown) => caught
-    )
-    expect(error).toBeInstanceOf(IpcError)
-    expect(error).toHaveProperty('code', code)
-    expect(service.startSubscription).toHaveBeenCalledWith(input, 'w1')
-  })
+  ).rejects.toMatchObject(error)
 })

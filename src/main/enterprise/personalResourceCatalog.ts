@@ -44,7 +44,7 @@ async function reportSkill(
   try {
     await client.reportSkill(id, randomUUID().replaceAll('-', ''), event, version, hash)
   } catch {
-    logger.warn('Cowork 技能生命周期上报失败', { event })
+    logger.warn('雪浪工匠技能生命周期上报失败', { event })
   }
 }
 
@@ -98,7 +98,7 @@ export function installPersonalSkill(id: string): Promise<void> {
     const { bytes } = await client.readFile(item.packageFileCode, MAX_SKILL_SIZE)
     // 摘要来自同一次受授权的详情查询，客户端只安装经过核对的文件。
     if (createHash('sha256').update(bytes).digest('hex') !== item.contentHash) {
-      throw new Error('Cowork 技能包摘要校验失败')
+      throw new Error('雪浪工匠技能包摘要校验失败')
     }
 
     const { skillService } = await import('@main/ai/skills/SkillService')
@@ -167,18 +167,18 @@ function normalizeConnector(item: PersonalConnector) {
   try {
     config = JSON.parse(item.configJson || '{}')
   } catch {
-    throw new Error('Cowork 连接器配置不可用')
+    throw new Error('雪浪工匠连接器配置不可用')
   }
   const parsed = connectorConfig.safeParse(config)
-  if (!parsed.success || !type) throw new Error('Cowork 连接器配置不可用')
+  if (!parsed.success || !type) throw new Error('雪浪工匠连接器配置不可用')
 
   let baseUrl: string | undefined
   if (type === 'stdio') {
-    if (!parsed.data.command?.trim()) throw new Error('Cowork 连接器缺少命令')
+    if (!parsed.data.command?.trim()) throw new Error('雪浪工匠连接器缺少命令')
   } else {
     const url = URL.parse(item.baseUrl ?? '')
     if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
-      throw new Error('Cowork 连接器地址无效')
+      throw new Error('雪浪工匠连接器地址无效')
     }
     baseUrl = url.href
   }
@@ -195,7 +195,7 @@ export async function installPersonalConnector(id: string) {
   if (localServers.some((server) => server.reference === source)) return
   const displayName = item.displayName?.trim() || item.name || item.slug
   const name = localServers.some((server) => server.name === displayName)
-    ? displayName + ' (Cowork ' + item.id + ')'
+    ? displayName + ' (雪浪工匠 ' + item.id + ')'
     : displayName
 
   // 安装只保存连接器。用户显式启用后，才允许连接目标或启动命令。
@@ -215,7 +215,7 @@ export async function assertPersonalConnectorAccess(source: string | undefined) 
   if (!source?.startsWith('cowork-resource:mcp:')) return
   const id = mcpSourcePattern.exec(source)?.[1]
   const { client, key } = sessionClient()
-  if (!id || source !== key('mcp', id)) throw new Error('Cowork 连接器不属于当前账号服务')
+  if (!id || source !== key('mcp', id)) throw new Error('雪浪工匠连接器不属于当前账号服务')
   await client.getConnector(id)
 }
 

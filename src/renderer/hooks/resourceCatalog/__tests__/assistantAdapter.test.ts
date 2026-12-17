@@ -14,6 +14,7 @@ const { importTriggerMock, invalidateMock, ipcRequestMock, useMutationMock } = v
 
 vi.mock('@data/hooks/useDataApi', () => ({
   useInvalidateCache: () => invalidateMock,
+  useWriteCache: () => vi.fn(),
   useMutation: useMutationMock,
   useQuery: vi.fn()
 }))

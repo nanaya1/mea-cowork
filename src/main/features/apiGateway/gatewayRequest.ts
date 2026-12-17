@@ -1,6 +1,10 @@
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { CHERRY_FAST_MODE_HEADER, CHERRY_REASONING_EFFORT_HEADER, CHERRY_SERVICE_TIER_HEADER } from '@main/ai/constants'
+import {
+  MEACOWORK_FAST_MODE_HEADER,
+  MEACOWORK_REASONING_EFFORT_HEADER,
+  MEACOWORK_SERVICE_TIER_HEADER
+} from '@main/ai/constants'
 import { resolveEffectiveEndpoint } from '@main/ai/provider/endpoint'
 import type { InProcessUsageContext } from '@main/ai/types'
 import { ENDPOINT_TYPE, type ServiceTierSelection, ServiceTierSelectionSchema } from '@shared/data/types/model'
@@ -92,12 +96,12 @@ export async function resolveGatewayRequest(config: MessageConfig) {
   const reasoningHeader = config.agentContext
     ? config.agentContext.reasoningEffort
     : isInternalRequest
-      ? config.requestHeaders?.get(CHERRY_REASONING_EFFORT_HEADER)
+      ? config.requestHeaders?.get(MEACOWORK_REASONING_EFFORT_HEADER)
       : null
   const tierHeader = config.agentContext
     ? config.agentContext.serviceTier
     : isInternalRequest
-      ? config.requestHeaders?.get(CHERRY_SERVICE_TIER_HEADER)
+      ? config.requestHeaders?.get(MEACOWORK_SERVICE_TIER_HEADER)
       : null
   const reasoning = ReasoningEffortOptionSchema.safeParse(reasoningHeader ?? undefined)
   const tier = ServiceTierSelectionSchema.safeParse(tierHeader ?? undefined)
@@ -109,7 +113,7 @@ export async function resolveGatewayRequest(config: MessageConfig) {
     fastMode:
       config.agentContext?.fastMode ??
       (config.fastMode === true ||
-        (isInternalRequest && config.requestHeaders?.get(CHERRY_FAST_MODE_HEADER) === 'true'))
+        (isInternalRequest && config.requestHeaders?.get(MEACOWORK_FAST_MODE_HEADER) === 'true'))
   }
   const resolvedAddress = await resolveGatewayModelAddress(modelString, isInternalRequest)
   const { providerId, apiModelId: modelId, uniqueModelId, provider: resolvedProvider } = resolvedAddress

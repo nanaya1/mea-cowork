@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 
 const { listByEntityTypeMock, getByIdMock, pinMock, unpinMock, reorderMock, reorderBatchMock } = vi.hoisted(() => ({
   listByEntityTypeMock: vi.fn(),
@@ -116,7 +116,7 @@ describe('pinHandlers', () => {
     })
 
     it('should accept the built-in Support Agent id for agent pins', async () => {
-      const body = { entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID } as const
+      const body = { entityType: 'agent', entityId: SUPPORT_AGENT_ID } as const
       const row = { id: PIN_ID, ...body, orderKey: 'a0' }
       pinMock.mockResolvedValue(row)
 

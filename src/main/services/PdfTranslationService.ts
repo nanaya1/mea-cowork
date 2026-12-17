@@ -135,7 +135,7 @@ const normalizeLanguageCode = (code: TranslateSourceLanguage): string => {
 /**
  * Proxy env for the sidecar, which reaches the gateway over loopback.
  *
- * Two separate gaps break this on Windows. Cherry's proxy decision lives in `process.env`
+ * Two separate gaps break this on Windows. the app proxy decision lives in `process.env`
  * (written by ProxyService), not in the login shell the rest of the sidecar env is filtered
  * from — so the sidecar inherits nothing, and Python falls back to `urllib.request.getproxies()`,
  * which reads the WinINET registry and routes even the loopback call through the system proxy;
@@ -327,7 +327,7 @@ export class PdfTranslationService extends BaseService {
   /**
    * Hand the finished translation to FileManager and record it in translate history.
    *
-   * The artifact is copied into Cherry storage as a `delete_when_unreferenced` internal
+   * The artifact is copied into app storage as a `delete_when_unreferenced` internal
    * entry, so the history row's `translate_history_file_ref` is what keeps it alive:
    * deleting the row (or clearing history) releases the PDF to the cleanup pass. The
    * user's original is only *referenced* (external entry) — never copied, never deleted.

@@ -68,6 +68,10 @@ function mockHttpsResponse({ body = 'ok', headers = {}, statusCode = 200 }: Mock
 }
 
 describe('fetchRemoteText', () => {
+  it('reports the product name for blocked services', async () => {
+    await expect(fetchRemoteText('https://api.cherry-ai.com')).rejects.toThrow('雪浪工匠已禁用该服务')
+  })
+
   beforeEach(() => {
     httpRequestMock.mockReset()
     httpsRequestMock.mockReset()

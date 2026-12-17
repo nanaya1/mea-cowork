@@ -25,7 +25,6 @@ export enum IpcChannel {
   Copilot_GetUser = 'copilot:get-user',
 
   // nutstore
-  Nutstore_GetSsoUrl = 'nutstore:get-sso-url',
   Nutstore_DecryptToken = 'nutstore:decrypt-token',
   Nutstore_GetDirectoryContents = 'nutstore:get-directory-contents',
 

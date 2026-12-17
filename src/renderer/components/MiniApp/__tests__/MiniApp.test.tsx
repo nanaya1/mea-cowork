@@ -206,7 +206,7 @@ describe('MiniApp installed-app menu', () => {
     status: 'pinned',
     orderKey: 'a0',
     name: 'My Game',
-    url: 'cherry-miniapp://com.example.mygame/index.html'
+    url: 'meacowork-miniapp://com.example.mygame/index.html'
   }
 
   it('offers view-details but neither edit nor delete for an installed app', () => {

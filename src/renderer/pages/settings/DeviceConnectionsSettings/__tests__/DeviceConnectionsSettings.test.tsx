@@ -266,15 +266,21 @@ describe('DeviceConnectionsSettings', () => {
     })
   })
 
-  it('skips Cherry mobile downloads and shows device pairing in MEA', () => {
-    officialServices.enabled = false
-    MockUseCacheUtils.setPersistCacheValue('settings.device_connections.step', 'download')
-    render(<DeviceConnectionsSettings />)
+  it.each(['download', 'connect', 'complete'] as const)(
+    'keeps device management without pairing in MEA at %s',
+    (step) => {
+      officialServices.enabled = false
+      MockUseCacheUtils.setPersistCacheValue('settings.device_connections.step', step)
+      render(<DeviceConnectionsSettings />)
 
-    expect(screen.getByText(enUS['deviceConnections.pairing.title'])).toBeVisible()
-    expect(screen.queryByRole('button', { name: enUS['deviceConnections.downloadMobile'] })).not.toBeInTheDocument()
-    expect(requestMock).not.toHaveBeenCalledWith('app.mobile.get_android_download_url')
-  })
+      expect(screen.queryByText(enUS['deviceConnections.pairing.title'])).not.toBeInTheDocument()
+      expect(screen.getByText(enUS['deviceConnections.devices.title'])).toBeVisible()
+      expect(invitationMock).not.toHaveBeenCalled()
+      expect(requestMock).not.toHaveBeenCalledWith('api_gateway.remote.list_claims')
+      expect(screen.queryByRole('button', { name: enUS['deviceConnections.downloadMobile'] })).not.toBeInTheDocument()
+      expect(requestMock).not.toHaveBeenCalledWith('app.mobile.get_android_download_url')
+    }
+  )
 
   it.each(
     ['cn', 'global'].flatMap((edition) =>
@@ -645,7 +651,7 @@ describe('DeviceConnectionsSettings', () => {
     const qr = await screen.findByRole('img', { name: 'Pair a device' })
     expect(JSON.parse(qr.getAttribute('data-value') ?? '')).toEqual({
       v: 2,
-      t: 'cherry-studio-pair',
+      t: 'meacowork-pair',
       name: 'desktop',
       port: 24444,
       ips: ['192.168.1.8'],

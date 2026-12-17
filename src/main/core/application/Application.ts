@@ -474,7 +474,7 @@ export class Application {
     const result = await dialog.showMessageBox({
       type: 'error',
       title: 'Unable to Start',
-      message: `MEA Cowork could not start because ${error.serviceName} failed to initialize.`,
+      message: `雪浪工匠 could not start because ${error.serviceName} failed to initialize.`,
       detail:
         'Try restarting the application. If the problem persists, check the application logs for detailed error information.',
       buttons: ['Exit', 'Restart'],
@@ -961,7 +961,7 @@ export class Application {
    * special-case path source (e.g. `paths/constants.ts` for code that
    * must run before the registry exists).
    *
-   * @param key      Dotted path key (e.g. 'feature.files.data', 'cherry.bin').
+   * @param key      Dotted path key (e.g. 'feature.files.data', 'meacowork.bin').
    *                 Type-checked at compile time against the path registry.
    * @param filename Optional filename to join under the registered root.
    *                 Should be a single relative segment (no absolute path,

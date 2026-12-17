@@ -32,7 +32,7 @@ export function shouldAllowRequest(url: string, appId: string): boolean {
   // `devtools:` itself — it is a privileged scheme, not web-accessible — so admitting it
   // opens nothing to the page; refusing it leaves the DevTools window blank.
   if (parsed.protocol === 'devtools:') return true
-  // Not `startsWith`: `cherry-miniapp://com.example.a.evil` shares the prefix.
+  // Not `startsWith`: `meacowork-miniapp://com.example.a.evil` shares the prefix.
   return parsed.protocol === `${MINI_APP_SCHEME}:` && parsed.host === appId
 }
 

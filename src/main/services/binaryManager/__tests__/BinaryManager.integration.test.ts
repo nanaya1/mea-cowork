@@ -54,7 +54,11 @@ describeFakeMise('BinaryManager fake-mise integration', () => {
     }
     vi.mocked(application.getPath).mockImplementation((key: string, filename?: string) => {
       const base =
-        key === 'feature.binary.data' ? tempDir : key === 'cherry.bin' ? path.join(tempDir, 'bundled') : `/mock/${key}`
+        key === 'feature.binary.data'
+          ? tempDir
+          : key === 'meacowork.bin'
+            ? path.join(tempDir, 'bundled')
+            : `/mock/${key}`
       return filename ? path.join(base, filename) : base
     })
 
@@ -146,7 +150,7 @@ if (command === 'use') {
         arguments: { name: 'uv', tool: 'uv', requestedVersion: '0.13.4' }
       })
       const error =
-        'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall Cherry Studio; bundled tools cannot be updated independently.'
+        'Cannot satisfy uv@0.13.4: source=bundled; bundled version=0.11.16. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall 雪浪工匠; bundled tools cannot be updated independently.'
       expect(result.isError).toBe(true)
       expect(result.content).toContainEqual(
         expect.objectContaining({ type: 'text', text: expect.stringContaining(error) })

@@ -432,7 +432,7 @@ export class BinaryManager extends BaseService {
   }
 
   /**
-   * Probe which user-facing predefined tools have a bundled copy in cherry.bin.
+   * Probe which user-facing predefined tools have a bundled copy in meacowork.bin.
    *
    * Bundled tools (bun, uv, rg) ship inside the app and are extracted at boot.
    * The UI uses this to distinguish "available (bundled)" from "managed"
@@ -443,7 +443,7 @@ export class BinaryManager extends BaseService {
    * bundled or hasn't been extracted yet.
    */
   private probeBundled(): Record<string, string | null> {
-    const binDir = application.getPath('cherry.bin')
+    const binDir = application.getPath('meacowork.bin')
     const result: Record<string, string | null> = {}
     // Skip mise (internal infrastructure). Record every shipped executable so
     // aliases such as uvx resolve through the same bundled boundary as uv.
@@ -463,7 +463,7 @@ export class BinaryManager extends BaseService {
   private async probeSystem(names: string[]): Promise<Record<string, string>> {
     if (names.length === 0) return {}
     const shellEnv = await getRawShellEnv()
-    const cherryDirs = [application.getPath('cherry.bin'), application.getPath('feature.binary.data')]
+    const cherryDirs = [application.getPath('meacowork.bin'), application.getPath('feature.binary.data')]
 
     const entries = await Promise.all(
       names.map(async (name): Promise<[string, string] | null> => {
@@ -657,7 +657,7 @@ export class BinaryManager extends BaseService {
         : name in bundled
           ? {
               source: 'bundled',
-              path: application.getPath('cherry.bin', getBinaryName(name)),
+              path: application.getPath('meacowork.bin', getBinaryName(name)),
               ...(bundled[name] ? { version: bundled[name] } : {})
             }
           : system[name]
@@ -740,7 +740,7 @@ export class BinaryManager extends BaseService {
           .filter((entry) => entry.active)
         try {
           if (source === 'bundled') {
-            root = application.getPath('cherry.bin', getBinaryName(name))
+            root = application.getPath('meacowork.bin', getBinaryName(name))
           } else {
             const installPath = entries.length === 1 ? entries[0].install_path : undefined
             if (!installPath || !path.isAbsolute(installPath)) throw new Error('unproven_root')
@@ -964,7 +964,7 @@ export class BinaryManager extends BaseService {
   private async extractBundledBinaries(): Promise<void> {
     const platformKey = `${process.platform}-${process.arch}`
     const bundledDir = path.join(application.getPath('app.root.resources.binaries'), platformKey)
-    const binDir = application.getPath('cherry.bin')
+    const binDir = application.getPath('meacowork.bin')
     await fsp.mkdir(binDir, { recursive: true })
 
     for (const tool of BUNDLED_TOOLS) {
@@ -1027,7 +1027,7 @@ export class BinaryManager extends BaseService {
   private async findMiseBin(): Promise<string | null> {
     const binaryName = getBinaryName('mise')
 
-    const cherryBin = path.join(application.getPath('cherry.bin'), binaryName)
+    const cherryBin = path.join(application.getPath('meacowork.bin'), binaryName)
     if (fs.existsSync(cherryBin)) {
       return cherryBin
     }
@@ -1920,7 +1920,7 @@ export class BinaryManager extends BaseService {
               if (source === 'system') {
                 return {
                   kind: 'failed',
-                  error: `Cannot satisfy ${name}@${targetVersion}: source=system; installed version cannot be verified. MEA Cowork cannot update or replace this system installation. Manage it outside MEA Cowork, or omit the version target (requestedVersion in cli_install) to use the available executable.`
+                  error: `Cannot satisfy ${name}@${targetVersion}: source=system; installed version cannot be verified. 雪浪工匠 cannot update or replace this system installation. Manage it outside 雪浪工匠, or omit the version target (requestedVersion in cli_install) to use the available executable.`
                 }
               }
               const version = availability.version
@@ -1928,7 +1928,7 @@ export class BinaryManager extends BaseService {
               if (requested === null || !version || requested !== semverValid(version)) {
                 return {
                   kind: 'failed',
-                  error: `Cannot satisfy ${name}@${targetVersion}: source=bundled; bundled version=${version ?? 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall MEA Cowork; bundled tools cannot be updated independently.`
+                  error: `Cannot satisfy ${name}@${targetVersion}: source=bundled; bundled version=${version ?? 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall 雪浪工匠; bundled tools cannot be updated independently.`
                 }
               }
             }

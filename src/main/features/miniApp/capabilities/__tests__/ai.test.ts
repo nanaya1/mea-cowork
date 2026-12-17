@@ -98,7 +98,7 @@ const insertApp = (appId: string) => {
       kind: 'app',
       presetMiniAppId: null,
       name: appId,
-      url: `cherry-miniapp://${appId}/index.html`,
+      url: `meacowork-miniapp://${appId}/index.html`,
       status: 'enabled',
       orderKey: 'a0'
     })

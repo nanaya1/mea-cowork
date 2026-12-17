@@ -22,7 +22,7 @@ import { parseMcpInstallProtocolUrl } from './handlers/mcpInstall'
 import { handleNavigateProtocolUrl } from './handlers/navigate'
 import { handleProvidersProtocolUrl } from './handlers/providersImport'
 
-export const CHERRY_STUDIO_PROTOCOL = 'meacowork'
+export const MEACOWORK_PROTOCOL = 'meacowork'
 
 const DESKTOP_FILE_NAME = 'meacowork-url-handler.desktop'
 const execAsync = promisify(exec)
@@ -78,7 +78,7 @@ export class ProtocolService extends BaseService {
     //      the app is running); surface the main window. MainWindowService is
     //      WhenReady, fully alive by the time any 'second-instance' can fire.
     const secondInstanceHandler = (_event: Electron.Event, argv: string[]) => {
-      const url = argv.find((arg) => arg.startsWith(`${CHERRY_STUDIO_PROTOCOL}://`))
+      const url = argv.find((arg) => arg.startsWith(`${MEACOWORK_PROTOCOL}://`))
       if (url) {
         this.handleProtocolUrl(url)
       } else {
@@ -153,12 +153,12 @@ export class ProtocolService extends BaseService {
       if (process.argv.length >= 2) {
         const entry = process.argv[1]
         const absoluteEntry = path.isAbsolute(entry) ? entry : path.resolve(process.cwd(), entry)
-        app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.execPath, [absoluteEntry])
+        app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL, process.execPath, [absoluteEntry])
       }
     } else if (isWin && isPortable && process.env.PORTABLE_EXECUTABLE_FILE) {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, [])
+      app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, [])
     } else {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL)
+      app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL)
     }
   }
 
@@ -255,7 +255,7 @@ export class ProtocolService extends BaseService {
   }
 
   private handleArgvForUrl(args: string[]) {
-    const url = args.find((arg) => arg.startsWith(CHERRY_STUDIO_PROTOCOL + '://'))
+    const url = args.find((arg) => arg.startsWith(MEACOWORK_PROTOCOL + '://'))
     if (url) this.handleProtocolUrl(url)
   }
 
@@ -279,11 +279,11 @@ export class ProtocolService extends BaseService {
       }
 
       const desktopFileContent = `[Desktop Entry]
-Name=MEA Cowork
+Name=雪浪工匠
 Exec=${escapePathForExec(appPath)} %U
 Terminal=false
 Type=Application
-MimeType=x-scheme-handler/${CHERRY_STUDIO_PROTOCOL};
+MimeType=x-scheme-handler/${MEACOWORK_PROTOCOL};
 NoDisplay=true
 `
 

@@ -56,18 +56,12 @@ describe('McpServerCard', () => {
     expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
   })
 
-  it('launches an active connector without editing it', async () => {
+  it('shows the active connector state and opens editing on card click', async () => {
     mocks.request.mockResolvedValue(undefined)
     const server: McpServer = { id: 'local-1', name: 'Weather', type: 'sse', isActive: true }
     const onEdit = vi.fn()
-    const navigate = vi.fn((event: Event) => event.preventDefault())
-    window.addEventListener('cherry:open-main-route', navigate, { once: true })
     render(<McpServerCard server={server} onEdit={onEdit} variant="catalog" />)
-
-    const button = screen.getByRole('button', { name: 'library.skill_detail.try' })
-    expect(button).toBeVisible()
-    await userEvent.click(button)
-    expect((navigate.mock.calls[0][0] as CustomEvent).detail.path).toBe('/app/new-task?mode=agent&mcpServerId=local-1')
+    expect(screen.getByRole('switch', { name: 'Weather' })).toBeChecked()
     expect(onEdit).not.toHaveBeenCalled()
     await userEvent.click(screen.getByText('Weather'))
     expect(onEdit).toHaveBeenCalledOnce()
@@ -106,19 +100,21 @@ describe('McpServerCard', () => {
     expect(mocks.request).not.toHaveBeenCalledWith('mcp.server.get_version', expect.anything())
   })
 
-  it('shows the built-in tag alongside the provider for a built-in connector', () => {
+  it.each([
+    ['Example', 'Example'],
+    ['MEA Cowork', '雪浪工匠']
+  ])('shows the built-in tag and the display name for %s', (provider, label) => {
     const server: McpServer = {
       id: 'builtin-1',
       name: 'Calendar',
       type: 'stdio',
       isActive: false,
       installSource: 'builtin',
-      provider: 'Example'
+      provider
     }
     render(<McpServerCard server={server} onEdit={vi.fn()} variant="catalog" />)
-    const visibleTag = { selector: 'div:not([aria-hidden]) > span' }
-    expect(screen.getByText('workspace.skillsConnectors.sources.builtin', visibleTag)).toBeVisible()
-    expect(screen.getByText('Example', visibleTag)).toBeVisible()
+    expect(screen.getByTitle('workspace.skillsConnectors.sources.builtin')).toBeVisible()
+    expect(screen.getByTitle(label)).toBeVisible()
     expect(screen.queryByText('settings.mcp.builtinServers')).not.toBeInTheDocument()
   })
 

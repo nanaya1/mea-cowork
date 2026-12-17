@@ -85,7 +85,7 @@ it('opens a featured skill without installing it and shows its version even when
   }
   window.addEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
   try {
-    await user.click(screen.getByRole('button', { name: '去试试' }))
+    await user.click(screen.getByRole('button', { name: '去使用' }))
     expect(target).toBe('/app/new-task?mode=agent&skillId=local-report')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   } finally {

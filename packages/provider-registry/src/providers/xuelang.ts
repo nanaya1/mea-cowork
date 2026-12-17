@@ -36,6 +36,7 @@ export default defineProvider({
       apiModelId: 'MEM-27B',
       modelId: 'qwen3-8-27b',
       name: 'MEM 27B',
+      capabilities: { force: ['function-call', 'reasoning', 'image-recognition'] },
       limits: { maxInputTokens: 1_000_000 }
     },
     {

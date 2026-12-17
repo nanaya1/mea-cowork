@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto'
 import { isIPv6 } from 'node:net'
 
-import { CHERRY_NODE_PROXY_BYPASS_RULES_ENV, CHERRY_NODE_PROXY_RULES_ENV } from '@main/services/proxy/proxyEnv'
+import {
+  LEGACY_PROXY_MARKERS,
+  proxyMarker,
+  NODE_PROXY_BYPASS_RULES_ENV,
+  NODE_PROXY_RULES_ENV
+} from '@main/services/proxy/proxyEnv'
 
 export type Environment = Readonly<Record<string, string | undefined>>
 
@@ -29,7 +34,11 @@ const AGENT_PROXY_ENDPOINT_NORMALIZED_KEYS = [...new Set(AGENT_PROXY_ENDPOINT_KE
 const AGENT_PROXY_ENDPOINT_NORMALIZED_KEY_SET = new Set(AGENT_PROXY_ENDPOINT_NORMALIZED_KEYS)
 const AGENT_PROXY_ENVIRONMENT_NORMALIZED_KEY_SET = new Set(AGENT_PROXY_ENVIRONMENT_KEYS.map((key) => key.toLowerCase()))
 const AGENT_PROXY_BYPASS_NORMALIZED_KEY_SET = new Set(['no_proxy'])
-const CHERRY_PROXY_MARKER_KEY_SET = new Set([CHERRY_NODE_PROXY_RULES_ENV, CHERRY_NODE_PROXY_BYPASS_RULES_ENV])
+const MEACOWORK_PROXY_MARKER_KEY_SET = new Set<string>([
+  NODE_PROXY_RULES_ENV,
+  NODE_PROXY_BYPASS_RULES_ENV,
+  ...Object.values(LEGACY_PROXY_MARKERS)
+])
 const LOOPBACK_BYPASS_RULES = ['localhost', '127.0.0.1', '::1'] as const
 
 const isNonEmpty = (value: string | undefined): value is string => typeof value === 'string' && value.trim() !== ''
@@ -61,7 +70,7 @@ const selectWindowsEnvironmentEntries = (
 
 // Agent NO_PROXY/no_proxy must be Python-parseable: bracketed IPv6 and IPv6 CIDR raise httpx InvalidURL at client construction,
 // so [::1] becomes ::1 and IPv6 CIDR shapes are dropped. undici 6.27.0 EnvHttpProxyAgent compares bracketed hosts exactly:
-// bare ::1 does not bypass there; one string cannot satisfy both clients. Cherry's NodeProxyBackend disables in-process NO_PROXY
+// bare ::1 does not bypass there; one string cannot satisfy both clients. MEA Cowork's NodeProxyBackend disables in-process NO_PROXY
 // with noProxy: '' and delegates to ProxyBypassRuleMatcher, which still bypasses [::1] for a ::1 rule.
 // Clients with CIDR support (curl/libcurl) may proxy the dropped IPv6 ranges; this is the accepted price.
 const toAgentBypassRule = (rule: string): string | undefined => {
@@ -103,36 +112,35 @@ const normalizeBypassRules = (environment: Environment, platform: NodeJS.Platfor
   return rules
 }
 
-/** Remove internal metadata only; equal values cannot prove that Cherry owns a shell proxy variable. */
-export const stripInheritedCherryProxyMarkers = (environment: Environment): Record<string, string | undefined> => {
+/** Remove internal metadata only; equal values cannot prove that MEA Cowork owns a shell proxy variable. */
+export const stripInheritedMeaCoworkProxyMarkers = (environment: Environment): Record<string, string | undefined> => {
   const result = { ...environment }
 
-  delete result[CHERRY_NODE_PROXY_RULES_ENV]
-  delete result[CHERRY_NODE_PROXY_BYPASS_RULES_ENV]
+  for (const key of Object.keys(result)) if (MEACOWORK_PROXY_MARKER_KEY_SET.has(key.toUpperCase())) delete result[key]
 
   return result
 }
 
-const normalizeCherryProxyMarker = (value: string | undefined): string | undefined => {
+const normalizeMeaCoworkProxyMarker = (value: string | undefined): string | undefined => {
   const normalized = value?.trim()
   return normalized ? normalized : undefined
 }
 
-/** Whether a cached shell snapshot carries Cherry proxy metadata that no longer matches the current proxy. */
-export const hasStaleCherryProxyMarkers = (
+/** Whether a cached shell snapshot carries MEA Cowork proxy metadata that no longer matches the current proxy. */
+export const hasStaleMeaCoworkProxyMarkers = (
   cachedEnvironment: Environment,
   currentProxyEnvironment: Environment
 ): boolean => {
   const hasCachedMarker =
-    cachedEnvironment[CHERRY_NODE_PROXY_RULES_ENV] !== undefined ||
-    cachedEnvironment[CHERRY_NODE_PROXY_BYPASS_RULES_ENV] !== undefined
+    proxyMarker(cachedEnvironment, NODE_PROXY_RULES_ENV) !== undefined ||
+    proxyMarker(cachedEnvironment, NODE_PROXY_BYPASS_RULES_ENV) !== undefined
   if (!hasCachedMarker) return false
 
   return (
-    normalizeCherryProxyMarker(cachedEnvironment[CHERRY_NODE_PROXY_RULES_ENV]) !==
-      normalizeCherryProxyMarker(currentProxyEnvironment[CHERRY_NODE_PROXY_RULES_ENV]) ||
-    normalizeCherryProxyMarker(cachedEnvironment[CHERRY_NODE_PROXY_BYPASS_RULES_ENV]) !==
-      normalizeCherryProxyMarker(currentProxyEnvironment[CHERRY_NODE_PROXY_BYPASS_RULES_ENV])
+    normalizeMeaCoworkProxyMarker(proxyMarker(cachedEnvironment, NODE_PROXY_RULES_ENV)) !==
+      normalizeMeaCoworkProxyMarker(proxyMarker(currentProxyEnvironment, NODE_PROXY_RULES_ENV)) ||
+    normalizeMeaCoworkProxyMarker(proxyMarker(cachedEnvironment, NODE_PROXY_BYPASS_RULES_ENV)) !==
+      normalizeMeaCoworkProxyMarker(proxyMarker(currentProxyEnvironment, NODE_PROXY_BYPASS_RULES_ENV))
   )
 }
 
@@ -142,7 +150,7 @@ export const isAgentProxyEnvironmentKey = (key: string, options: AgentProxyEnvir
     platform === 'win32'
       ? AGENT_PROXY_ENVIRONMENT_NORMALIZED_KEY_SET.has(key.toLowerCase())
       : AGENT_PROXY_ENVIRONMENT_KEY_SET.has(key)
-  return isProxyKey || CHERRY_PROXY_MARKER_KEY_SET.has(key.toUpperCase())
+  return isProxyKey || MEACOWORK_PROXY_MARKER_KEY_SET.has(key.toUpperCase())
 }
 
 export const mergeAgentLoopbackProxyBypass = (

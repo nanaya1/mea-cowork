@@ -34,7 +34,6 @@ import type {
 } from '@shared/types/skill'
 import { skillHubSource } from '@shared/types/skillHub'
 import type { MarketplaceInstallResult, MarketplaceSkillDetail } from '@shared/types/skillMarketplace'
-import { marketplaceSkillNamespace, marketplaceSkillSource } from '@shared/utils/cherrySkillMarketplace'
 import {
   hasSkillRemoteUpdateProvenance,
   isSkillDirectoryContentHash,
@@ -43,7 +42,6 @@ import {
 import { skillInstallIdentity, subscriptionMemberSource } from '@shared/utils/skillSubscription'
 
 import { isBuiltinSkillDisabledByDefault } from './builtinSkillDefaults'
-import { downloadMarketplaceSkill, downloadSkillPackage, getMarketplaceSkill } from './cherrySkillMarketplace'
 import { supportsExternalSkillExports } from './externalSkillExports'
 import {
   assertSkillDirectoryWithinLimits,
@@ -57,6 +55,7 @@ import { isSkillExternallyExportable } from './skillExportPolicy'
 import { getSkillHubDetail, withSkillHubPackages } from './skillHub'
 import { SkillImportError } from './SkillImportError'
 import { SkillInstaller } from './SkillInstaller'
+import { downloadSkillPackage } from './skillPackage'
 import { createTempDir, normalizeFolderKey, safeRemoveDirectory, sanitizeFolderName } from './skillPaths'
 import { fetchRemoteSkill } from './skillRemoteSource'
 import { buildSystemSkillSources } from './systemSkillSources'
@@ -125,7 +124,6 @@ export class SkillService {
   private readonly mutationLock = new Mutex()
   // Dedupes concurrent reconcile-on-open triggers onto a single run.
   private reconcileInFlight: Promise<void> | null = null
-  private readonly marketplaceInstalls = new Map<string, Promise<MarketplaceInstallResult>>()
 
   constructor() {
     this.installer = new SkillInstaller()
@@ -318,53 +316,6 @@ export class SkillService {
     }
   }
 
-  installMarketplace(id: string): Promise<MarketplaceInstallResult> {
-    const pending = this.marketplaceInstalls.get(id)
-    if (pending) return pending
-    const task = this.installMarketplacePackage(id).finally(() => this.marketplaceInstalls.delete(id))
-    this.marketplaceInstalls.set(id, task)
-    return task
-  }
-
-  private async installMarketplacePackage(id: string): Promise<MarketplaceInstallResult> {
-    const skill = await getMarketplaceSkill(id)
-    const namespace = marketplaceSkillNamespace(id)
-    const downloaded = await downloadMarketplaceSkill(skill)
-    const result: MarketplaceInstallResult = {
-      members: downloaded.directories.map(({ path, name }) => ({ path, name })),
-      installed: [],
-      alreadyInstalled: [],
-      failed: []
-    }
-    try {
-      await this.mutationLock.runExclusive(async () => {
-        const existing = await this.list()
-        for (const member of downloaded.directories) {
-          const sourceUrl = marketplaceSkillSource(id, member.path)
-          const installed = existing.find(
-            (entry) => entry.source === 'marketplace' && entry.namespace === namespace && entry.sourceUrl === sourceUrl
-          )
-          if (installed) {
-            result.alreadyInstalled.push(installed)
-            continue
-          }
-          try {
-            result.installed.push(
-              await this.installSkillDirLocked(member.skillDir, 'marketplace', sourceUrl, { namespace })
-            )
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error)
-            result.failed.push({ path: member.path, name: member.name, error: message })
-            logger.warn('Failed to install marketplace member', { id, member: member.path, error: message })
-          }
-        }
-      })
-      return result
-    } finally {
-      await safeRemoveDirectory(downloaded.tempDir)
-    }
-  }
-
   async installSubscription(skill: MarketplaceSkillDetail): Promise<MarketplaceInstallResult> {
     const source = skill.subscription!
     const namespace = 'subscription:' + createHash('sha256').update(skillInstallIdentity(source.url)).digest('hex')
@@ -526,7 +477,7 @@ export class SkillService {
         entries.some((entry) => entry.isSymbolicLink()) ||
         entries.filter((entry) => entry.isFile() && entry.name.toLowerCase() === 'skill.md').length !== 1
       ) {
-        throw new Error('Cowork 技能包必须包含一个 SKILL.md，且不能包含符号链接')
+        throw new Error('雪浪工匠技能包必须包含一个 SKILL.md，且不能包含符号链接')
       }
       const skillDir = await resolveSkillDirectory(extracted, null, null)
       await assertSkillDirectoryWithinLimits(skillDir)
@@ -1212,7 +1163,7 @@ export class SkillService {
    * CLAUDE_CONFIG_DIR/skills mirror. The filesystem is the source of truth for
    * user-authored skills; builtins remain owned by the bundled source and are never
    * reclassified from direct filesystem writes. Agents write new skills directly to the
-   * managed library exposed by CHERRY_STUDIO_SKILLS_DIR; reconcile projects that library
+   * managed library exposed by MEACOWORK_SKILLS_DIR; reconcile projects that library
    * into the catalog and the read-only Claude config mirror.
    *
    * 1. library → DB: adopt newly-present library skills, refresh changed ones, and

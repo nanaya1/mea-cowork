@@ -18,7 +18,7 @@ const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v0.28.0/full/'
 const PYODIDE_MODULE_URL = PYODIDE_INDEX_URL + 'pyodide.mjs'
 
 const MATPLOTLIB_SHIM_CODE = `
-def __cherry_studio_matplotlib_setup():
+def __meacowork_matplotlib_setup():
     import os
     # Set backend before importing pyplot
     os.environ["MPLBACKEND"] = "AGG"
@@ -52,8 +52,8 @@ def __cherry_studio_matplotlib_setup():
     # Replace global show function
     plt.show = _new_show
 
-__cherry_studio_matplotlib_setup()
-del __cherry_studio_matplotlib_setup
+__meacowork_matplotlib_setup()
+del __meacowork_matplotlib_setup
 `
 
 // 声明全局变量用于输出
@@ -163,9 +163,9 @@ self.onmessage = async (event) => {
     if (context && Object.keys(context).length > 0) {
       // 经 JSON 往返注入而非 toPy：Pyodide 0.28 把 JS null 转成 jsnull 而非 None，json.loads 保证全是 Python 原生类型
       // 单表达式且先 pop 临时键再 update：不绑定任何名字，用户 context 的同名键不会被误删
-      globals.set('__cherry_studio_context_json__', JSON.stringify(context))
+      globals.set('__meacowork_context_json__', JSON.stringify(context))
       await pyodide.runPythonAsync(
-        "globals().update(__import__('json').loads(globals().pop('__cherry_studio_context_json__')))",
+        "globals().update(__import__('json').loads(globals().pop('__meacowork_context_json__')))",
         { globals }
       )
     }

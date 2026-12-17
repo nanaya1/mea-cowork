@@ -1,6 +1,6 @@
 # MCP servers
 
-Covers `mcp__mcp-manager__install_mcp_server` — registering a new MCP server in MEA Cowork
+Covers `mcp__mcp-manager__install_mcp_server` — registering a new MCP server in 雪浪工匠
 and binding it to the current agent.
 
 Get exact argument shapes from the live tool schema — this reference gives routing,

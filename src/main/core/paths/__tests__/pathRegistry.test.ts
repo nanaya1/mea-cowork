@@ -20,6 +20,7 @@ vi.mock('electron', () => ({
   }
 }))
 
+import { MEACOWORK_HOME } from '../constants'
 import { buildPathRegistry, shouldAutoEnsure } from '../pathRegistry'
 
 // Pure data-rule tests for `shouldAutoEnsure`. Decoupled from
@@ -42,6 +43,13 @@ afterEach(() => {
 })
 
 describe('buildPathRegistry', () => {
+  it('resolves the MEA Cowork keys to the existing profile directories', () => {
+    const registry = buildPathRegistry()
+    expect(registry['meacowork.home']).toBe(MEACOWORK_HOME)
+    expect(registry['meacowork.bin']).toBe(path.join(MEACOWORK_HOME, 'bin'))
+    expect(registry['meacowork.config']).toBe(path.join(MEACOWORK_HOME, 'config'))
+  })
+
   it('keeps guest and account paths separate when Electron process paths stay fixed', () => {
     const guestRoot = path.resolve('/mock/userData')
     const accountRoot = path.join(guestRoot, 'PersonalProfiles', 'account-a')
@@ -57,7 +65,7 @@ describe('buildPathRegistry', () => {
       expect(registry['app.session.webview']).toBe(path.join(root, 'Partitions', 'webview'))
       expect(registry['app.logs']).toBe(path.join(root, 'SpaceLogs'))
     }
-    expect(guest['feature.mcp.memory_file']).toBe(path.join(guest['cherry.config'], 'memory.json'))
+    expect(guest['feature.mcp.memory_file']).toBe(path.join(guest['meacowork.config'], 'memory.json'))
     expect(account['feature.mcp.memory_file']).toBe(path.join(accountRoot, 'SpaceIntegrations', 'memory.json'))
     expect(account['app.temp']).not.toBe(guest['app.temp'])
     expect(account['app.root']).toBe(guest['app.root'])
@@ -242,7 +250,7 @@ describe('buildPathRegistry', () => {
 
   it('keeps the uv cache under Cherry home', () => {
     const registry = buildPathRegistry()
-    const cacheRoot = path.join(registry['cherry.home'], 'cache', 'uv')
+    const cacheRoot = path.join(registry['meacowork.home'], 'cache', 'uv')
 
     expect(path.relative(cacheRoot, registry['feature.binary.data.uv_cache'])).toMatch(/^[a-f0-9]{64}$/)
   })
@@ -261,7 +269,7 @@ describe('buildPathRegistry', () => {
     expect(uvCache('/profiles/second/Dev Oslo')).not.toBe(first)
     expect(uvCache('/profiles/first/./Dev Oslo')).toBe(first)
     expect(path.basename(first)).toMatch(/^[a-f0-9]{64}$/)
-    expect(path.relative(path.join(buildPathRegistry()['cherry.home'], 'cache', 'uv'), first)).not.toMatch(/\s/u)
+    expect(path.relative(path.join(buildPathRegistry()['meacowork.home'], 'cache', 'uv'), first)).not.toMatch(/\s/u)
   })
 
   it('keeps persisted MCP resource blobs in Cherry temporary storage', () => {
@@ -274,7 +282,7 @@ describe('buildPathRegistry', () => {
     const registry = buildPathRegistry()
 
     expect(registry['feature.trace']).toBe(path.join('/mock/userData', 'Runtime', 'trace'))
-    expect(registry['v1.trace']).toBe(path.join(registry['cherry.home'], 'trace'))
+    expect(registry['v1.trace']).toBe(path.join(registry['meacowork.home'], 'trace'))
     expect(shouldAutoEnsure('feature.trace')).toBe(true)
     expect(shouldAutoEnsure('v1.trace')).toBe(false)
   })
@@ -282,7 +290,7 @@ describe('buildPathRegistry', () => {
   it('keeps the old CLI install root cleanup-only', () => {
     const registry = buildPathRegistry()
 
-    expect(registry['v1.cli.install']).toBe(path.join(registry['cherry.home'], 'install'))
+    expect(registry['v1.cli.install']).toBe(path.join(registry['meacowork.home'], 'install'))
     expect(shouldAutoEnsure('v1.cli.install')).toBe(false)
   })
 
@@ -433,16 +441,16 @@ describe('buildPathRegistry', () => {
 
 describe('pathRegistry.shouldAutoEnsure', () => {
   describe('cherry-owned directories — should auto-ensure', () => {
-    it('returns true for cherry.bin', () => {
-      expect(shouldAutoEnsure('cherry.bin')).toBe(true)
+    it('returns true for meacowork.bin', () => {
+      expect(shouldAutoEnsure('meacowork.bin')).toBe(true)
     })
 
-    it('returns true for cherry.config', () => {
-      expect(shouldAutoEnsure('cherry.config')).toBe(true)
+    it('returns true for meacowork.config', () => {
+      expect(shouldAutoEnsure('meacowork.config')).toBe(true)
     })
 
-    it('returns true for cherry.home', () => {
-      expect(shouldAutoEnsure('cherry.home')).toBe(true)
+    it('returns true for meacowork.home', () => {
+      expect(shouldAutoEnsure('meacowork.home')).toBe(true)
     })
 
     it('returns true for app.userdata (cherry-owned, no opt-out)', () => {
@@ -484,7 +492,7 @@ describe('pathRegistry.shouldAutoEnsure', () => {
     })
 
     it('returns true for feature.agents.skills (now that its value is fixed)', () => {
-      // Value was corrected from CHERRY_HOME/skills (the old orphan value)
+      // Value was corrected from MEACOWORK_HOME/skills (the old orphan value)
       // to appUserDataData/Skills. The shouldAutoEnsure rule itself is
       // unchanged — it's not in NO_ENSURE — but exercising it here makes
       // the rename visible in the test suite.

@@ -1460,7 +1460,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.mocked(fs.readJson).mockResolvedValue({ version: 8, appName: 'MEA Cowork' })
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
-      'This backup was created by a newer version of MEA Cowork'
+      'This backup was created by a newer version of 雪浪工匠'
     )
 
     expect(fs.copy).not.toHaveBeenCalled()
@@ -1473,7 +1473,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.spyOn(backupManager as any, 'isChainBundledPrefix').mockReturnValue(false)
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
-      'This backup was created by a newer version of MEA Cowork (database is ahead of this version)'
+      'This backup was created by a newer version of 雪浪工匠 (database is ahead of this version)'
     )
 
     expect(mockWriteRestoreJournal).not.toHaveBeenCalled()
@@ -1484,7 +1484,7 @@ describe('BackupManager direct v2 data compatibility', () => {
     vi.mocked(fs.readJson).mockResolvedValue({ version: 6, appName: 'MEA Cowork' })
 
     await expect((backupManager as any).restoreDirect('/extract')).rejects.toThrow(
-      'Unsupported backup version 6. MEA Cowork can only restore backup version 7.'
+      'Unsupported backup version 6. 雪浪工匠 can only restore backup version 7.'
     )
 
     expect(fs.copy).not.toHaveBeenCalled()

@@ -16,8 +16,8 @@ import { bootConfigService } from '@main/data/bootConfig'
 
 import {
   findLegacyUpgradeProfile,
-  getLegacyUpgradeDownloadUrl,
   inspectLegacyProfile,
+  isLegacyPortableDefaultProfile,
   restoreInterruptedPortableTraySetting
 } from '../legacyUpgrade'
 import { MIGRATION_V2_STATUS, readMigrationV2CompletedAt } from '../migrationStatus'
@@ -196,24 +196,32 @@ describe('legacy profile detection', () => {
     }
   )
 
-  it.each(['installed', 'other-portable', 'exact-portable'])(
-    'does not adopt another executable profile for a portable launch: %s',
-    (source) => {
-      const exe = '/portable/cherry-studio-portable.exe'
-      vi.mocked(getNormalizedExecutablePath).mockReturnValue(exe)
-      const custom = path.join(root, '自定义 data')
-      fs.mkdirSync(custom)
-      fs.writeFileSync(path.join(custom, 'version.log'), '1.9.12')
-      const executablePath =
-        source === 'exact-portable' ? exe : source === 'installed' ? '/app/cherry' : '/other/cherry-studio-portable.exe'
-      fs.writeFileSync(configFile, JSON.stringify({ appDataPath: [{ executablePath, dataPath: custom }] }))
-      expect(findLegacyUpgradeProfile()).toEqual(
-        source === 'exact-portable' ? { kind: 'legacy', path: custom } : undefined
-      )
-      expect(fs.readdirSync(profile)).toEqual([])
-      expect(fs.readdirSync(custom)).toEqual(['version.log'])
-    }
-  )
+  it('prefers the new portable mapping even when the legacy key appears first', () => {
+    const data = path.join(root, 'data')
+    const entries = [{ executablePath: path.join(root, 'cherry-studio-portable.exe'), dataPath: profile }]
+    fs.writeFileSync(configFile, JSON.stringify({ appDataPath: entries }))
+    expect(isLegacyPortableDefaultProfile(data, root)).toBe(false)
+    entries.push({ executablePath: path.join(root, 'meacowork-portable.exe'), dataPath: data })
+    fs.writeFileSync(configFile, JSON.stringify({ appDataPath: entries }))
+    expect(isLegacyPortableDefaultProfile(data, root)).toBe(true)
+  })
+
+  it.each([
+    ['/app/cherry', false],
+    ['/other/cherry-studio-portable.exe', false],
+    ['/other/meacowork-portable.exe', false],
+    ['/portable/meacowork-portable.exe', true],
+    ['/portable/cherry-studio-portable.exe', true]
+  ] as const)('checks portable profile ownership for %s', (executablePath, matches) => {
+    vi.mocked(getNormalizedExecutablePath).mockReturnValue('/portable/meacowork-portable.exe')
+    const custom = path.join(root, '自定义 data')
+    fs.mkdirSync(custom)
+    fs.writeFileSync(path.join(custom, 'version.log'), '1.9.12')
+    fs.writeFileSync(configFile, JSON.stringify({ appDataPath: [{ executablePath, dataPath: custom }] }))
+    expect(findLegacyUpgradeProfile()).toEqual(matches ? { kind: 'legacy', path: custom } : undefined)
+    expect(fs.readdirSync(profile)).toEqual([])
+    expect(fs.readdirSync(custom)).toEqual(['version.log'])
+  })
 
   it('does not fall back to a fresh profile when the configured path is unavailable', () => {
     vi.mocked(bootConfigService.get).mockReturnValue({ '/app/cherry': path.join(root, 'missing') })
@@ -230,53 +238,5 @@ describe('legacy profile detection', () => {
     Object.defineProperty(app, 'isPackaged', { configurable: true, value: false })
     fs.writeFileSync(configFile, 'invalid json')
     expect(findLegacyUpgradeProfile()).toBeUndefined()
-  })
-})
-
-describe('fixed migration release downloads', () => {
-  it.each([
-    ['2.2.2', 'gitcode.com', 'Cherry-Studio-CN-2.2.2-mac-arm64.dmg'],
-    ['1.9.12', 'github.com', 'Cherry-Studio-1.9.12-arm64.dmg']
-  ] as const)('uses a published China-edition download for %s', (version, host, asset) => {
-    expect(
-      getLegacyUpgradeDownloadUrl({
-        platform: 'darwin',
-        arch: 'arm64',
-        translated: false,
-        portable: false,
-        edition: 'cn',
-        version
-      })
-    ).toBe(`https://${host}/CherryHQ/cherry-studio/releases/download/v${version}/${asset}`)
-  })
-
-  it.each([
-    ['darwin', 'x64', false, false, 'x64.dmg'],
-    ['darwin', 'x64', true, false, 'arm64.dmg'],
-    ['win32', 'x64', false, false, 'x64-setup.exe'],
-    ['win32', 'arm64', false, true, 'arm64-portable.exe'],
-    ['linux', 'x64', false, false, 'x86_64.AppImage'],
-    ['linux', 'arm64', false, false, 'arm64.AppImage']
-  ] as const)('selects prerequisite installer for %s/%s', (platform, arch, translated, portable, asset) => {
-    expect(getLegacyUpgradeDownloadUrl({ platform, arch, translated, portable, version: '1.9.12' })).toBe(
-      `https://github.com/CherryHQ/cherry-studio/releases/download/v1.9.12/Cherry-Studio-1.9.12-${asset}`
-    )
-  })
-
-  it.each([
-    ['darwin', 'x64', false, false, 'mac-x64.dmg'],
-    ['darwin', 'arm64', false, false, 'mac-arm64.dmg'],
-    ['darwin', 'x64', true, false, 'mac-arm64.dmg'],
-    ['win32', 'x64', false, false, 'win-x64-setup.exe'],
-    ['win32', 'arm64', false, false, 'win-arm64-setup.exe'],
-    ['win32', 'x64', true, false, 'win-arm64-setup.exe'],
-    ['win32', 'x64', false, true, 'win-x64-portable.exe'],
-    ['win32', 'arm64', false, true, 'win-arm64-portable.exe'],
-    ['linux', 'x64', false, false, 'linux-x64.AppImage'],
-    ['linux', 'arm64', false, false, 'linux-arm64.AppImage']
-  ] as const)('selects %s/%s translated=%s portable=%s', (platform, arch, translated, portable, asset) => {
-    expect(getLegacyUpgradeDownloadUrl({ platform, arch, translated, portable })).toBe(
-      `https://github.com/CherryHQ/cherry-studio/releases/download/v2.2.2/Cherry-Studio-2.2.2-${asset}`
-    )
   })
 })

@@ -22,7 +22,10 @@ import {
   clearCodexApiKeyAuth
 } from './builders'
 import {
-  CHERRY_PROVIDER_PREFIX,
+  CLI_PROVIDER_PREFIX,
+  CLI_PROVIDER_PREFIXES,
+  HERMES_ENV_KEYS,
+  QWEN_ENV_KEYS,
   HERMES_ENDPOINTS,
   MINIMAX_ENDPOINTS,
   OPEN_CODE_ENDPOINTS,
@@ -108,10 +111,11 @@ import {
   cliProviderKeyName,
   dropFeatureGoalsIfEmpty,
   dropSecurityAuthSelectedTypeIfEmpty,
-  findCherryProviderKey,
+  findManagedProviderKey,
   isCherryManagedModel,
   normalizeUrl,
   numberValue,
+  managedProviderPrefix,
   omitKeysByPrefix,
   stringValue
 } from './values'
@@ -160,8 +164,8 @@ export interface CliConfigAdapter {
 }
 
 const CODEX_MANAGED_TOP_LEVEL_KEY_SET = new Set<string>(CODEX_MANAGED_TOP_LEVEL_KEYS)
-const HERMES_API_KEY_ENV = 'CHERRY_HERMES_API_KEY'
-const HERMES_API_KEY_ENV_REFERENCE = '${CHERRY_HERMES_API_KEY}'
+const HERMES_API_KEY_ENV_REFERENCE = '${' + HERMES_ENV_KEYS[0] + '}'
+const hermesEnvKey = (reference: unknown) => HERMES_ENV_KEYS.find((key) => reference === '${' + key + '}')
 
 function replaceDraftContent(
   files: CliConfigFileDraft[],
@@ -180,14 +184,15 @@ function requireDraftValue(value: string | undefined, label: string): string {
 
 function providerNameFromKey(providerKey: string | undefined, label: string): string {
   const key = requireDraftValue(providerKey, label)
-  if (!key.startsWith(CHERRY_PROVIDER_PREFIX)) {
-    throw new Error(`Cannot update CLI config draft: ${label} is not managed by MEA Cowork`)
+  const prefix = managedProviderPrefix(key)
+  if (!prefix) {
+    throw new Error(`Cannot update CLI config draft: ${label} is not managed by 雪浪工匠`)
   }
-  return key.slice(CHERRY_PROVIDER_PREFIX.length)
+  return key.slice(prefix.length)
 }
 
-function cherryProviderKeyFrom(providers: Record<string, any>): string {
-  return requireDraftValue(findCherryProviderKey(providers), 'OpenCode provider')
+function managedProviderKeyFrom(providers: Record<string, any>): string {
+  return requireDraftValue(findManagedProviderKey(providers), 'OpenCode provider')
 }
 
 function isHermesApiMode(value: unknown): value is HermesApiMode {
@@ -218,7 +223,7 @@ function writeHermesConfig(
 
 function clearHermesConfig(content: string): string | null {
   const document = parseYamlDocumentOrThrow(content)
-  if (document.getIn(['model', 'api_key']) !== HERMES_API_KEY_ENV_REFERENCE) return null
+  if (!hermesEnvKey(document.getIn(['model', 'api_key']))) return null
   for (const key of HERMES_MANAGED_MODEL_KEYS) document.deleteIn(['model', key])
   const model = document.get('model', true)
   if (isMap(model) && model.items.length === 0) document.delete('model')
@@ -230,7 +235,7 @@ function minimaxManagedProviderKey(document: Document): string | undefined {
   return isMap(providers)
     ? providers.items
         .map((item) => (isScalar(item.key) ? String(item.key.value) : ''))
-        .find((key) => key.startsWith(CHERRY_PROVIDER_PREFIX))
+        .find((key) => managedProviderPrefix(key))
     : undefined
 }
 
@@ -263,7 +268,7 @@ function writeMinimaxConfig(
     ['custom_provider', resolved.providerKey],
     document.createNode({
       api: resolved.api,
-      name: resolved.providerKey.slice(CHERRY_PROVIDER_PREFIX.length),
+      name: resolved.providerKey.slice(CLI_PROVIDER_PREFIX.length),
       options: { apiKey: resolved.apiKey, baseURL: resolved.baseUrl },
       models: { [resolved.model]: {} }
     })
@@ -468,7 +473,7 @@ const codexAdapter: CliConfigAdapter = {
         }
       }
       if (next.model_providers && typeof next.model_providers === 'object') {
-        next.model_providers = omitKeysByPrefix(next.model_providers as Record<string, any>, CHERRY_PROVIDER_PREFIX)
+        next.model_providers = omitKeysByPrefix(next.model_providers as Record<string, any>, ...CLI_PROVIDER_PREFIXES)
       }
       dropFeatureGoalsIfEmpty(next)
       files.push({ target: 'codex-config', content: stringifyToml(next) })
@@ -558,7 +563,7 @@ const openCodeAdapter: CliConfigAdapter = {
   updateDraftConfig(files, connection, configBlob) {
     const existing = parseJsonOrThrow(getDraftFile(files, 'opencode-config')?.content ?? '')
     const providers = asRecord(existing.provider)
-    const providerKey = cherryProviderKeyFrom(providers)
+    const providerKey = managedProviderKeyFrom(providers)
     const provider = asRecord(providers[providerKey])
     const providerOptions = asRecord(provider.options)
     const existingModel = asRecord(asRecord(provider.models)[connection.model ?? ''])
@@ -600,21 +605,21 @@ const openCodeAdapter: CliConfigAdapter = {
     delete compaction.auto
     if (Object.keys(compaction).length > 0) next.compaction = compaction
     else delete next.compaction
-    // Only drop the top-level model when it points at a cherry-* provider (about to be
+    // Only drop the top-level model when it points at a managed provider (about to be
     // removed below — keeping it would leave a dangling reference); a user's own value
     // referencing their own provider stays.
-    if (typeof next.model === 'string' && next.model.startsWith(CHERRY_PROVIDER_PREFIX)) {
+    if (managedProviderPrefix(stringValue(next.model))) {
       delete next.model
     }
     if (next.provider && typeof next.provider === 'object') {
-      next.provider = omitKeysByPrefix(next.provider as Record<string, any>, CHERRY_PROVIDER_PREFIX)
+      next.provider = omitKeysByPrefix(next.provider as Record<string, any>, ...CLI_PROVIDER_PREFIXES)
     }
     return [{ target: 'opencode-config', content: renderJsonFile(next) }]
   },
   extractConnection(files) {
     const config = parseJsonOrThrow(getDraftFile(files, 'opencode-config')?.content ?? '')
     const providers = asRecord(config.provider)
-    const providerKey = findCherryProviderKey(providers)
+    const providerKey = findManagedProviderKey(providers)
     const provider = asRecord(providerKey ? providers[providerKey] : undefined)
     const models = asRecord(provider.models)
     // The models map KEY is the addressing id (what gateway matching compares against);
@@ -632,7 +637,7 @@ const openCodeAdapter: CliConfigAdapter = {
     if (asRecord(config.compaction).auto === true) out.autoCompact = true
     if (isOpenCodePermissionMode(config.permission)) out.permissionMode = config.permission
     const providers = asRecord(config.provider)
-    const providerKey = findCherryProviderKey(providers)
+    const providerKey = findManagedProviderKey(providers)
     const provider = asRecord(providerKey ? providers[providerKey] : undefined)
     const model = asRecord(Object.entries(asRecord(provider.models))[0]?.[1])
     if (model.reasoning === true) out.env = { OPENCODE_REASONING: 'true' }
@@ -797,7 +802,8 @@ const qwenAdapter: CliConfigAdapter = {
     if (!existing) return []
     const next: Record<string, any> = { ...existing }
     if (next.env && typeof next.env === 'object') {
-      next.env = omitKeysByPrefix(next.env as Record<string, any>, 'CHERRY_')
+      next.env = { ...asRecord(next.env) }
+      for (const key of QWEN_ENV_KEYS) delete next.env[key]
     }
     if (Array.isArray(next.modelProviders?.openai)) {
       const filtered = next.modelProviders.openai.filter((model: any) => !isCherryManagedModel(model))
@@ -845,7 +851,7 @@ const kimiAdapter: CliConfigAdapter = {
               apiKey,
               baseUrl,
               model,
-              modelKey: `${CHERRY_PROVIDER_PREFIX}${providerName}`,
+              modelKey: `${CLI_PROVIDER_PREFIX}${providerName}`,
               maxContextSize: modelRecord?.contextWindow ?? 128000
             },
             configBlob
@@ -869,6 +875,7 @@ const kimiAdapter: CliConfigAdapter = {
   updateDraftConfig(files, connection, configBlob) {
     const existing = parseTomlOrThrow(getDraftFile(files, 'kimi-config')?.content ?? '')
     const modelKey = requireDraftValue(stringValue(existing.default_model), 'Kimi default model')
+    const prefix = managedProviderPrefix(modelKey)
     const maxContextSize = numberValue(asRecord(asRecord(existing.models)[modelKey]).max_context_size)
     return replaceDraftContent(
       files,
@@ -880,7 +887,7 @@ const kimiAdapter: CliConfigAdapter = {
             apiKey: requireDraftValue(connection.apiKey, 'Kimi API key'),
             baseUrl: requireDraftValue(connection.baseUrl, 'Kimi base URL'),
             model: requireDraftValue(connection.model, 'Kimi model'),
-            modelKey,
+            modelKey: prefix ? CLI_PROVIDER_PREFIX + modelKey.slice(prefix.length) : modelKey,
             maxContextSize
           },
           configBlob
@@ -895,7 +902,7 @@ const kimiAdapter: CliConfigAdapter = {
     const next: Record<string, any> = { ...existing }
     for (const table of ['providers', 'models'] as const) {
       if (next[table] && typeof next[table] === 'object') {
-        next[table] = omitKeysByPrefix(next[table] as Record<string, any>, CHERRY_PROVIDER_PREFIX)
+        next[table] = omitKeysByPrefix(next[table] as Record<string, any>, ...CLI_PROVIDER_PREFIXES)
       }
     }
     applyManagedTomlSettings(next, {})
@@ -956,6 +963,9 @@ const hermesAdapter: CliConfigAdapter = {
   updateDraftConfig(files, connection) {
     const document = parseDraftFileOrThrow('hermes-config', files, parseYamlDocumentOrThrow)
     const envText = getDraftFile(files, 'hermes-env')?.content ?? ''
+    const oldKey = hermesEnvKey(document.getIn(['model', 'api_key']))
+    const env = parseDotenv(envText)
+    const apiKey = connection.apiKey || (oldKey && env.get(oldKey))
     const existingApiMode = document.getIn(['model', 'api_mode'])
     const apiMode = isHermesApiMode(existingApiMode) ? existingApiMode : 'chat_completions'
     return replaceDraftContent(
@@ -970,9 +980,7 @@ const hermesAdapter: CliConfigAdapter = {
         })
       ),
       'hermes-env',
-      connection.apiKey
-        ? renderDotenvFile(buildHermesEnvConfig(parseDotenv(envText), connection.apiKey), envText)
-        : envText
+      apiKey ? renderDotenvFile(buildHermesEnvConfig(env, apiKey), envText) : envText
     )
   },
   async buildClearFiles() {
@@ -992,7 +1000,7 @@ const hermesAdapter: CliConfigAdapter = {
     const env = requireReadFile('hermes-env', read)
     if (env.content !== null) {
       const envMap = parseDotenv(env.content)
-      envMap.delete(HERMES_API_KEY_ENV)
+      for (const key of HERMES_ENV_KEYS) envMap.delete(key)
       files.push({ target: 'hermes-env', content: renderDotenvFile(envMap, env.content) })
     }
     return files
@@ -1000,11 +1008,12 @@ const hermesAdapter: CliConfigAdapter = {
   extractConnection(files) {
     const config = parseYamlOrThrow(getDraftFile(files, 'hermes-config')?.content ?? '')
     const model = asRecord(config.model)
-    if (model.api_key !== HERMES_API_KEY_ENV_REFERENCE) return null
+    const envKey = hermesEnvKey(model.api_key)
+    if (!envKey) return null
     const env = parseDotenv(getDraftFile(files, 'hermes-env')?.content ?? '')
     return {
       baseUrl: stringValue(model.base_url),
-      apiKey: stringValue(env.get(HERMES_API_KEY_ENV)),
+      apiKey: stringValue(env.get(envKey)),
       model: stringValue(model.default)
     }
   },
@@ -1025,7 +1034,7 @@ const piAdapter: CliConfigAdapter = {
   async buildDraft(args, context) {
     const { provider, apiKey, model, modelLabel, modelRecord } = context
     const providerInfo = resolvePiProviderInfo(provider, modelRecord?.endpointTypes)
-    const providerKey = `${CHERRY_PROVIDER_PREFIX}${cliProviderKeyName(provider)}`
+    const providerKey = `${CLI_PROVIDER_PREFIX}${cliProviderKeyName(provider)}`
     const read = await readConfigFilesForDraft(this.targets, args.files)
     const models = readAndParseDraftFile('pi-models', parseJsonOrThrow, args.files, read)
     const settings = readAndParseDraftFile('pi-settings', parseJsonOrThrow, args.files, read)
@@ -1071,7 +1080,7 @@ const piAdapter: CliConfigAdapter = {
         target: 'pi-models',
         content: renderJsonFile({
           ...models,
-          providers: omitKeysByPrefix(asRecord(models.providers), CHERRY_PROVIDER_PREFIX)
+          providers: omitKeysByPrefix(asRecord(models.providers), ...CLI_PROVIDER_PREFIXES)
         })
       })
     }
@@ -1079,7 +1088,7 @@ const piAdapter: CliConfigAdapter = {
     const settings = readValidatedJsonOrNull('pi-settings', read, 'Pi settings config')
     if (settings) {
       const next = { ...settings }
-      if (stringValue(next.defaultProvider)?.startsWith(CHERRY_PROVIDER_PREFIX)) {
+      if (managedProviderPrefix(stringValue(next.defaultProvider))) {
         delete next.defaultProvider
         delete next.defaultModel
       }
@@ -1091,7 +1100,7 @@ const piAdapter: CliConfigAdapter = {
     const models = parseJsonOrThrow(getDraftFile(files, 'pi-models')?.content ?? '')
     const settings = parseJsonOrThrow(getDraftFile(files, 'pi-settings')?.content ?? '')
     const providers = asRecord(models.providers)
-    const providerKey = findCherryProviderKey(providers)
+    const providerKey = findManagedProviderKey(providers)
     if (!providerKey) return null
     const provider = asRecord(providers[providerKey])
     const configuredModels = Array.isArray(provider.models) ? provider.models : []
@@ -1122,7 +1131,7 @@ const minimaxAdapter: CliConfigAdapter = {
   async buildDraft(args, context) {
     const { apiKey, model, modelRecord, provider } = context
     const providerInfo = resolveMinimaxProviderInfo(provider, modelRecord?.endpointTypes)
-    const providerKey = `${CHERRY_PROVIDER_PREFIX}${cliProviderKeyName(provider)}`
+    const providerKey = `${CLI_PROVIDER_PREFIX}${cliProviderKeyName(provider)}`
     const read = await readConfigFilesForDraft(this.targets, args.files)
     const document = readAndParseDraftFile('minimax-config', parseYamlDocumentOrThrow, args.files, read)
     return [
@@ -1154,7 +1163,7 @@ const minimaxAdapter: CliConfigAdapter = {
         apiKey: requireDraftValue(connection.apiKey, 'MiniMax API key'),
         baseUrl: requireDraftValue(connection.baseUrl, 'MiniMax base URL'),
         model: requireDraftValue(connection.model, 'MiniMax model'),
-        providerKey
+        providerKey: `${CLI_PROVIDER_PREFIX}${providerNameFromKey(providerKey, 'MiniMax provider key')}`
       })
     )
   },
@@ -1167,7 +1176,7 @@ const minimaxAdapter: CliConfigAdapter = {
   },
   extractConnection(files) {
     const config = parseYamlOrThrow(getDraftFile(files, 'minimax-config')?.content ?? '')
-    const providerKey = findCherryProviderKey(asRecord(config.custom_provider))
+    const providerKey = findManagedProviderKey(asRecord(config.custom_provider))
     if (!providerKey) return null
     const provider = asRecord(asRecord(config.custom_provider)[providerKey])
     const defaultModel = stringValue(config.defaultModel)

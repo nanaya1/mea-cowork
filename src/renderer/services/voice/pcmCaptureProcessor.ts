@@ -51,6 +51,6 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('cherry-pcm-capture', PcmCaptureProcessor)
+registerProcessor('meacowork-pcm-capture', PcmCaptureProcessor)
 
 export {}

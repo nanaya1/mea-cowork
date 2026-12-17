@@ -8,6 +8,7 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { getDataSpaceSession, getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
 import { getWindowRenderer } from '@main/core/window/MainWindowContent'
 import { getAppLanguage, t } from '@main/i18n'
+import { webviewUserAgent } from '@main/utils/webviewUserAgent'
 import type { WindowId } from '@shared/ipc/types'
 import type { WebviewAnnotation, WebviewAnnotationTarget } from '@shared/types/webviewAnnotation'
 import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
@@ -166,12 +167,12 @@ export class WebviewService extends BaseService {
 
   /**
    * Initialize the useragent of the webview session.
-   * Removes CherryStudio and Electron from the useragent.
+   * Removes the current app and Electron product tokens.
    */
   private initSessionUserAgent() {
     const wvSession = getDataSpaceSession(WEBVIEW_PARTITION)
     const originUA = wvSession.getUserAgent()
-    const newUA = originUA.replace(/CherryStudio\/\S+\s/, '').replace(/Electron\/\S+\s/, '')
+    const newUA = webviewUserAgent(originUA, app.getName())
 
     wvSession.setUserAgent(newUA)
     wvSession.webRequest.onBeforeSendHeaders((details, cb) => {

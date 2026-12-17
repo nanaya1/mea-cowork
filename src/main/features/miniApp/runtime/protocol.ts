@@ -1,5 +1,5 @@
 /**
- * `cherry-miniapp://<appId>/<path>` request handler.
+ * `meacowork-miniapp://<appId>/<path>` request handler.
  *
  * Registered ONLY on `persist:miniapp:<appId>` sessions — that is what keeps the
  * host renderer unable to address package files at all.
@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { loggerService } from '@logger'
-import { MINI_APP_RESERVED_DIR, MINI_APP_SCHEME } from '@shared/types/miniAppManifest'
+import { MINI_APP_RESERVED_DIRS, MINI_APP_SCHEME } from '@shared/types/miniAppManifest'
 
 const logger = loggerService.withContext('miniAppProtocol')
 
@@ -150,13 +150,13 @@ const forbidden = () => new Response('forbidden', { status: 403, headers: BASE_H
 export function createMiniAppProtocolHandler(
   ownAppId: string,
   resolveInstallPath: (appId: string) => string | undefined,
-  // Injectable only so the suite can point `/__cherry/*` at a fixture. Production
+  // Injectable only so the suite can point `/__meacowork/*` at a fixture. Production
   // always takes the default — the third parameter is a test seam, not a feature.
   assetsDir: string = path.join(__dirname, 'assets')
 ): (request: Request) => Promise<Response> {
   return async (request) => {
-    const { host, pathname } = new URL(request.url)
-    if (host !== ownAppId) return notFound()
+    const { protocol, host, pathname } = new URL(request.url)
+    if (protocol !== `${MINI_APP_SCHEME}:` || host !== ownAppId) return notFound()
     // `decodeURIComponent` THROWS on a malformed escape (`fetch('%')` reaches here as `/%`),
     // and a throw out of this handler surfaces to the guest as `TypeError: Failed to fetch`
     // with no headers — the one thing sandbox.md promises never happens for a bad path.
@@ -167,10 +167,10 @@ export function createMiniAppProtocolHandler(
       return notFound()
     }
 
-    // The reserved prefix never touches disk — resolved first, so a package that
-    // smuggles in a `__cherry/` directory can never have it served.
-    if (rel === MINI_APP_RESERVED_DIR || rel.startsWith(`${MINI_APP_RESERVED_DIR}/`)) {
-      const asset = reservedAsset(assetsDir, rel.slice(MINI_APP_RESERVED_DIR.length + 1))
+    // Both theme paths are host-owned. Never fall through to package files.
+    const topLevel = rel.split('/', 1)[0]
+    if (MINI_APP_RESERVED_DIRS.includes(topLevel)) {
+      const asset = reservedAsset(assetsDir, rel.slice(topLevel.length + 1))
       if (!asset) return notFound()
       return new Response(asset.body as Uint8Array<ArrayBuffer>, {
         headers: {

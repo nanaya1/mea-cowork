@@ -86,7 +86,6 @@ export function useConfigEditPanelBodyProps({
       {unknownCliConfigModelHint}
       {unknownCliConfigModelHint && <div className="h-2" />}
       <ModelSelector
-        showSubscriptionOffers={false}
         includeAgentOnlyModels
         multiple={false}
         selectionType="id"

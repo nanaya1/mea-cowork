@@ -45,12 +45,12 @@ afterEach(cleanup)
 it.each([
   { en: 'Detailed usage instructions', zh: null },
   { en: '', zh: '详细使用说明' }
-])('shows a curated skill long description using the available language', async (longDescription) => {
+])('shows a subscription skill long description using the available language', async (longDescription) => {
   vi.mocked(ipcApi.request).mockResolvedValue({ ...skill, longDescription })
   render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <MarketplaceSkillDialog
-        skill={skill}
+        skill={{ ...skill, subscription: { sourceId: 'feed', kind: 'zip', url: 'https://example.com/skill.zip' } }}
         open
         onOpenChange={() => {}}
         onReturnFocus={() => {}}

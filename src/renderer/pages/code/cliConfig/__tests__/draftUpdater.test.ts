@@ -123,8 +123,8 @@ describe('updateCliConfigDraftConfig', () => {
     expect(result.model_auto_compact_token_limit).toBe(900000)
     expect(result.model_reasoning_effort).toBe('high')
     expect(result.model).toBe('gpt-5')
-    expect(result.model_provider).toBe('cherry-DeepSeek')
-    expect(result.model_providers['cherry-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
+    expect(result.model_provider).toBe('meacowork-DeepSeek')
+    expect(result.model_providers['meacowork-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
     expect(JSON.parse(updated.find((file) => file.target === 'codex-auth')!.content).OPENAI_API_KEY).toBe('sk-secret')
   })
 
@@ -151,7 +151,7 @@ describe('updateCliConfigDraftConfig', () => {
     const updated = updateCliConfigDraftConfig(CodeCli.OPEN_CODE, files, { autoCompact: true })
 
     const config = JSON.parse(updated[0].content)
-    expect(config.provider['cherry-DeepSeek'].options).toEqual({
+    expect(config.provider['meacowork-DeepSeek'].options).toEqual({
       apiKey: 'sk-secret',
       baseURL: 'https://api.deepseek.com/v1',
       headers: { 'HTTP-Referer': 'https://cherry-ai.com' }
@@ -161,12 +161,12 @@ describe('updateCliConfigDraftConfig', () => {
   it('preserves OpenCode model limits during a config-only update', async () => {
     const files = await buildDraft(CodeCli.OPEN_CODE, chatProvider, 'deepseek-chat')
     const config = JSON.parse(files[0].content)
-    config.provider['cherry-DeepSeek'].models['deepseek-chat'].limit = { context: 65536, output: 8192 }
+    config.provider['meacowork-DeepSeek'].models['deepseek-chat'].limit = { context: 65536, output: 8192 }
     files[0].content = JSON.stringify(config)
 
     const updated = updateCliConfigDraftConfig(CodeCli.OPEN_CODE, files, { autoCompact: true })
 
-    expect(JSON.parse(updated[0].content).provider['cherry-DeepSeek'].models['deepseek-chat'].limit).toEqual({
+    expect(JSON.parse(updated[0].content).provider['meacowork-DeepSeek'].models['deepseek-chat'].limit).toEqual({
       context: 65536,
       output: 8192
     })
@@ -250,8 +250,8 @@ describe('updateCliConfigDraftConfig', () => {
 
     const parsed = JSON.parse(updated.find((f) => f.target === 'opencode-config')!.content)
     expect(parsed.compaction.auto).toBe(true)
-    expect(parsed.provider['cherry-gateway'].models['deepseek:deepseek-chat'].name).toBe('DeepSeek Chat')
-    expect(parsed.model).toBe('cherry-gateway/deepseek:deepseek-chat')
+    expect(parsed.provider['meacowork-gateway'].models['deepseek:deepseek-chat'].name).toBe('DeepSeek Chat')
+    expect(parsed.model).toBe('meacowork-gateway/deepseek:deepseek-chat')
   })
 
   // A gateway gemini draft stores the sentinel-suffixed address in settings.model.name, but

@@ -1,12 +1,14 @@
 import { net } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as Constants from '@shared/utils/constants'
+
 import { getAndroidDownloadUrl } from '../mobileAppDownload'
 
 const officialServices = vi.hoisted(() => ({ enabled: true }))
 
 vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/utils/constants')>()),
+  ...(await importOriginal<typeof Constants>()),
   get ENABLE_CHERRY_OFFICIAL_SERVICES() {
     return officialServices.enabled
   }
@@ -31,7 +33,7 @@ describe('getAndroidDownloadUrl', () => {
 
   it('rejects the APK lookup before contacting the release service when disabled', async () => {
     officialServices.enabled = false
-    await expect(getAndroidDownloadUrl('CN')).rejects.toThrow('mobile downloads are disabled')
+    await expect(getAndroidDownloadUrl('CN')).rejects.toThrow('雪浪工匠 mobile downloads are disabled')
     expect(net.fetch).not.toHaveBeenCalled()
   })
 

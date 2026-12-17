@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import { canonOf, isModelsDevRoutingAlias } from '../../scripts/canonicalize'
 import { isServerToolModelEligible } from '../patterns/serverToolModelEligibility'
 import { PROVIDERS } from '../providers'
+import { isCanonicalOverride } from '../registry-index'
 import { SERVER_TOOL } from '../schemas/enums'
 import { ModelListSchema } from '../schemas/model'
 import { ProviderListSchema } from '../schemas/provider'
@@ -183,17 +184,20 @@ describe('catalog invariants (data/*.json)', () => {
     expect(offenders).toEqual([])
   })
 
-  // The loader's canonical override index (`overrideByKey`) resolves a duplicated key to the self
-  // variant (`apiModelId === modelId`) — see registry-loader.ts `buildOverrideIndex`. A duplicated key
-  // with NO self variant makes the winning override file-order-dependent, so forbid it.
-  it('every duplicated providerId::modelId key contains a self variant', () => {
+  // Exact IDs win. With alias-only APIs, exactly one served ID must normalize to the canonical ID.
+  it('every duplicated providerId::modelId key has an unambiguous canonical variant', () => {
     const byKey = new Map<string, Array<(typeof overrides)[number]>>()
     for (const o of overrides) {
       const key = `${o.providerId}::${o.modelId}`
       byKey.set(key, [...(byKey.get(key) ?? []), o])
     }
     const orderDependent = [...byKey.entries()]
-      .filter(([, rows]) => rows.length > 1 && !rows.some((r) => (r.apiModelId ?? r.modelId) === r.modelId))
+      .filter(
+        ([, rows]) =>
+          rows.length > 1 &&
+          !rows.some((r) => (r.apiModelId ?? r.modelId) === r.modelId) &&
+          rows.filter(isCanonicalOverride).length !== 1
+      )
       .map(([key]) => key)
     expect(orderDependent).toEqual([])
   })

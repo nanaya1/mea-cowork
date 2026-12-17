@@ -29,7 +29,7 @@ export class ProviderTransportError extends Error {
  * hook — the one place Electron lets the outbound UA be set on the Chromium stack
  * (mirrors `WebviewService.initSessionUserAgent`).
  */
-const PROVIDER_USER_AGENT_HEADER = 'x-cherry-studio-user-agent'
+const PROVIDER_USER_AGENT_HEADER = 'x-meacowork-user-agent'
 const MAX_REDIRECTS = 20
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'cookie2', 'proxy-authorization'])
@@ -170,7 +170,7 @@ export const customFetch: FetchFunction = (input: RequestInfo | URL, init?: Requ
   ]
   const sendRequest = async (requestTarget: string | Request, requestInit?: RequestInit) => {
     if (isBlockedCherryServiceUrl(typeof requestTarget === 'string' ? requestTarget : requestTarget.url)) {
-      throw new Error('Cherry model services are disabled')
+      throw new Error('雪浪工匠已禁用该模型服务')
     }
     if (finalBodySlot) finalBodySlot.body = requestInit?.body ?? null
     try {

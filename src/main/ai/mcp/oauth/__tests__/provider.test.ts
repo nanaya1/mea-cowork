@@ -35,6 +35,22 @@ const { McpOAuthClientProvider } = await import('../provider')
 const CLIENT_INFO = { client_id: 'cid', client_secret: 'csecret' } as StoredOAuthClientInformation
 const TOKENS = { access_token: 'at', token_type: 'Bearer', refresh_token: 'rt' } as StoredOAuthTokens
 
+describe('McpOAuthClientProvider.clientMetadata', () => {
+  it('uses the product display name with the existing repository and redirect URLs', () => {
+    const provider = new McpOAuthClientProvider({ serverUrlHash: 'metadata' })
+    expect(provider.clientMetadata).toMatchObject({
+      client_name: '雪浪工匠',
+      client_uri: 'https://github.com/nanaya1/mea-cowork',
+      redirect_uris: ['http://127.0.0.1:12346/oauth/callback']
+    })
+  })
+
+  it('preserves an explicit client name', () => {
+    const provider = new McpOAuthClientProvider({ serverUrlHash: 'custom', clientName: 'Custom Client' })
+    expect(provider.clientMetadata.client_name).toBe('Custom Client')
+  })
+})
+
 describe('McpOAuthClientProvider.invalidateCredentials', () => {
   let configDir: string
   const serverUrlHash = 'hash-1'

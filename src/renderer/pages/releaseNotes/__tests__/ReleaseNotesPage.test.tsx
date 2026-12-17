@@ -54,6 +54,21 @@ describe('ReleaseNotesPage', () => {
     mocks.language = 'zh-CN'
   })
 
+  it('shows an empty history without a placeholder release', () => {
+    const notes = __APP_RELEASE_NOTES__
+    const history = __APP_RELEASE_HISTORY__
+    try {
+      vi.stubGlobal('__APP_RELEASE_NOTES__', '')
+      vi.stubGlobal('__APP_RELEASE_HISTORY__', [])
+      render(<ReleaseNotesPage />)
+      expect(screen.getByText('settings.usage.explore.noEntries')).toBeVisible()
+      expect(screen.getByText('v2.0.2')).toBeVisible()
+    } finally {
+      vi.stubGlobal('__APP_RELEASE_NOTES__', notes)
+      vi.stubGlobal('__APP_RELEASE_HISTORY__', history)
+    }
+  })
+
   it.each([
     ['zh-CN', '中文功能', 'English feature'],
     ['en-US', 'English feature', '中文功能']

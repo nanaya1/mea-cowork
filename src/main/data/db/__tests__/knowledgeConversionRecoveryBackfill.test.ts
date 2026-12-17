@@ -1,4 +1,8 @@
-import { replayMigration, setupTestDatabase } from '@test-helpers/db'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { setupTestDatabase } from '@test-helpers/db'
+import { resolveMigrationsPath } from '@test-helpers/db/internal/migrationsPath'
 import { describe, expect, it } from 'vitest'
 
 import { jobTable } from '@data/db/schemas/job'
@@ -8,7 +12,7 @@ import { FileItemDataSchema } from '@shared/data/types/knowledge'
 
 // A conversion Knowledge started before the recovery column existed must be abandoned at restart like one
 // started after it; every other job keeps following its handler.
-describe('knowledge conversion recovery backfill (migration 0029)', () => {
+describe('knowledge conversion recovery backfill (migration 0034)', () => {
   const dbh = setupTestDatabase()
 
   it('abandons only the unfinished conversions of knowledge items', () => {
@@ -44,7 +48,12 @@ describe('knowledge conversion recovery backfill (migration 0029)', () => {
       .run()
     dbh.sqlite.exec('ALTER TABLE job DROP COLUMN recovery')
 
-    replayMigration(dbh, '0029_sloppy_pandemic')
+    // The fork combines several upstream migrations. Only replay the two job statements.
+    const sql = readFileSync(join(resolveMigrationsPath(), '0034_upstream_v2_2_3.sql'), 'utf8')
+    const statements = sql.split('--> statement-breakpoint')
+    const start = statements.findIndex((statement) => statement.includes('ALTER TABLE `job` ADD `recovery`'))
+    expect(start).toBeGreaterThanOrEqual(0)
+    dbh.sqlite.exec(statements.slice(start, start + 2).join('\n'))
 
     const recovery = Object.fromEntries(
       dbh.db

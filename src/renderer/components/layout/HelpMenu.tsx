@@ -6,7 +6,6 @@ import { Button, MenuItem, MenuList, Popover, PopoverContent, PopoverTrigger } f
 import { loggerService } from '@logger'
 import { DoctorPopup } from '@renderer/components/doctor'
 import { useAccountSubmenu } from '@renderer/hooks/useAccountSubmenu'
-import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('HelpMenu')
 
@@ -71,14 +70,10 @@ export function HelpMenu({ onRequestClose }: { onRequestClose?: () => void }) {
               className="h-8 gap-2 rounded-md border-0 bg-transparent px-2 py-0 text-[13px] leading-5 [&_svg]:text-muted-foreground"
               ref={firstActionRef}
               icon={<FileArchive size={16} />}
-              label={t(
-                ENABLE_CHERRY_OFFICIAL_SERVICES
-                  ? 'settings.about.feedback.diagnostics.title'
-                  : 'settings.doctor.panels.export'
-              )}
+              label={t('settings.doctor.panels.export')}
               onClick={() =>
                 runAfterClose(async () => {
-                  await DoctorPopup.show({ initialPanel: ENABLE_CHERRY_OFFICIAL_SERVICES ? 'report' : 'export' })
+                  await DoctorPopup.show({ initialPanel: 'export' })
                 })
               }
             />

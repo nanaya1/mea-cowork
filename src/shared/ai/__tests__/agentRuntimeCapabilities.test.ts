@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  CHERRY_CLOUD_MODEL_GROUP,
   CHERRY_CLOUD_PROVIDER_ID,
   CHERRYAI_DEFAULT_MODEL_ID,
   CHERRYAI_PROVIDER_ID
@@ -77,7 +76,7 @@ describe('AGENT_RUNTIME_CAPABILITIES', () => {
       id: `${CHERRY_CLOUD_PROVIDER_ID}::deepseek-free`,
       providerId: CHERRY_CLOUD_PROVIDER_ID,
       apiModelId: 'deepseek-free',
-      group: CHERRY_CLOUD_MODEL_GROUP,
+      group: 'Cherry Cloud',
       contextWindow: 128_000,
       maxOutputTokens: 8_192
     })
@@ -90,7 +89,7 @@ describe('AGENT_RUNTIME_CAPABILITIES', () => {
     const provider = makeProvider({ id: CHERRYAI_PROVIDER_ID, authMethods: ['external-cli'] })
     const model = makeModel({
       providerId: CHERRYAI_PROVIDER_ID,
-      group: CHERRY_CLOUD_MODEL_GROUP,
+      group: 'Cherry Cloud',
       capabilities: ['embedding']
     })
 

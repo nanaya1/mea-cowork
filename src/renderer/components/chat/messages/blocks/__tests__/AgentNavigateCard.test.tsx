@@ -36,7 +36,7 @@ const ordinaryPart = (id: string): CherryMessagePart => ({
   input: {},
   output: 'Read complete'
 })
-const buttonName = '🔑 Model Provider ✓'
+const buttonName = 'Model Provider ✓'
 
 function setup(parts: CherryMessagePart[], live = false) {
   const navigateToRoute = vi.fn()
@@ -162,7 +162,7 @@ describe('Agent navigate card', () => {
       },
       textPart
     ])
-    const button = await screen.findByRole('button', { name: 'Review problem report' })
+    const button = await screen.findByRole('button', { name: 'Export diagnostic bundle' })
     expect(button).toBeVisible()
     await user.click(button)
     expect(openDiagnosticReport.mock.calls).toEqual([['Diagnostic draft']])

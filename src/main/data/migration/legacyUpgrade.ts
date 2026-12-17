@@ -9,64 +9,11 @@ import * as z from 'zod'
 import { application } from '@application'
 import { SEED_KEY_PREFIX } from '@data/db/seeding/SeedRunner'
 import { getLegacyProfilePaths } from '@main/core/paths/legacyProfilePaths'
+import { isPortableExecutable, legacyExecutableKey, PORTABLE_KEY } from '@main/core/preboot/executableKeys'
 import { getNormalizedExecutablePath, isUsableDataDir } from '@main/core/preboot/userDataLocation'
 import { bootConfigService } from '@main/data/bootConfig'
 
-import {
-  LEGACY_PREREQUISITE_VERSION,
-  LEGACY_UPGRADE_VERSION,
-  type LegacyBridgeVersion,
-  type LegacyLinuxPackageType
-} from './legacyBridgeTarget'
 import { MIGRATION_V2_STATUS, migrationStatusSchema } from './migrationStatus'
-
-export function getLegacyUpgradeDownloadUrl({
-  platform,
-  arch,
-  translated,
-  portable,
-  version = LEGACY_UPGRADE_VERSION,
-  edition = 'global',
-  linuxPackageType = 'AppImage'
-}: {
-  platform: NodeJS.Platform
-  arch: string
-  translated: boolean
-  portable: boolean
-  version?: LegacyBridgeVersion
-  edition?: 'global' | 'cn'
-  linuxPackageType?: LegacyLinuxPackageType
-}): string {
-  const nativeArch = translated ? 'arm64' : arch
-  if (nativeArch !== 'arm64' && nativeArch !== 'x64') throw new Error(`Unsupported architecture: ${nativeArch}`)
-  let asset: string
-  switch (platform) {
-    case 'darwin':
-      asset = `mac-${nativeArch}.dmg`
-      break
-    case 'win32':
-      asset = `win-${nativeArch}-${portable ? 'portable' : 'setup'}.exe`
-      break
-    case 'linux':
-      asset = `linux-${nativeArch}.${linuxPackageType}`
-      break
-    default:
-      throw new Error(`Unsupported platform: ${platform}`)
-  }
-  if (version === LEGACY_PREREQUISITE_VERSION) {
-    asset = asset.replace(/^(mac|win|linux)-/, '')
-    if (platform === 'linux') {
-      const legacyArch = {
-        AppImage: { x64: 'x86_64', arm64: 'arm64' },
-        deb: { x64: 'amd64', arm64: 'arm64' },
-        rpm: { x64: 'x86_64', arm64: 'aarch64' }
-      }[linuxPackageType][nativeArch]
-      asset = `${legacyArch}.${linuxPackageType}`
-    }
-  }
-  const host = edition === 'cn' && version !== LEGACY_PREREQUISITE_VERSION ? 'gitcode.com' : 'github.com'
-  return `https://${host}/CherryHQ/cherry-studio/releases/download/v${version}/Cherry-Studio-${edition === 'cn' && version !== LEGACY_PREREQUISITE_VERSION ? 'CN-' : ''}${version}-${asset}`
-}
 
 function statIfPresent(file: string) {
   try {
@@ -154,16 +101,16 @@ export function isLegacyPortableDefaultProfile(profile: string, portableDir: str
   const configFile = application.getPath('v1.home_config_file')
   if (!statIfPresent(configFile)) return true
   const { appDataPath } = legacyConfigSchema.parse(JSON.parse(fs.readFileSync(configFile, 'utf8')))
-  const executable = path.join(portableDir, 'cherry-studio-portable.exe')
+  const executable = path.join(portableDir, PORTABLE_KEY)
   const configured =
-    typeof appDataPath === 'string'
-      ? appDataPath
-      : appDataPath?.find((entry) => entry.executablePath === executable)?.dataPath
+    typeof appDataPath === 'string' ? appDataPath : findExecutableEntry(appDataPath ?? [], executable)?.dataPath
   return !configured || sameLocation(profile, configured)
 }
 
-function isPortableExecutable(executable: string) {
-  return executable.replaceAll('\\', '/').split('/').at(-1)?.toLowerCase() === 'cherry-studio-portable.exe'
+function findExecutableEntry(entries: { executablePath: string; dataPath: string }[], executable: string) {
+  const exact = entries.find((entry) => sameLocation(entry.executablePath, executable))
+  const legacy = legacyExecutableKey(executable)
+  return exact ?? (legacy ? entries.find((entry) => sameLocation(entry.executablePath, legacy)) : undefined)
 }
 
 export type LegacyUpgradeProfile = { kind: 'legacy' | 'recover'; path: string }
@@ -184,7 +131,7 @@ export function findLegacyUpgradeProfile(): LegacyUpgradeProfile | undefined {
   const { appDataPath } = legacyConfigSchema.parse(JSON.parse(fs.readFileSync(configFile, 'utf8')))
   const entries =
     typeof appDataPath === 'string' ? [{ executablePath: exe, dataPath: appDataPath }] : (appDataPath ?? [])
-  const exact = entries.find((entry) => sameLocation(entry.executablePath, exe))
+  const exact = findExecutableEntry(entries, exe)
   const candidates = exact
     ? [exact]
     : isPortableExecutable(exe)

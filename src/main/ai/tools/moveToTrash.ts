@@ -148,6 +148,7 @@ export function getProtectedTrashTargetReason(
               ...(platform === 'darwin'
                 ? [
                     'Library/Accounts',
+                    'Library/Application Support/MEA Cowork',
                     'Library/Application Support/CherryStudio',
                     'Library/CloudStorage',
                     'Library/Cookies',
@@ -266,7 +267,7 @@ export async function moveWorkspaceItemToTrash(
   const protectionContext: TrashProtectionContext = {
     homeDirectory: application.getPath('sys.home'),
     downloadsDirectory: application.getPath('sys.downloads'),
-    protectedDirectories: [application.getPath('cherry.home')],
+    protectedDirectories: [application.getPath('meacowork.home')],
     applicationDataDirectory: application.getPath('app.userdata'),
     workspaceType
   }

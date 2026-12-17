@@ -293,7 +293,7 @@ export function useDoctorController({
           await performAction(
             { actionKind: action.kind, checkId },
             () => ipcApi.request('app.relaunch'),
-            'Failed to relaunch MEA Cowork'
+            'Failed to relaunch 雪浪工匠'
           )
           return
         case 'report':
@@ -313,7 +313,7 @@ export function useDoctorController({
               description: reportDescription
             })
           }
-          dispatch({ type: 'set-panel', panel: 'report' })
+          dispatch({ type: 'set-panel', panel: 'export' })
           return
         default:
           return assertNever(action)

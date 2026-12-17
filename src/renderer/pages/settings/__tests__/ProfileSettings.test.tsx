@@ -22,9 +22,7 @@ vi.mock('@renderer/components/UserProfileEditor', () => ({
     </>
   )
 }))
-vi.mock('../SubscriptionSettings', () => ({
-  SubscriptionSettings: () => <div>Subscription and quota</div>
-}))
+
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 function mockSignedIn(phone: string | null = null) {

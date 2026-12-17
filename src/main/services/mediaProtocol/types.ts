@@ -1,8 +1,8 @@
-/** Custom scheme serving in-memory binary media to renderer processes. */
-export const CHERRY_MEDIA_SCHEME = 'cherry-media'
+// MEA:media-protocol Only live, in-memory media uses this scheme.
+export const MEACOWORK_MEDIA_SCHEME = 'meacowork-media'
 
 /**
- * Media kind — the URL host segment (`cherry-media://<kind>/<id>`).
+ * Media kind — the URL host segment (`meacowork-media://<kind>/<id>`).
  * One scheme carries every kind so adding a kind never touches preboot:
  * `protocol.registerSchemesAsPrivileged` may only be called once per process.
  */

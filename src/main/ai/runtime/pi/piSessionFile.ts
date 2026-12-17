@@ -14,7 +14,7 @@ export function resolveResumeTokenSessionFile(resumeToken: string, sessionDir: s
     resumeToken !== path.basename(resumeToken) ||
     !/^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(resumeToken)
   ) {
-    throw new Error('pi resume token must be a valid session id inside Cherry-owned session dir')
+    throw new Error('The Pi resume token must be a valid session ID in the session directory managed by 雪浪工匠')
   }
 
   let entries: string[]

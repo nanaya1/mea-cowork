@@ -74,7 +74,7 @@ describe('buildOpenCodeConfig', () => {
       }
     )
 
-    expect(result.provider['cherry-DeepSeek'].options).toEqual({
+    expect(result.provider['meacowork-DeepSeek'].options).toEqual({
       apiKey: 'sk-test',
       baseURL: 'https://api.example.com/v1',
       headers: { 'X-Title': 'Cherry Studio' }
@@ -94,7 +94,7 @@ describe('buildOpenCodeConfig', () => {
       { contextWindow: 65536, maxOutputTokens: 8192 }
     )
 
-    expect(result.provider['cherry-DeepSeek'].models['deepseek-chat'].limit).toEqual({
+    expect(result.provider['meacowork-DeepSeek'].models['deepseek-chat'].limit).toEqual({
       context: 65536,
       output: 8192
     })
@@ -118,7 +118,7 @@ describe('buildQwenConfig', () => {
     expect(result.security).toEqual({ auth: { selectedType: 'openai' } })
     expect(Array.isArray(result.modelProviders)).toBe(false)
     expect(result.modelProviders.openai).toEqual([
-      { id: 'qwen-max', name: 'Qwen Max', baseUrl: 'https://example.com', envKey: 'CHERRY_QWEN_API_KEY' }
+      { id: 'qwen-max', name: 'Qwen Max', baseUrl: 'https://example.com', envKey: 'MEACOWORK_QWEN_API_KEY' }
     ])
   })
 
@@ -148,7 +148,7 @@ describe('Hermes config builders', () => {
       )
     ]).toEqual([
       ['USER_KEY', 'keep'],
-      ['CHERRY_HERMES_API_KEY', 'sk-secret']
+      ['MEACOWORK_HERMES_API_KEY', 'sk-secret']
     ])
   })
 })
@@ -173,7 +173,7 @@ describe('Pi config builders', () => {
         maxTokens: 8192,
         model: 'model-id',
         modelLabel: 'Model Label',
-        providerKey: 'cherry-example',
+        providerKey: 'meacowork-example',
         reasoning: true
       }
     )
@@ -182,7 +182,7 @@ describe('Pi config builders', () => {
       userTop: 'keep',
       providers: {
         user: { baseUrl: 'https://user.example' },
-        'cherry-example': {
+        'meacowork-example': {
           baseUrl: 'https://api.example.com/v1',
           api: 'openai-completions',
           apiKey: 'sk-test',
@@ -203,9 +203,9 @@ describe('Pi config builders', () => {
   })
 
   it('sets Pi defaults without dropping unrelated settings', () => {
-    expect(buildPiSettingsConfig({ theme: 'light' }, { providerKey: 'cherry-example', model: 'model-id' })).toEqual({
+    expect(buildPiSettingsConfig({ theme: 'light' }, { providerKey: 'meacowork-example', model: 'model-id' })).toEqual({
       theme: 'light',
-      defaultProvider: 'cherry-example',
+      defaultProvider: 'meacowork-example',
       defaultModel: 'model-id'
     })
   })

@@ -6,11 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readProviderRegistry, RegistryLoader } from '@cherrystudio/provider-registry/node'
 import { mergePresetModel } from '@data/services/ProviderRegistryService'
 import {
-  CHERRY_CLOUD_MODEL_GROUP,
   CHERRY_CLOUD_PROVIDER_ID,
-  CHERRYAI_API_BASE_URL,
   CHERRYAI_DEFAULT_MODEL_ID,
-  CHERRYAI_DEFAULT_MODEL_NAME,
   CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
   CHERRYAI_PROVIDER_ID
 } from '@shared/data/presets/cherryai'
@@ -40,9 +37,7 @@ const { resolveApiKeyMock, getAuthConfigMock, getByProviderIdMock } = vi.hoisted
   getAuthConfigMock: vi.fn<(providerId: string) => AuthConfig | null>(),
   getByProviderIdMock: vi.fn()
 }))
-const { buildCherryCloudProviderConfigMock, generateSignatureMock, getCopilotTokenMock } = vi.hoisted(() => ({
-  buildCherryCloudProviderConfigMock: vi.fn(),
-  generateSignatureMock: vi.fn(),
+const { getCopilotTokenMock } = vi.hoisted(() => ({
   getCopilotTokenMock: vi.fn()
 }))
 
@@ -52,14 +47,6 @@ vi.mock('@main/data/services/ProviderService', () => ({
     getAuthConfig: getAuthConfigMock,
     getByProviderId: getByProviderIdMock
   }
-}))
-
-vi.mock('@main/ai/provider/cherryai', () => ({
-  generateSignature: generateSignatureMock
-}))
-
-vi.mock('@main/ai/provider/cherryCloud', () => ({
-  buildCherryCloudProviderConfig: buildCherryCloudProviderConfigMock
 }))
 
 vi.mock('@main/services/CopilotService', () => ({
@@ -80,10 +67,6 @@ beforeEach(() => {
       : { attribution: 'explicit', id: 'test-key', masked: 'sk-t****-key' }
   }))
   getAuthConfigMock.mockReturnValue(null)
-  buildCherryCloudProviderConfigMock.mockReturnValue({
-    providerId: 'anthropic',
-    providerSettings: { baseURL: 'https://cloud.cherryai.com.cn/v1', apiKey: 'managed-session' }
-  })
   getCopilotTokenMock.mockResolvedValue({ token: 'copilot-token' })
 })
 
@@ -93,41 +76,42 @@ afterEach(() => {
 
 describe('providerToAiSdkConfig — builder dispatch matrix', () => {
   it.each([ENDPOINT_TYPE.ANTHROPIC_MESSAGES, ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS])(
-    'passes managed Cherry Cloud %s models to its credential-free transport',
+    'rejects legacy cloud %s models before resolving credentials',
     async (endpointType) => {
       const provider = makeProvider({ id: CHERRY_CLOUD_PROVIDER_ID, presetProviderId: CHERRYAI_PROVIDER_ID })
       const model = makeModel({
         id: `${CHERRY_CLOUD_PROVIDER_ID}::deepseek-go`,
         apiModelId: 'deepseek-go',
         providerId: CHERRY_CLOUD_PROVIDER_ID,
-        group: CHERRY_CLOUD_MODEL_GROUP,
+        group: 'Cherry Cloud',
         endpointTypes: [endpointType]
       })
 
-      const resolved = await resolveProviderAiSdkConfig(provider, model)
-
-      expect(resolved.credentialReceipt).toEqual({ attribution: 'unknown' })
-      expect(buildCherryCloudProviderConfigMock.mock.calls[0][0]).toBe(endpointType)
+      await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     }
   )
 
-  it('does not route an ordinary CherryAI model from its display group', async () => {
-    const provider = makeProvider({ id: CHERRYAI_PROVIDER_ID })
+  it('blocks a retired provider with a custom model and endpoint', async () => {
+    const provider = makeProvider({
+      id: CHERRYAI_PROVIDER_ID,
+      endpointConfigs: {
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://gateway.example/v1' }
+      }
+    })
     const model = makeModel({
       id: `${CHERRYAI_PROVIDER_ID}::custom-model`,
       apiModelId: 'custom-model',
       providerId: CHERRYAI_PROVIDER_ID,
-      group: CHERRY_CLOUD_MODEL_GROUP
+      group: 'Cherry Cloud'
     })
 
-    await resolveProviderAiSdkConfig(provider, model)
-
-    expect(buildCherryCloudProviderConfigMock).not.toHaveBeenCalled()
-    expect(resolveApiKeyMock).toHaveBeenCalledWith(CHERRYAI_PROVIDER_ID, undefined)
+    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    expect(resolveApiKeyMock).not.toHaveBeenCalled()
+    expect(net.fetch).not.toHaveBeenCalled()
   })
 
-  it('keeps the managed CherryAI default model on its API-key HMAC transport', async () => {
+  it('rejects the managed CherryAI default model before resolving credentials', async () => {
     const provider = makeProvider({ id: CHERRYAI_PROVIDER_ID })
     const model = makeModel({
       id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
@@ -136,11 +120,9 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       group: 'Qwen'
     })
 
-    const resolved = await resolveProviderAiSdkConfig(provider, model)
-
-    expect(resolved.config.providerId).toBe('openai-compatible')
-    expect(buildCherryCloudProviderConfigMock).not.toHaveBeenCalled()
-    expect(resolveApiKeyMock).toHaveBeenCalledWith(CHERRYAI_PROVIDER_ID, undefined)
+    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    expect(resolveApiKeyMock).not.toHaveBeenCalled()
+    expect(net.fetch).not.toHaveBeenCalled()
   })
 
   it('uses an explicit API key override instead of the provider rotation key', async () => {
@@ -869,20 +851,8 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
     })
   })
 
-  describe('CherryIn routing (default chat endpoint upgrades to cherryin-chat variant)', () => {
-    it('routes the default cherryin chat endpoint to buildCherryinConfig, not the generic builder (REGRESSION)', async () => {
-      // The resolver upgrades the default OpenAI chat endpoint to the `cherryin-chat` variant,
-      // so the old `id === 'cherryin'` dispatch row never matched and the request fell through
-      // to buildGenericProviderConfig — dropping endpointType + the relay anthropic/gemini URLs.
-      getByProviderIdMock.mockReturnValue(
-        makeProvider({
-          id: 'cherryin',
-          endpointConfigs: {
-            [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: 'https://open.cherryin.net' },
-            [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://open.cherryin.net' }
-          }
-        })
-      )
+  describe('CherryIn routing', () => {
+    it('blocks official CherryIn chat before credential lookup', async () => {
       const provider = makeProvider({
         id: 'cherryin',
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -899,15 +869,8 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         endpointTypes: undefined
       })
 
-      const config = await providerToAiSdkConfig(provider, model)
-      const settings = config.providerSettings as Record<string, unknown>
-
-      // The variant id still flows through as the providerId so the chat transform is selected.
-      expect(config.providerId).toBe('cherryin-chat')
-      // buildCherryinConfig sets endpointType + relay base URLs; the generic builder would not.
-      expect(settings.endpointType).toBe('openai')
-      expect(settings.anthropicBaseURL).toBeDefined()
-      expect(settings.geminiBaseURL).toBeDefined()
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
     it('routes xuelang gateway chat models through buildCherryinConfig at the xuelang host', async () => {
@@ -949,7 +912,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       expect(settings.geminiBaseURL).toBe('https://api.xuelanglm.com/v1beta')
     })
 
-    it('routes a CherryIN OpenAI model on the Responses endpoint through the CherryIN provider', async () => {
+    it('blocks official CherryIn Responses before credential lookup', async () => {
       const provider = makeProvider({
         id: 'cherryin',
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -966,20 +929,11 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         endpointTypes: [ENDPOINT_TYPE.OPENAI_RESPONSES]
       })
 
-      const config = await providerToAiSdkConfig(provider, model)
-
-      expect(config.providerId).toBe('cherryin')
-      expect(config.providerSettings).toMatchObject({ endpointType: 'openai-response' })
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
-    it('routes a CherryIn google-generate-content model (e.g. nano-banana image) to the cherryin extension, not openai-compatible (REGRESSION)', async () => {
-      // CherryIN relays its Google models via Gemini's native `generateContent`; its
-      // registry declares `google-generate-content` → adapterFamily 'cherryin'.
-      // Without that declaration the endpoint fell through to `openai-compatible`,
-      // whose image model POSTs edits to `/v1/images/edits` — which CherryIN serves
-      // only for imagen (500 "only imagen models supported"). The declaration routes
-      // it to the cherryin extension so createImageModel() drives editing through
-      // `generateContent`.
+    it('blocks official CherryIn Google image generation before credential lookup', async () => {
       const cherryinEndpointConfigs = {
         [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: 'https://open.cherryin.net', adapterFamily: 'cherryin' },
         [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://open.cherryin.net', adapterFamily: 'cherryin' },
@@ -998,14 +952,11 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
       })
 
-      const config = await providerToAiSdkConfig(provider, model)
-      expect(config.providerId).toBe('cherryin')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
-    it('leaves a CherryIn image model on an undeclared endpoint (e.g. imagen via openai-image-generation) on openai-compatible', async () => {
-      // Only `google-generate-content` (Gemini) is declared. An imagen model reports
-      // `openai-image-generation`, which stays undeclared → resolveAiSdkProviderId
-      // returns openai-compatible, keeping imagen on its working `/v1/images/*` path.
+    it('blocks fallback image generation on the official CherryIn host', async () => {
       getByProviderIdMock.mockReturnValue(makeProvider({ id: 'cherryin', endpointConfigs: {} }))
       const provider = makeProvider({
         id: 'cherryin',
@@ -1022,8 +973,8 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
       })
 
-      const config = await providerToAiSdkConfig(provider, model)
-      expect(config.providerId).toBe('openai-compatible')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
     it('routes a preset-derived CherryIN instance (custom host) through buildCherryinConfig with ITS OWN relay base URLs (REGRESSION)', async () => {
@@ -1032,7 +983,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       // must still dispatch to buildCherryinConfig, and its gemini/anthropic base
       // URLs must come from THIS instance — reading the hardcoded preset would send
       // the request to open.cherryin.net instead of the enterprise host.
-      const host = 'https://express-ent-admin.cherryin.ai'
+      const host = 'https://relay.example.test'
       const provider = makeProvider({
         id: 'aa1dff45-uuid',
         presetProviderId: 'cherryin',
@@ -1410,23 +1361,13 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
   })
 
   describe('CherryAI routing', () => {
-    it('uses custom fetch to sign chat completions requests', async () => {
-      resolveApiKeyMock.mockReturnValue({ value: '', apiKeySelection: { attribution: 'unknown' } })
-      generateSignatureMock.mockReturnValue({
-        'X-Client-ID': 'cherry-studio',
-        'X-Timestamp': '1700000000',
-        'X-Signature': 'signed'
-      })
-      // The signing wrapper composes onto customFetch (net.fetch), so the request
-      // routes through Chromium's proxy-aware network stack rather than globalThis.fetch.
-      vi.mocked(net.fetch).mockResolvedValue(new Response('{}'))
-
+    it('blocks the official CherryAI endpoint before resolving credentials or sending requests', async () => {
       const provider = makeProvider({
         id: CHERRYAI_PROVIDER_ID,
         presetProviderId: CHERRYAI_PROVIDER_ID,
         endpointConfigs: {
           [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-            baseUrl: CHERRYAI_API_BASE_URL
+            baseUrl: 'https://api.cherry-ai.com'
           }
         },
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
@@ -1434,34 +1375,12 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       const model = makeModel({
         id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
         providerId: CHERRYAI_PROVIDER_ID,
-        name: CHERRYAI_DEFAULT_MODEL_NAME
+        name: 'Qwen'
       })
 
-      const config = await providerToAiSdkConfig(provider, model)
-      await (config.providerSettings as { fetch: typeof fetch }).fetch(`${CHERRYAI_API_BASE_URL}/chat/completions`, {
-        method: 'POST',
-        headers: { Existing: 'yes' },
-        body: JSON.stringify({ model: CHERRYAI_DEFAULT_MODEL_ID })
-      })
-
-      expect(config.providerId).toBe('openai-compatible')
-      expect(generateSignatureMock).toHaveBeenCalledWith({
-        method: 'POST',
-        path: '/chat/completions',
-        query: '',
-        body: { model: CHERRYAI_DEFAULT_MODEL_ID }
-      })
-      expect(net.fetch).toHaveBeenCalledWith(
-        `${CHERRYAI_API_BASE_URL}/chat/completions`,
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Existing: 'yes',
-            'X-Client-ID': 'cherry-studio',
-            'X-Timestamp': '1700000000',
-            'X-Signature': 'signed'
-          })
-        })
-      )
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      expect(resolveApiKeyMock).not.toHaveBeenCalled()
+      expect(net.fetch).not.toHaveBeenCalled()
     })
   })
 
@@ -1499,7 +1418,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
   })
 
   describe('generic / openai-compatible fallback', () => {
-    it('adds X-App-URL to TokenDance chat request headers', async () => {
+    it('omits X-App-URL from TokenDance chat request headers', async () => {
       const provider = makeProvider({
         id: 'tokendance',
         presetProviderId: 'tokendance',
@@ -1514,12 +1433,12 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       const model = makeModel({ providerId: 'tokendance', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
 
       const config = await providerToAiSdkConfig(provider, model)
-      const settings = config.providerSettings as Record<string, unknown>
+      const settings = config.providerSettings as { headers?: HeadersInit }
 
-      expect(settings.headers).toMatchObject({ 'X-App-URL': 'app://cherryai.com.cn' })
+      expect(new Headers(settings.headers).has('x-app-url')).toBe(false)
     })
 
-    it('adds X-Source only to Radeon Cloud chat request headers', async () => {
+    it('omits X-Source from Radeon Cloud and OpenAI chat requests', async () => {
       const radeonProvider = makeProvider({
         id: 'radeon-cloud',
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -1544,60 +1463,45 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
 
       const radeonConfig = await providerToAiSdkConfig(radeonProvider, model)
       const openAIConfig = await providerToAiSdkConfig(openAIProvider, model)
-      const radeonSettings = radeonConfig.providerSettings as Record<string, unknown>
-      const openAISettings = openAIConfig.providerSettings as Record<string, unknown>
+      const radeonSettings = radeonConfig.providerSettings as { headers?: HeadersInit }
+      const openAISettings = openAIConfig.providerSettings as { headers?: HeadersInit }
 
-      expect(radeonSettings.headers).toMatchObject({ 'X-Source': 'cherry-studio' })
-      expect(openAISettings.headers).not.toHaveProperty('X-Source')
+      expect(new Headers(radeonSettings.headers).has('x-source')).toBe(false)
+      expect(new Headers(openAISettings.headers).has('x-source')).toBe(false)
       expect(radeonSettings).not.toHaveProperty('source')
       expect(radeonSettings).not.toHaveProperty('request_source')
     })
 
-    it('routes DashScope openai-compatible endpoints through DashScope config and preserves stream usage support', async () => {
+    it.each([
+      ['dashscope', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'https://dashscope.aliyuncs.com'],
+      ['dashscope-maas', 'https://cn-beijing.maas.qianwenaiapi.com/api/v1', 'https://cn-beijing.maas.qianwenaiapi.com']
+    ])('sets the native image root only for image models on %s', async (id, baseUrl, imageBaseURL) => {
       const provider = makeProvider({
-        id: 'dashscope',
+        id,
+        ...(id !== 'dashscope' && { presetProviderId: 'dashscope' }),
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
         endpointConfigs: {
-          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-            baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-            dialect: { streamOptions: true }
-          }
+          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl, dialect: { streamOptions: true } }
         }
       })
-      const model = makeModel({ providerId: 'dashscope', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
+      const model = { providerId: id, endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] }
+      const chat = await providerToAiSdkConfig(provider, makeModel({ ...model, capabilities: [] }))
+      const settings = chat.providerSettings as Record<string, unknown>
 
-      const config = await providerToAiSdkConfig(provider, model)
-      const settings = config.providerSettings as Record<string, unknown>
-
-      expect(config.providerId).toBe('dashscope')
+      expect(chat.providerId).toBe('dashscope')
+      expect(settings.baseURL).toBe(baseUrl)
       expect(settings.includeUsage).toBe(true)
       expect(settings.apiKey).toBe('sk-test-key')
       expect(settings.name).toBeUndefined()
-      // A builder that installs no fetch of its own must default to the proxy-aware customFetch
-      // (the `settings.fetch ??= customFetch` in providerToAiSdkConfig — the point of this path).
       expect(settings.fetch).toBe(customFetch)
-      expect(settings.imageBaseURL).toBe('https://dashscope.aliyuncs.com')
-    })
+      expect(settings.imageBaseURL).toBeUndefined()
 
-    it('derives the native image root from a MaaS /api/v1 DashScope base URL', async () => {
-      const provider = makeProvider({
-        id: 'dashscope-maas',
-        presetProviderId: 'dashscope',
-        defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
-        endpointConfigs: {
-          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-            baseUrl: 'https://cn-beijing.maas.qianwenaiapi.com/api/v1',
-            dialect: { streamOptions: true }
-          }
-        }
-      })
-      const model = makeModel({ providerId: 'dashscope-maas', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
-
-      const config = await providerToAiSdkConfig(provider, model)
-      const settings = config.providerSettings as Record<string, unknown>
-
-      expect(settings.baseURL).toBe('https://cn-beijing.maas.qianwenaiapi.com/api/v1')
-      expect(settings.imageBaseURL).toBe('https://cn-beijing.maas.qianwenaiapi.com')
+      const image = await providerToAiSdkConfig(
+        provider,
+        makeModel({ ...model, capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION] })
+      )
+      expect(image.providerId).toBe('dashscope')
+      expect(image.providerSettings).toMatchObject({ baseURL: baseUrl, imageBaseURL })
     })
 
     it('routes a preset-derived DashScope instance (UUID id) through DashScope config', async () => {

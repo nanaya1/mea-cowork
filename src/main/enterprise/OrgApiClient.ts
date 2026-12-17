@@ -9,7 +9,7 @@ import type { OrgConnectorCatalogItem, OrgSession, OrgSkillCatalogItem, RawOrgSk
 const logger = loggerService.withContext('OrgApiClient')
 
 /**
- * 管理端地址（区别于雪浪网关 XUELANG_API_ORIGIN / Cherry Cloud MAIN_VITE_CHERRY_CLOUD_API_ORIGIN）。
+ * 管理端地址（区别于雪浪网关 XUELANG_API_ORIGIN）。
  * 默认回退到旧管理端 http://36.150.116.248:3000；MAIN_VITE_ORG_SERVER_BASE_URL 可覆盖。
  * 该地址承载企业版 PKCE 登录（/authorize、/api/token、刷新）与技能、连接器目录。
  */

@@ -40,7 +40,7 @@ function installDir(): string {
 }
 
 export async function runUv(args: string[], env: Record<string, string>, timeoutMs: number): Promise<string> {
-  const uvBin = application.getPath('cherry.bin', getBinaryName('uv'))
+  const uvBin = application.getPath('meacowork.bin', getBinaryName('uv'))
   if (!fs.existsSync(uvBin)) throw new Error('Bundled uv is not available')
   const cwd = application.getPath('app.temp')
   const { stdout } = await execFileAsync(uvBin, args, { cwd, env, timeout: timeoutMs })
@@ -84,7 +84,7 @@ async function findInstalled(
     })
   } catch (error) {
     const message = sanitizedCommandError(error)
-    logger.warn('Cherry-managed Python runtime is not runnable', {
+    logger.warn('The Python runtime managed by 雪浪工匠 is not runnable', {
       path: pythonPath,
       error: message
     })

@@ -72,7 +72,7 @@ describe('VoiceService state ownership', () => {
         return {
           sessionId: input.sessionId,
           requestId: input.requestId,
-          output: { kind: 'audio', id: ids[2], url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+          output: { kind: 'audio', id: ids[2], url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
         }
       return undefined
     })
@@ -746,7 +746,7 @@ describe('VoiceService route facade', () => {
           output: {
             kind: 'audio',
             id: `output-${input.chunkIndex}`,
-            url: 'cherry-media://audio/output',
+            url: 'meacowork-media://audio/output',
             mimeType: 'audio/wav'
           }
         })
@@ -845,7 +845,7 @@ describe('VoiceService route facade', () => {
         return {
           sessionId: input.sessionId,
           requestId: input.requestId,
-          output: { kind: 'audio', id: 'output-1', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+          output: { kind: 'audio', id: 'output-1', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
         }
       }
       if (route === 'ai.voice.playback.report' || route === 'ai.voice.playback.control') {

@@ -587,7 +587,7 @@ export class CodeCliService extends BaseService {
       Object.entries(rawShellEnv ?? {}).filter(([key]) => key.toLowerCase() === 'path')
     )
     const env: Record<string, string> = usesCherryExecutionEnv
-      ? mergeBinaryExecutionEnv(rawPathEnv, [application.getPath('cherry.bin')])
+      ? mergeBinaryExecutionEnv(rawPathEnv, [application.getPath('meacowork.bin')])
       : {}
     // For a managed Windows launch buildEnvPrefix rewrites PATH inside the
     // terminal from `env`, so the bundled-git tail must land here too, not only
@@ -769,9 +769,9 @@ export class CodeCliService extends BaseService {
         const batContent = [
           '@echo off',
           'chcp 65001 >nul 2>&1', // Switch to UTF-8 code page for international path support
-          `title ${cliTool} - MEA Cowork`,
+          `title ${cliTool} - 雪浪工匠`,
           'echo ================================================',
-          'echo MEA Cowork CLI Tool Launcher',
+          'echo 雪浪工匠 CLI 工具启动器',
           `echo Tool: ${CodeCliService.escapeBatchTextForEcho(cliTool)}`,
           `echo Directory: ${CodeCliService.escapeBatchTextForEcho(directory)}`,
           `echo Time: ${new Date().toLocaleString()}`,

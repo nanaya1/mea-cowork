@@ -16,6 +16,7 @@ import {
   buildOpenApiDocument,
   DOC_DESCRIPTIONS,
   DOC_TAGS,
+  API_TITLE,
   OPENAPI_PATH,
   renderDocsPage,
   resolveDocsLanguage
@@ -175,7 +176,7 @@ export function buildApp({
     .get(
       '/',
       () => ({
-        name: 'MEA Cowork API',
+        name: API_TITLE,
         version: '1.0.0',
         endpoints: {
           health: 'GET /health',

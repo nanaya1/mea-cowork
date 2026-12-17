@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { agentGlobalSkillTable } from '@data/db/schemas/agentGlobalSkill'
 import { skillCatalogTable, skillCatalogTranslationTable } from '@data/db/schemas/skillCatalog'
+import { BaseService } from '@main/core/lifecycle'
 import { SkillCatalogService } from '@main/services/SkillCatalogService'
 
 const DIGEST = `sha256:${'a'.repeat(64)}`
@@ -12,6 +13,7 @@ describe('SkillCatalogService.list', () => {
   let service: SkillCatalogService
 
   beforeEach(() => {
+    BaseService.resetInstances()
     service = new SkillCatalogService()
     dbh.db
       .insert(skillCatalogTable)

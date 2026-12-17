@@ -9,7 +9,6 @@ import { type BinaryEventSchemas, binaryRequestSchemas } from './binary'
 import { type BrowserEventSchemas, browserRequestSchemas } from './browser'
 import { type ChannelEventSchemas, channelRequestSchemas } from './channel'
 import { type CherryCloudEventSchemas, cherryCloudRequestSchemas } from './cherryCloud'
-import { cherryinRequestSchemas } from './cherryin'
 import { citationRequestSchemas } from './citation'
 import { codeCliRequestSchemas } from './codeCli'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
@@ -54,6 +53,7 @@ import { type VoiceEventSchemas, voiceRequestSchemas } from './voice'
 import { type WebSearchEventSchemas, webSearchRequestSchemas } from './webSearch'
 import { type WebviewEventSchemas, webviewRequestSchemas } from './webview'
 import { type WindowEventSchemas, windowRequestSchemas } from './window'
+import { xuelangRequestSchemas } from './xuelang'
 
 /**
  * Global request registry — the single source of truth the main router parses
@@ -72,7 +72,7 @@ export const ipcRequestSchemas = {
   ...binaryRequestSchemas,
   ...browserRequestSchemas,
   ...channelRequestSchemas,
-  ...cherryinRequestSchemas,
+  ...xuelangRequestSchemas,
   ...cherryCloudRequestSchemas,
   ...enterpriseRequestSchemas, // [enterprise]
   ...citationRequestSchemas,

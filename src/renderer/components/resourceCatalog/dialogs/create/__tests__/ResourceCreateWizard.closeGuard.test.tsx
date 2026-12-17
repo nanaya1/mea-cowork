@@ -1,6 +1,3 @@
-vi.mock('@renderer/hooks/cherryCloud/useIsCherryCloudModelSelectable', () => ({
-  useIsCherryCloudModelSelectable: () => () => true
-}))
 vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
   const selector = await import('@renderer/components/ModelSelector')
   return {

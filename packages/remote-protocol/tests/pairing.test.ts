@@ -4,7 +4,7 @@ import fixtures from '../fixtures/pairing-qr.json'
 import { advertisedEndpointSchema, directEndpointUrl, pairingQrSchema, parseDirectEndpoint } from '../src/index'
 
 const proof = {
-  t: 'cherry-studio-pair',
+  t: 'meacowork-pair',
   name: 'Desktop',
   desktopIdentity: '12D3KooWDesktop',
   invitationId: 'invitation',
@@ -16,6 +16,12 @@ describe('pairing addresses', () => {
   it.each(fixtures)('shared Mobile contract: $name', ({ input, valid }) => {
     expect(pairingQrSchema.safeParse(input).success).toBe(valid)
   })
+  it('rejects other app identifiers in both QR formats', () => {
+    for (const { input, valid } of fixtures) {
+      if (valid) expect(pairingQrSchema.safeParse({ ...input, t: 'other-app-pair' }).success).toBe(false)
+    }
+  })
+
   it('preserves domain, TLS and external port without changing the pairing proof', () => {
     const qr = pairingQrSchema.parse({
       ...proof,

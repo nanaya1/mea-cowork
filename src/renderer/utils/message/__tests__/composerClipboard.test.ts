@@ -8,6 +8,7 @@ import {
   createComposerRichClipboardContentFromPartGroups,
   createComposerRichClipboardContentFromParts,
   readComposerClipboardFragment,
+  readComposerClipboardFragmentFromDataTransfer,
   readComposerClipboardFragmentFromSessionCache,
   writeComposerRichClipboardContent
 } from '../composerClipboard'
@@ -53,6 +54,19 @@ function createSessionCacheTestContent() {
 }
 
 describe('composer clipboard', () => {
+  it('reads rich tokens only from the MEA Cowork clipboard format', () => {
+    const { fragment } = createSessionCacheTestContent()
+    const getData = vi.fn((type: string) => (type === COMPOSER_CLIPBOARD_FRAGMENT_MIME ? fragment : ''))
+    expect(readComposerClipboardFragmentFromDataTransfer({ getData })?.segments[0]).toMatchObject({ type: 'token' })
+  })
+
+  it('does not probe other private formats when the MEA Cowork fragment is absent', () => {
+    const { fragment } = createSessionCacheTestContent()
+    const getData = vi.fn((type: string) => (type === COMPOSER_CLIPBOARD_FRAGMENT_MIME ? '' : fragment))
+    expect(readComposerClipboardFragmentFromDataTransfer({ getData })).toBeNull()
+    expect(getData).toHaveBeenCalledExactlyOnceWith(COMPOSER_CLIPBOARD_FRAGMENT_MIME)
+  })
+
   it('restores a Blob-only screenshot through an opaque handle until its retention deadline', () => {
     vi.useFakeTimers()
     try {
@@ -112,7 +126,7 @@ describe('composer clipboard', () => {
     const fragmentText = createComposerClipboardFragment([{ type: 'token', token, fallbackText: token.label }])
     const fragment = readComposerClipboardFragment(fragmentText)
 
-    expect(COMPOSER_CLIPBOARD_FRAGMENT_MIME).toBe('web application/x-cherry-composer-fragment+json')
+    expect(COMPOSER_CLIPBOARD_FRAGMENT_MIME).toBe('web application/x-meacowork-composer-fragment+json')
     expect(fragment?.segments).toEqual([
       {
         type: 'token',
@@ -468,7 +482,7 @@ describe('composer clipboard', () => {
 
     expect(content?.plainText).toBe('/pdf/ Ask #kb-1#docs')
     expect(content?.html).not.toContain('data-composer-token')
-    expect(content?.customFormats?.[COMPOSER_CLIPBOARD_FRAGMENT_MIME]).toBeTypeOf('string')
+    expect(Object.keys(content?.customFormats ?? {})).toEqual([COMPOSER_CLIPBOARD_FRAGMENT_MIME])
     expect(readComposerClipboardFragment(content!.customFormats![COMPOSER_CLIPBOARD_FRAGMENT_MIME])?.segments).toEqual([
       {
         type: 'token',

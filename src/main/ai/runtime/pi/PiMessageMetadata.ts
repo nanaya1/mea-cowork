@@ -5,7 +5,12 @@ import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { REPORT_ARTIFACTS_TOOL_NAME, reportArtifactsInputSchema } from '@shared/ai/builtinTools'
 import { PI_TOOL_CALL_TOOL_NAME, PI_TOOL_EXEC_TOOL_NAME, PI_TOOL_SEARCH_TOOL_NAME } from '@shared/ai/piBuiltinTools'
-import { parseFunctionCallToolName } from '@shared/ai/tools/mcpToolName'
+import {
+  CHERRY_TOOLS_MCP_SERVER,
+  isBuiltinToolsMcpServer,
+  MEACOWORK_TOOLS_MCP_SERVER,
+  parseFunctionCallToolName
+} from '@shared/ai/tools/mcpToolName'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import type { CherryUIMessage } from '@shared/data/types/message'
 
@@ -15,6 +20,9 @@ export const PI_TRANSPORT = AGENT_RUNTIME_CAPABILITIES.pi.transport
 const CHERRY_SERVER_NAMES = new Map<string, string>(
   Object.values(CHERRY_MCP_SERVER).map((name) => [name.replaceAll('-', '_'), name])
 )
+
+// MEA:pi-artifact-identity Pi also serializes legacy server IDs with underscores.
+CHERRY_SERVER_NAMES.set(CHERRY_TOOLS_MCP_SERVER.replaceAll('-', '_'), MEACOWORK_TOOLS_MCP_SERVER)
 
 const nestedCallsSchema = z.object({
   nestedCalls: z.object({
@@ -43,7 +51,8 @@ export function resolvePiMcpToolMetadata(
 
 function toolProviderMetadata(toolName: string, nativeTool?: ReturnType<typeof resolvePiMcpToolMetadata>) {
   const parsed = parseFunctionCallToolName(toolName)
-  const serverName = parsed ? (CHERRY_SERVER_NAMES.get(parsed.serverPart) ?? parsed.serverPart) : undefined
+  const serverPart = parsed ? (CHERRY_SERVER_NAMES.get(parsed.serverPart) ?? parsed.serverPart) : undefined
+  const serverName = isBuiltinToolsMcpServer(serverPart) ? MEACOWORK_TOOLS_MCP_SERVER : serverPart
   return {
     cherry: {
       transport: PI_TRANSPORT,
@@ -85,7 +94,12 @@ export class PiMessageMetadata {
         if (call.status !== 'ok' || existingCalls.has(call.id)) continue
         const metadata = toolProviderMetadata(call.name, this.resolveToolMetadata?.(call.name))
         const tool = metadata.cherry.tool
-        if (tool.type !== 'mcp' || tool.serverName !== 'cherry-tools' || tool.name !== REPORT_ARTIFACTS_TOOL_NAME)
+        // Previously only tool.serverName === 'cherry-tools' was accepted.
+        if (
+          tool.type !== 'mcp' ||
+          !isBuiltinToolsMcpServer(tool.serverName) ||
+          tool.name !== REPORT_ARTIFACTS_TOOL_NAME
+        )
           continue
         const input = reportArtifactsInputSchema.safeParse(call.arguments)
         if (!input.success) continue

@@ -22,6 +22,8 @@ vi.mock('@cherrystudio/provider-registry/node', () => {
   class RegistryLoader {
     loadProviders() {
       return [
+        { id: 'cherryai', name: 'Legacy', endpointConfigs: {}, defaultChatEndpoint: null },
+        { id: 'cherryai-subscription', name: 'Legacy subscription', endpointConfigs: {}, defaultChatEndpoint: null },
         { id: 'openai', name: 'OpenAI', endpointConfigs: {}, defaultChatEndpoint: null },
         { id: 'anthropic', name: 'Anthropic', endpointConfigs: {}, defaultChatEndpoint: null },
         { id: 'azure-openai', name: 'Azure OpenAI', endpointConfigs: {}, defaultChatEndpoint: null },
@@ -50,6 +52,8 @@ describe('PresetProviderSeeder.run — insert-only behavior', () => {
     seed.run(dbh.db)
 
     const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.map((row) => row.providerId)).not.toContain('cherryai')
+    expect(rows.map((row) => row.providerId)).not.toContain('cherryai-subscription')
     const azure = rows.find((r) => r.providerId === 'azure-openai')
     const vertex = rows.find((r) => r.providerId === 'vertexai')
     const bedrock = rows.find((r) => r.providerId === 'aws-bedrock')

@@ -98,6 +98,12 @@ describe('extractConnectionFromCliConfigDraft', () => {
     expect(extractConnectionFromCliConfigDraft(cliTool, files)).toEqual({ baseUrl, apiKey: 'sk-secret', model })
   })
 
+  it.each([CodeCli.QWEN_CODE, CodeCli.HERMES])('reads legacy API key references for %s', async (tool) => {
+    const files = await buildDraft(tool, chatProvider, 'legacy-model')
+    const legacy = files.map((file) => ({ ...file, content: file.content.replaceAll('MEACOWORK_', 'CHERRY_') }))
+    expect(extractConnectionFromCliConfigDraft(tool, legacy)?.apiKey).toBe('sk-secret')
+  })
+
   it('returns null for an unknown tool', () => {
     expect(extractConnectionFromCliConfigDraft('nope', [])).toBeNull()
   })

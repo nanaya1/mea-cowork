@@ -25,6 +25,7 @@ import {
   type DeepSeekHarnessConfigReceipt,
   type DeepSeekHarnessMode,
   type DeepSeekHarnessProjection,
+  MANAGED_CREDENTIAL_REF_RE,
   resolveDeepSeekHarnessEndpoint,
   rollbackDeepSeekHarnessConfig,
   writeDeepSeekHarnessConfig
@@ -38,9 +39,8 @@ const FORCE_STOP_TIMEOUT_MS = 1000
 const OUTPUT_CAPTURE_LIMIT = 32 * 1024
 const DIAGNOSTIC_LIMIT = 2000
 const NO_KEY_PLACEHOLDER = 'no-key-required'
-const GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'
-const GATEWAY_CREDENTIAL_REF = 'CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY'
-const MANAGED_CREDENTIAL_ENV = /^CHERRY_STUDIO_CODEMATE_(?:[A-F0-9]{12}|GATEWAY)_API_KEY$/i
+const GATEWAY_ROUTE = 'meacowork-codemate-gateway'
+const GATEWAY_CREDENTIAL_REF = 'MEACOWORK_CODEMATE_GATEWAY_API_KEY'
 
 interface DeepSeekHarnessStartInput extends DeepSeekHarnessSettings {
   mode: DeepSeekHarnessMode
@@ -247,7 +247,7 @@ export class DeepSeekHarnessService extends BaseService {
         route: GATEWAY_ROUTE,
         credentialRef: GATEWAY_CREDENTIAL_REF,
         credentialValue,
-        displayName: 'MEA Cowork Unified Gateway',
+        displayName: '雪浪工匠统一网关',
         protocol: 'openai-completions',
         baseUrl: `${gatewayClientOrigin(host, port)}/v1`,
         model,
@@ -268,7 +268,7 @@ export class DeepSeekHarnessService extends BaseService {
       route,
       credentialRef,
       credentialValue: apiKey ?? NO_KEY_PLACEHOLDER,
-      displayName: `MEA Cowork: ${provider.name}`,
+      displayName: `雪浪工匠：${provider.name}`,
       protocol,
       baseUrl,
       model,
@@ -354,7 +354,7 @@ function sanitizeDiagnostic(value: string, secret?: string): string {
 
 function stripManagedCredentialEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   for (const name of Object.keys(env)) {
-    if (MANAGED_CREDENTIAL_ENV.test(name)) delete env[name]
+    if (MANAGED_CREDENTIAL_REF_RE.test(name)) delete env[name]
   }
   return env
 }

@@ -103,46 +103,24 @@ describe('getBaseUrl', () => {
 })
 
 describe('getExtraHeaders', () => {
-  it('adds stable TokenDance attribution and replaces case-insensitive user overrides', () => {
-    const provider = makeProvider({
-      id: 'tokendance',
-      settings: { extraHeaders: { 'x-app-url': 'https://wrong.example', 'X-Custom': 'keep' } }
-    })
-
-    expect(getExtraHeaders(provider)).toEqual({
-      'X-Custom': 'keep',
-      'X-App-URL': 'app://cherryai.com.cn'
-    })
+  it('preserves user-defined TokenDance headers', () => {
+    const extraHeaders = { 'x-app-url': 'https://custom.example', 'X-Custom': 'keep' }
+    expect(getExtraHeaders(makeProvider({ id: 'tokendance', settings: { extraHeaders } }))).toEqual(extraHeaders)
   })
 
-  it('adds TokenDance attribution to providers copied from the preset', () => {
-    const provider = makeProvider({ id: 'custom-tokendance', presetProviderId: 'tokendance' })
-
-    expect(getExtraHeaders(provider)).toEqual({ 'X-App-URL': 'app://cherryai.com.cn' })
+  it('does not inject attribution for a copied TokenDance provider', () => {
+    expect(getExtraHeaders(makeProvider({ id: 'custom-tokendance', presetProviderId: 'tokendance' }))).toEqual({})
   })
 
-  it('adds the Cherry source to the Radeon Cloud preset', () => {
-    const provider = makeProvider({
-      id: 'radeon-cloud',
-      settings: { extraHeaders: { 'X-Custom': 'keep' } }
-    })
-
-    expect(getExtraHeaders(provider)).toEqual({ 'X-Custom': 'keep', 'X-Source': 'cherry-studio' })
+  it.each(['radeon-cloud', 'custom-radeon'])('does not inject X-Source for %s', (id) => {
+    const provider = makeProvider({ id, ...(id === 'radeon-cloud' ? {} : { presetProviderId: 'radeon-cloud' }) })
+    expect(getExtraHeaders(provider)).toEqual({})
   })
 
-  it('adds the Cherry source to providers copied from the Radeon Cloud preset', () => {
-    const provider = makeProvider({ id: 'custom-radeon', presetProviderId: 'radeon-cloud' })
-
-    expect(getExtraHeaders(provider)).toEqual({ 'X-Source': 'cherry-studio' })
-  })
-
-  it('replaces case-insensitive user X-Source overrides with the stable source', () => {
-    const provider = makeProvider({
-      id: 'radeon-cloud',
-      settings: { extraHeaders: { 'x-source': 'other-client', 'X-Custom': 'keep' } }
-    })
-
-    expect(getExtraHeaders(provider)).toEqual({ 'X-Custom': 'keep', 'X-Source': 'cherry-studio' })
+  it.each(['X-Source', 'x-source'])('preserves user-defined %s on Radeon Cloud', (name) => {
+    const extraHeaders = { [name]: 'other-client', 'X-Custom': 'keep' }
+    const provider = makeProvider({ id: 'radeon-cloud', settings: { extraHeaders } })
+    expect(getExtraHeaders(provider)).toEqual(extraHeaders)
   })
 
   it('adds Perplexity attribution while preserving case-insensitive user overrides', () => {

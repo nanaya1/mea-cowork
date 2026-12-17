@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { application } from '@application'
 import { BaseService } from '@main/core/lifecycle'
 
+import { MEACOWORK_MEDIA_SCHEME_DECLARATION } from '../registerSchemes'
 import { MediaKind } from '../types'
 
 const { handleMock, unhandleMock, beforeRequestMock, ipcMainMock } = vi.hoisted(() => ({
@@ -44,6 +45,11 @@ describe('MediaProtocolService', () => {
     await service._doDestroy()
   })
 
+  it('registers the same media scheme at startup and on the session', () => {
+    expect(MEACOWORK_MEDIA_SCHEME_DECLARATION.scheme).toBe('meacowork-media')
+    expect(handleMock).toHaveBeenCalledWith('meacowork-media', expect.any(Function))
+  })
+
   it.each([
     ['https://api.cherry-ai.com/announcements', true],
     ['https://api.xuelanglm.com/', false]
@@ -58,7 +64,7 @@ describe('MediaProtocolService', () => {
   it('serves a stored buffer at its own url and 404s after removal', async () => {
     const id = service.store(MediaKind.Image, Buffer.from([1, 2, 3]), 'image/png')
     const url = service.getUrl(MediaKind.Image, id)
-    expect(url).toBe(`cherry-media://image/${id}`)
+    expect(url).toBe(`meacowork-media://image/${id}`)
 
     const hit = await handler(new Request(url))
     expect(hit.status).toBe(200)
@@ -71,13 +77,13 @@ describe('MediaProtocolService', () => {
 
   it('rejects an unknown kind instead of falling through to another kind store', async () => {
     const id = service.store(MediaKind.Image, Buffer.from([9]), 'image/png')
-    const response = await handler(new Request(`cherry-media://video/${id}`))
+    const response = await handler(new Request(`meacowork-media://video/${id}`))
     expect(response.status).toBe(400)
   })
 
   it('rejects a url with no id rather than serving an arbitrary entry', async () => {
     service.store(MediaKind.Image, Buffer.from([9]), 'image/png')
-    expect((await handler(new Request('cherry-media://image/'))).status).toBe(400)
+    expect((await handler(new Request('meacowork-media://image/'))).status).toBe(400)
   })
 
   it('drops every entry on destroy so a shutdown cannot leave captures resident', async () => {
@@ -85,7 +91,7 @@ describe('MediaProtocolService', () => {
     await service._doDestroy()
     // Asserted through the protocol rather than a store probe: serving a capture after
     // shutdown is the failure that matters, and it is what a renderer would still see.
-    expect((await handler(new Request(`cherry-media://image/${id}`))).status).toBe(404)
+    expect((await handler(new Request(`meacowork-media://image/${id}`))).status).toBe(404)
     // afterEach's second _doDestroy() must stay harmless.
   })
   it('serves audio byte ranges and HEAD without altering the stored WAV', async () => {

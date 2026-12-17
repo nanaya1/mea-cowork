@@ -10,8 +10,8 @@ import * as z from 'zod'
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { skillHubFilters, skillHubItem, skillHubPage, skillHubSelection } from '@shared/types/skillHub'
 
-import { validatePortableArchive } from './cherrySkillMarketplace'
 import { assertSkillDirectoryWithinLimits, extractZip, MAX_SKILL_SIZE, resolveSkillDirectory } from './skillArchive'
+import { validatePortableArchive } from './skillPackage'
 import { createTempDir, safeRemoveDirectory } from './skillPaths'
 
 type Selection = z.infer<typeof skillHubSelection>

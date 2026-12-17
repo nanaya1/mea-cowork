@@ -8,6 +8,25 @@ policy:
   require_tests: true
   preserve_original_code_by_comment: true
 customizations:
+  - id: mini-app-protocol
+    title: MEA installed mini app protocol
+    owner: main
+    behavior: Serve installed apps only on meacowork-miniapp:// and translate legacy entry URLs on read. Preserve app IDs, storage partitions, and permission checks. Expose window.meacowork and keep window.cherry as a compatibility alias. Reserve __meacowork and __cherry for the same host theme.
+    touchpoints:
+      - src/shared/types/miniAppManifest.ts
+      - src/preload/miniAppBridge.ts
+      - src/main/data/services/MiniAppService.ts
+      - src/main/features/miniApp/runtime
+      - src/main/features/miniApp/install
+    tests:
+      - src/main/data/services/__tests__/MiniAppService.test.ts
+      - src/preload/__tests__/miniAppBridge.test.ts
+      - src/main/features/miniApp/runtime/__tests__/apiSurface.test.ts
+      - src/main/features/miniApp/runtime/__tests__/webviewHost.test.ts
+      - src/main/features/miniApp/runtime/__tests__/protocol.test.ts
+      - src/main/features/miniApp/install/__tests__/installer.test.ts
+      - src/main/features/miniApp/install/__tests__/archive.test.ts
+
   - id: mini-app-toolbar-actions
     title: 应用工具栏操作精简
     owner: renderer
@@ -32,14 +51,19 @@ customizations:
   - id: api-gateway-listener-isolation
     title: 对外网关与 Agent 内部网关独立
     owner: main
-    behavior: 关闭对外网关时保留 MEA 的 24333 配置，Agent 仍可按需启动仅本机可访问的内部网关，内部调用不改变对外开关与配置。
+    behavior: 关闭对外网关时保留 MEA 的 24333 配置，Agent 仍可按需启动仅本机可访问的内部网关，内部调用不改变对外开关与配置。仅对通过内部认证的请求解析 X-MEACowork 快速模式、推理强度和服务等级请求头。Agent 会话和用量归属使用 x-meacowork-agent-session-id 和 x-meacowork-agent-usage-capture。
     touchpoints:
       - src/shared/utils/apiGateway.ts
+      - src/main/ai/constants.ts
+      - src/main/features/apiGateway/gatewayRequest.ts
+      - src/main/features/apiGateway/routes/messages.ts
       - src/main/features/apiGateway/ApiGatewayService.ts
       - src/main/ai/runtime/agentApiGateway.ts
       - src/main/ai/runtime/claudeCode/agentSessionWarmup.ts
     tests:
       - src/main/features/apiGateway/__tests__/ApiGatewayService.test.ts
+      - src/main/features/apiGateway/__tests__/proxyStream.parse.test.ts
+      - src/main/features/apiGateway/routes/__tests__/routes.integration.test.ts
       - src/main/ai/runtime/__tests__/agentApiGateway.test.ts
       - src/main/ai/runtime/claudeCode/__tests__/agentSessionWarmup.test.ts
 
@@ -129,10 +153,10 @@ customizations:
     markers:
       - MEA:xuelang-oauth-model-sync
     touchpoints:
-      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInOauth.tsx
+      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/XuelangOauth.tsx
       - src/renderer/pages/settings/ProviderSettings/hooks/useProviderModelSync.ts
     tests:
-      - src/renderer/pages/settings/ProviderSettings/__tests__/CherryInOauth.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/__tests__/XuelangOauth.test.tsx
       - src/renderer/pages/settings/ProviderSettings/hooks/__tests__/useProviderModelSync.test.tsx
 
   - id: remote-knowledge-schema-repair
@@ -146,12 +170,115 @@ customizations:
     tests:
       - src/main/data/db/__tests__/applyMigrations.test.ts
 
+  - id: media-protocol
+    title: MEA in-memory media protocol
+    owner: main
+    behavior: Use meacowork-media:// for session-owned screenshot and voice resources. Keep renderer CSP permissions scoped to the original directives.
+    touchpoints:
+      - src/main/main.ts
+      - src/main/services/mediaProtocol
+      - src/shared/types/screenshot.ts
+      - src/renderer/windows/main/index.html
+      - src/renderer/windows/subWindow/index.html
+      - src/renderer/windows/quickAssistant/index.html
+      - src/renderer/windows/screenshot/index.html
+      - src/renderer/windows/selection/action/index.html
+      - src/renderer/windows/selection/agent/index.html
+    tests:
+      - src/main/services/mediaProtocol/__tests__/MediaProtocolService.test.ts
+      - scripts/__tests__/chat-window-csp.test.ts
+      - src/main/services/screenshot/__tests__/ScreenshotOverlayService.test.ts
+      - src/main/ai/voice/__tests__/VoiceSessionService.test.ts
+
+  - id: nutstore-legacy
+    title: Nutstore backup compatibility
+    owner: main
+    behavior: Disable new Nutstore SSO authorization while retaining token decryption and WebDAV access for existing accounts.
+    markers:
+      - MEA:nutstore-legacy
+    touchpoints:
+      - src/main/services/nutstore/NutstoreService.ts
+      - src/main/ipc.ts
+      - src/shared/IpcChannel.ts
+      - src/preload/preload.ts
+      - src/renderer/pages/settings/DataSettings/NutstoreSettings.tsx
+    tests:
+      - src/main/services/nutstore/__tests__/NutstoreService.test.ts
+      - src/renderer/services/__tests__/NutstoreService.test.ts
+
+  - id: composer-clipboard-format
+    title: MEA Cowork composer clipboard format
+    owner: renderer
+    behavior: Read and write only the MEA Cowork private fragment format while retaining plain text and HTML fallbacks.
+    touchpoints:
+      - src/renderer/utils/message/composerClipboard.ts
+    tests:
+      - src/renderer/utils/message/__tests__/composerClipboard.test.ts
+
+  - id: knowledge-index-directory
+    title: Knowledge index directory migration
+    owner: main
+    behavior: Move the legacy index directory on first open, preserving SQLite sidecars. Keep probes read-only and refuse conflicting indexes.
+    markers:
+      - MEA:knowledge-index-directory
+    touchpoints:
+      - src/main/features/knowledge/pathStorage.ts
+      - src/main/features/knowledge/pipeline/vectorstore/KnowledgeVectorStoreService.ts
+      - src/main/features/knowledge/pipeline/vectorstore/indexStore/schema.ts
+    tests:
+      - src/main/features/knowledge/__tests__/indexDirectory.test.ts
+      - src/main/features/knowledge/__tests__/pathStorage.test.ts
+      - src/main/features/knowledge/pipeline/vectorstore/indexStore/__tests__/schema.test.ts
+
+  - id: legacy-migration
+    title: Local legacy profile checks
+    owner: main
+    behavior: Preserve legacy detection and profile recovery without offering third-party installers or download links.
+    touchpoints:
+      - src/main/core/preboot/legacyUpgradeGate.ts
+      - src/main/data/migration/legacyUpgrade.ts
+      - src/main/data/migration/legacyBridgeTarget.ts
+      - src/main/data/migration/legacyBridgeTargets.json
+    tests:
+      - src/main/core/preboot/__tests__/legacyUpgradeGate.test.ts
+      - src/main/data/migration/__tests__/legacyUpgrade.test.ts
+      - src/main/data/migration/__tests__/legacyBridgeTarget.test.ts
+
+  - id: pi-artifact-identity
+    title: Pi artifact tool identity
+    owner: main
+    behavior: Recover successful nested artifact declarations from legacy and current built-in tool names while preserving call IDs and suppressing duplicates.
+    markers:
+      - MEA:pi-artifact-identity
+    touchpoints:
+      - src/main/ai/runtime/pi/PiMessageMetadata.ts
+    tests:
+      - src/main/ai/runtime/pi/PiMessageMetadata.test.ts
+
   - id: product-identity
     title: MEA application identity and protocol
     owner: main
     # behavior: Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790.
-    behavior: Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790. Preserve the blue-green brand icon across application packages, UI logos, default avatar, and tray icons; macOS tray artwork must retain a transparent monochrome mask. Display MEA Cowork in localized UI, window titles, bundled release notes, and legacy provider branding while preserving compatibility identifiers.
+    behavior: Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790. Preserve the blue-green brand icon across application packages, UI logos, default avatar, and tray icons; macOS tray artwork must retain a transparent monochrome mask. Use 雪浪工匠 for user-facing product and default assistant names, personal login introductions, model diagnostics and provider authorization labels in every locale. Use 雪浪工匠 in data reset warnings and CLI version mismatch messages for system and bundled tools. Display built-in MEA Cowork MCP providers as 雪浪工匠 and support both search terms without changing stored values. Use 雪浪工匠 in the relocation target_in_use message. Use 雪浪工匠 in restore errors while keeping MEA Cowork as the backup appName. Use 雪浪工匠 in Windows CLI titles and launch banners. Use 雪浪工匠 for the Linux AppImage URL handler and autostart names, and 雪浪工匠 AI 助手 for the autostart comment. Use 雪浪工匠 as the Joplin export source and the default editable Obsidian export source. Use 雪浪工匠统一网关 and 雪浪工匠：<provider> for DeepSeek Harness display names. Preserve technical MEA Cowork identifiers and custom assistant names. Use MEA Cowork for both company and product in local crash reports with uploads disabled. Resolve meacowork.home, meacowork.bin and meacowork.config under the existing MEA profile root.
     touchpoints:
+      - src/main/services/deepSeekHarness/DeepSeekHarnessService.ts
+      - src/renderer/components/ObsidianExportDialog.tsx
+      - src/renderer/services/ExportService.ts
+      - src/main/services/AppService.ts
+      - src/main/services/codeCli/CodeCliService.ts
+      - src/main/services/LegacyBackupManager.ts
+      - src/main/services/userDataRelocation/validation.ts
+      - src/renderer/pages/settings/McpSettings/utils.ts
+      - src/renderer/pages/settings/McpSettings/McpServerCard.tsx
+      - src/main/services/dataReset.ts
+      - src/main/services/binaryManager/BinaryManager.ts
+      - src/renderer/pages/settings/McpSettings/McpServersList.tsx
+      - src/shared/data/presets/defaultAssistant.ts
+      - src/main/data/db/seeding/seeders/defaultAssistantSeeder.ts
+      - src/main/data/db/seeding/seeders/builtinAssistantSeeder.ts
+      - resources/builtin-agents/meacowork-assistant/agent-template.json
+      - src/main/core/paths/pathRegistry.ts
+      - src/main/core/preboot/crashTelemetry.ts
       - build/icon.png
       - build/icon.ico
       - build/icon.icns
@@ -176,6 +303,23 @@ customizations:
       - src/main/services/OpenClawService.ts
       - src/shared/data/preference/preferenceSchemas.ts
     tests:
+      - src/main/services/deepSeekHarness/__tests__/DeepSeekHarnessService.test.ts
+      - src/renderer/components/__tests__/ObsidianExportDialog.test.tsx
+      - src/renderer/services/__tests__/ExportService.test.ts
+      - src/main/services/__tests__/AppService.test.ts
+      - src/main/services/codeCli/__tests__/CodeCliService.test.ts
+      - src/main/services/__tests__/LegacyBackupManager.test.ts
+      - src/main/services/userDataRelocation/__tests__/validation.test.ts
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServerCard.test.tsx
+      - src/main/services/__tests__/dataReset.test.ts
+      - src/main/services/binaryManager/__tests__/BinaryManager.integration.test.ts
+      - src/main/services/binaryManager/__tests__/BinaryManager.test.ts
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServersList.test.tsx
+      - src/main/services/deepSeekHarness/__tests__/config.test.ts
+      - src/main/data/db/seeding/seeders/__tests__/defaultAssistantSeeder.test.ts
+      - src/main/data/db/seeding/__tests__/builtinAssistantSeeder.test.ts
+      - src/main/core/paths/__tests__/pathRegistry.test.ts
+      - src/main/core/preboot/__tests__/crashTelemetry.test.ts
       - src/main/services/protocol/__tests__/ProtocolService.test.ts
       - src/renderer/utils/__tests__/naming.test.ts
       - src/main/services/__tests__/OpenClawService.test.ts
@@ -184,10 +328,12 @@ customizations:
   - id: branded-native-helpers-and-settings
     title: MEA Cowork 原生组件与设置文案
     owner: main
-    behavior: 正式版的 macOS 电脑操作组件从固定 fork 提交构建，使用 MEA Cowork 名称并保留 Bundle ID。语音授权、搜索测试、API 网关和设置帮助采用 MEA Cowork 品牌。保留旧 GitHub Token 配置兼容并从助理产品清单隐藏 CherryIN。
+    behavior: 正式版的 macOS 电脑操作组件从固定 fork 提交构建，使用 MEA Cowork 名称并保留 Bundle ID。语音授权、搜索测试、API 网关和设置帮助采用 MEA Cowork 品牌。保留旧 GitHub Token 配置兼容并从助理产品清单隐藏 CherryIN。两套回归 CLI 的判定和错误输出统一使用 MEA Cowork。
     touchpoints:
       - scripts/packaging/after-pack.js
       - scripts/packaging/build-mac-computer-use.js
+      - scripts/e2e/regression/cli.ts
+      - scripts/cherry-regression-test/cli.ts
       - scripts/e2e/regression/systemAutomation.ts
       - src/main/core/paths/pathRegistry.ts
       - native/system-speech/native/Info.plist
@@ -198,6 +344,9 @@ customizations:
       - src/renderer/i18n/locales
       - src/renderer/pages/settings/SelectionAssistantSettings/components/SelectionActionSearchModal.tsx
     tests:
+      - tests/e2e/smoke/loginBranding.test.ts
+      - scripts/e2e/regression/__tests__/report.test.ts
+      - scripts/cherry-regression-test/__tests__/report.test.ts
       - scripts/__tests__/computer-use-runtime-packaging.test.ts
       - src/main/core/paths/__tests__/pathRegistry.test.ts
       - scripts/generate-cherry-assistant-knowledge/__tests__/manifest.test.ts
@@ -290,7 +439,7 @@ customizations:
   - id: cherry-service-access
     title: Disable upstream Cherry service entry points
     owner: main
-    behavior: Keep Cherry vendor APIs, release downloads and vendor links disabled in MEA Cowork. CN packaging does not embed the upstream update feed.
+    behavior: Keep Cherry vendor APIs, release downloads, error uploads and vendor links disabled in MEA Cowork. CN packaging does not embed the upstream update feed.
     markers:
       - MEA:cherry-service-access
     touchpoints:
@@ -299,14 +448,17 @@ customizations:
       - src/main/services/MainWindowService.ts
       - src/main/services/mediaProtocol/MediaProtocolService.ts
       - src/main/services/webview/WebviewService.ts
-      - src/main/services/cherryCloud/CherryCloudService.ts
+      - src/main/ipc/handlers/cherryCloud.ts
       - src/main/utils/mobileAppDownload.ts
       - src/main/utils/remoteFetch.ts
       - src/main/services/oauth/CherryInOAuthConfig.ts
-      - src/main/ai/skills/cherrySkillMarketplace.ts
+      - src/main/ai/skills/skillHub.ts
       - src/main/ai/provider/config.ts
       - src/main/ai/provider/listModels.ts
       - src/main/ai/utils/customFetch.ts
+      - src/main/services/AppMenuService.ts
+      - src/main/services/errorReporting/ErrorReportingService.ts
+      - src/main/services/errorReporting/sentry.ts
       - src/main/ai/localModel/acquisition/downloadEngine.ts
       - src/shared/utils/cherryServiceUrl.ts
     tests:
@@ -314,6 +466,18 @@ customizations:
       - src/main/services/__tests__/MainWindowService.test.ts
       - src/main/services/mediaProtocol/__tests__/MediaProtocolService.test.ts
       - src/main/services/webview/__tests__/WebviewService.test.ts
+      - src/main/ai/skills/__tests__/skillHub.test.ts
+      - src/main/services/__tests__/AppMenuService.website.test.ts
+      - src/shared/utils/__tests__/sentry.test.ts
+      - src/main/services/errorReporting/__tests__/sentry.test.ts
+      - src/main/services/errorReporting/__tests__/sentryLog.test.ts
+      - scripts/__tests__/edition-packaging.test.ts
+      - scripts/__tests__/differential-download.test.ts
+      - src/renderer/pages/settings/ProviderSettings/utils/__tests__/providerDisplay.test.ts
+      - src/main/ai/provider/__tests__/providerAttributionHeaders.test.ts
+      - src/main/ai/provider/__tests__/reasoningModelTransform.test.ts
+      - src/main/services/oauth/runtime/__tests__/providerDefinitions.test.ts
+      - src/main/ai/localModel/acquisition/__tests__/downloadEngine.test.ts
       - src/shared/utils/__tests__/cherryServiceUrl.test.ts
       - src/main/utils/__tests__/mobileAppDownload.test.ts
 
@@ -353,17 +517,22 @@ customizations:
       - src/main/ipc/handlers/oauth.ts
       - src/shared/ipc/schemas/oauth.ts
       - src/renderer/services/oauth.ts
-      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInOauth.tsx
+      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/XuelangOauth.tsx
     tests:
       - src/main/services/oauth/runtime/__tests__/OAuthRuntimeService.integration.test.ts
       - src/renderer/services/__tests__/oauth.test.ts
-      - src/renderer/pages/settings/ProviderSettings/__tests__/CherryInOauth.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/__tests__/XuelangOauth.test.tsx
 
   - id: provider-branding
     title: Xuelang provider branding and catalog
     owner: provider
-    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Resolve MEM-27B through Qwen3.8-27B metadata while retaining the MEM API ID; personal sync repairs legacy empty defaults without overwriting explicit input modality edits.
+    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Resolve MEM-27B through Qwen3.8-27B metadata while retaining the MEM API ID; personal sync repairs legacy empty defaults without overwriting explicit input modality edits. Keep the local registry and snapshots without a remote update source or registry probe. Omit referral parameters from AIHubMix and PPIO billing and authorization URLs. Keep client identifiers off billing links and preserve the PPIO OAuth client ID. Never seed retired CherryAI providers or models. Disable existing legacy provider and default model rows without deleting them.
     touchpoints:
+      - src/main/data/db/seeding/seeders/legacyDefaultModelSeeder.ts
+      - src/main/data/db/seeding/seeders/presetProviderSeeder.ts
+      - src/renderer/services/oauth.ts
+      - src/main/services/ProviderRegistryUpdaterService.ts
+      - src/main/services/network/endpoints.ts
       - packages/provider-registry/src/providers/xuelang.ts
       - packages/provider-registry/data/provider-models.json
       - src/main/enterprise/personalModelSync.ts
@@ -371,6 +540,10 @@ customizations:
       - packages/ui/src/components/icons/providers/xuelang
       - packages/ui/icons/providers/light/xuelang.svg
     tests:
+      - src/main/data/db/seeding/__tests__/SeedRunner.test.ts
+      - src/main/data/db/seeding/seeders/__tests__/legacyDefaultModelSeeder.test.ts
+      - src/renderer/services/__tests__/oauth.test.ts
+      - src/main/services/__tests__/ProviderRegistryUpdaterService.test.ts
       - packages/provider-registry/src/__tests__/xuelang-catalog.test.ts
       - src/main/enterprise/__tests__/personalModelSync.test.ts
 
@@ -615,6 +788,7 @@ customizations:
       - src/main/enterprise/personalModelConfig.ts
       - src/renderer/components/PersonalModelPreparationNotice.tsx
       - src/renderer/pages/settings/ProviderSettings/ProviderSetting.tsx
+      - src/renderer/pages/settings/ProviderSettings/components/ProviderHeader.tsx
       - src/main/services/diagnostics/doctor/checks/provider.ts
       - src/renderer/pages/settings/ProviderSettings/ModelList/ModelListItem.tsx
       - src/renderer/pages/settings/ProviderSettings/ModelList/ProviderModelList.tsx
@@ -623,6 +797,7 @@ customizations:
       - src/main/data/api/handlers/models.ts
       - src/renderer/pages/settings/ProviderSettings/hooks/useCoworkManagedProvider.ts
       - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ApiKey.tsx
+      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/maskStoredApiKey.ts
       - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ApiHost.tsx
       - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/ProviderApiKeyListDrawer.tsx
       - src/renderer/pages/settings/ProviderSettings/ModelList/ModelList.tsx
@@ -656,7 +831,6 @@ customizations:
       - src/renderer/data/personalStorageKey.ts
       - src/main/services/mediaProtocol/MediaProtocolService.ts
       - src/main/services/proxy/ProxyService.ts
-      - src/renderer/pages/settings/ProviderSettings/components/ProviderHeader.tsx
     tests:
       - src/main/ai/voice/__tests__/VoiceSessionService.test.ts
       - src/main/core/preboot/__tests__/personalProfileLocation.test.ts
@@ -665,7 +839,6 @@ customizations:
       - src/main/core/application/__tests__/Application.shutdown.test.ts
       - src/main/services/__tests__/OvmsManager.test.ts
       - src/main/data/api/core/__tests__/ApiServer.test.ts
-      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/maskStoredApiKey.ts
       - src/main/services/file/__tests__/fileIntake.test.ts
       - src/main/enterprise/__tests__/personalAccountLogin.test.ts
       - src/main/enterprise/__tests__/personalAccountOAuth.test.ts
@@ -674,6 +847,9 @@ customizations:
       - src/main/enterprise/__tests__/personalModelConfig.test.ts
       - src/renderer/components/__tests__/PersonalModelPreparationNotice.test.tsx
       - src/renderer/pages/settings/ProviderSettings/__tests__/ProviderSetting.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/components/__tests__/ProviderHeader.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/__tests__/ApiKey.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/__tests__/ProviderApiKeyListDrawer.test.tsx
       - src/main/services/diagnostics/doctor/checks/__tests__/provider.test.ts
       - src/renderer/pages/settings/ProviderSettings/ModelList/__tests__/ModelListSyncDrawer.test.tsx
       - src/renderer/pages/settings/ProviderSettings/ModelList/__tests__/ModelListItem.test.tsx
@@ -715,9 +891,6 @@ customizations:
     behavior: Show only Simplified Chinese and English in the onboarding language picker; keep the full language catalog available elsewhere.
     touchpoints:
       - src/renderer/windows/main/onboarding/OnboardingPage.tsx
-      - src/renderer/pages/settings/ProviderSettings/components/__tests__/ProviderHeader.test.tsx
-      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/__tests__/ApiKey.test.tsx
-      - src/renderer/pages/settings/ProviderSettings/ConnectionSettings/__tests__/ProviderApiKeyListDrawer.test.tsx
     tests:
       - src/renderer/windows/main/onboarding/__tests__/OnboardingPage.test.tsx
 
@@ -731,3 +904,15 @@ customizations:
       - src/renderer/components/layout/HelpMenu.tsx
     tests:
       - src/renderer/components/layout/__tests__/HelpMenu.test.tsx
+
+  - id: xuelang-model-alias
+    title: Resolve canonical model IDs independently of alias order
+    owner: provider
+    behavior: Prefer the matching normalized API spelling for Qwen3.8-27B while preserving explicit MEM-27B lookups.
+    markers:
+      - MEA:xuelang-model-alias
+    touchpoints:
+      - packages/provider-registry/src/registry-index.ts
+    tests:
+      - packages/provider-registry/src/__tests__/xuelang-catalog.test.ts
+      - packages/provider-registry/src/__tests__/catalog-invariants.test.ts

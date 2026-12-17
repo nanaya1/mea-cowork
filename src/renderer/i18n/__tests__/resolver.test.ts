@@ -72,10 +72,10 @@ describe('renderer i18n lazy init', () => {
     }
   })
 
-  it('falls back to en-US for a non-catalog language without throwing', async () => {
+  it('falls back to zh-CN for a non-catalog language without throwing', async () => {
     await expect(i18n.changeLanguage('en-GB')).resolves.toBeTypeOf('function')
 
-    // en-GB has no pack; resolution falls through the fallback chain to en-US.
-    expect(i18n.t('common.copy')).toBe('Copy')
+    // en-GB has no pack; resolution falls through the fallback chain to zh-CN.
+    expect(i18n.t('common.copy')).toBe('复制')
   })
 })

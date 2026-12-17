@@ -5,7 +5,7 @@ import { EnvHttpProxyAgent, fetch as undiciFetch } from 'undici'
 import { describe, expect, it } from 'vitest'
 
 import { NodeProxyController } from '../NodeProxyController'
-import { CHERRY_NODE_PROXY_BYPASS_RULES_ENV, CHERRY_NODE_PROXY_RULES_ENV } from '../proxyEnv'
+import { NODE_PROXY_BYPASS_RULES_ENV, NODE_PROXY_RULES_ENV } from '../proxyEnv'
 
 async function listen(server: Server): Promise<number> {
   await new Promise<void>((resolve) => server.listen(0, resolve))
@@ -40,8 +40,8 @@ describe('NodeProxyController', () => {
       const [localPort, proxyPort] = await Promise.all([listen(localServer), listen(proxyServer)])
       const controller = new NodeProxyController()
       const proxyEnvKeys = [
-        CHERRY_NODE_PROXY_RULES_ENV,
-        CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+        NODE_PROXY_RULES_ENV,
+        NODE_PROXY_BYPASS_RULES_ENV,
         'HTTP_PROXY',
         'HTTPS_PROXY',
         'grpc_proxy',
@@ -122,8 +122,8 @@ describe('NodeProxyController', () => {
     const [localPort, proxyPort] = await Promise.all([listen(localServer), listen(proxyServer)])
     const controller = new NodeProxyController()
     const proxyEnvKeys = [
-      CHERRY_NODE_PROXY_RULES_ENV,
-      CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+      NODE_PROXY_RULES_ENV,
+      NODE_PROXY_BYPASS_RULES_ENV,
       'HTTP_PROXY',
       'HTTPS_PROXY',
       'grpc_proxy',
@@ -186,8 +186,8 @@ describe('NodeProxyController', () => {
     const [localPort, proxyPort] = await Promise.all([listen(localServer), listen(proxyServer)])
     const controller = new NodeProxyController()
     const proxyEnvKeys = [
-      CHERRY_NODE_PROXY_RULES_ENV,
-      CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+      NODE_PROXY_RULES_ENV,
+      NODE_PROXY_BYPASS_RULES_ENV,
       'HTTP_PROXY',
       'HTTPS_PROXY',
       'grpc_proxy',
@@ -223,7 +223,7 @@ describe('NodeProxyController', () => {
   })
 
   it('lets a bare * bypass hostname and IP-literal targets alike (NO_PROXY=* parity)', async () => {
-    // 127.0.0.2 is an IP literal the controller's appended defaults do not name — only a
+    // An IPv4-mapped IPv6 loopback is an IP literal the controller's appended defaults do not name — only a
     // working match-all rule keeps it off the proxy.
     const aliasedServer = createServer((_request, response) => {
       response.setHeader('content-type', 'application/json')
@@ -245,7 +245,7 @@ describe('NodeProxyController', () => {
     })
     const aliasedPort = await new Promise<number>((resolve, reject) => {
       aliasedServer.once('error', reject)
-      aliasedServer.listen(0, '127.0.0.2', () => {
+      aliasedServer.listen(0, '127.0.0.1', () => {
         const address = aliasedServer.address()
         if (!address || typeof address === 'string') {
           reject(new Error('Missing aliased server port'))
@@ -258,8 +258,8 @@ describe('NodeProxyController', () => {
     const proxyPort = await listen(proxyServer)
     const controller = new NodeProxyController()
     const proxyEnvKeys = [
-      CHERRY_NODE_PROXY_RULES_ENV,
-      CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+      NODE_PROXY_RULES_ENV,
+      NODE_PROXY_BYPASS_RULES_ENV,
       'HTTP_PROXY',
       'HTTPS_PROXY',
       'grpc_proxy',
@@ -282,7 +282,7 @@ describe('NodeProxyController', () => {
       })
       for (const [hostname, port] of [
         ['localhost', localPort],
-        ['127.0.0.2', aliasedPort]
+        ['[::ffff:127.0.0.1]', aliasedPort]
       ] as const) {
         const response = await fetch(`http://${hostname}:${port}/models`, { signal: AbortSignal.timeout(5000) })
         expect(await response.json()).toEqual({ source: 'local' })
@@ -326,8 +326,8 @@ describe('NodeProxyController', () => {
     const [localPort, proxyPort] = await Promise.all([listen(localServer), listen(proxyServer)])
     const controller = new NodeProxyController()
     const proxyEnvKeys = [
-      CHERRY_NODE_PROXY_RULES_ENV,
-      CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+      NODE_PROXY_RULES_ENV,
+      NODE_PROXY_BYPASS_RULES_ENV,
       'HTTP_PROXY',
       'HTTPS_PROXY',
       'grpc_proxy',
@@ -379,8 +379,8 @@ describe('NodeProxyController', () => {
     const [localPort, proxyPort] = await Promise.all([listen(localServer), listen(proxyServer)])
     const controller = new NodeProxyController()
     const proxyEnvKeys = [
-      CHERRY_NODE_PROXY_RULES_ENV,
-      CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+      NODE_PROXY_RULES_ENV,
+      NODE_PROXY_BYPASS_RULES_ENV,
       'HTTP_PROXY',
       'HTTPS_PROXY',
       'grpc_proxy',

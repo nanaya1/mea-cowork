@@ -34,6 +34,15 @@ export class ModelIndex {
   }
 }
 
+// MEA:xuelang-model-alias Prefer the gateway spelling of the canonical ID over a distinct alias.
+export function isCanonicalOverride(row: { modelId: string; apiModelId?: string }): boolean {
+  return (
+    !row.apiModelId ||
+    row.apiModelId === row.modelId ||
+    normalizeModelId(row.apiModelId, { keepParameterSize: true }) === row.modelId
+  )
+}
+
 export class ProviderModelIndex {
   private overrideByKey: Map<string, ProviderModelOverride> = new Map()
   private overrideByNormKey: Map<string, ProviderModelOverride> = new Map()
@@ -47,15 +56,22 @@ export class ProviderModelIndex {
     for (const pm of overrides) {
       const key = `${pm.providerId}::${pm.modelId}`
       // A dated API variant must not displace the canonical self variant.
-      if (!this.overrideByKey.has(key) || pm.apiModelId === pm.modelId) {
+      const existing = this.overrideByKey.get(key)
+      const preferred =
+        !existing || pm.apiModelId === pm.modelId || (!isCanonicalOverride(existing) && isCanonicalOverride(pm))
+      if (preferred) {
         this.overrideByKey.set(key, pm)
       }
       const normKey = `${pm.providerId}::${normalizeModelId(pm.modelId)}`
-      if (!this.overrideByNormKey.has(normKey)) {
+      if (!this.overrideByNormKey.has(normKey) || (preferred && this.overrideByNormKey.get(normKey) === existing)) {
         this.overrideByNormKey.set(normKey, pm)
       }
       const sizedNormKey = `${pm.providerId}::${normalizeModelId(pm.modelId, { keepParameterSize: true })}`
-      if (!this.overrideBySizedNormKey.has(sizedNormKey) || pm.apiModelId === pm.modelId) {
+      if (
+        !this.overrideBySizedNormKey.has(sizedNormKey) ||
+        pm.apiModelId === pm.modelId ||
+        (preferred && this.overrideBySizedNormKey.get(sizedNormKey) === existing)
+      ) {
         this.overrideBySizedNormKey.set(sizedNormKey, pm)
       }
       if (pm.apiModelId) {

@@ -4,21 +4,21 @@ description: 'Create, edit, evaluate, and optimize skills, including benchmarkin
 version: 1.0.0
 ---
 
-## MEA Cowork workflow (READ FIRST — overrides packaging / install steps below)
+## 雪浪工匠 workflow (READ FIRST — overrides packaging / install steps below)
 
-You are running inside MEA Cowork. Skills live in a managed registry that MEA Cowork
+You are running inside 雪浪工匠. Skills live in a managed registry that 雪浪工匠
 keeps in sync with the filesystem automatically — there is **no** install or register
 tool to call, and you should **ignore** any `package_skill.py` / `.skill` packaging
 steps mentioned later in this file (they apply to Claude Code / Claude.ai, not here).
 
-**To create a new skill, write it straight into MEA Cowork's managed skills directory:**
+**To create a new skill, write it straight into 雪浪工匠's managed skills directory:**
 
-1. Resolve the directory once by running `echo "$CHERRY_STUDIO_SKILLS_DIR"` in Bash.
-   That folder is MEA Cowork's managed skill library.
-2. Create `$CHERRY_STUDIO_SKILLS_DIR/<skill-folder-name>/` and write `SKILL.md` plus any
+1. Resolve the directory once by running `echo "$MEACOWORK_SKILLS_DIR"` in Bash.
+   That folder is 雪浪工匠's managed skill library.
+2. Create `$MEACOWORK_SKILLS_DIR/<skill-folder-name>/` and write `SKILL.md` plus any
    supporting files (`scripts/`, `references/`, `assets/`) into it with your normal file
    tools.
-3. That's it. MEA Cowork's skill sync detects the new directory, registers it in the catalog,
+3. That's it. 雪浪工匠's skill sync detects the new directory, registers it in the catalog,
    and lists it in the app — no register step. You can re-edit the files in place at any
    time and the changes are picked up on the next sync.
 

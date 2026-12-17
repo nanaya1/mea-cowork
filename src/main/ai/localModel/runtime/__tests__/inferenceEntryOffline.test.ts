@@ -16,7 +16,7 @@ import { loadInferenceEntries } from './inferenceEntryHarness'
  */
 const MODEL_REPO = 'test-org/test-embedding'
 const MODELSCOPE_REVISION = 'master'
-const NETWORK_TRIPWIRE = 'CHERRY_TEST_NETWORK_BLOCKED'
+const NETWORK_TRIPWIRE = 'MEACOWORK_TEST_NETWORK_BLOCKED'
 
 class BlockedDispatcher extends Dispatcher {
   override dispatch(): boolean {

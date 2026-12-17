@@ -76,7 +76,6 @@ const PaintingModelSelector: FC<PaintingModelSelectorProps> = ({ className, pain
       )}
       <ModelSelector
         allowPresentationSwitch
-        showSubscriptionOffers={false}
         open={open}
         onOpenChange={setOpen}
         multiple={false}

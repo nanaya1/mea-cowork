@@ -283,7 +283,7 @@ const DiagnosticBundleDialog: FC<DiagnosticBundleDialogProps> = ({ onOpenChange,
             <DialogDescription>{t('settings.about.diagnostics.dialog.description')}</DialogDescription>
           </DialogHeader>
 
-          <ScrollArea className="min-h-0 px-6 py-2">
+          <ScrollArea className="min-h-0" contentProps={{ className: 'px-6 py-2' }}>
             <span className="sr-only" role="status">
               {isInspectionPending ? t('settings.about.diagnostics.inspecting') : ''}
             </span>

@@ -60,7 +60,7 @@ export class PcmPlayback extends EventTarget implements SpeechPlayback {
     await this.context.audioWorklet.addModule(processorUrl)
     if (this.stopped) return
     if (this.context.sampleRate !== format.sampleRate) throw new Error('Unexpected PCM sample rate')
-    const node = new AudioWorkletNode(this.context, 'cherry-pcm-playback', {
+    const node = new AudioWorkletNode(this.context, 'meacowork-pcm-playback', {
       numberOfInputs: 0,
       numberOfOutputs: 1,
       outputChannelCount: [format.channels],

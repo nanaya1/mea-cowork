@@ -113,7 +113,7 @@ const translations: Record<string, string> = {
   'common.retry': 'Retry',
   'error.detail': 'Error Details',
   'error.diagnosis.view_details': 'View Details',
-  'error.diagnostic_report.action': 'Report a problem',
+  'settings.doctor.panels.export': 'Export diagnostic bundle',
   'error.diagnostic_report.location': 'Location',
   'error.diagnostic_report.locations.home': 'Home conversation',
   'error.diagnostic_report.locations.work': 'Work conversation',
@@ -142,7 +142,6 @@ const translations: Record<string, string> = {
   'settings.doctor.actions.open_provider': 'Open provider settings',
   'settings.doctor.actions.run_network': 'Full check',
   'settings.doctor.actions.run_basic': 'Quick basic checks',
-  'settings.doctor.actions.report_problem': 'Report a problem',
   'settings.doctor.actions.rerun': 'Run checks again',
   'settings.doctor.agent.title': 'AI consultation',
   'settings.doctor.checks.config-boot-config-valid.detail.invalid_keys':
@@ -172,7 +171,7 @@ const translations: Record<string, string> = {
   'settings.doctor.evidence.local_details': 'Local details',
   'settings.doctor.evidence.local_only': 'Local only',
   'settings.doctor.fixes.repair_boot_config': 'Repair startup configuration',
-  'settings.doctor.messages.relaunch_required': 'Restart Cherry Studio to apply the repair.',
+  'settings.doctor.messages.relaunch_required': 'Restart 雪浪工匠 to apply the repair.',
   'settings.doctor.status.fail': 'Failed',
   'settings.doctor.status.pass': 'Passed',
   'settings.doctor.status.pending': 'Pending',
@@ -369,7 +368,7 @@ describe('ErrorDetailContent diagnostics', () => {
     expect(screen.queryByText('gpt-5')).not.toBeInTheDocument()
     expect(screen.queryByText('503')).not.toBeInTheDocument()
     expect(screen.queryByText('private stack')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Copy' }))
     expect(writeText).toHaveBeenCalledWith(
@@ -454,7 +453,7 @@ describe('ErrorDetailContent diagnostics', () => {
     await user.click(repair)
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument())
-    const reportProblem = screen.getByRole('button', { name: 'Report a problem' })
+    const reportProblem = screen.getByRole('button', { name: 'Export diagnostic bundle' })
     expect(reportProblem).toBeDisabled()
     await user.click(reportProblem)
     expect(popupService.getSnapshot()[0]?.open).toBe(true)
@@ -468,7 +467,7 @@ describe('ErrorDetailContent diagnostics', () => {
 
     await act(async () => resolveFix({ status: 'requires_relaunch' }))
 
-    expect(await screen.findByText('Restart Cherry Studio to apply the repair.')).toBeInTheDocument()
+    expect(await screen.findByText('Restart 雪浪工匠 to apply the repair.')).toBeInTheDocument()
     const result = screen.getByRole('region', { name: 'Diagnostic result' })
     expect(result).toHaveTextContent('Fixed: Startup configuration; needs attention: 1 item.')
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
@@ -760,7 +759,7 @@ describe('ErrorDetailContent diagnostics', () => {
     })
 
     expect(screen.getByRole('region', { name: 'Diagnostic result' })).toBeInTheDocument()
-    const reportProblem = screen.getByRole('button', { name: 'Report a problem' })
+    const reportProblem = screen.getByRole('button', { name: 'Export diagnostic bundle' })
     expect(screen.queryByRole('group', { name: 'Error Details' })).not.toBeInTheDocument()
     await user.click(reportProblem)
 
@@ -779,7 +778,7 @@ describe('ErrorDetailContent diagnostics', () => {
       onOpenDiagnosticReport: vi.fn()
     })
 
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
   })
 
   it('hides the direct 503 report but still opens AI consultation and its report handoff', async () => {
@@ -805,11 +804,11 @@ describe('ErrorDetailContent diagnostics', () => {
       onOpenDiagnosticReport
     })
 
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'AI consultation' }))
 
     const consultation = await screen.findByRole('dialog', { name: /AI consultation/ })
-    await user.click(within(consultation).getByRole('button', { name: 'Report a problem' }))
+    await user.click(within(consultation).getByRole('button', { name: 'Export diagnostic bundle' }))
 
     expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
     expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Error message: AI_APICallError: Service Unavailable')
@@ -824,7 +823,7 @@ describe('ErrorDetailContent diagnostics', () => {
       onOpenDiagnosticReport: vi.fn()
     })
 
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'AI consultation' })).not.toBeInTheDocument()
   })
 
@@ -842,7 +841,7 @@ describe('ErrorDetailContent diagnostics', () => {
       onOpenDiagnosticReport
     })
 
-    await user.click(screen.getByRole('button', { name: 'Report a problem' }))
+    await user.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
     expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
     expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
   })
@@ -856,7 +855,7 @@ describe('ErrorDetailContent diagnostics', () => {
       onOpenDiagnosticReport
     })
 
-    await user.click(screen.getByRole('button', { name: 'Report a problem' }))
+    await user.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
     expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
     expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
     expect(onOpenDiagnosticReport.mock.calls[0][0]).not.toContain('Error message:')
@@ -873,7 +872,7 @@ describe('ErrorDetailContent diagnostics', () => {
         error: providerError
       })
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
     await act(async () => {})
 
     expect(mocks.showDoctor).not.toHaveBeenCalled()

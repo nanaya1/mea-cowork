@@ -121,8 +121,13 @@ describe('knowledge routes (v2)', () => {
     mockList.mockReturnValue({ items: [], total: 0, page: 1 })
     const { status, body } = await call('POST', '/knowledge-bases/search', { query: 'hi' })
     expect(status).toBe(200)
-    expect(body.results).toEqual([])
-    expect(body.warnings).toHaveLength(1)
+    expect(body).toEqual({
+      query: 'hi',
+      results: [],
+      total: 0,
+      searched_bases: [],
+      warnings: ['No knowledge bases configured. Please add knowledge bases in 雪浪工匠.']
+    })
   })
 
   it('POST /search → 503 when every targeted base search fails', async () => {

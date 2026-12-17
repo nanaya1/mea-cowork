@@ -8,7 +8,7 @@ import { loggerService } from '@logger'
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { NUTSTORE_HOST } from '@shared/utils/nutstore'
 
-import { createOAuthUrl, decryptSecret } from './sso/lib/index.mjs'
+import { decryptSecret } from './sso/lib/index.mjs'
 
 const logger = loggerService.withContext('NutstoreService')
 
@@ -36,12 +36,7 @@ interface WebDAVResponse {
   }
 }
 
-export async function getNutstoreSSOUrl() {
-  return await createOAuthUrl({
-    app: 'cherrystudio'
-  })
-}
-
+// MEA:nutstore-legacy Keep the original app identifier only for previously issued tokens.
 export async function decryptToken(token: string) {
   try {
     const decrypted = await decryptSecret({

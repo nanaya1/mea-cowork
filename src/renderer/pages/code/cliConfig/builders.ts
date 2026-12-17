@@ -1,4 +1,10 @@
-import { CHERRY_PROVIDER_PREFIX, OPENCODE_SCHEMA } from './constants'
+import {
+  CLI_PROVIDER_PREFIX,
+  CLI_PROVIDER_PREFIXES,
+  HERMES_ENV_KEYS,
+  OPENCODE_SCHEMA,
+  QWEN_ENV_KEYS
+} from './constants'
 import {
   applyManagedJsonSettings,
   applyWritableTomlSettings,
@@ -87,7 +93,7 @@ export function buildClaudeConfig(
  */
 function resolveCodexProviderDisplayName(providerName: string, remoteCompaction: boolean): string {
   if (remoteCompaction) return 'OpenAI'
-  return providerName === 'OpenAI' ? 'OpenAI (Cherry)' : providerName
+  return providerName === 'OpenAI' ? 'OpenAI (雪浪工匠)' : providerName
 }
 
 export function buildCodexConfig(
@@ -99,8 +105,8 @@ export function buildCodexConfig(
     typeof value === 'number' && Number.isSafeInteger(value) && value > 0
   const existingWindow = existingToml.model_context_window
   const existingCompaction = existingToml.model_auto_compact_token_limit
-  const providerKey = `${CHERRY_PROVIDER_PREFIX}${resolved.providerName.replace(/\./g, '-')}`
-  const preservedProviders = omitKeysByPrefix(asRecord(existingToml.model_providers), CHERRY_PROVIDER_PREFIX)
+  const providerKey = `${CLI_PROVIDER_PREFIX}${resolved.providerName.replace(/\./g, '-')}`
+  const preservedProviders = omitKeysByPrefix(asRecord(existingToml.model_providers), ...CLI_PROVIDER_PREFIXES)
   const cleaned: Record<string, any> = {}
   for (const [key, value] of Object.entries(existingToml)) {
     if (!CODEX_MANAGED_TOP_LEVEL_KEY_SET.has(key)) {
@@ -212,7 +218,7 @@ export function buildOpenCodeConfig(
   options: Record<string, any>
 ): Record<string, any> {
   const providerName = cliProviderKeyName(provider)
-  const providerKey = `${CHERRY_PROVIDER_PREFIX}${providerName}`
+  const providerKey = `${CLI_PROVIDER_PREFIX}${providerName}`
   // The models map key is the addressing id sent to the API; `name` is only what
   // OpenCode's UI displays — in gateway mode the id is UUID-prefixed, so show the label.
   const modelConfig: Record<string, any> = { name: resolved.modelLabel ?? resolved.model }
@@ -222,7 +228,7 @@ export function buildOpenCodeConfig(
     reasoning: options.reasoning === true,
     supportsReasoningEffort: options.supportsReasoningEffort === true
   })
-  const preservedProviders = omitKeysByPrefix(asRecord(existing.provider), CHERRY_PROVIDER_PREFIX)
+  const preservedProviders = omitKeysByPrefix(asRecord(existing.provider), ...CLI_PROVIDER_PREFIXES)
   const cleaned: Record<string, any> = { ...existing }
   for (const key of OPEN_CODE_MANAGED_TOP_LEVEL_KEYS) delete cleaned[key]
   const compaction = { ...asRecord(existing.compaction) }
@@ -289,12 +295,13 @@ export function buildQwenConfig(
   configBlob: Record<string, any>
 ): Record<string, any> {
   const sanitizedConfigBlob = sanitizeQwenConfigBlob(configBlob)
-  const envKey = 'CHERRY_QWEN_API_KEY'
+  const [envKey] = QWEN_ENV_KEYS
   const existingModels = Array.isArray(existing.modelProviders?.openai) ? [...existing.modelProviders.openai] : []
   const userModels = existingModels.filter((m) => !isCherryManagedModel(m))
   userModels.push({ id: resolved.model, name: resolved.modelLabel, baseUrl: resolved.baseUrl, envKey })
 
-  const existingEnv = omitKeysByPrefix(asRecord(existing.env), 'CHERRY_')
+  const existingEnv = { ...asRecord(existing.env) }
+  delete existingEnv[QWEN_ENV_KEYS[1]]
   existingEnv[envKey] = resolved.apiKey
 
   const security = asRecord(existing.security)
@@ -318,10 +325,10 @@ export function buildKimiConfig(
   configBlob: Record<string, any>
 ): Record<string, any> {
   const sanitizedConfigBlob = sanitizeKimiConfigBlob(configBlob)
-  const providerTable = omitKeysByPrefix(asRecord(existing.providers), CHERRY_PROVIDER_PREFIX)
+  const providerTable = omitKeysByPrefix(asRecord(existing.providers), ...CLI_PROVIDER_PREFIXES)
   providerTable[resolved.modelKey] = { type: 'openai', base_url: resolved.baseUrl, api_key: resolved.apiKey }
 
-  const modelsTable = omitKeysByPrefix(asRecord(existing.models), CHERRY_PROVIDER_PREFIX)
+  const modelsTable = omitKeysByPrefix(asRecord(existing.models), ...CLI_PROVIDER_PREFIXES)
   const modelConfig: Record<string, any> = {
     provider: resolved.modelKey,
     model: resolved.model
@@ -336,8 +343,8 @@ export function buildKimiConfig(
 
 export function buildHermesEnvConfig(envMap: Map<string, string>, apiKey: string): Map<string, string> {
   const next = new Map(envMap)
-  next.delete('CHERRY_HERMES_API_KEY')
-  if (apiKey) next.set('CHERRY_HERMES_API_KEY', apiKey)
+  for (const key of HERMES_ENV_KEYS) next.delete(key)
+  if (apiKey) next.set(HERMES_ENV_KEYS[0], apiKey)
   return next
 }
 
@@ -377,7 +384,7 @@ export function buildPiModelsConfig(
   return {
     ...existing,
     providers: {
-      ...omitKeysByPrefix(asRecord(existing.providers), CHERRY_PROVIDER_PREFIX),
+      ...omitKeysByPrefix(asRecord(existing.providers), ...CLI_PROVIDER_PREFIXES),
       [resolved.providerKey]: provider
     }
   }

@@ -46,6 +46,7 @@ describe('channel QR registration', () => {
 
   it('saves authorized credentials to the draft without enabling it or returning secrets to the renderer', async () => {
     const result = await begin()
+    expect(net.fetch).toHaveBeenCalledWith(expect.stringContaining('?source=mea-cowork&plat='), expect.anything())
     expect(result).toEqual({ requestId, url: qr.data.auth_url, expiresAt: Date.now() + 300_000 })
     vi.mocked(net.fetch).mockResolvedValue(response(success))
     expect(await poll()).toEqual({ status: 'confirmed' })

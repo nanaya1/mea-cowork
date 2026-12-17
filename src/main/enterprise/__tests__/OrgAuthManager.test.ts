@@ -47,7 +47,7 @@ vi.mock('@main/enterprise/OrgCredentialStore', () => ({
 }))
 
 vi.mock('@main/enterprise/OrgStateStore', async (importOriginal) => {
-  const actual = (await importOriginal()) as Record<string, unknown>
+  const actual = await importOriginal<Record<string, unknown>>()
   return { ...actual, orgStateStore: stateStoreMock }
 })
 

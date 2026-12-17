@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import models from '../../data/models.json'
 import providerModels from '../../data/provider-models.json'
 import { PROVIDERS } from '../providers'
+import { ProviderModelIndex } from '../registry-index'
 import { lookupRegistryModel } from '../registry-utils'
 import { ModelListSchema } from '../schemas/model'
 import { ProviderModelListSchema } from '../schemas/provider-models'
@@ -63,4 +64,13 @@ describe('xuelang provider registry entry', () => {
     expect(provider.availableInEditions).toEqual(['global', 'cn'])
     expect(provider.overrides?.map((o) => o.apiModelId)).toEqual(['MEM-27B', 'Qwen3.8-27B', 'chemindustry'])
   })
+})
+
+it('resolves the canonical Qwen model and the MEM alias independently of catalog order', () => {
+  const rows = ProviderModelListSchema.parse(providerModels).overrides.filter((row) => row.providerId === 'xuelang')
+  for (const ordered of [rows, [...rows].reverse()]) {
+    const index = new ProviderModelIndex(ordered)
+    expect(index.findOverride('xuelang', 'qwen3-8-27b')?.apiModelId).toBe('Qwen3.8-27B')
+    expect(index.findOverride('xuelang', 'MEM-27B')?.apiModelId).toBe('MEM-27B')
+  }
 })

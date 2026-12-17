@@ -14,6 +14,7 @@ import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { selectDataSpaceSessions } from '@main/core/window/dataSpaceSession'
 import { bootConfigService } from '@main/data/bootConfig'
 
+import { APPIMAGE_KEY, legacyExecutableKey, PORTABLE_KEY } from './executableKeys'
 import { recoverPersonalLegacyImport } from './personalLegacyImportState'
 import { resolvePersonalRuntimeLocation } from './personalProfileLocation'
 import { readPersonalProfileSelection, recoverPersonalProfileCommit } from './personalProfileSelection'
@@ -54,10 +55,10 @@ export function getPersonalBackupScope(): string {
 
 export function getNormalizedExecutablePath(): string {
   if (isLinux && process.env.APPIMAGE) {
-    return path.join(path.dirname(process.env.APPIMAGE), 'cherry-studio.appimage')
+    return path.join(path.dirname(process.env.APPIMAGE), APPIMAGE_KEY)
   }
   if (isWin && isPortable) {
-    return path.join(process.env.PORTABLE_EXECUTABLE_DIR || '', 'cherry-studio-portable.exe')
+    return path.join(process.env.PORTABLE_EXECUTABLE_DIR || '', PORTABLE_KEY)
   }
   return app.getPath('exe')
 }
@@ -98,15 +99,22 @@ export function resolveUserDataLocation(): void {
   }
 
   const exe = getNormalizedExecutablePath()
-  let resolved = bootConfigService.get('app.user_data_path')?.[exe]
+  const mappings = bootConfigService.get('app.user_data_path') ?? {}
+  const legacyExe = legacyExecutableKey(exe)
+  let resolved = mappings[exe]
+  if (resolved === undefined && legacyExe && mappings[legacyExe]) {
+    resolved = mappings[legacyExe]
+    bootConfigService.set('app.user_data_path', { ...mappings, [exe]: resolved })
+  }
   if (!resolved && !fs.existsSync(BOOT_CONFIG_PATH) && fs.existsSync(LEGACY_BOOT_CONFIG_PATH)) {
     // The old directory may be shared with Cherry. Only adopt this executable's mapping.
     try {
       const legacy = JSON.parse(fs.readFileSync(LEGACY_BOOT_CONFIG_PATH, 'utf8'))
-      const previous = legacy?.['app.user_data_path']?.[exe]
+      const previousMappings = legacy?.['app.user_data_path']
+      const previous = previousMappings?.[exe] ?? (legacyExe && previousMappings?.[legacyExe])
       if (typeof previous === 'string' && path.isAbsolute(previous) && isUsableDataDir(previous)) {
         resolved = previous
-        bootConfigService.set('app.user_data_path', { [exe]: previous })
+        bootConfigService.set('app.user_data_path', { ...mappings, [exe]: previous })
       }
     } catch (error) {
       logger.warn('Unable to read legacy data location', error as Error)
@@ -167,7 +175,7 @@ export function requirePersonalProfileLocation(): PersonalDataSpace {
     return activatePersonalProfileLocation()
   } catch (error) {
     logger.error('Personal profile could not be loaded', error as Error)
-    dialog.showErrorBox('MEA Cowork', 'Unable to open the selected local data space.')
+    dialog.showErrorBox('雪浪工匠', 'Unable to open the selected local data space.')
     process.exit(1)
   }
 }

@@ -61,7 +61,7 @@ describe('HtmlPreviewFrame', () => {
     expect(iframe?.getAttribute('sandbox')).not.toContain('allow-forms')
     // Strict CSP blocks any residual network connection so a preview cannot phone home.
     expect(iframe?.getAttribute('srcdoc')).toContain("default-src 'none'")
-    expect(iframe?.getAttribute('srcdoc')).not.toContain('data-cherry-html-preview-scrollbar')
+    expect(iframe?.getAttribute('srcdoc')).not.toContain('data-meacowork-html-preview-scrollbar')
   })
 
   it('injects a Content-Security-Policy meta into the head for untrusted previews', () => {
@@ -129,7 +129,7 @@ describe('HtmlPreviewFrame', () => {
   })
 
   it('recognizes only the owned style marker and remains idempotent', () => {
-    const authorHtml = '<p data-cherry-html-preview-scrollbar>Author content</p>'
+    const authorHtml = '<p data-meacowork-html-preview-scrollbar>Author content</p>'
     const injected = injectHtmlPreviewScrollbarGutter(authorHtml)
 
     expect(injected).toContain('html{overflow-y:auto;scrollbar-gutter:stable}')
@@ -137,7 +137,7 @@ describe('HtmlPreviewFrame', () => {
   })
 
   it('does not let an author style with the marker suppress the owned gutter rule', () => {
-    const authorHtml = '<style data-cherry-html-preview-scrollbar>.preview{color:red}</style><p>Preview</p>'
+    const authorHtml = '<style data-meacowork-html-preview-scrollbar>.preview{color:red}</style><p>Preview</p>'
 
     const injected = injectHtmlPreviewScrollbarGutter(authorHtml)
 
@@ -148,46 +148,46 @@ describe('HtmlPreviewFrame', () => {
   it.each([
     [
       'a comment',
-      '<!-- <style data-cherry-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style> -->'
+      '<!-- <style data-meacowork-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style> -->'
     ],
     [
       'inert text',
-      '<textarea><style data-cherry-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></textarea>'
+      '<textarea><style data-meacowork-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></textarea>'
     ]
   ])('does not let the owned style serialized as %s suppress injection', (_label, authorHtml) => {
     const injected = injectHtmlPreviewScrollbarGutter(authorHtml)
     const parsed = new DOMParser().parseFromString(injected, 'text/html')
 
-    expect(parsed.head.querySelectorAll('style[data-cherry-html-preview-scrollbar]')).toHaveLength(1)
+    expect(parsed.head.querySelectorAll('style[data-meacowork-html-preview-scrollbar]')).toHaveLength(1)
   })
 
   it('does not let an owned style inside a template suppress the live gutter', () => {
     const authorHtml =
-      '<template><style data-cherry-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></template><main>Preview</main>'
+      '<template><style data-meacowork-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></template><main>Preview</main>'
 
     const injected = injectHtmlPreviewScrollbarGutter(authorHtml)
     const parsed = new DOMParser().parseFromString(injected, 'text/html')
 
-    expect(parsed.head.querySelectorAll('style[data-cherry-html-preview-scrollbar]')).toHaveLength(1)
+    expect(parsed.head.querySelectorAll('style[data-meacowork-html-preview-scrollbar]')).toHaveLength(1)
     expect(
-      parsed.querySelector('template')?.content.querySelector('style[data-cherry-html-preview-scrollbar]')
+      parsed.querySelector('template')?.content.querySelector('style[data-meacowork-html-preview-scrollbar]')
     ).not.toBeNull()
   })
 
   it.each([
     [
       'noscript',
-      '<noscript><style data-cherry-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></noscript><main>Preview</main>'
+      '<noscript><style data-meacowork-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style></noscript><main>Preview</main>'
     ],
     [
       'a disabled stylesheet',
-      '<style disabled data-cherry-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style><main>Preview</main>'
+      '<style disabled data-meacowork-html-preview-scrollbar>html{overflow-y:auto;scrollbar-gutter:stable}</style><main>Preview</main>'
     ]
   ])('does not let an inactive owned style in %s suppress the live gutter', (_label, authorHtml) => {
     const injected = injectHtmlPreviewScrollbarGutter(authorHtml)
     const parsed = new DOMParser().parseFromString(injected, 'text/html')
 
-    expect(parsed.head.querySelectorAll('style[data-cherry-html-preview-scrollbar]:not([disabled])')).toHaveLength(1)
+    expect(parsed.head.querySelectorAll('style[data-meacowork-html-preview-scrollbar]:not([disabled])')).toHaveLength(1)
   })
 
   it('applies the gutter to the actual scrolling element for doctype-less documents', () => {

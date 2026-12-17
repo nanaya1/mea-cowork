@@ -1,17 +1,11 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { ArrowLeft, Check, Languages, LogIn } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
   Button,
   Checkbox,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   ScrollArea,
   Select,
   SelectContent,
@@ -25,37 +19,28 @@ import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference
 import AppLogo from '@renderer/assets/images/logo.png'
 import UserPopup from '@renderer/components/UserPopup'
 import { WindowControls } from '@renderer/components/WindowControls'
-import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { appLanguageOptions, isAppLanguage } from '@renderer/i18n/languages'
 import i18n from '@renderer/i18n/resolver'
-import { ipcApi } from '@renderer/ipc'
 import ModelSettings from '@renderer/pages/settings/ModelSettings/ModelSettings'
 import { ProviderSettingsPage } from '@renderer/pages/settings/ProviderSettings'
 import { toast } from '@renderer/services/toast'
-import { getAppEdition } from '@renderer/utils/appEdition'
 import { isWin } from '@renderer/utils/platform'
 import { isProviderVisibleInMea } from '@renderer/utils/providerSettings'
 import { isProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import type { OnboardingProviderSetupStatus } from '@shared/data/preference/preferenceTypes'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import type { Model, UniqueModelId } from '@shared/data/types/model'
-import type { CherryCloudStatus } from '@shared/ipc/schemas/cherryCloud'
-import { ENABLE_CHERRY_OFFICIAL_SERVICES, LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
+import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 import { defaultLanguage } from '@shared/utils/languages'
 import { isNonChatModel } from '@shared/utils/model'
 
 import { PrivacyPolicyDialog } from '../privacy/PrivacyPolicyDialog'
 
-const ENABLE_CHERRY_ACCOUNT_LOGIN = false
-
 type OnboardingStep = 'welcome' | 'provider' | 'select-model'
 type OnboardingCompletionStatus = Exclude<OnboardingProviderSetupStatus, 'pending'>
 type PrivacyChoiceAction = () => void | Promise<void>
-interface OnboardingPageProps {
-  enableCherryAccountLogin?: boolean
-}
 
 // CHERRYIN_OAUTH_SERVER / CHERRYIN_LOGIN_LOADING_TIMEOUT_MS 暂时未使用（原 CherryIn 登录流程），恢复入口时再加回。
 const PESSIMISTIC_PREFERENCE_OPTIONS = { optimistic: false } as const
@@ -77,11 +62,8 @@ function OnboardingProviderSettings() {
   return <RouterProvider router={router} />
 }
 
-export default function OnboardingPage({
-  enableCherryAccountLogin = ENABLE_CHERRY_ACCOUNT_LOGIN
-}: OnboardingPageProps) {
+export default function OnboardingPage() {
   const { t } = useTranslation()
-  const appEdition = getAppEdition()
   const [language, setLanguage] = usePreference('app.language')
   const [{ policyVersion }, updateOnboardingPreferences] = useMultiplePreferences(
     ONBOARDING_PREFERENCE_KEYS,
@@ -98,19 +80,6 @@ export default function OnboardingPage({
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(true)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
-  const [showNoCloudModelsDialog, setShowNoCloudModelsDialog] = useState(false)
-  // loginAttemptRef / loginLoadingTimeoutRef 暂时未使用（原 CherryIn 登录流程），恢复入口时再加回。
-  const cloudStatusRef = useRef<CherryCloudStatus | null>(null)
-  const hasRoutedCloudLoginRef = useRef(false)
-  const isCnEdition = appEdition === 'cn'
-  // 登录动作相关成员暂时未使用，等恢复「登录樱桃云」主按钮时再解构回来：
-  // login: handleCherryCloudLogin / cancelLogin: handleCherryCloudLoginCancel /
-  // isCancellingLogin: isCancellingCloudLogin / isAuthorizing: isCloudAuthorizing
-  // MEA: enableCherryAccountLogin（上游开关，默认 false）只用于注释掉的登录按钮 JSX；
-  // MEA 不启用该开关，登录入口保持隐藏，并关闭云状态订阅。
-  void enableCherryAccountLogin
-  const { status: cloudStatus } = useCherryAccountSession(isCnEdition && ENABLE_CHERRY_OFFICIAL_SERVICES)
-  cloudStatusRef.current = cloudStatus
   const eligibleProviderIds = new Set(
     enabledProviders
       .filter((provider) => isProviderVisibleInMea(provider) && !isManagedCherryProviderId(provider.id))
@@ -255,61 +224,6 @@ export default function OnboardingPage({
     [defaultModel, persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededResourceModels]
   )
 
-  const completeWithCloudAgentModel = useCallback(
-    async (modelId: UniqueModelId, expectedStatus: CherryCloudStatus) => {
-      setIsCompleting(true)
-      try {
-        if (!(await persistPrivacyChoice()) || expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-        await updateSeededAgentModels(modelId)
-        if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-        await updateOnboardingPreferences({ providerSetupStatus: 'skipped' })
-      } catch {
-        if (expectedStatus.scopeId === cloudStatusRef.current?.scopeId) {
-          toast.error(t('onboarding.toast.complete_failed'))
-        }
-      } finally {
-        setIsCompleting(false)
-      }
-    },
-    [persistPrivacyChoice, t, updateOnboardingPreferences, updateSeededAgentModels]
-  )
-
-  const openProviderSetupAfterCloudModelUnavailable = () => {
-    setShowNoCloudModelsDialog(false)
-    setStep('provider')
-  }
-
-  useEffect(() => {
-    // MEA: 云模型同步不受 enableCherryAccountLogin 开关控制（开关只管登录按钮 UI），按 CN 版本触发
-    if (!isCnEdition || cloudStatus?.phase !== 'signed-in') {
-      hasRoutedCloudLoginRef.current = false
-      setShowNoCloudModelsDialog(false)
-      return
-    }
-    if (isProviderSetupLoading || hasRoutedCloudLoginRef.current) return
-
-    hasRoutedCloudLoginRef.current = true
-    const expectedStatus = cloudStatus
-    void ipcApi
-      .request('cherry_cloud.models.sync')
-      .then(({ availableModelIds, quotaExhaustedModelIds }) => {
-        if (expectedStatus.scopeId !== cloudStatusRef.current?.scopeId) return
-
-        const exhaustedModelIds = new Set(quotaExhaustedModelIds)
-        const agentModelId = availableModelIds.agent.find((modelId) => !exhaustedModelIds.has(modelId))
-        if (agentModelId) {
-          void completeWithCloudAgentModel(agentModelId, expectedStatus)
-        } else {
-          setShowNoCloudModelsDialog(true)
-        }
-      })
-      .catch(() => {
-        if (expectedStatus.scopeId === cloudStatusRef.current?.scopeId) {
-          setStep(canContinueProviderSetup ? 'select-model' : 'provider')
-        }
-      })
-  }, [canContinueProviderSetup, cloudStatus, completeWithCloudAgentModel, isCnEdition, isProviderSetupLoading])
-
   const runAfterPrivacyChoice = useCallback(
     async (action: PrivacyChoiceAction) => {
       if (await persistPrivacyChoice()) {
@@ -318,11 +232,6 @@ export default function OnboardingPage({
     },
     [persistPrivacyChoice]
   )
-
-  // 「登录樱桃云 / 樱桃 In」主按钮暂时隐藏：目标属 Cherry 厂商云。
-  // 恢复方法：从 git 历史找回 handleCherryInLogin useCallback、isPrimaryLoginPending /
-  // primaryLoginLabel 派生变量、loginAttemptRef / loginLoadingTimeoutRef / isLoggingIn、
-  // useCherryAccountSession 登录相关解构成员、以及 welcome 步骤里的按钮 JSX。
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-sidebar text-foreground">
@@ -376,37 +285,6 @@ export default function OnboardingPage({
                     <p className="m-0 text-muted-foreground text-sm">{t('onboarding.welcome.account_subtitle')}</p>
                   </div>
                   <div className="mt-8 flex w-full flex-col gap-3">
-                    {/* 「登录樱桃云」按钮暂时隐藏：连接 cloud.cherryai.com(.cn) 走 Cherry 厂商云，Mea Cowork 暂不开放登录。
-                        恢复时取消下方 JSX 注释，并把 primaryLoginLabel / isPrimaryLoginPending 表达式里 isCnEdition 分支恢复。 */}
-                    {/*
-                    <Button
-                      type="button"
-                      size="lg"
-                      className="h-11 w-full rounded-xl"
-                      loading={isPrimaryLoginPending}
-                      disabled={
-                        isUpdatingPrivacy || (shouldUseCherryAccountLogin && cloudStatus?.phase === 'signed-in')
-                      }
-                      onClick={() =>
-                        void runAfterPrivacyChoice(
-                          shouldUseCherryAccountLogin ? handleCherryCloudLogin : handleCherryInLogin
-                        )
-                      }>
-                      {!isPrimaryLoginPending && <LogIn size={16} />}
-                      {primaryLoginLabel}
-                    </Button>
-                    {shouldUseCherryAccountLogin && cloudStatus?.phase === 'authorizing' ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="lg"
-                        className="h-11 w-full rounded-xl"
-                        loading={isCancellingCloudLogin}
-                        onClick={() => void handleCherryCloudLoginCancel()}>
-                        {t('common.cancel')}
-                      </Button>
-                    ) : null}
-                    */}
                     <Button
                       type="button"
                       size="lg"
@@ -546,19 +424,6 @@ export default function OnboardingPage({
         acceptButtonText={t('onboarding.privacy.accept_and_continue')}
         isPending={isUpdatingPrivacy}
       />
-      <Dialog
-        open={showNoCloudModelsDialog}
-        onOpenChange={(open) => !open && openProviderSetupAfterCloudModelUnavailable()}>
-        <DialogContent size="sm" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{t('models.no_matches')}</DialogTitle>
-            <DialogDescription>{t('onboarding.cloud.no_available_models')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={openProviderSetupAfterCloudModelUnavailable}>{t('common.confirm')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

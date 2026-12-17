@@ -6,6 +6,7 @@ import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { validate as isUuid } from 'uuid'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as Constants from '@shared/utils/constants'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 
 type SentryEnvelope = Parameters<ReturnType<typeof SentryMain.makeElectronTransport>['send']>[0]
@@ -37,6 +38,15 @@ const {
 
 // Native instrumentation is stubbed; Dedupe stays real so regressions still
 // exercise SDK event processors before beforeSend.
+// Exercise the optional reporting path with the mocked SDK only.
+const vendorServices = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof Constants>()),
+  get ENABLE_CHERRY_OFFICIAL_SERVICES() {
+    return vendorServices.enabled
+  }
+}))
+
 vi.mock('@sentry/electron/main', () => {
   const stub = (name: string) => () => ({ name })
   return {
@@ -142,6 +152,21 @@ afterEach(async () => {
 })
 
 describe('Sentry consent gate', () => {
+  it('keeps reporting disabled in the shipping configuration even with consent', async () => {
+    const defaults = await vi.importActual<typeof Constants>('@shared/utils/constants')
+    expect(defaults.ENABLE_CHERRY_OFFICIAL_SERVICES).toBe(false)
+    vendorServices.enabled = defaults.ENABLE_CHERRY_OFFICIAL_SERVICES
+    try {
+      grantConsent()
+      initSentry()
+      expect(reporting.enabled).toBe(false)
+      expect(initMock).not.toHaveBeenCalled()
+      expect(sendMock).not.toHaveBeenCalled()
+    } finally {
+      vendorServices.enabled = true
+    }
+  })
+
   it('delivers distinct native dumps through the SDK up to the critical hourly budget', async () => {
     grantConsent()
     const client = sdkClient()
@@ -561,7 +586,7 @@ describe('Sentry instrumentation surface', () => {
     const options = initOptions()
 
     expect(options.initialScope.tags).toMatchObject({ 'app.edition': 'cn', 'event.process': 'main' })
-    expect(options.release).toBe(`CherryStudio@${options.initialScope.tags['app.version']}`)
+    expect(options.release).toBe(`MEACowork@${options.initialScope.tags['app.version']}`)
   })
 
   it('opts out of the SDK defaults so an upgrade cannot add instrumentation silently', () => {

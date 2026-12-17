@@ -3,19 +3,14 @@ import * as z from 'zod'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
-import type { CherryInBalance, CherryInProfile } from '@shared/ipc/schemas/cherryin'
+import type { XuelangBalance, XuelangProfile } from '@shared/ipc/schemas/xuelang'
 import { isSensitiveKey, REDACTED, redactSecretText } from '@shared/utils/redaction'
 
 import type { GatewayProviderId } from './CherryInOAuthConfig'
-import {
-  CherryInOAuthServiceError,
-  GATEWAY_OAUTH_CONFIGS,
-  validateCherryInApiHost,
-  validateGatewayApiHost
-} from './CherryInOAuthConfig'
+import { GatewayOAuthServiceError, GATEWAY_OAUTH_CONFIGS, validateGatewayApiHost } from './CherryInOAuthConfig'
 import { describeOAuthError, OAuthTransientError } from './errors'
 
-const logger = loggerService.withContext('CherryInOAuthService')
+const logger = loggerService.withContext('GatewayOAuthService')
 
 const BalanceDataSchema = z
   .object({
@@ -47,7 +42,7 @@ const UserSelfResponseSchema = z
       .transform((payload) => payload.data),
     UserSelfProfileSchema.transform((profile) => profile)
   ])
-  .transform((payload): CherryInProfile | null => {
+  .transform((payload): XuelangProfile | null => {
     const profile = payload
 
     if (!profile) {
@@ -63,25 +58,14 @@ const UserSelfResponseSchema = z
   })
 
 /**
- * CherryIN's REST operations (balance/profile/logout) layered over the OAuth
+ * Gateway REST operations (balance/profile/logout) layered over the OAuth
  * session that `OAuthRuntimeService` owns. Stateless orchestration — owns no
  * long-lived resources and registers no side effects — so it is a direct-import
  * singleton, not a lifecycle service (see lifecycle-decision-guide.md).
  */
-export class CherryInOAuthService {
-  private validateApiHost(apiHost: string, providerId: GatewayProviderId = 'cherryin'): void {
-    if (providerId === 'cherryin') {
-      validateCherryInApiHost(apiHost)
-    } else {
-      validateGatewayApiHost(providerId, apiHost)
-    }
-  }
-
-  public getToken = async (
-    apiHost = 'https://open.cherryin.ai',
-    providerId: GatewayProviderId = 'cherryin'
-  ): Promise<string | null> => {
-    this.validateApiHost(apiHost, providerId)
+export class GatewayOAuthService {
+  public getToken = async (apiHost: string, providerId: GatewayProviderId): Promise<string | null> => {
+    validateGatewayApiHost(providerId, apiHost)
     try {
       const credentials = await application.get('OAuthRuntimeService').getValidAccessToken(providerId, { apiHost })
       return credentials?.accessToken ?? null
@@ -90,7 +74,7 @@ export class CherryInOAuthService {
       // can't produce a token right now. The sole caller is logout, which must
       // still clear the local session — treat it as "no token to revoke".
       if (error instanceof OAuthTransientError) {
-        logger.debug('CherryIN token temporarily unavailable, skipping remote revoke', describeOAuthError(error))
+        logger.debug('Gateway token temporarily unavailable, skipping remote revoke', describeOAuthError(error))
         return null
       }
       throw error
@@ -136,7 +120,7 @@ export class CherryInOAuthService {
         return this.redactDiagnosticValue(text)
       }
     } catch (error) {
-      logger.warn('Failed to read CherryIN error response body for diagnostics:', error as Error)
+      logger.warn('Failed to read gateway error response body for diagnostics:', error as Error)
       return null
     }
   }
@@ -147,7 +131,7 @@ export class CherryInOAuthService {
     response: Response,
     requestOptions: RequestInit
   ): Promise<void> => {
-    logger.error('CherryIN request returned 401 Unauthorized', {
+    logger.error('Gateway request returned 401 Unauthorized', {
       stage: endpoint,
       request: {
         url: `${apiHost}${endpoint}`,
@@ -165,14 +149,14 @@ export class CherryInOAuthService {
   }
 
   // Token fetch, the not-signed-in guard and the 401 force-refresh+retry live in
-  // OAuthRuntimeService.authenticatedFetch (shared with Codex/Grok). CherryIN only
+  // OAuthRuntimeService.authenticatedFetch (shared with Codex/Grok). The gateway service only
   // shapes the request (apiHost + bearer/json headers), threads its `apiHost`
   // context for refresh, and supplies the 401 diagnostic log.
   private authenticatedFetch = (
     apiHost: string,
     endpoint: string,
-    options: RequestInit = {},
-    providerId: GatewayProviderId = 'cherryin'
+    options: RequestInit,
+    providerId: GatewayProviderId
   ): Promise<Response> => {
     return application.get('OAuthRuntimeService').authenticatedFetch(
       providerId,
@@ -204,15 +188,12 @@ export class CherryInOAuthService {
     )
   }
 
-  private getProfile = async (
-    apiHost: string,
-    providerId: GatewayProviderId = 'cherryin'
-  ): Promise<CherryInProfile | null> => {
+  private getProfile = async (apiHost: string, providerId: GatewayProviderId): Promise<XuelangProfile | null> => {
     try {
       const response = await this.authenticatedFetch(apiHost, '/api/user/self', {}, providerId)
 
       if (!response.ok) {
-        logger.warn('Failed to fetch CherryIN profile', {
+        logger.warn('Failed to fetch gateway profile', {
           status: response.status,
           statusText: response.statusText,
           body: await this.readResponseBodyForDiagnostics(response)
@@ -224,22 +205,22 @@ export class CherryInOAuthService {
       return UserSelfResponseSchema.parse(json)
     } catch (error) {
       if (error instanceof z.ZodError) {
-        logger.warn('Failed to parse CherryIN profile response:', error.issues)
+        logger.warn('Failed to parse gateway profile response:', error.issues)
       } else {
-        logger.warn('Failed to fetch CherryIN profile:', error as Error)
+        logger.warn('Failed to fetch gateway profile:', error as Error)
       }
       return null
     }
   }
 
-  public getBalance = async (apiHost: string, providerId: GatewayProviderId = 'cherryin'): Promise<CherryInBalance> => {
-    this.validateApiHost(apiHost, providerId)
+  public getBalance = async (apiHost: string, providerId: GatewayProviderId): Promise<XuelangBalance> => {
+    validateGatewayApiHost(providerId, apiHost)
 
     try {
       const response = await this.authenticatedFetch(apiHost, '/api/v1/oauth/balance', {}, providerId)
 
       if (!response.ok) {
-        throw new CherryInOAuthServiceError(`HTTP ${response.status} ${response.statusText} from /api/v1/oauth/balance`)
+        throw new GatewayOAuthServiceError(`HTTP ${response.status} ${response.statusText} from /api/v1/oauth/balance`)
       }
 
       const json = await response.json()
@@ -247,7 +228,7 @@ export class CherryInOAuthService {
       const parsed = BalanceResponseSchema.parse(json)
 
       if (!parsed.success) {
-        throw new CherryInOAuthServiceError('API returned success: false')
+        throw new GatewayOAuthServiceError('API returned success: false')
       }
 
       const { available_balance: availableBalance, quota, used_quota: usedQuota } = parsed.data
@@ -261,16 +242,16 @@ export class CherryInOAuthService {
     } catch (error) {
       if (error instanceof z.ZodError) {
         logger.error('Invalid balance response format:', error.issues)
-        throw new CherryInOAuthServiceError('Invalid response format from server', error)
+        throw new GatewayOAuthServiceError('Invalid response format from server', error)
       }
       logger.error('Failed to get balance:', error as Error)
       const detail = error instanceof Error && error.message ? `: ${error.message}` : ''
-      throw new CherryInOAuthServiceError(`Failed to get balance${detail}`, error)
+      throw new GatewayOAuthServiceError(`Failed to get balance${detail}`, error)
     }
   }
 
-  public logout = async (apiHost: string, providerId: GatewayProviderId = 'cherryin'): Promise<void> => {
-    this.validateApiHost(apiHost, providerId)
+  public logout = async (apiHost: string, providerId: GatewayProviderId): Promise<void> => {
+    validateGatewayApiHost(providerId, apiHost)
 
     try {
       const token = await this.getToken(apiHost, providerId)
@@ -298,9 +279,9 @@ export class CherryInOAuthService {
       logger.debug('Successfully cleared gateway OAuth tokens from auth config')
     } catch (error) {
       logger.error('Failed to logout:', error as Error)
-      throw new CherryInOAuthServiceError('Failed to logout', error)
+      throw new GatewayOAuthServiceError('Failed to logout', error)
     }
   }
 }
 
-export const cherryInOAuthService = new CherryInOAuthService()
+export const gatewayOAuthService = new GatewayOAuthService()

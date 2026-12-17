@@ -88,4 +88,4 @@ class PcmPlaybackProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('cherry-pcm-playback', PcmPlaybackProcessor)
+registerProcessor('meacowork-pcm-playback', PcmPlaybackProcessor)

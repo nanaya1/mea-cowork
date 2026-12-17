@@ -9,7 +9,7 @@ import {
 
 import { cn } from '@renderer/utils/style'
 
-const STYLE_ID = 'cherry-rich-editor-style-helpers'
+const STYLE_ID = 'meacowork-rich-editor-style-helpers'
 
 const STYLE_CONTENT = `
 @layer app {

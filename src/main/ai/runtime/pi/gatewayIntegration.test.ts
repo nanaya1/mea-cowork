@@ -88,13 +88,13 @@ vi.mock('@application', async () => {
         mocks.gatewayService!.isInternalRequest(headers),
       getAgentSessionId: (headers: Headers) =>
         isHttpFixture(headers)
-          ? (headers.get('x-cherry-agent-session-id') ?? undefined)
+          ? (headers.get('x-meacowork-agent-session-id') ?? undefined)
           : mocks.gatewayService!.getAgentSessionId(headers),
       resolveAgentSessionUsage: (headers: Headers, responseId: string) =>
         isHttpFixture(headers)
           ? application
               .get('AgentSessionRuntimeService')
-              .getActiveUsageContext(headers.get('x-cherry-agent-session-id')!, responseId)
+              .getActiveUsageContext(headers.get('x-meacowork-agent-session-id')!, responseId)
           : mocks.gatewayService!.resolveAgentSessionUsage(headers, responseId)
     },
     AgentSessionRuntimeService: {
@@ -1112,7 +1112,7 @@ describe('native Pi through the production gateway', () => {
         httpOptions: {
           baseUrl: mocks.gatewayUrl,
           apiVersion: 'v1beta',
-          headers: { 'x-cherry-agent-session-id': 'session' }
+          headers: { 'x-meacowork-agent-session-id': 'session' }
         }
       })
       for (const owner of ['root-message', 'child-message']) {
@@ -1197,7 +1197,7 @@ describe('native Pi through the production gateway', () => {
       outputFormat: 'anthropic',
       requestHeaders: new Headers({
         authorization: 'Bearer internal-fixture-key',
-        'x-cherry-reasoning-effort': 'low'
+        'x-meacowork-reasoning-effort': 'low'
       })
     })
     expect(response.status).toBe(200)

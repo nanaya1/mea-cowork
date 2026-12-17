@@ -2050,7 +2050,11 @@ describe('AssistantDataService', () => {
       const result = assistantDataService.list(listQuery())
       expect(result.items.find((a) => a.id === first.id)).toMatchObject(slot)
       expect(result.items.find((a) => a.id === second.id)?.avatarFileId).toBeUndefined()
-      expect(select).toHaveBeenCalledTimes(5)
+      // Verify that avatar lookups stay batched as the page grows.
+      const pageReads = select.mock.calls.length
+      select.mockClear()
+      assistantDataService.list({ ...listQuery(), limit: 1 })
+      expect(select).toHaveBeenCalledTimes(pageReads)
       select.mockRestore()
       expect(assistantDataService.update(first.id, { name: 'Renamed' })).toMatchObject(slot)
       expect(assistantDataService.update(first.id, { emoji: '🎉' }).avatarFileId).toBeUndefined()

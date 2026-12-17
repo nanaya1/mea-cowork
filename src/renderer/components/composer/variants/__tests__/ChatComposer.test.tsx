@@ -12,7 +12,6 @@ import { cacheService } from '@data/CacheService'
 import { MessageEditingProvider, useMessageEditing } from '@renderer/components/chat/editing/MessageEditingContext'
 import type * as ModelSpeedControlModule from '@renderer/components/ModelSpeedControl'
 import { QuickPanelProvider } from '@renderer/components/QuickPanel'
-import type { CherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
 import type * as UseProviderModule from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
 import { voiceTargetManager } from '@renderer/services/voice'
@@ -29,7 +28,7 @@ import type { ComposerToolFooterAction } from '../../toolLauncher'
 import ChatComposer, { ChatHomeComposer, ChatPlacementComposer } from '../ChatComposer'
 
 const mocks = vi.hoisted(() => ({
-  quotaExhaustion: null as CherryCloudQuotaExhaustion | null,
+  legacyModelBlocked: false,
   exhaustedTargets: new Set<string>(),
   availabilityRevision: 1,
   createTopic: vi.fn(),
@@ -588,17 +587,9 @@ vi.mock('@renderer/hooks/useProvider', async (importOriginal) => {
   }
 })
 
-vi.mock('@renderer/hooks/useCherryCloudModelAvailability', () => ({
-  useCherryCloudModelAvailability: () => ({
-    availabilityFreshness: 'fresh',
-    scopeId: 'account-scope',
-    revision: mocks.availabilityRevision,
-    isModelUnavailable: (model: Pick<Model, 'id' | 'providerId'>) => mocks.exhaustedTargets.has(model.id)
-  })
-}))
-
-vi.mock('@renderer/hooks/useCherryCloudQuotaExhaustion', () => ({
-  useCherryCloudQuotaExhaustion: () => mocks.quotaExhaustion
+vi.mock('@shared/data/presets/cherryai', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isManagedCherryCloudModel: () => mocks.legacyModelBlocked
 }))
 
 vi.mock('@renderer/hooks/command', () => ({
@@ -718,7 +709,7 @@ const originalFetch = globalThis.fetch
 
 describe('ChatComposer', () => {
   beforeEach(() => {
-    mocks.quotaExhaustion = null
+    mocks.legacyModelBlocked = false
     mocks.exhaustedTargets.clear()
     mocks.availabilityRevision = 1
     globalThis.fetch = vi.fn(async () => ({
@@ -934,8 +925,8 @@ describe('ChatComposer', () => {
     MockUsePreferenceUtils.setPreferenceValue('feature.voice.recognition.model_id', '')
   })
 
-  it('blocks sending and shows the quota notice while the current model is out of quota', () => {
-    mocks.quotaExhaustion = { reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }
+  it('blocks legacy subscription models without offering a subscription', () => {
+    mocks.legacyModelBlocked = true
 
     render(<ChatComposer topic={topic} onSend={vi.fn()} />)
 
@@ -943,12 +934,12 @@ describe('ChatComposer', () => {
     // The notice explains the block; a send-blocked toast would repeat it.
     expect(mocks.surfaceProps?.sendBlockedReason).toBeUndefined()
     render(<>{mocks.surfaceProps?.queueContent}</>)
-    expect(screen.getByRole('button', { name: 'settings.subscription.go_to_subscribe' })).toBeInTheDocument()
+    expect(screen.getByText('settings.doctor.checks.provider-model.detail.model_unavailable')).toBeInTheDocument()
   })
   it('appends a screenshot and its message to the draft without sending', async () => {
     const onSend = vi.fn()
     const metadata = {
-      imageUrl: 'cherry-media://image/capture',
+      imageUrl: 'meacowork-media://image/capture',
       name: 'capture.png',
       origin_name: 'capture.png',
       ext: '.png',
@@ -1003,7 +994,7 @@ describe('ChatComposer', () => {
       mocks.eventListeners.get('chat.screenshot.attachment')?.({
         deliveryId: 'loading-capture',
         scopeKey,
-        imageUrl: 'cherry-media://image/capture',
+        imageUrl: 'meacowork-media://image/capture',
         name: 'capture.png',
         size: 42,
         text: 'Wrong draft'
@@ -1032,7 +1023,7 @@ describe('ChatComposer', () => {
     await act(async () => {
       mocks.eventListeners.get('chat.screenshot.attachment')?.({
         deliveryId: 'overflow',
-        imageUrl: 'cherry-media://image/capture',
+        imageUrl: 'meacowork-media://image/capture',
         name: 'capture.png',
         size: 42,
         text: 'Explain this',
@@ -1058,7 +1049,7 @@ describe('ChatComposer', () => {
       await waitFor(() => expect(onSend).toHaveBeenCalledOnce())
       const capture = {
         deliveryId: `pending-send-${text}`,
-        imageUrl: 'cherry-media://image/capture',
+        imageUrl: 'meacowork-media://image/capture',
         name: 'capture.png',
         size: 42,
         text,
@@ -1107,7 +1098,7 @@ describe('ChatComposer', () => {
     await act(async () => {
       mocks.eventListeners.get('chat.screenshot.attachment')?.({
         deliveryId: 'stale-edit',
-        imageUrl: 'cherry-media://image/capture',
+        imageUrl: 'meacowork-media://image/capture',
         name: 'capture.png',
         size: 42,
         text: 'Explain this',
@@ -2823,7 +2814,7 @@ describe('ChatComposer', () => {
   })
 
   it('keeps save-only edits available out of quota while holding the resend', async () => {
-    mocks.quotaExhaustion = { reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }
+    mocks.legacyModelBlocked = true
     const editMessage = vi.fn().mockResolvedValue(undefined)
     const resend = vi.fn()
     mocks.chatWrite = { pause: vi.fn(), editMessage, resend, forkAndResend: vi.fn() }
@@ -5548,9 +5539,7 @@ describe('ChatComposer', () => {
       const dock = getCapturedQueueDock
       expect(dock()?.props.items).toHaveLength(1)
       mocks.exhaustedTargets.add(capturedExhausted ? a.id : b.id)
-      mocks.quotaExhaustion = capturedExhausted
-        ? null
-        : { reason: 'quota_exhausted', isFreeModel: false, isSubscribed: true }
+      mocks.legacyModelBlocked = !capturedExhausted
       mocks.mentionedModels = [b]
       mocks.topicPending = false
       mocks.topicFulfilled = true

@@ -1,9 +1,7 @@
-import { application } from '@application'
 import { isPersonalAccountSpace } from '@main/core/preboot/userDataLocation'
 import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
 import { checkPersonalAccountCredential, getPersonalModelSyncStatus } from '@main/enterprise/personalAccountRuntime'
-import { getAppEdition } from '@main/utils/appEdition'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import { isManagedCherryAiProviderId, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
@@ -135,14 +133,6 @@ export const providerModel = defineDoctorCheck({
   fixes: {}
 })
 
-async function isCherryAccountSignedIn(): Promise<boolean> {
-  const cloud = application.get('CherryCloudService')
-  if (!cloud.isReady) throw new Error('Cherry account service is not ready')
-  const status = await cloud.getStatus()
-  if (status.phase === 'authorizing') throw new Error('Cherry account authorization is still in progress')
-  return status.phase === 'signed-in'
-}
-
 export const providerApiKey = defineDoctorCheck({
   id: 'provider-api-key-present',
   async run(ctx) {
@@ -162,15 +152,12 @@ export const providerApiKey = defineDoctorCheck({
       }
     }
 
-    // Cherry Cloud authenticates with the signed-in account session instead of a key.
     if (isManagedCherryCloudModel(provider.id)) {
-      if (await isCherryAccountSignedIn()) return { status: 'pass' }
       return {
         status: 'fail',
         attribution: 'user-fixable',
-        detail: { variant: 'signed_out' },
-        actions: [],
-        devMessage: 'Cherry Cloud models need a signed-in Cherry account; sign in from the sidebar profile popup'
+        detail: { variant: 'provider_unavailable', params: { provider: providerId } },
+        actions: PROVIDER_SETTINGS_ACTION
       }
     }
 
@@ -196,19 +183,11 @@ export const providerApiKey = defineDoctorCheck({
   fixes: {}
 })
 
+// Retain the check ID for existing diagnostic reports.
 export const cherryAccount = defineDoctorCheck({
   id: 'provider-cherry-account',
   async run() {
-    if (getAppEdition() !== 'cn') return { status: 'pass' }
-    if (await isCherryAccountSignedIn()) return { status: 'pass' }
-
-    return {
-      status: 'warn',
-      attribution: 'user-fixable',
-      detail: { variant: 'signed_out' },
-      actions: [],
-      devMessage: 'There is no valid Cherry account session; sign in from the sidebar profile popup'
-    }
+    return { status: 'pass' }
   },
   fixes: {}
 })

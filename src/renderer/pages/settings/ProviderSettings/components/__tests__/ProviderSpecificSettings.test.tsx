@@ -5,7 +5,6 @@ import ProviderSpecificSettings from '@renderer/pages/settings/ProviderSettings/
 
 const useProviderMock = vi.fn()
 const useProviderMetaMock = vi.fn()
-const isProviderSupportAuthMock = vi.fn()
 const providerOauthModuleLoadedMock = vi.fn()
 
 vi.mock('@renderer/hooks/useProvider', () => ({
@@ -17,7 +16,7 @@ vi.mock('../../hooks/providerSetting/useProviderMeta', () => ({
 }))
 
 vi.mock('@shared/utils/provider', () => ({
-  isProviderSupportAuth: (...args: any[]) => isProviderSupportAuthMock(...args),
+  hasApiKeys: (provider: any) => provider.apiKeys?.some((key: any) => key.isEnabled),
   isAwsBedrockProvider: (provider: any) => provider?.authType === 'iam-aws' || provider?.authType === 'api-key-aws',
   isVertexProvider: (provider: any) => provider?.authType === 'iam-gcp',
   matchesPreset: (provider: any, presetId: string) =>
@@ -31,8 +30,8 @@ vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/ProviderOaut
   }
 })
 
-vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInOauth', () => ({
-  default: ({ providerId }: any) => <div>{`cherryin-oauth-${providerId}`}</div>
+vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/XuelangAccountSettings', () => ({
+  default: ({ providerId }: any) => <div>{`xuelang-account-${providerId}`}</div>
 }))
 
 vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/DmxapiSettings', () => ({
@@ -74,7 +73,6 @@ describe('ProviderSpecificSettings', () => {
       isCherryIN: false,
       isDmxapi: false
     })
-    isProviderSupportAuthMock.mockReturnValue(false)
   })
 
   it('does not load a provider-specific panel when its registry entry does not match', () => {
@@ -89,23 +87,16 @@ describe('ProviderSpecificSettings', () => {
 
   it('renders matching beforeAuth blocks', async () => {
     useProviderMock.mockReturnValue({
-      provider: { id: 'openai', name: 'openai', isEnabled: true }
+      provider: { id: 'tokendance', name: 'tokendance', isEnabled: true, apiKeys: [{ isEnabled: true }] }
     })
-    isProviderSupportAuthMock.mockReturnValue(true)
 
-    render(<ProviderSpecificSettings providerId="openai" placement="beforeAuth" />)
+    render(<ProviderSpecificSettings providerId="tokendance" placement="beforeAuth" />)
 
-    expect(await screen.findByText('provider-oauth-openai')).toBeInTheDocument()
+    expect(await screen.findByText('provider-oauth-tokendance')).toBeInTheDocument()
     expect(providerOauthModuleLoadedMock).toHaveBeenCalledOnce()
   })
 
   it.each([
-    {
-      providerId: 'cherryin',
-      placement: 'beforeAuth' as const,
-      meta: { isCherryIN: true, isDmxapi: false },
-      expectedText: 'cherryin-oauth-cherryin'
-    },
     {
       providerId: 'dmxapi',
       placement: 'beforeAuth' as const,
@@ -165,21 +156,22 @@ describe('ProviderSpecificSettings', () => {
     }
   ])(
     'renders the expected provider-specific block for $providerId',
-    async ({ providerId, placement, meta, expectedText, authType, supportAuth }: any) => {
+    async ({ providerId, placement, meta, expectedText, authType }: any) => {
       useProviderMock.mockReturnValue({
         provider: { id: providerId, name: providerId, isEnabled: true, ...(authType ? { authType } : {}) }
       })
       useProviderMetaMock.mockReturnValue(meta)
-      if (supportAuth !== undefined) {
-        isProviderSupportAuthMock.mockReturnValue(supportAuth)
-      }
-
       render(<ProviderSpecificSettings providerId={providerId} placement={placement} />)
 
       expect(await screen.findByText(expectedText)).toBeInTheDocument()
     }
   )
 
+  it('does not render the retired CherryIN panel', () => {
+    useProviderMock.mockReturnValue({ provider: { id: 'cherryin', isEnabled: true } })
+    const { container } = render(<ProviderSpecificSettings providerId="cherryin" placement="beforeAuth" />)
+    expect(container).toBeEmptyDOMElement()
+  })
   it('renders the xuelang gateway OAuth card for the system provider', async () => {
     useProviderMock.mockReturnValue({
       provider: { id: 'xuelang', name: '雪浪工匠', isEnabled: true }
@@ -189,8 +181,8 @@ describe('ProviderSpecificSettings', () => {
     render(<ProviderSpecificSettings providerId="xuelang" placement="beforeAuth" />)
 
     // Gated on the exact system id, not matchesPreset — so the shared
-    // CherryInOauth panel renders for the system xuelang provider.
-    expect(await screen.findByText('cherryin-oauth-xuelang')).toBeInTheDocument()
+    // XuelangOauth panel renders for the system xuelang provider.
+    expect(await screen.findByText('xuelang-account-xuelang')).toBeInTheDocument()
   })
 
   it('does not render the xuelang OAuth card for a copied provider', () => {
@@ -203,7 +195,7 @@ describe('ProviderSpecificSettings', () => {
 
     // Copied xuelang keeps only manual API keys — the gateway OAuth entry must
     // stay closed, so the copied provider must not get the xuelang card.
-    expect(container.textContent).not.toContain('cherryin-oauth-copied-xuelang')
+    expect(container.textContent).not.toContain('xuelang-account-copied-xuelang')
   })
 
   it('does not render a provider-specific promotion for AMD GPU Cloud', () => {
@@ -211,7 +203,6 @@ describe('ProviderSpecificSettings', () => {
       provider: { id: 'radeon-cloud', name: 'AMD GPU Cloud', isEnabled: true }
     })
     useProviderMetaMock.mockReturnValue({ isCherryIN: false, isDmxapi: false })
-    isProviderSupportAuthMock.mockReturnValue(false)
 
     const { container } = render(<ProviderSpecificSettings providerId="radeon-cloud" placement="beforeAuth" />)
 

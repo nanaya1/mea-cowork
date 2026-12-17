@@ -199,7 +199,7 @@ const SelectionActionSearchModal: FC<SelectionActionSearchModalProps> = ({
   const handleTest = () => {
     const customUrl = form.getValues('customUrl')
     if (customUrl) {
-      const testUrl = customUrl.replace('{{queryString}}', encodeURIComponent('MEA Cowork'))
+      const testUrl = customUrl.replace('{{queryString}}', encodeURIComponent('雪浪工匠'))
       void openExternalWebsite(testUrl)
     }
   }

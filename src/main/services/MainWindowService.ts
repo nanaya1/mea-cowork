@@ -26,6 +26,7 @@ import {
   isAllowedAgentHtmlArtifactEntryUrl
 } from '@main/utils/agentWebviewRequest'
 import { isAllowedHtmlArtifactRequest } from '@main/utils/htmlArtifactRequest'
+import { webviewUserAgent } from '@main/utils/webviewUserAgent'
 import { getWindowsBackgroundMaterial, replaceDevtoolsFont } from '@main/utils/windowUtil'
 import { IpcChannel } from '@shared/IpcChannel'
 import type { MainWindowInitData } from '@shared/types/mainWindow'
@@ -416,10 +417,7 @@ export class MainWindowService extends BaseService {
   ) {
     const restrictedSession = getDataSpaceSession(partition)
     const handleWillDownload = (event: Electron.Event) => event.preventDefault()
-    const userAgent = restrictedSession
-      .getUserAgent()
-      .replace(/CherryStudio\/\S+\s/, '')
-      .replace(/Electron\/\S+\s/, '')
+    const userAgent = webviewUserAgent(restrictedSession.getUserAgent(), app.getName())
 
     restrictedSession.setUserAgent(userAgent)
     restrictedSession.setPermissionCheckHandler(() => false)
@@ -701,11 +699,6 @@ export class MainWindowService extends BaseService {
     contents.setWindowOpenHandler((details) => {
       const { url } = details
 
-      const oauthProviderUrls = [
-        'https://console.inferera.com/token',
-        'https://dash.302.ai/sso/login',
-        'https://maas.aiionly.com/login'
-      ]
       const billingUrls = [
         'https://cloud.siliconflow.cn/bills',
         'https://cloud.siliconflow.cn/expensebill',
@@ -715,9 +708,8 @@ export class MainWindowService extends BaseService {
       ]
       const matchesEntry = (entry: string) =>
         url === entry || ['/', '?', '#'].some((separator) => url.startsWith(entry + separator))
-      const isOAuthPopup = oauthProviderUrls.some(matchesEntry)
 
-      if (isOAuthPopup || billingUrls.some(matchesEntry)) {
+      if (billingUrls.some(matchesEntry)) {
         const partition = getWebviewPartition(WebviewSecurityProfile.MiniApp)
         const scopedSession = getScopedDataSpaceSession(partition)
         return {
@@ -726,8 +718,7 @@ export class MainWindowService extends BaseService {
             webPreferences: {
               partition,
               ...(scopedSession ? { session: scopedSession } : {}),
-              // Electron 45 needs the opener's sandbox mode to preserve postMessage callbacks.
-              sandbox: !isOAuthPopup,
+              sandbox: true,
               nodeIntegration: false,
               contextIsolation: true,
               preload: undefined,

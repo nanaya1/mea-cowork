@@ -33,7 +33,7 @@ import { modelService } from '@data/services/ModelService'
 import { pinService } from '@data/services/PinService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { generateOrderKeyBetween, generateOrderKeySequence } from '@data/services/utils/orderKey'
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { ErrorCode } from '@shared/data/api/errors'
 import { UpdateAgentSchema } from '@shared/data/api/schemas/agents'
 import { createUniqueModelId, MODEL_CAPABILITY } from '@shared/data/types/model'
@@ -1923,12 +1923,12 @@ describe('AgentService', () => {
       await insertAgent({ id: 'plain' })
       await insertAgent({ id: 'cherry', configuration: { builtin_role: 'assistant' } })
       await insertAgent({ id: 'legacy-support', configuration: { builtin_role: 'support' } })
-      await insertAgent({ id: CHERRY_SUPPORT_AGENT_ID, configuration: { builtin_role: 'support' } })
+      await insertAgent({ id: SUPPORT_AGENT_ID, configuration: { builtin_role: 'support' } })
 
       const idsFor = (builtinRole: 'assistant' | 'support') =>
         agentService.listAgents({ builtinRole }).agents.map((agent) => agent.id)
       expect(idsFor('assistant')).toEqual(['cherry'])
-      expect(idsFor('support')).toEqual([CHERRY_SUPPORT_AGENT_ID])
+      expect(idsFor('support')).toEqual([SUPPORT_AGENT_ID])
     })
 
     it('respects limit and offset', async () => {
@@ -2137,7 +2137,7 @@ describe('AgentService', () => {
         expect.objectContaining({
           id: 'agent_builtin_global_search',
           subtitle:
-            'Built-in MEA Cowork advisor. Diagnose issues, guide operations, collect FAQs, submit bugs/feature requests, and search/create Skills'
+            'Built-in 雪浪工匠 advisor. Diagnose issues, guide operations, collect FAQs, submit bugs/feature requests, and search/create Skills'
         })
       ])
     })

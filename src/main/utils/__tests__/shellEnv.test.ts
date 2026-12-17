@@ -18,7 +18,7 @@ vi.mock('@main/core/platform', () => ({
 vi.mock('@application', () => ({
   application: {
     getPath: (key: string) => {
-      if (key === 'cherry.bin') return 'C:\\Users\\test\\.cherrystudio\\bin'
+      if (key === 'meacowork.bin') return 'C:\\Users\\test\\.cherrystudio\\bin'
       if (key === 'feature.binary.data') {
         return 'C:\\Users\\test\\AppData\\Roaming\\CherryStudio\\Toolchain\\mise'
       }

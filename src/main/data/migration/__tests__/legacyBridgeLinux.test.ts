@@ -15,8 +15,22 @@ import {
   prepareLegacyBridgeProfile,
   getLegacyLinuxPackageType
 } from '../legacyBridgeInstaller'
-import { findLegacyBridgeTarget } from '../legacyBridgeTarget'
-import { getLegacyUpgradeDownloadUrl } from '../legacyUpgrade'
+// Exercise installer selection with synthetic packages only.
+vi.mock('../legacyBridgeTargets.json', () => ({
+  default: ['x64', 'arm64'].flatMap((arch) => {
+    const base = { edition: 'global', arch, version: '2.2.2', sha512: 'test', releaseDate: '2026-01-01' }
+    const portable = { ...base, platform: 'win32', url: `https://example.invalid/win-${arch}-portable.exe` }
+    return [
+      portable,
+      { ...portable, version: '1.9.12' },
+      ...['deb', 'rpm', 'AppImage'].map((format) => ({
+        ...base,
+        platform: 'linux',
+        url: `https://example.invalid/linux-${arch}.${format}`
+      }))
+    ]
+  })
+}))
 
 vi.mock('@main/data/bootConfig', () => ({ bootConfigService: { get: vi.fn(), set: vi.fn(), persist: vi.fn() } }))
 
@@ -96,9 +110,6 @@ describe('Linux bridge package continuity', () => {
     vi.stubEnv('PORTABLE_EXECUTABLE_DIR', root)
     fs.writeFileSync(path.join(root, 'version.log'), '1.9.12|win|prod|packaged|portable|2026-09-01T00:00:00.000Z')
     expect(getLegacyBridgeEligibility(root).target?.url).toContain(`win-${arch}-portable.exe`)
-    expect(getLegacyUpgradeDownloadUrl({ platform: 'win32', arch, translated: false, portable: true })).toBe(
-      `https://github.com/CherryHQ/cherry-studio/releases/download/v2.2.2/Cherry-Studio-2.2.2-win-${arch}-portable.exe`
-    )
   })
 
   it('advances a portable 1.9.11 profile only after 1.9.12 has recorded its launch', () => {
@@ -139,30 +150,4 @@ describe('Linux bridge package continuity', () => {
   it('refuses handoff if the selected profile disappears', () => {
     expect(() => prepareLegacyBridgeProfile(path.join(root, 'missing'))).toThrow('unavailable')
   })
-
-  it.each(['global', 'cn'] as const)(
-    'matches direct downloads and pinned %s assets across formats and architectures',
-    (edition) => {
-      for (const arch of ['x64', 'arm64']) {
-        for (const format of ['deb', 'rpm'] as const) {
-          const target = findLegacyBridgeTarget(edition, 'linux', arch, format)!
-          const input = {
-            platform: 'linux' as const,
-            arch,
-            translated: false,
-            portable: false,
-            edition,
-            linuxPackageType: format
-          }
-          expect(getLegacyUpgradeDownloadUrl(input)).toBe(target.url)
-          expect(Buffer.from(target.sha512, 'base64')).toHaveLength(64)
-          const legacyArch =
-            format === 'deb' ? (arch === 'x64' ? 'amd64' : 'arm64') : arch === 'x64' ? 'x86_64' : 'aarch64'
-          expect(getLegacyUpgradeDownloadUrl({ ...input, version: '1.9.12' })).toBe(
-            `https://github.com/CherryHQ/cherry-studio/releases/download/v1.9.12/Cherry-Studio-1.9.12-${legacyArch}.${format}`
-          )
-        }
-      }
-    }
-  )
 })

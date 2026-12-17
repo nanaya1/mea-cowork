@@ -16,6 +16,7 @@ import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { app, type WebContents } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
+import { DATABASE_FILENAME } from '@main/core/paths/databaseNames'
 import type { PathMap } from '@main/core/paths/pathRegistry'
 import { isDataSpaceSender, registerDataSpaceSender, trackDataSpaceRequest } from '@main/core/security/dataSpaceSenders'
 import { bootConfigService } from '@main/data/bootConfig'
@@ -178,9 +179,9 @@ describe('Application shutdown', () => {
     }
 
     try {
-      const guestFile = path.join(root, 'guest', 'Data', 'cherrystudio.sqlite')
+      const guestFile = path.join(root, 'guest', 'Data', DATABASE_FILENAME)
       const accountRoot = path.join(root, 'account')
-      const accountFile = path.join(accountRoot, 'Data', 'cherrystudio.sqlite')
+      const accountFile = path.join(accountRoot, 'Data', DATABASE_FILENAME)
       application.__setPathMapForTesting(
         Object.freeze({ 'app.database.file': guestFile, 'app.userdata': path.join(root, 'guest') }) as PathMap
       )

@@ -3,6 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { buildNodeProxyEnvironment, getProxyEnvironment, getProxyProtocol, proxyUrlHasCredentials } from '../proxyEnv'
 
 describe('proxyEnv', () => {
+  it('normalizes legacy proxy markers and prefers current values', () => {
+    expect(
+      getProxyEnvironment({
+        CHERRY_STUDIO_NODE_PROXY_RULES: 'http://old.example',
+        MEACOWORK_NODE_PROXY_RULES: 'http://new.example',
+        CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: 'localhost'
+      })
+    ).toEqual({ MEACOWORK_NODE_PROXY_RULES: 'http://new.example', MEACOWORK_NODE_PROXY_BYPASS_RULES: 'localhost' })
+  })
+
   it('exports standard HTTP proxy env vars for http proxies', () => {
     const env = buildNodeProxyEnvironment({
       proxyRules: 'http://127.0.0.1:7890',

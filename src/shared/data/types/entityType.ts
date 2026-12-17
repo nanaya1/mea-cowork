@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-import { CHERRY_SUPPORT_AGENT_ID } from '../../ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '../../ai/builtinAgent'
 import { UniqueModelIdSchema } from './model'
 
 /**
@@ -45,5 +45,5 @@ export const EntityIdSchema = z.union([
   z.uuid({ version: 'v5' }),
   z.uuidv7(),
   UniqueModelIdSchema,
-  z.literal(CHERRY_SUPPORT_AGENT_ID)
+  z.literal(SUPPORT_AGENT_ID)
 ])

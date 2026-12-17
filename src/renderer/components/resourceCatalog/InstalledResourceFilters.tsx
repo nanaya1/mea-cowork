@@ -9,7 +9,10 @@ const options = [
   ['builtin', 'workspace.skillsConnectors.sources.builtin']
 ] as const
 
-export type InstalledResourceFilter = (typeof options)[number][0] | 'system'
+const optionsWithSystem = [...options, ['system', 'workspace.skillsConnectors.sources.system']] as const
+type FilterOption = (typeof optionsWithSystem)[number]
+
+export type InstalledResourceFilter = FilterOption[0]
 
 export function matchesInstalledFilter(
   filter: InstalledResourceFilter,
@@ -39,9 +42,7 @@ interface Props {
 
 export function InstalledResourceFilters({ value, onChange, includeSystem = false }: Props) {
   const { t } = useTranslation()
-  const filters = includeSystem
-    ? [...options, ['system', 'workspace.skillsConnectors.sources.system'] as const]
-    : options
+  const filters: readonly FilterOption[] = includeSystem ? optionsWithSystem : options
   return (
     <div role="tablist" aria-label={t('settings.mcp.filter.label')} className="flex min-w-0 flex-wrap gap-1">
       {filters.map(([id, label]) => (

@@ -1,9 +1,14 @@
+import { setImmediate } from 'node:timers/promises'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
+
 import { setupTestDatabase } from '@test-helpers/db'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { notificationHandlers } from '@data/api/handlers/notifications'
 import { jobScheduleTable, jobTable } from '@data/db/schemas/job'
+import { notificationRecordTable } from '@data/db/schemas/notificationRecord'
 import { agentTaskService } from '@data/services/AgentTaskService'
 import { aiUsageRecordService } from '@data/services/AiUsageRecordService'
 import { notificationRecordService } from '@data/services/NotificationRecordService'
@@ -12,12 +17,10 @@ import { AiStreamManager, type ConversationCompletedEvent } from '@main/ai/strea
 import type { ApprovalRequestedEvent } from '@main/ai/types'
 import { createAiUsageCaptureContext } from '@main/ai/utils/usageCapture'
 import { BaseService } from '@main/core/lifecycle'
-import { SchedulerService } from '@main/core/scheduler/SchedulerService'
 import { type WindowInfo, WindowType } from '@main/core/window/types'
 import { t } from '@main/i18n'
 import { NotificationRecordSchema, type TaskResultNotificationInput } from '@shared/data/types/notification'
 
-const originalPlatform = process.platform
 setFlagsFromString('--expose_gc')
 const collectGarbage = runInNewContext('gc') as () => void
 
@@ -38,7 +41,6 @@ const NOTIFICATION_PREF_KEYS = [
 ] as const
 
 const mocks = vi.hoisted(() => ({
-  officialEnabled: true,
   agentSessionGetById: vi.fn(),
   agentApprovalListener: undefined as ((event: ApprovalRequestedEvent) => void) | undefined,
   applicationGet: vi.fn(),
@@ -50,9 +52,6 @@ const mocks = vi.hoisted(() => ({
     reference: WeakRef<{ emit: (event: string) => boolean }>
     show: ReturnType<typeof vi.fn<() => void>>
   }>,
-  fetch: vi.fn<typeof fetch>(),
-  focused: true,
-  focusListeners: new Map<string, () => void>(),
   focusOrOpen: vi.fn(() => Promise.resolve()),
   isActiveInFocusedWindow: vi.fn(async () => false),
   getWindowInfosByType: vi.fn(),
@@ -66,13 +65,6 @@ const mocks = vi.hoisted(() => ({
   streamApprovalListener: undefined as ((event: ApprovalRequestedEvent) => void) | undefined,
   subscribeMultipleChanges: vi.fn(),
   topicGetById: vi.fn()
-}))
-
-vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  get ENABLE_CHERRY_OFFICIAL_SERVICES() {
-    return mocks.officialEnabled
-  }
 }))
 
 vi.mock('@application', async () => {
@@ -107,11 +99,7 @@ vi.mock('@main/i18n', () => ({
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
-    net: { fetch: mocks.fetch },
-    BrowserWindow: { getFocusedWindow: () => (mocks.focused ? {} : null) },
     app: {
-      on: (event: string, listener: () => void) => mocks.focusListeners.set(event, listener),
-      removeListener: (event: string) => mocks.focusListeners.delete(event),
       getLocale: () => 'en-US',
       setBadgeCount: (...args: Parameters<typeof mocks.setBadgeCount>) => mocks.setBadgeCount(...args)
     },
@@ -136,12 +124,11 @@ const { activateNotification } = await import('../notificationActivation')
 const { ConversationNotificationService } = await import('../ConversationNotificationService')
 const { UsageBudgetNotificationService } = await import('../UsageBudgetNotificationService')
 const { NotificationService } = await import('../NotificationService')
-const { OfficialAnnouncementService } = await import('../OfficialAnnouncementService')
 
 const mainWindowInfo = (overrides: Partial<WindowInfo> = {}): WindowInfo => ({
   id: 'main-1',
   type: WindowType.Main,
-  title: 'MEA Cowork',
+  title: '雪浪工匠',
   isVisible: false,
   isFocused: false,
   createdAt: 1,
@@ -286,611 +273,20 @@ describe('NotificationService', () => {
     vi.restoreAllMocks()
   })
 
-  describe('official announcement polling', () => {
-    let announcements: InstanceType<typeof OfficialAnnouncementService>
-    let scheduler: SchedulerService
-    let preferenceChanged: () => void
-    let languageChanged: () => void
-    const interval = 30 * 60 * 1000
-    const announcement = (id: string, published_at = '2026-10-28T01:00:00.000001Z') => ({
-      id,
-      published_at,
-      title: `Announcement ${id}`,
-      content: '**中文** 😀\n<b>plain text</b>',
-      platforms: ['windows', 'macos', 'linux'],
-      product: 'community',
-      language: 'en'
+  it('keeps legacy announcements stored but excludes them from the notification list and unread count', () => {
+    const target = { kind: 'announcement', content: 'Archived announcement' } as const
+    notificationRecordService.create({
+      eventKey: 'announcement:legacy',
+      category: 'official',
+      kind: 'announcement',
+      title: 'Archived',
+      message: target.content,
+      target,
+      createdAt: Date.now()
     })
-    const respond = (items = [announcement('one')], total = items.length) => Response.json({ items, total })
-    const enable = (enabled: boolean) => {
-      mocks.preferenceValues['app.notification.center.official.enabled'] = enabled
-      preferenceChanged()
-    }
-
-    beforeEach(async () => {
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date('2026-10-28T02:00:00Z'))
-      vi.spyOn(Math, 'random').mockReturnValue(0.5)
-      mocks.focused = true
-      mocks.focusListeners.clear()
-      mocks.preferenceValues['app.language'] = 'en-US'
-      mocks.fetch.mockReset().mockImplementation(async () => respond())
-      scheduler = new SchedulerService()
-      const get = vi.mocked(application.get).getMockImplementation()!
-      vi.mocked(application.get).mockImplementation(((name: string) => {
-        if (name === 'SchedulerService') return scheduler
-        if (name === 'NotificationService') return service
-        if (name === 'PreferenceService')
-          return {
-            ...get(name),
-            subscribeChange: (key: string, listener: () => void) => {
-              if (key === 'app.language') languageChanged = listener
-              else preferenceChanged = listener
-              return () => {
-                if (key === 'app.language') languageChanged = () => {}
-                else preferenceChanged = () => {}
-              }
-            }
-          }
-        return get(name as never)
-      }) as typeof application.get)
-      announcements = new OfficialAnnouncementService()
-      await announcements._doInit()
-    })
-
-    afterEach(async () => {
-      Object.defineProperty(process, 'platform', { value: originalPlatform })
-      await announcements._doStop()
-      await scheduler._doStop()
-      vi.clearAllTimers()
-    })
-
-    it('leaves official announcements idle in MEA even when the old preference is enabled', async () => {
-      mocks.officialEnabled = false
-      try {
-        mocks.preferenceValues['app.notification.center.official.enabled'] = true
-        await announcements._doAllReady()
-        await vi.advanceTimersByTimeAsync(interval + 5000)
-        expect(mocks.fetch).not.toHaveBeenCalled()
-        expect(mocks.focusListeners.size).toBe(0)
-      } finally {
-        mocks.officialEnabled = true
-      }
-    })
-
-    it('refreshes after the foreground cooldown, coalesces internal handoffs and cancels focus subscriptions', async () => {
-      await announcements._doAllReady()
-      mocks.focusListeners.get('browser-window-focus')?.()
-      await vi.advanceTimersByTimeAsync(4999)
-      expect(mocks.fetch).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      mocks.focused = false
-      mocks.focusListeners.get('browser-window-blur')?.()
-      mocks.focused = true
-      mocks.focusListeners.get('browser-window-focus')?.()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      mocks.focused = false
-      mocks.focusListeners.get('browser-window-blur')?.()
-      await vi.advanceTimersByTimeAsync(1)
-      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
-      mocks.fetch.mockImplementation(async () => respond([announcement('returned')]))
-      mocks.focused = true
-      mocks.focusListeners.get('browser-window-focus')?.()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(notificationRecordService.list({}).items.map((record) => record.title)).toContain('Announcement returned')
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-      enable(false)
-      expect(mocks.focusListeners.size).toBe(0)
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it('refreshes on first activation after polling while launched to tray', async () => {
-      mocks.focused = false
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
-      mocks.fetch.mockImplementation(async () => respond([announcement('first-activation')]))
-      mocks.focused = true
-      mocks.focusListeners.get('browser-window-focus')?.()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-      expect(notificationRecordService.list({}).items.map((record) => record.title)).toContain(
-        'Announcement first-activation'
-      )
-    })
-
-    it('throttles rapid foreground returns without postponing the scheduled poll, even after failure', async () => {
-      mocks.fetch.mockRejectedValue(new Error('offline'))
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      for (const delay of [1, 60_000, 239_998]) {
-        mocks.focused = false
-        mocks.focusListeners.get('browser-window-blur')?.()
-        await vi.advanceTimersByTimeAsync(delay)
-        mocks.focused = true
-        mocks.focusListeners.get('browser-window-focus')?.()
-        await vi.advanceTimersByTimeAsync(0)
-        expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      }
-      await vi.advanceTimersByTimeAsync(interval - 299_999)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it.each([
-      [0, 27],
-      [0.5, 30],
-      [1, 33]
-    ])('spreads polling with random value %s over %s minutes after each round', async (random, minutes) => {
-      vi.mocked(Math.random).mockReturnValue(random)
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(minutes * 60_000 - 1)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(1)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it('lets the in-flight round satisfy repeated foreground requests without queuing another round', async () => {
-      let finish!: (response: Response) => void
-      mocks.fetch.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve
-          })
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      for (let count = 0; count < 3; count++) {
-        mocks.focused = false
-        mocks.focusListeners.get('browser-window-blur')?.()
-        await vi.advanceTimersByTimeAsync(1)
-        mocks.focused = true
-        mocks.focusListeners.get('browser-window-focus')?.()
-      }
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      finish(respond())
-      await vi.advanceTimersByTimeAsync(1)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      await vi.advanceTimersByTimeAsync(interval - 2)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(2)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it.each([
-      ['win32', 'windows'],
-      ['darwin', 'macos'],
-      ['linux', 'linux']
-    ] as const)(
-      'requests the community feed for %s after all-ready and polls after completion',
-      async (os, platform) => {
-        Object.defineProperty(process, 'platform', { value: os })
-        await vi.advanceTimersByTimeAsync(10_000)
-        expect(mocks.fetch).not.toHaveBeenCalled()
-        await announcements._doAllReady()
-        await vi.advanceTimersByTimeAsync(4999)
-        expect(notificationRecordService.unreadCount()).toBe(0)
-        await vi.advanceTimersByTimeAsync(1)
-        expect(mocks.fetch.mock.calls[0][0]).toBe(
-          `https://api.cherry-ai.com/api/announcements?platform=${platform}&product=community&language=en&limit=100&offset=0`
-        )
-        expect(notificationRecordService.list({}).items[0]).toMatchObject({
-          createdAt: Date.parse('2026-10-28T01:00:00Z'),
-          readAt: null,
-          message: '**中文** 😀 <b>plain text</b>',
-          target: { content: announcement('one').content }
-        })
-        await vi.advanceTimersByTimeAsync(interval - 1)
-        expect(mocks.fetch).toHaveBeenCalledTimes(1)
-        await vi.advanceTimersByTimeAsync(1)
-        expect(mocks.fetch).toHaveBeenCalledTimes(2)
-        expect(notificationRecordService.unreadCount()).toBe(1)
-        expect(mocks.electronNotifications).toHaveLength(0)
-      }
-    )
-
-    it.each(['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'de-DE'])(
-      'requests only the selected language for %s and preserves read state when changing language',
-      async (locale) => {
-        const expected = locale.toLowerCase().startsWith('zh-') ? 'zh' : 'en'
-        mocks.preferenceValues['app.language'] = locale
-        mocks.fetch.mockImplementation(async (url) =>
-          respond([{ ...announcement('one'), language: new URL(String(url)).searchParams.get('language')! }])
-        )
-        await announcements._doAllReady()
-        await vi.advanceTimersByTimeAsync(5000)
-        expect(new URL(String(mocks.fetch.mock.calls[0][0])).searchParams.get('language')).toBe(expected)
-        const original = notificationRecordService.list({}).items[0]
-        notificationRecordService.markRead(original.id)
-        mocks.preferenceValues['app.language'] = expected === 'zh' ? 'ja-JP' : 'zh-CN'
-        mocks.fetch.mockImplementation(async (url) =>
-          respond([
-            {
-              ...announcement('one'),
-              title: 'Translated',
-              content: 'Translated content',
-              language: new URL(String(url)).searchParams.get('language')!
-            }
-          ])
-        )
-        languageChanged()
-        await vi.advanceTimersByTimeAsync(1)
-        const records = notificationRecordService.list({}).items
-        expect(records).toHaveLength(1)
-        expect(records[0]).toMatchObject({
-          id: original.id,
-          title: 'Translated',
-          target: { content: 'Translated content' },
-          readAt: expect.any(Number)
-        })
-        expect(notificationRecordService.unreadCount()).toBe(0)
-      }
-    )
-
-    it('accepts fractional publication timestamps with an explicit UTC offset', async () => {
-      const timestamp = '2026-10-28T09:00:00.000001+08:00'
-      mocks.fetch.mockImplementation(async () => respond([announcement('offset', timestamp)]))
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.list({}).items[0]).toMatchObject({
-        createdAt: Date.parse(timestamp),
-        eventKey: `announcement:api:${JSON.stringify(['offset', timestamp])}`
-      })
-    })
-
-    it('updates live corrections in place without resurrecting dismissed announcements', async () => {
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      const original = notificationRecordService.list({}).items[0]
-      notificationRecordService.markRead(original.id)
-      mocks.fetch.mockImplementation(async () =>
-        respond([{ ...announcement('one'), title: 'Corrected', content: 'New body' }])
-      )
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.list({}).items).toEqual([
-        expect.objectContaining({
-          id: original.id,
-          title: 'Corrected',
-          target: { kind: 'announcement', content: 'New body' },
-          readAt: expect.any(Number)
-        })
-      ])
-      notificationRecordService.dismiss(original.id)
-      mocks.fetch.mockImplementation(async () => respond([{ ...announcement('one'), title: 'Another correction' }]))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.list({}).items).toEqual([])
-      expect(notificationRecordService.unreadCount()).toBe(0)
-    })
-
-    it('aborts a previous-language request and rejects its late response', async () => {
-      let finish!: (response: Response) => void
-      mocks.fetch.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve
-          })
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      const signal = mocks.fetch.mock.calls[0][1]!.signal!
-      mocks.preferenceValues['app.language'] = 'zh-CN'
-      mocks.fetch.mockImplementation(async () => respond([{ ...announcement('current'), language: 'zh' }]))
-      languageChanged()
-      expect(signal.aborted).toBe(true)
-      finish(respond([announcement('stale')]))
-      await vi.advanceTimersByTimeAsync(1)
-      expect(notificationRecordService.list({}).items.map((record) => record.title)).toEqual(['Announcement current'])
-    })
-
-    it.runIf(process.env.ANNOUNCEMENT_API_TEST_URL)(
-      'interoperates with the Go announcement API over HTTP and persists selected content in SQLite',
-      async () => {
-        vi.useRealTimers()
-        const endpoint = process.env.ANNOUNCEMENT_API_TEST_URL!
-        expect(new URL(endpoint).hostname).toMatch(/^(127\.0\.0\.1|localhost|\[::1\])$/)
-        const admin = `${endpoint}/api/admin/systems/announcements`
-        const request = async (path: string, body: unknown, method: 'POST' | 'PATCH' = 'POST') => {
-          const response = await fetch(path, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          })
-          expect(response.ok, await response.clone().text()).toBe(true)
-          return response.json()
-        }
-        const content = {
-          product: 'community',
-          platforms: ['windows', 'macos', 'linux'],
-          translations: {
-            zh: { title: '联调中文公告', content: '中文正文\n保留换行' },
-            en: { title: 'Contract English notice', content: 'English body\nKeep line breaks' }
-          }
-        }
-        let remote = await request(admin, content)
-        remote = await request(`${admin}/${remote.id}/publish`, { expected_revision: remote.revision })
-        const publicationTime = remote.published_at
-        const chineseOnly = await request(admin, {
-          ...content,
-          translations: { zh: { title: '仅中文', content: '中文正文' }, en: { title: '', content: '' } }
-        })
-        await request(`${admin}/${chineseOnly.id}/publish`, { expected_revision: chineseOnly.revision })
-        const privateDraft = await request(admin, {
-          ...content,
-          translations: { zh: { title: '未发布草稿', content: '' }, en: { title: '', content: '' } }
-        })
-        expect(privateDraft.status).toBe('draft')
-        const responses: Array<{ language: string; items: Array<Record<string, unknown>>; total: number }> = []
-        mocks.fetch.mockImplementation(async (input, init) => {
-          const url = new URL(String(input))
-          expect(url.searchParams.get('product')).toBe('community')
-          const response = await fetch(`${endpoint}${url.pathname}${url.search}`, init)
-          const page = await response.clone().json()
-          responses.push({ language: url.searchParams.get('language')!, ...page })
-          return response
-        })
-        mocks.preferenceValues['app.language'] = 'zh-CN'
-        await announcements._doAllReady()
-        languageChanged()
-        await vi.waitFor(() => expect(notificationRecordService.list({}).items).toHaveLength(2))
-        const original = notificationRecordService.list({}).items.find((record) => record.title === '联调中文公告')!
-        notificationRecordService.markRead(original.id)
-        mocks.preferenceValues['app.language'] = 'ja-JP'
-        languageChanged()
-        await vi.waitFor(() =>
-          expect(notificationRecordService.getById(original.id)?.title).toBe('Contract English notice')
-        )
-        expect(notificationRecordService.getById(original.id)?.readAt).not.toBeNull()
-        expect(notificationRecordService.list({}).items).toHaveLength(2)
-        expect(responses.at(-1)).toMatchObject({ language: 'en', total: 1 })
-        remote = await request(
-          `${admin}/${remote.id}`,
-          {
-            ...content,
-            translations: { ...content.translations, en: { title: 'Corrected notice', content: 'Corrected body' } },
-            expected_revision: remote.revision
-          },
-          'PATCH'
-        )
-        remote = await request(`${admin}/${remote.id}/publish`, { expected_revision: remote.revision })
-        expect(remote.published_at).toBe(publicationTime)
-        mocks.preferenceValues['app.language'] = 'de-DE'
-        languageChanged()
-        await vi.waitFor(() => expect(notificationRecordService.getById(original.id)?.title).toBe('Corrected notice'))
-        expect(notificationRecordService.getById(original.id)?.readAt).not.toBeNull()
-        notificationRecordService.dismiss(original.id)
-        for (const [os, platform] of [
-          ['win32', 'windows'],
-          ['darwin', 'macos'],
-          ['linux', 'linux']
-        ] as const) {
-          Object.defineProperty(process, 'platform', { value: os })
-          const previous = mocks.fetch.mock.calls.length
-          languageChanged()
-          await vi.waitFor(() => expect(mocks.fetch.mock.calls.length).toBe(previous + 1))
-          expect(new URL(String(mocks.fetch.mock.calls.at(-1)![0])).searchParams.get('platform')).toBe(platform)
-          await vi.waitFor(() => expect(responses).toHaveLength(previous + 1))
-          expect(notificationRecordService.getById(original.id)).toBeNull()
-        }
-        remote = await request(`${admin}/${remote.id}/unpublish`, { expected_revision: remote.revision })
-        remote = await request(`${admin}/${remote.id}/publish`, { expected_revision: remote.revision })
-        expect(remote.published_at).not.toBe(publicationTime)
-        mocks.preferenceValues['app.language'] = 'zh-TW'
-        languageChanged()
-        await vi.waitFor(() =>
-          expect(
-            notificationRecordService
-              .list({})
-              .items.some((record) => record.id !== original.id && record.title === '联调中文公告')
-          ).toBe(true)
-        )
-        for (const response of responses) {
-          for (const item of response.items) {
-            expect(item.language).toBe(response.language)
-            expect(item).not.toHaveProperty('translations')
-            expect(item).not.toHaveProperty('published')
-            expect(item).not.toHaveProperty('revision')
-            expect(item.title).not.toBe('未发布草稿')
-          }
-        }
-      },
-      30_000
-    )
-
-    it('preserves read and dismissed versions across restart and distinguishes fractional republication', async () => {
-      mocks.fetch.mockImplementation(async () => respond([announcement('read'), announcement('dismissed')]))
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      const records = notificationRecordService.list({}).items
-      const read = records.find((record) => record.title === 'Announcement read')!
-      notificationRecordService.markRead(read.id)
-      notificationRecordService.dismiss(records.find((record) => record.id !== read.id)!.id)
-      await announcements._doStop()
-      await announcements._doInit()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.list({}).items).toHaveLength(1)
-      expect(notificationRecordService.unreadCount()).toBe(0)
-      mocks.fetch.mockImplementation(async () => respond([announcement('read', '2026-10-28T01:00:00.000002Z')]))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.list({}).items).toHaveLength(2)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-    })
-
-    it('continues past duplicates and recovers offset shifts on the next complete poll', async () => {
-      const first = Array.from({ length: 100 }, (_, index) => announcement(String(index)))
-      mocks.fetch
-        .mockImplementationOnce(async () => respond(first, 102))
-        .mockImplementationOnce(async () => respond([first[99], announcement('tail')], 102))
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.unreadCount()).toBe(101)
-      expect(new URL(String(mocks.fetch.mock.calls[1][0])).searchParams.get('offset')).toBe('100')
-      mocks.fetch
-        .mockImplementationOnce(async () => respond(first, 102))
-        .mockImplementationOnce(async () => respond([announcement('missing'), announcement('tail')], 102))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(102)
-      mocks.fetch.mockImplementation(async () => respond([], 102))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(102)
-    })
-
-    it('stops at the 30-day boundary and truncates summaries by code point without changing content', async () => {
-      const cutoff = new Date(Date.now() + 5000 - 30 * 24 * 60 * 60 * 1000).toISOString()
-      const content = `${'中'.repeat(239)}😀\n  **end**`
-      mocks.fetch.mockImplementation(async () =>
-        respond(
-          [
-            { ...announcement('recent'), content },
-            announcement('boundary', cutoff),
-            announcement('old', '2026-01-01T00:00:00Z')
-          ],
-          500
-        )
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.list({}).items).toEqual([
-        expect.objectContaining({
-          message: `${'中'.repeat(239)}😀`,
-          target: { kind: 'announcement', content }
-        })
-      ])
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-    })
-
-    it.each([
-      [
-        'network error',
-        () => {
-          throw new TypeError('Network request failed')
-        }
-      ],
-      ['503', () => new Response('unavailable', { status: 503 })],
-      ['invalid JSON', () => new Response('{')],
-      ['null items', () => Response.json({ items: null, total: 1 })],
-      ['invalid total', () => Response.json({ items: [], total: -1 })],
-      ['wrong product', () => respond([{ ...announcement('bad'), product: 'enterprise' }])],
-      ['wrong language', () => respond([{ ...announcement('bad'), language: 'zh' }])],
-      [
-        'wrong platform',
-        () => respond([{ ...announcement('bad'), platforms: [process.platform === 'darwin' ? 'windows' : 'macos'] }])
-      ],
-      [
-        'legacy response',
-        () =>
-          Response.json({
-            items: [
-              {
-                id: 'old',
-                title: 'old',
-                content: 'old',
-                products: ['cn'],
-                platforms: ['desktop'],
-                published_at: '2026-10-28T01:00:00Z'
-              }
-            ],
-            total: 1
-          })
-      ],
-      ['invalid timestamp', () => respond([announcement('bad', '2026-02-30T00:00:00Z')])]
-    ] as const)('retains history after %s and retries next round', async (_name, response) => {
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      mocks.fetch.mockImplementationOnce(async () => response())
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      mocks.fetch.mockImplementationOnce(async () => respond([announcement('new')]))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(2)
-    })
-
-    it('retries unwritten records after a partial persistence failure', async () => {
-      const create = notificationRecordService.create.bind(notificationRecordService)
-      vi.spyOn(notificationRecordService, 'create')
-        .mockImplementationOnce(create)
-        .mockImplementationOnce(() => {
-          throw new Error('disk full')
-        })
-      mocks.fetch.mockImplementation(async () =>
-        respond([announcement('one'), announcement('two'), announcement('three')])
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(3)
-    })
-
-    it('stays idle while disabled and leaves history untouched on an empty feed', async () => {
-      enable(false)
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(mocks.fetch).not.toHaveBeenCalled()
-      enable(true)
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      mocks.fetch.mockImplementation(async () => respond([], 0))
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-      enable(false)
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(mocks.fetch).toHaveBeenCalledTimes(2)
-    })
-
-    it.each(['disable', 'stop'])('discards late responses after %s and keeps the new poll schedule', async (action) => {
-      let resolve!: (response: Response) => void
-      mocks.fetch.mockImplementationOnce(
-        () =>
-          new Promise((done) => {
-            resolve = done
-          })
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000)
-      const signal = mocks.fetch.mock.calls[0][1]!.signal!
-      if (action === 'stop') await announcements._doStop()
-      else enable(false)
-      expect(signal.aborted).toBe(true)
-      if (action === 'stop') await announcements._doInit()
-      else enable(true)
-      resolve(respond([announcement('stale')]))
-      await vi.advanceTimersByTimeAsync(0)
-      expect(notificationRecordService.unreadCount()).toBe(0)
-      await vi.advanceTimersByTimeAsync(5000)
-      expect(notificationRecordService.list({}).items.map((record) => record.title)).toEqual(['Announcement one'])
-      await vi.advanceTimersByTimeAsync(interval)
-      expect(mocks.fetch).toHaveBeenCalledTimes(3)
-    })
-
-    it('times out a stalled response body and waits 30 minutes after failure before retrying', async () => {
-      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-        const controller = new AbortController()
-        setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms)
-        return controller.signal
-      })
-      mocks.fetch.mockImplementationOnce(
-        async (_url, options) =>
-          ({
-            ok: true,
-            json: () =>
-              new Promise((_resolve, reject) =>
-                options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason))
-              )
-          }) as Response
-      )
-      await announcements._doAllReady()
-      await vi.advanceTimersByTimeAsync(5000 + 14_999)
-      expect(notificationRecordService.unreadCount()).toBe(0)
-      await vi.advanceTimersByTimeAsync(1 + interval - 1)
-      expect(mocks.fetch).toHaveBeenCalledTimes(1)
-      await vi.advanceTimersByTimeAsync(1)
-      expect(notificationRecordService.unreadCount()).toBe(1)
-    })
+    expect(notificationRecordService.list({}).items).toEqual([])
+    expect(notificationRecordService.unreadCount()).toBe(0)
+    expect(dbh.db.select().from(notificationRecordTable).all()).toMatchObject([{ target }])
   })
 
   it('filters unread records before applying the page limit and cursor', () => {
@@ -1975,6 +1371,3 @@ describe('notification result storage compatibility', () => {
     expect(dbh.sqlite.pragma('integrity_check', { simple: true })).toBe('ok')
   })
 })
-import { setImmediate } from 'node:timers/promises'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'

@@ -77,9 +77,9 @@ describe('LOGS_DIR dev diversion', () => {
     stubPlatform('darwin')
     vi.stubEnv('CS_DEV_PROFILE_ROOT', 'relative/profile')
     const { setAppLogsPath } = stubElectron({ isPackaged: true })
-    const { CHERRY_HOME, LOGS_DIR } = await loadConstants()
+    const { MEACOWORK_HOME, LOGS_DIR } = await loadConstants()
     expect(setAppLogsPath).not.toHaveBeenCalled()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.meacowork'))
+    expect(MEACOWORK_HOME).toBe(path.join(os.homedir(), '.meacowork'))
     expect(LOGS_DIR).toBe(DEFAULT_LOGS)
   })
 
@@ -89,9 +89,9 @@ describe('LOGS_DIR dev diversion', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', 'IgnoredWhenRootIsSet')
     const { setAppLogsPath } = stubElectron()
 
-    const { BOOT_CONFIG_PATH, CHERRY_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
+    const { BOOT_CONFIG_PATH, MEACOWORK_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
 
-    const isolatedPaths = [CHERRY_HOME, BOOT_CONFIG_PATH, resolveDevUserDataPath(), LOGS_DIR]
+    const isolatedPaths = [MEACOWORK_HOME, BOOT_CONFIG_PATH, resolveDevUserDataPath(), LOGS_DIR]
     expect(isolatedPaths).toEqual([
       path.join(DEV_PROFILE_ROOT, '.meacowork'),
       path.join(DEV_PROFILE_ROOT, '.meacowork', 'boot-config.json'),
@@ -214,8 +214,8 @@ describe('CS_DEV_PROFILE_ROOT validation', () => {
     vi.stubEnv('CS_DEV_PROFILE_ROOT', '   ')
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', 'DevQuito')
     stubElectron()
-    const { CHERRY_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.meacowork'))
+    const { MEACOWORK_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
+    expect(MEACOWORK_HOME).toBe(path.join(os.homedir(), '.meacowork'))
     expect(resolveDevUserDataPath()).toBe(`${DEFAULT_USER_DATA}DevQuito`)
     expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}DevQuito`)
   })

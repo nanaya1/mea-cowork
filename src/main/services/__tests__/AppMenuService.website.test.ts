@@ -14,7 +14,7 @@ const { menu } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { name: 'Cherry Studio', getLocale: () => 'en-US', on: vi.fn(), off: vi.fn() },
+  app: { name: 'MEA Cowork', getLocale: () => 'en-US', on: vi.fn(), off: vi.fn() },
   BrowserWindow: { getFocusedWindow: () => null },
   Menu: menu
 }))
@@ -39,25 +39,21 @@ describe('AppMenuService official website', () => {
     Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true })
   })
 
-  it.each([
-    ['zh-CN', 'https://cherryai.com.cn'],
-    ['zh-TW', 'https://cherryai.com.cn'],
-    ['en-US', 'https://cherryai.com'],
-    ['ja-JP', 'https://cherryai.com']
-  ] as const)('opens the official site and documentation for %s', async (language, websiteUrl) => {
+  it.each(['zh-CN', 'zh-TW', 'en-US', 'ja-JP'] as const)('keeps vendor links out of Help for %s', async (language) => {
     MockMainPreferenceServiceUtils.setPreferenceValue('app.language', language)
     await service._doInit()
     const template = menu.buildFromTemplate.mock.calls.at(-1)?.[0] as MenuItemConstructorOptions[]
-    const help = template.at(-1)?.submenu as MenuItemConstructorOptions[]
+    const help = template.find((item) => item.label === t('appMenu.help'))?.submenu as MenuItemConstructorOptions[]
 
-    for (const [label, url] of [
-      [t('appMenu.website'), websiteUrl],
-      [t('appMenu.documentation'), `${websiteUrl}/docs`]
+    expect(help.find((item) => item.label === t('appMenu.doctor'))?.click).toBeTypeOf('function')
+    for (const label of [
+      t('appMenu.website'),
+      t('appMenu.documentation'),
+      t('appMenu.feedback'),
+      t('appMenu.releases')
     ]) {
-      const item = help.find((entry) => entry.label === label)
-      expect(item?.click).toBeTypeOf('function')
-      item?.click?.(undefined as never, undefined, undefined as never)
-      expect(defaultServiceInstances.MainWindowService.openWebsite).toHaveBeenCalledWith(url)
+      expect(help).not.toContainEqual(expect.objectContaining({ label }))
     }
+    expect(defaultServiceInstances.MainWindowService.openWebsite).not.toHaveBeenCalled()
   })
 })

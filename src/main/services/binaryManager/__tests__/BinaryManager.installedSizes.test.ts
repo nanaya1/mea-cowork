@@ -98,7 +98,7 @@ describe('BinaryManager installed sizes', () => {
     await fsp.mkdir(path.join(root, 'shims'))
     await fsp.mkdir(path.join(root, 'bundled'))
     vi.mocked(application.getPath).mockImplementation((key: string, filename?: string) => {
-      const base = key === 'feature.binary.data' ? root : path.join(root, key === 'cherry.bin' ? 'bundled' : key)
+      const base = key === 'feature.binary.data' ? root : path.join(root, key === 'meacowork.bin' ? 'bundled' : key)
       return filename ? path.join(base, filename) : base
     })
     installed = {}

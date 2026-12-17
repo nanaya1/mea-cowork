@@ -1,6 +1,6 @@
 # Browser MCP server
 
-`@cherry/browser` controls background Electron tabs through `BrowserSessionService`.
+`@meacowork/browser` controls background Electron tabs through `BrowserSessionService`.
 Tools use `McpServer.registerTool()` with Zod schemas for SDK validation and discovery.
 The MCP factory resolves the lifecycle service; each server owns a controller and
 releases its tabs and listeners when the connection closes. All page CDP commands

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import {
   createAgentProxyEnvironmentFingerprint,
-  hasStaleCherryProxyMarkers,
+  hasStaleMeaCoworkProxyMarkers,
   isAgentProxyEnvironmentKey,
   mergeAgentLoopbackProxyBypass,
-  stripInheritedCherryProxyMarkers
+  stripInheritedMeaCoworkProxyMarkers
 } from '../agentProxyEnvironment'
 import { ProxyBypassRuleMatcher } from '../bypassRules'
 
@@ -97,7 +97,7 @@ describe('mergeAgentLoopbackProxyBypass', () => {
       NO_PROXY: bypass
     })
 
-    // Transport selection prioritizes Python-parseable standard variables; Cherry's Node boundary is covered below.
+    // Transport selection prioritizes Python-parseable standard variables; MEA Cowork's Node boundary is covered below.
     expect(result.NO_PROXY).toBe(
       'localhost,*.localhost,localhost6,localhost6.localdomain6,loopback,127.0.0.0/8,0.0.0.0,::1,169.254.0.0/16,127.0.0.1'
     )
@@ -108,7 +108,7 @@ describe('mergeAgentLoopbackProxyBypass', () => {
     expect(entries).toContain('::1')
   })
 
-  it("keeps Cherry's own Node matcher bypassing IPv6 loopback for the merged Agent bypass rules", () => {
+  it("keeps MEA Cowork's own Node matcher bypassing IPv6 loopback for the merged Agent bypass rules", () => {
     const bypass =
       'localhost,*.localhost,localhost6,localhost6.localdomain6,loopback,127.0.0.0/8,0.0.0.0,[::1],::ffff:127.0.0.0/104,169.254.0.0/16,fe80::/10,127.0.0.1,::1'
     const result = mergeAgentLoopbackProxyBypass({
@@ -120,7 +120,7 @@ describe('mergeAgentLoopbackProxyBypass', () => {
     const matcher = new ProxyBypassRuleMatcher()
     matcher.updateByPassRules((result.NO_PROXY ?? '').split(','))
 
-    // Cherry's Node boundary (NodeProxyBackend's noProxy: '' + this matcher) retains IPv6 loopback bypass.
+    // MEA Cowork's Node boundary (NodeProxyBackend's noProxy: '' + this matcher) retains IPv6 loopback bypass.
     expect(matcher.isByPass('http://[::1]:8080/')).toBe(true)
     expect(matcher.isByPass('http://[0:0:0:0:0:0:0:1]:8080/')).toBe(true)
     expect(matcher.isByPass('http://127.0.0.1:8080/')).toBe(true)
@@ -276,12 +276,14 @@ describe('mergeAgentLoopbackProxyBypass', () => {
   })
 })
 
-describe('stripInheritedCherryProxyMarkers', () => {
-  it('removes Cherry markers without deleting an equal user-owned proxy value', () => {
+describe('stripInheritedMeaCoworkProxyMarkers', () => {
+  it('removes MEA Cowork markers without deleting an equal user-owned proxy value', () => {
     const proxyUrl = 'http://127.0.0.1:7890'
 
     expect(
-      stripInheritedCherryProxyMarkers({
+      stripInheritedMeaCoworkProxyMarkers({
+        MEACOWORK_NODE_PROXY_RULES: proxyUrl,
+        MEACOWORK_NODE_PROXY_BYPASS_RULES: 'service.internal',
         CHERRY_STUDIO_NODE_PROXY_RULES: proxyUrl,
         CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: 'service.internal',
         HTTP_PROXY: proxyUrl,
@@ -294,10 +296,20 @@ describe('stripInheritedCherryProxyMarkers', () => {
   })
 })
 
-describe('hasStaleCherryProxyMarkers', () => {
-  it('detects a cached Cherry proxy after the current proxy is disabled', () => {
+describe('hasStaleMeaCoworkProxyMarkers', () => {
+  it('accepts a legacy snapshot when the current MEA Cowork proxy settings match', () => {
+    const proxy = 'http://current.example:7890'
     expect(
-      hasStaleCherryProxyMarkers(
+      hasStaleMeaCoworkProxyMarkers(
+        { CHERRY_STUDIO_NODE_PROXY_RULES: proxy, CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: 'service.internal' },
+        { MEACOWORK_NODE_PROXY_RULES: proxy, MEACOWORK_NODE_PROXY_BYPASS_RULES: 'service.internal' }
+      )
+    ).toBe(false)
+  })
+
+  it('detects a cached MEA Cowork proxy after the current proxy is disabled', () => {
+    expect(
+      hasStaleMeaCoworkProxyMarkers(
         {
           CHERRY_STUDIO_NODE_PROXY_RULES: 'http://stale.example:7890',
           CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: 'stale.internal'
@@ -307,23 +319,23 @@ describe('hasStaleCherryProxyMarkers', () => {
     ).toBe(true)
   })
 
-  it('keeps a cached Cherry proxy when its markers match the current proxy', () => {
+  it('keeps a cached MEA Cowork proxy when its markers match the current proxy', () => {
     const currentProxy = {
       CHERRY_STUDIO_NODE_PROXY_RULES: 'http://current.example:7890',
       CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: ''
     }
 
-    expect(hasStaleCherryProxyMarkers(currentProxy, currentProxy)).toBe(false)
+    expect(hasStaleMeaCoworkProxyMarkers(currentProxy, currentProxy)).toBe(false)
     expect(
-      hasStaleCherryProxyMarkers(currentProxy, {
+      hasStaleMeaCoworkProxyMarkers(currentProxy, {
         CHERRY_STUDIO_NODE_PROXY_RULES: 'http://current.example:7890'
       })
     ).toBe(false)
   })
 
-  it('detects a bypass-rule change for the same Cherry proxy URL', () => {
+  it('detects a bypass-rule change for the same MEA Cowork proxy URL', () => {
     expect(
-      hasStaleCherryProxyMarkers(
+      hasStaleMeaCoworkProxyMarkers(
         {
           CHERRY_STUDIO_NODE_PROXY_RULES: 'http://current.example:7890',
           CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES: 'stale.internal'
@@ -335,9 +347,9 @@ describe('hasStaleCherryProxyMarkers', () => {
     ).toBe(true)
   })
 
-  it('does not treat an unmarked user proxy as stale Cherry state', () => {
+  it('does not treat an unmarked user proxy as stale MEA Cowork state', () => {
     expect(
-      hasStaleCherryProxyMarkers(
+      hasStaleMeaCoworkProxyMarkers(
         { HTTP_PROXY: 'http://user.example:7890' },
         { CHERRY_STUDIO_NODE_PROXY_RULES: 'http://current.example:7890' }
       )
@@ -421,7 +433,7 @@ describe('createAgentProxyEnvironmentFingerprint', () => {
     expect(first).not.toBe(second)
   })
 
-  it('does not include Cherry Studio internal proxy variables', () => {
+  it('does not include MEA Cowork internal proxy variables', () => {
     const environment = { HTTP_PROXY: 'http://proxy.example.com:8080' }
     const first = createAgentProxyEnvironmentFingerprint({
       ...environment,

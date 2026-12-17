@@ -1,10 +1,11 @@
-import { mcpServerService } from '@data/services/McpServerService'
 /**
  * [enterprise] T0 企业扩展 - MCP 连接器目录：企业下发 → McpServerService.create(installSource='org')
  * 目录 v2：config 携带完整客户端 MCP DTO（stdio/sse/streamableHttp），与客户端手动添加同构；
  * 仅白名单透传可写字段（CreateMcpServerSchema 校验），名称/类型/连接目标/停用态由目录权威覆盖。
  * C6 扩展：compareAndSync（新增安装 / 期望配置变更更新 / 目录缺失禁用），本地映射记于 OrgStateStore。
  */
+
+import { mcpServerService } from '@data/services/McpServerService'
 import { loggerService } from '@logger'
 import type { CreateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import { UpdateMcpServerSchema } from '@shared/data/api/schemas/mcpServers'

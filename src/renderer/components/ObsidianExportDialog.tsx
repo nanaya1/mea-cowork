@@ -207,7 +207,7 @@ const PopupContainer: React.FC<PopupContainerProps> = ({
     title,
     tags: obsidianTags || '',
     createdAt: new Date().toISOString().split('T')[0],
-    source: 'MEA Cowork',
+    source: '雪浪工匠',
     processingMethod: processingMethod,
     folder: ''
   })

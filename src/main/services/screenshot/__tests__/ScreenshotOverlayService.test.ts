@@ -152,7 +152,7 @@ const container = vi.hoisted(() => {
     }),
     remove: vi.fn((_kind: string, id: string) => mediaEntries.delete(id)),
     has: vi.fn((_kind: string, id: string) => mediaEntries.has(id)),
-    getUrl: vi.fn((kind: string, id: string) => `cherry-media://${kind}/${id}`)
+    getUrl: vi.fn((kind: string, id: string) => `meacowork-media://${kind}/${id}`)
   }
 
   const openCalls: Array<{ id: string; args: any }> = []
@@ -587,7 +587,7 @@ describe('ScreenshotOverlayService', () => {
         'chat.screenshot.attachment',
         {
           deliveryId: expect.any(String),
-          imageUrl: expect.stringMatching(/^cherry-media:\/\/image\//),
+          imageUrl: expect.stringMatching(/^meacowork-media:\/\/image\//),
           name: expect.stringMatching(/^screenshot_.*\.png$/),
           size: PNG_BYTES.byteLength,
           scopeKey: 'topic-a',

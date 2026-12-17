@@ -175,8 +175,8 @@ describe('AgentToolRenderer', () => {
     'agent.toolPermission.reasonLabel': 'Reason for rejection (optional)',
     'agent.askUserQuestion.title': 'Questions from Agent',
     'agent.askUserQuestion.answered': 'answered',
-    'agent.builtin.cherry_support.diagnostics.prepared': 'Cherry Support prepared an editable description.',
-    'agent.builtin.cherry_support.diagnostics.review': 'Review diagnostic report',
+    'settings.doctor.panel_descriptions.export': 'Save selected diagnostic data locally.',
+    'settings.doctor.panels.export': 'Export diagnostic bundle',
     'agent.sidebar_title': 'Agents',
     'common.create_success': 'Created successfully',
     'library.assistant_catalog.go_to_chat': 'Go to chat',
@@ -805,8 +805,8 @@ describe('AgentToolRenderer', () => {
 
       render(<MessageTools toolResponse={preparedResponse} />)
 
-      expect(screen.getByText('Cherry Support prepared an editable description.')).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: 'Review diagnostic report' }))
+      expect(screen.getByText('Save selected diagnostic data locally.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
       expect(openReport).toHaveBeenCalledWith('Draft from this tool call')
       expect(navigateToRoute).not.toHaveBeenCalled()
       expect(mockGetToolResult).not.toHaveBeenCalled()
@@ -815,8 +815,8 @@ describe('AgentToolRenderer', () => {
     it('shows the prepared state without a dead action when no launcher is available', () => {
       render(<MessageTools toolResponse={preparedResponse} />)
 
-      expect(screen.getByText('Cherry Support prepared an editable description.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Review diagnostic report' })).not.toBeInTheDocument()
+      expect(screen.getByText('Save selected diagnostic data locally.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
     })
   })
 

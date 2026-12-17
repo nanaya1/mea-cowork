@@ -29,7 +29,8 @@ await import('../miniAppBridge')
 // `unknown[]`, not `never[]` — nothing is assignable to `never`, so a `never[]` cast
 // rejects the very calls the file exists to make.
 type GuestFn = (...args: unknown[]) => Promise<unknown>
-const cherry = exposeInMainWorld.mock.calls[0][1] as Record<string, Record<string, GuestFn>> & {
+const exposed = new Map(exposeInMainWorld.mock.calls.map(([name, api]) => [name, api]))
+const meacowork = exposed.get('meacowork') as Record<string, Record<string, GuestFn>> & {
   on: (event: string, handler: (payload: unknown) => unknown) => () => void
 }
 const push = (channel: string, payload: unknown) => channels.get(channel)!(undefined, payload)
@@ -37,16 +38,21 @@ const push = (channel: string, payload: unknown) => channels.get(channel)!(undef
 const requestIdOf = (call: number) => (invoke.mock.calls[call][1] as { requestId: string }).requestId
 
 describe('the guest bridge', () => {
+  it('exposes the same implementation under the primary and legacy names', () => {
+    expect(meacowork).toBeDefined()
+    expect(exposed.get('cherry')).toBe(meacowork)
+  })
+
   beforeEach(() => {
     invoke.mockClear()
   })
 
   it('reports a guest-side refusal through the promise, not the call stack', async () => {
-    // `cherry.d.ts` types every method as returning a Promise, and the gates run BEFORE
+    // `meacowork.d.ts` types every method as returning a Promise, and the gates run BEFORE
     // the async `call` — a synchronous throw skips the author's `.catch(...)` entirely.
     const oversized = 'x'.repeat(MINI_APP_GUEST_LIMITS.storageValueChars + 1)
 
-    await expect(cherry.storage.set('k', oversized)).rejects.toMatchObject({ name: 'InvalidArgument' })
+    await expect(meacowork.storage.set('k', oversized)).rejects.toMatchObject({ name: 'InvalidArgument' })
     // And it never reached the main process: that is what the guest-side gate is for.
     expect(invoke).not.toHaveBeenCalled()
   })
@@ -59,7 +65,7 @@ describe('the guest bridge', () => {
     invoke.mockResolvedValueOnce({ ok: true, value: undefined })
     const buffer = new ArrayBuffer(64 << 20)
 
-    await cherry.storage.set('k', buffer)
+    await meacowork.storage.set('k', buffer)
 
     const { params } = invoke.mock.calls[0][1] as { params: { key: string; value: unknown } }
     expect(typeof params.value).toBe('string')
@@ -69,7 +75,7 @@ describe('the guest bridge', () => {
   it('forwards the string it measured, not the object it was handed', async () => {
     invoke.mockResolvedValueOnce({ ok: true, value: undefined })
 
-    await cherry.storage.set('k', { toString: () => 'coerced' })
+    await meacowork.storage.set('k', { toString: () => 'coerced' })
 
     expect(invoke.mock.calls[0][1]).toMatchObject({ params: { key: 'k', value: 'coerced' } })
   })
@@ -77,7 +83,7 @@ describe('the guest bridge', () => {
   it('stops an over-long clipboard write before it crosses the bridge', async () => {
     const text = 'x'.repeat(MINI_APP_GUEST_LIMITS.clipboardTextChars + 1)
 
-    await expect(cherry.clipboard.write({ text })).rejects.toMatchObject({ name: 'InvalidArgument' })
+    await expect(meacowork.clipboard.write({ text })).rejects.toMatchObject({ name: 'InvalidArgument' })
     expect(invoke).not.toHaveBeenCalled()
   })
 
@@ -86,7 +92,7 @@ describe('the guest bridge', () => {
     // thrown name is gone by here. The envelope carries it; this is where it comes back.
     invoke.mockResolvedValueOnce({ ok: false, error: { name: 'QuotaExceeded', message: 'full' } })
 
-    const reason = await cherry.storage.set('k', 'v').then(
+    const reason = await meacowork.storage.set('k', 'v').then(
       () => expect.fail('resolved'),
       (error: unknown) => error
     )
@@ -101,7 +107,7 @@ describe('the guest bridge', () => {
     // bridge that rejects everything it is handed.
     invoke.mockResolvedValueOnce({ ok: true, value: ['a'] })
 
-    await expect(cherry.storage.keys()).resolves.toEqual(['a'])
+    await expect(meacowork.storage.keys()).resolves.toEqual(['a'])
   })
 
   it('routes each stream chunk to the call that owns it', async () => {
@@ -113,8 +119,8 @@ describe('the guest bridge', () => {
     const first: string[] = []
     const second: string[] = []
     const calls = [
-      cherry.ai.chat({ messages: [] }, { onChunk: (c: string) => first.push(c) }),
-      cherry.ai.chat({ messages: [] }, { onChunk: (c: string) => second.push(c) })
+      meacowork.ai.chat({ messages: [] }, { onChunk: (c: string) => first.push(c) }),
+      meacowork.ai.chat({ messages: [] }, { onChunk: (c: string) => second.push(c) })
     ]
 
     push(MINI_APP_STREAM_CHANNEL, { requestId: requestIdOf(1), chunk: 'B1' })
@@ -132,11 +138,11 @@ describe('the guest bridge', () => {
 
   it('fans an event out to every handler, survives a throwing one, and honours unsubscribe', () => {
     const seen: unknown[] = []
-    const off = cherry.on('app.localeChange', (p) => seen.push(p))
-    cherry.on('app.localeChange', () => {
+    const off = meacowork.on('app.localeChange', (p) => seen.push(p))
+    meacowork.on('app.localeChange', () => {
       throw new Error('guest bug')
     })
-    cherry.on('app.localeChange', () => Promise.reject(new Error('async guest bug')))
+    meacowork.on('app.localeChange', () => Promise.reject(new Error('async guest bug')))
 
     expect(() => push(MINI_APP_EVENT_CHANNEL, { event: 'app.localeChange', payload: { locale: 'de' } })).not.toThrow()
     expect(seen).toEqual([{ locale: 'de' }])
@@ -149,23 +155,23 @@ describe('the guest bridge', () => {
   it.each<[string, () => Promise<unknown>]>([
     [
       'too many chat messages',
-      () => cherry.ai.chat({ messages: Array.from({ length: MINI_APP_GUEST_LIMITS.chatMessages + 1 }, () => ({})) })
+      () => meacowork.ai.chat({ messages: Array.from({ length: MINI_APP_GUEST_LIMITS.chatMessages + 1 }, () => ({})) })
     ],
     [
       'an oversized chat message',
-      () => cherry.ai.chat({ messages: [{ content: 'x'.repeat(MINI_APP_GUEST_LIMITS.chatContentChars + 1) }] })
+      () => meacowork.ai.chat({ messages: [{ content: 'x'.repeat(MINI_APP_GUEST_LIMITS.chatContentChars + 1) }] })
     ],
-    ['an oversized callId', () => cherry.ai.cancel('c'.repeat(MINI_APP_GUEST_LIMITS.callIdChars + 1))],
-    ['an oversized file name', () => cherry.file.load('n'.repeat(MINI_APP_GUEST_LIMITS.fileNameChars + 1))],
-    ['an oversized storage key', () => cherry.storage.get('k'.repeat(MINI_APP_GUEST_LIMITS.storageKeyChars + 1))],
+    ['an oversized callId', () => meacowork.ai.cancel('c'.repeat(MINI_APP_GUEST_LIMITS.callIdChars + 1))],
+    ['an oversized file name', () => meacowork.file.load('n'.repeat(MINI_APP_GUEST_LIMITS.fileNameChars + 1))],
+    ['an oversized storage key', () => meacowork.storage.get('k'.repeat(MINI_APP_GUEST_LIMITS.storageKeyChars + 1))],
     [
       'an oversized request url',
-      () => cherry.network.fetch({ url: `https://x/${'p'.repeat(MINI_APP_GUEST_LIMITS.fetchUrlChars)}` })
+      () => meacowork.network.fetch({ url: `https://x/${'p'.repeat(MINI_APP_GUEST_LIMITS.fetchUrlChars)}` })
     ],
     [
       'too many request headers',
       () =>
-        cherry.network.fetch({
+        meacowork.network.fetch({
           url: 'https://x/',
           headers: Object.fromEntries(
             Array.from({ length: MINI_APP_GUEST_LIMITS.fetchHeaderCount + 1 }, (_, i) => [`h${i}`, 'v'])
@@ -174,7 +180,7 @@ describe('the guest bridge', () => {
     ],
     [
       'an oversized request body',
-      () => cherry.network.fetch({ url: 'https://x/', body: 'b'.repeat(MINI_APP_GUEST_LIMITS.fetchBodyChars + 1) })
+      () => meacowork.network.fetch({ url: 'https://x/', body: 'b'.repeat(MINI_APP_GUEST_LIMITS.fetchBodyChars + 1) })
     ]
   ])('refuses %s before it crosses the bridge', async (_label, attempt) => {
     // Every variable-length input has its own gate; a missing one is the one that reaches
@@ -187,10 +193,10 @@ describe('the guest bridge', () => {
     // The gates bound the fields they know about; an unknown one is structured-cloned into
     // main in full before Zod drops it, which is exactly what the gates exist to prevent.
     const junk = 'x'.repeat(1024)
-    await cherry.network.fetch({ url: 'https://a.example/', headers: { 'x-a': '1' }, junk })
-    await cherry.ai.chat({ messages: [{ role: 'user', content: 'hi', junk }], junk })
-    await cherry.clipboard.write({ text: 't', junk })
-    await cherry.ai.getCapabilities({ model: 'quick', junk })
+    await meacowork.network.fetch({ url: 'https://a.example/', headers: { 'x-a': '1' }, junk })
+    await meacowork.ai.chat({ messages: [{ role: 'user', content: 'hi', junk }], junk })
+    await meacowork.clipboard.write({ text: 't', junk })
+    await meacowork.ai.getCapabilities({ model: 'quick', junk })
 
     const sent = invoke.mock.calls.map(([, payload]) => (payload as { params: unknown }).params)
     for (const params of sent) expect(params).not.toHaveProperty('junk')
@@ -212,9 +218,9 @@ describe('the guest bridge', () => {
       return { toString: () => (asked++ === 0 ? 'ok' : 'x'.repeat(cap + 1_000)) } as never
     }
 
-    await cherry.clipboard.write({ text: twoFaced(MINI_APP_GUEST_LIMITS.clipboardTextChars) })
-    await cherry.network.fetch({ url: twoFaced(MINI_APP_GUEST_LIMITS.fetchUrlChars) })
-    await cherry.ai.chat({
+    await meacowork.clipboard.write({ text: twoFaced(MINI_APP_GUEST_LIMITS.clipboardTextChars) })
+    await meacowork.network.fetch({ url: twoFaced(MINI_APP_GUEST_LIMITS.fetchUrlChars) })
+    await meacowork.ai.chat({
       messages: [{ role: 'user', content: twoFaced(MINI_APP_GUEST_LIMITS.chatContentChars) }]
     })
 
@@ -226,7 +232,7 @@ describe('the guest bridge', () => {
 
   it('truncates a notification instead of refusing it', async () => {
     // The one exception (§6.5): a long title is clipped, never a rejected call.
-    await cherry.notification.show({
+    await meacowork.notification.show({
       title: 't'.repeat(MINI_APP_GUEST_LIMITS.notificationTitleChars + 10),
       body: 'b'.repeat(MINI_APP_GUEST_LIMITS.notificationBodyChars + 10)
     })
@@ -240,16 +246,16 @@ describe('the guest bridge', () => {
 describe('null arguments', () => {
   // A default parameter fills in for `undefined` ALONE, so every one of these used to reach
   // a property read on `null` and reject with a native TypeError — outside the seven names
-  // `cherry.d.ts` promises, and undetectable by the `catch (e) { e.name }` it tells authors
+  // `meacowork.d.ts` promises, and undetectable by the `catch (e) { e.name }` it tells authors
   // to write. `ai.chat` was already safe because `gateChat` coerced; now all of them do.
   it.each([
-    ['ai.getCapabilities', () => cherry.ai.getCapabilities(null)],
-    ['network.fetch', () => cherry.network.fetch(null)],
-    ['clipboard.write', () => cherry.clipboard.write(null)],
-    ['notification.show', () => cherry.notification.show(null)],
-    ['ai.chat', () => cherry.ai.chat(null, {})],
-    ['ai.chat options', () => cherry.ai.chat({ messages: [] }, null)],
-    ['file.export options', () => cherry.file.export('export.txt', null)]
+    ['ai.getCapabilities', () => meacowork.ai.getCapabilities(null)],
+    ['network.fetch', () => meacowork.network.fetch(null)],
+    ['clipboard.write', () => meacowork.clipboard.write(null)],
+    ['notification.show', () => meacowork.notification.show(null)],
+    ['ai.chat', () => meacowork.ai.chat(null, {})],
+    ['ai.chat options', () => meacowork.ai.chat({ messages: [] }, null)],
+    ['file.export options', () => meacowork.file.export('export.txt', null)]
   ])('%s treats null like an absent argument', async (_name, call) => {
     await expect(call()).resolves.toBeDefined()
   })

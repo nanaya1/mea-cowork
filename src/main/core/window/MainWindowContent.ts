@@ -15,7 +15,7 @@ body{height:100vh;margin:0;display:grid;place-items:center;background:Canvas}
 border-radius:50%;animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.loading::after{animation:none}}
-</style><div class="loading" role="status" aria-label="MEA Cowork loading"><img src="${logo}" alt=""></div>`)}`
+</style><div class="loading" role="status" aria-label="正在加载雪浪工匠"><img src="${logo}" alt=""></div>`)}`
 }
 
 const reusedMainWindows = new WeakSet<BrowserWindow>()

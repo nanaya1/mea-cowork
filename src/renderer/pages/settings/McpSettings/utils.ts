@@ -1,6 +1,11 @@
+import type { McpServer } from '@shared/data/types/mcpServer'
 import type { McpServerLogEntry } from '@shared/types/mcp'
 
 export { toCreateMcpServerDto, toUpdateMcpServerDto } from '@renderer/utils/mcpServerDraft'
+
+export function getMcpProviderLabel(server: McpServer) {
+  return server.installSource === 'builtin' && server.provider === 'MEA Cowork' ? '雪浪工匠' : server.provider
+}
 
 /**
  * Pretty-print an MCP log entry's `data` payload: raw strings pass through,
