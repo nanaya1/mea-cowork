@@ -284,7 +284,7 @@ export async function clearCacheItems(app: RegressionApp, page: Page, testInfo: 
         await dialog.getByRole('button', { name: 'Clear Cache', exact: true }).click()
         await expect(
           page.getByText(
-            'Waiting for the old database to be released. Close other Cherry Studio windows; cleanup will continue after their connections close.',
+            'Waiting for the old database to be released. Close other 雪浪工匠 windows; cleanup will continue after their connections close.',
             { exact: true }
           )
         ).toBeVisible()
@@ -317,6 +317,7 @@ export async function clearCacheItems(app: RegressionApp, page: Page, testInfo: 
       await page.evaluate(async () => {
         await caches.delete('mp118-cache')
         localStorage.removeItem('persist:cherry-studio')
+        localStorage.removeItem('meacowork:legacy-v1-cleanup-pending')
         localStorage.removeItem('cherry-studio:legacy-v1-cleanup-pending')
       })
     }

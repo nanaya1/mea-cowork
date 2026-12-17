@@ -12,8 +12,8 @@ import { createRun, getRunVerdict, readRun, writeRun } from '../state'
 let directory: string
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'cherry-reporter-'))
-  vi.stubEnv('CHERRY_TEST_RUN_DIR', directory)
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-reporter-'))
+  vi.stubEnv('MEACOWORK_TEST_RUN_DIR', directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   writeRun(

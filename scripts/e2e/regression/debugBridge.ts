@@ -15,7 +15,7 @@ const MAIN_WINDOW_PATH = '/windows/main/index.html'
 
 async function ownedMainInspectorUrl(record: AppRecord): Promise<string> {
   if (findListeningPid(record.platform, MAIN_INSPECTOR_PORT) !== record.electronPid) {
-    throw new Error('Owned Cherry Studio instance does not own the main-process inspector')
+    throw new Error('Controlled application does not own the main-process inspector')
   }
 
   const response = await fetch(`http://127.0.0.1:${MAIN_INSPECTOR_PORT}/json/list`, {
@@ -233,7 +233,7 @@ export async function setOwnedMainWindowFocus(record: AppRecord, focused: boolea
 
 export async function prepareWindowsCdpConnection(record: AppRecord): Promise<void> {
   if (record.platform !== 'windows') return
-  if (!isAlive(record.electronPid)) throw new Error('Owned Cherry Studio instance is not running')
+  if (!isAlive(record.electronPid)) throw new Error('Controlled application is not running')
   assertOwnedProcess(record, record.electronPid, 'electron')
   const debuggerUrl = await ownedMainInspectorUrl(record)
   const destroyed = await evaluateCdpExpression<number>(

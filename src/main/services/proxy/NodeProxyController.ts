@@ -2,16 +2,18 @@ import type { NodeProxyLogger } from './bypassRules'
 import type { NodeProxyBackend } from './NodeProxyBackend'
 import {
   buildNodeProxyEnvironment,
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
-  CHERRY_NODE_PROXY_RULES_ENV,
+  LEGACY_PROXY_MARKERS,
+  NODE_PROXY_BYPASS_RULES_ENV,
+  NODE_PROXY_RULES_ENV,
   type NodeProxyConfig,
   normalizeProxyBypassRules
 } from './proxyEnv'
 import { normalizeProxyEndpoint } from './proxyRouting'
 
 const PROXY_ENV_KEYS = [
-  CHERRY_NODE_PROXY_RULES_ENV,
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+  ...Object.values(LEGACY_PROXY_MARKERS),
+  NODE_PROXY_RULES_ENV,
+  NODE_PROXY_BYPASS_RULES_ENV,
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'grpc_proxy',

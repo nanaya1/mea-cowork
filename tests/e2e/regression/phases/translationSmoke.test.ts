@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { PDF_TRANSLATION_MARKER, TRANSLATION_MARKER } from '../../../../scripts/e2e/fixtureMarkers'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { chooseNativeFile } from '../../../../scripts/e2e/regression/systemAutomation'
 import { expect, test } from '../fixture'
@@ -29,13 +30,13 @@ test(...caseDefinition('T-01'), async ({ app, mainWindow: page }) => {
   await selectTranslationModel(page, app.config.customProvider.chatModel, providerId)
 
   const input = page.locator('[data-ui~="translate.input"] textarea')
-  await input.fill('CherryStudio Neptune 27182 TRANSLATION_MARKER')
+  await input.fill(TRANSLATION_MARKER)
   await page.locator('[data-ui~="translate.view"]').getByRole('button', { name: 'Translate', exact: true }).click()
   const output = page.locator('[data-ui~="translate.output"]')
   await expect(output).toContainText('27182', { timeout: 2 * 60_000 })
 
   await page.getByRole('button', { name: 'Translation History', exact: true }).click()
-  await expect(page.getByText('CherryStudio Neptune 27182 TRANSLATION_MARKER', { exact: true }).last()).toBeVisible()
+  await expect(page.getByText(TRANSLATION_MARKER, { exact: true }).last()).toBeVisible()
 })
 
 test(...caseDefinition('T-02'), async ({ app, mainWindow: page }) => {
@@ -52,7 +53,7 @@ test(...caseDefinition('T-02'), async ({ app, mainWindow: page }) => {
 
   await expect(page.getByText('PDF detected', { exact: true })).toBeVisible({ timeout: 60_000 })
   await page.locator('[data-ui~="translate.view"]').getByRole('button', { name: 'Translate', exact: true }).click()
-  await expect(page.locator('[data-ui~="translate.output"]')).toContainText('PDF_TRANSLATION_MARKER_314159', {
+  await expect(page.locator('[data-ui~="translate.output"]')).toContainText(PDF_TRANSLATION_MARKER, {
     timeout: 2 * 60_000
   })
 })

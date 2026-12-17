@@ -7,7 +7,7 @@ import { MAC_EXTERNAL_APP_SCRIPT } from '../externalAppMac'
 import { WINDOWS_EXTERNAL_APP_SCRIPT } from '../externalAppWindows'
 
 it.skipIf(process.platform !== 'darwin')('compiles the macOS cleanup adapter without launching applications', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-native-syntax-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-syntax-'))
   try {
     const source = join(directory, 'cleanup.js')
     const compiled = join(directory, 'cleanup.scpt')

@@ -201,7 +201,7 @@ export function closeMacComputerUsePermissionGuide(paths: RunPaths): boolean {
       for window in windows {
         var title: CFTypeRef?
         AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
-        guard let appTitle = title as? String, ["MEA Cowork Computer Use", "Cherry Computer Use"].contains(appTitle) else { continue }
+        guard let appTitle = title as? String, ["雪浪工匠电脑操作", "MEA Cowork Computer Use", "Cherry Computer Use"].contains(appTitle) else { continue }
         var close: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXCloseButtonAttribute as CFString, &close) == .success,
               let close, CFGetTypeID(close) == AXUIElementGetTypeID() else { continue }
@@ -230,7 +230,7 @@ export async function allowMacNotificationPermission(paths: RunPaths): Promise<v
     ['-extract', 'CFBundleDisplayName', 'raw', '-o', '-', join(dirname(dirname(record.executablePath)), 'Info.plist')],
     { encoding: 'utf8' }
   ).trim()
-  if (!/^Cherry Studio E2E [a-f0-9]{12}$/.test(name)) throw new Error('Unexpected notification application identity')
+  if (!/^雪浪工匠 E2E [a-f0-9]{12}$/.test(name)) throw new Error('Unexpected notification application identity')
   const deadline = Date.now() + 15000
   do {
     const { stdout } = await promisify(execFile)(
@@ -669,7 +669,7 @@ export async function dismissNativeMessageBox(
     '  $current = $element.Current',
     '  $name = [string]$current.Name; $class = [string]$current.ClassName',
     '  $isButton = $current.ControlType -eq [System.Windows.Automation.ControlType]::Button -or $class -in @("Button", "CCPushButton")',
-    `  if ($class -ne "#32770" -and -not $isButton -and $name -ne '${escapePowerShell(title)}' -and $name -notin @('Cherry Studio', 'CherryStudio')) { $name = '[other window title]' }`,
+    `  if ($class -ne "#32770" -and -not $isButton -and $name -ne '${escapePowerShell(title)}' -and $name -notin @('雪浪工匠', 'MEA Cowork')) { $name = '[other window title]' }`,
     `  return @{ class = $class; controlType = $current.ControlType.ProgrammaticName; processId = $current.ProcessId; name = $name; controlId = [string]$current.AutomationId; enabled = $current.IsEnabled; titleMatches = $current.Name -eq '${escapePowerShell(title)}'; buttonMatches = $isButton -and $current.Name -eq '${escapePowerShell(buttonName)}' -and $current.ProcessId -eq ${electronPid} }`,
     '}',
     'do {',
@@ -968,7 +968,7 @@ function chooseNativeSelection(
     const acceptButton =
       macProductMajor >= 27
         ? 'last button of splitter group 1 of window 1'
-        : 'button "Open" of splitter group 1 of window 1'
+        : '(first button of splitter group 1 of window 1 whose name is "Open" or name is "打开")'
     const script = [
       'on run argv',
       'set startedAt to current date',
@@ -1050,11 +1050,18 @@ function chooseNativeSelection(
         `set observed to "${detail}"`,
         `set stageDeadline to (current date) + ${cap}`,
         'if (current date) ≥ deadline then error observed',
+        // A complete file path can dismiss the native panel immediately after Return.
+        // Never send the next shortcut to a different window. The caller verifies the selected paths.
+        ...(stage === 'accept-disabled' || stage === 'completion'
+          ? ['if (count of windows) < previousWindowCount then return']
+          : []),
+        ...(action.length ? ['if not frontmost then error "Owned native file panel lost focus"'] : []),
         ...action,
         'set reached to false',
         'repeat',
         'if (current date) ≥ deadline or (current date) ≥ stageDeadline then error observed',
         'try',
+        ...(stage === 'accept-disabled' ? ['if (count of windows) < previousWindowCount then return'] : []),
         `if ${condition} then`,
         extra ?? 'set reached to true',
         'end if',
@@ -1319,6 +1326,9 @@ export async function saveNativeFileKeepingName(
       guard AXUIElementSetAttributeValue(field, "AXValue" as CFString, value as CFString) == .success,
         attribute(field, "AXValue") as? String == value else { fail("Native save input readback mismatch") }
     }
+    // Hidden parent windows can leave the owned save panel outside the accessibility tree until activated.
+    activationAttempted = true
+    activationAccepted = NSRunningApplication(processIdentifier: pid)?.activate(options: []) ?? false
     wait("panel") {
       let windows = attribute(application, "AXWindows") as? [AXUIElement] ?? []
       panel = windows.flatMap { elements($0) }.first { element in
@@ -1331,8 +1341,6 @@ export async function saveNativeFileKeepingName(
       return panel != nil
     }
     let owner = panel!
-    activationAttempted = true
-    activationAccepted = NSRunningApplication(processIdentifier: pid)?.activate(options: []) ?? false
     raiseStatus = AXUIElementPerformAction(owner, kAXRaiseAction as CFString).rawValue
     wait("foreground ownership") {
       if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { return true }

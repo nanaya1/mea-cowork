@@ -10,6 +10,12 @@ import { requestOwnedAppQuit } from '../debugBridge'
 import { type AppRecord, restartApp } from '../lifecycle'
 import { ensureRunDirectories, getRunPaths } from '../paths'
 
+// These mocked process records describe the default ports, even during an isolated native run.
+vi.hoisted(() => {
+  vi.stubEnv('MEACOWORK_CDP_PORT', undefined)
+  vi.stubEnv('MEACOWORK_INSPECTOR_PORT', undefined)
+})
+
 const { execute, command } = vi.hoisted(() => ({ execute: vi.fn(), command: vi.fn() }))
 vi.mock('../cdpClient', () => ({ evaluateCdpExpression: execute }))
 vi.mock('node:child_process', async (original) => ({
@@ -28,7 +34,7 @@ afterEach(() => {
 })
 
 function runtime(preventQuit = false) {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-graceful-restart-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-graceful-restart-'))
   directories.push(directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)

@@ -31,13 +31,20 @@ on:
 permissions:
   contents: read
 
+env:
+  MEACOWORK_REPOSITORY: ${{ vars.MEACOWORK_REPOSITORY }}
+  MEACOWORK_WEBSITE_REPOSITORY: ${{ vars.MEACOWORK_WEBSITE_REPOSITORY }}
+
 concurrency:
   group: website-docs-coordinator
   cancel-in-progress: false
 
 jobs:
   reconcile:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.WEBSITE_DOCS_SYNC_ENABLED == 'true')
+    if: >-
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
+      vars.MEACOWORK_WEBSITE_REPOSITORY != '' && github.repository != vars.MEACOWORK_WEBSITE_REPOSITORY &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.WEBSITE_DOCS_SYNC_ENABLED == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -56,17 +63,27 @@ jobs:
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH));
             if (Object.keys(event.client_payload ?? {}).length) throw new Error("Only an empty reconciliation notification is accepted");
           '
-      - name: Create a token for both fixed repositories
+      - name: Validate documentation repositories
+        id: targets
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs'
+          import { resolveRepositories } from './scripts/websiteDocs/content.mjs'
+          const { desktop, website } = resolveRepositories()
+          const [owner, client] = desktop.split('/')
+          appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\ndesktop=${client}\nwebsite=${website.split('/')[1]}\n`)
+          NODE
+      - name: Create a token for both configured repositories
         id: app
         if: github.event_name != 'workflow_dispatch' || inputs.apply
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.WEBSITE_DOCS_APP_ID }}
           private-key: ${{ secrets.WEBSITE_DOCS_APP_PRIVATE_KEY }}
-          owner: CherryHQ
+          owner: ${{ steps.targets.outputs.owner }}
           repositories: |
-            cherry-studio
-            cherry-studio-website
+            ${{ steps.targets.outputs.desktop }}
+            ${{ steps.targets.outputs.website }}
           permission-contents: write
           permission-pull-requests: write
           permission-statuses: write

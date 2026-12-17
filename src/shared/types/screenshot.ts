@@ -11,7 +11,7 @@ export interface DetectedWindow {
 export interface ScreenshotInitData {
   /** Whether this session has a consumer for its result. */
   canSubmitResult?: boolean
-  /** `cherry-media://image/{id}` URL of this display's frozen capture. */
+  /** `meacowork-media://image/{id}` URL of this display's frozen capture. */
   imageUrl: string
   /** Id of the same entry, so region requests can name it without re-parsing the URL. */
   mediaId: string

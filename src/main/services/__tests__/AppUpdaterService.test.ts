@@ -2,10 +2,12 @@ import type { UpdateInfo } from 'builder-util-runtime'
 import { CancellationError, HttpError } from 'builder-util-runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as MockedModule from '@shared/utils/constants'
+
 const officialServices = vi.hoisted(() => ({ enabled: true }))
 
 vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/utils/constants')>()),
+  ...(await importOriginal<typeof MockedModule>()),
   get ENABLE_CHERRY_OFFICIAL_SERVICES() {
     return officialServices.enabled
   }

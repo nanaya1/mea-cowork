@@ -61,6 +61,8 @@ describe('native differential downloads', () => {
           : edition === 'development'
             ? parse(await readFile(path.join(projectRoot, 'dev-app-update.yml'), 'utf8'))
             : config.publish
+      // The global build has no update feed. Exercise single-range downloads against the local fixture only.
+      if (edition === 'global') expect(feed).toBeUndefined()
       const oldFile = path.join(directory, 'old.exe')
       const newFile = path.join(directory, 'new.exe')
       await writeFile(oldFile, oldContents)
@@ -71,7 +73,7 @@ describe('native differential downloads', () => {
           oldFile,
           newFile,
           newUrl: new URL(`http://127.0.0.1:${address.port}/installer.exe`),
-          isUseMultipleRangeRequest: feed.useMultipleRangeRequest,
+          isUseMultipleRangeRequest: edition === 'global' ? false : feed.useMultipleRangeRequest,
           requestHeaders: null,
           cancellationToken: new CancellationToken(),
           logger: { info() {}, warn() {}, error() {} }

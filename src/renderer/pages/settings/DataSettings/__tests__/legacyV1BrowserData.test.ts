@@ -98,7 +98,20 @@ describe('legacyV1BrowserData', () => {
 
     localStorage.removeItem('persist:cherry-studio')
     expect(beginLegacyV1Cleanup()).toBe(true)
+    expect(localStorage.getItem('meacowork:legacy-v1-cleanup-pending')).toBe('true')
+    expect(localStorage.getItem('cherry-studio:legacy-v1-cleanup-pending')).toBeNull()
     expect(hasLegacyV1Marker()).toBe(true)
+  })
+
+  it.each(['cleared', 'not_found'] as const)('resumes old cleanup and removes both markers on %s', (status) => {
+    localStorage.setItem('cherry-studio:legacy-v1-cleanup-pending', 'true')
+    expect(hasLegacyV1Marker()).toBe(true)
+    expect(beginLegacyV1Cleanup()).toBe(true)
+    finalizeLegacyV1Cleanup({ group: 'legacy_v1', status: 'failed' })
+    expect(localStorage.getItem('cherry-studio:legacy-v1-cleanup-pending')).toBe('true')
+    expect(localStorage.getItem('meacowork:legacy-v1-cleanup-pending')).toBe('true')
+    finalizeLegacyV1Cleanup({ group: 'legacy_v1', status })
+    expect(hasLegacyV1Marker()).toBe(false)
   })
 
   it('reports a retry-marker write failure without throwing', () => {

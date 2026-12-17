@@ -87,7 +87,7 @@ export function createToolInvokeTool(
       "If the tool hasn't been inspected, or the arguments don't match its schema, the call returns the " +
       'tool signature — read it and call again with corrected params. Inspect first to skip that round-trip.',
     inputSchema: toolInvokeInputSchema,
-    inputExamples: [{ input: { name: 'web_search', params: { query: 'MEA Cowork latest release' } } }],
+    inputExamples: [{ input: { name: 'web_search', params: { query: '雪浪工匠 latest release' } } }],
     execute: async ({ name, params }, options) => {
       if (!allowedNames.has(name)) throw new Error(`Tool not available in this request: ${name}`)
       const entry = registry.getByName(name)

@@ -2,15 +2,15 @@ import type { ISeeder } from '../types'
 import { AgentSessionContextSeeder } from './seeders/AgentSessionContextSeeder'
 import { AgentSessionMessageTreeSeeder } from './seeders/AgentSessionMessageTreeSeeder'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
+import { BuiltinAssistantInstructionsUpgradeSeeder } from './seeders/builtinAssistantInstructionsUpgradeSeeder'
+import { BuiltinAssistantSeeder } from './seeders/builtinAssistantSeeder'
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
-import { CherryAiDefaultModelSeeder } from './seeders/cherryaiDefaultModelSeeder'
-import { CherryAssistantInstructionsUpgradeSeeder } from './seeders/CherryAssistantInstructionsUpgradeSeeder'
-import { CherryAssistantSeeder } from './seeders/cherryAssistantSeeder'
 import { CloudBackupPathUpgradeSeeder } from './seeders/cloudBackupPathUpgradeSeeder'
 import { ConversationListSortSeeder } from './seeders/conversationListSortSeeder'
 import { DefaultAssistantSeeder } from './seeders/defaultAssistantSeeder'
 import { ExternalSkillExportUpgradeSeeder } from './seeders/ExternalSkillExportUpgradeSeeder'
 import { KnowledgeBaseOrderSeeder } from './seeders/knowledgeBaseOrderSeeder'
+import { LegacyDefaultModelSeeder } from './seeders/legacyDefaultModelSeeder'
 import { LegacyFileCleanupPolicySeeder } from './seeders/legacyFileCleanupPolicySeeder'
 import { LocalModelSeeder } from './seeders/LocalModelSeeder'
 import { LongTextPastePreferenceUpgradeSeeder } from './seeders/longTextPastePreferenceUpgradeSeeder'
@@ -44,9 +44,9 @@ export const seeders: ISeeder[] = [
   new XuelangDefaultModelSeeder(),
   new PresetProviderSeeder(),
   new PoeChatEndpointUpgradeSeeder(),
-  new CherryAiDefaultModelSeeder(),
-  new CherryAssistantSeeder(),
-  new CherryAssistantInstructionsUpgradeSeeder(),
+  new LegacyDefaultModelSeeder(),
+  new BuiltinAssistantSeeder(),
+  new BuiltinAssistantInstructionsUpgradeSeeder(),
   new DefaultAssistantSeeder(),
   new CloudBackupPathUpgradeSeeder(),
   new LongTextPastePreferenceUpgradeSeeder(),

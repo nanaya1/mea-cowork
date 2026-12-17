@@ -295,9 +295,9 @@ describe('naming', () => {
 
   describe('getProviderDisplayNameById', () => {
     it.each(['cherryai', 'cherryai-subscription', 'cherryin'])(
-      'uses MEA branding for the historical %s provider',
+      'uses 雪浪工匠 branding for the historical %s provider',
       (id) => {
-        expect(getProviderDisplayNameById(id)).toBe('MEA Cowork')
+        expect(getProviderDisplayNameById(id)).toBe('雪浪工匠')
       }
     )
 

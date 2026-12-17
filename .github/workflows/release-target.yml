@@ -29,6 +29,8 @@ permissions:
   contents: read
 
 env:
+  TENCENT_COS_BUCKET: ${{ vars.TENCENT_COS_BUCKET }}
+  TENCENT_COS_REGION: ${{ vars.TENCENT_COS_REGION }}
   RELEASE_SHA: ${{ inputs.source-sha }}
   RELEASE_BRANCH: release/${{ inputs.tag }}
 

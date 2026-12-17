@@ -393,6 +393,7 @@ const AppShellContent = () => {
       <ResourceViewSourceProvider>
         <QuickPanelProvider>
           <div
+            data-ui="app.shell"
             className={cn(
               'flex h-screen w-screen flex-col overflow-hidden text-foreground',
               isMacTransparentWindow ? 'bg-transparent' : 'bg-sidebar'
@@ -419,6 +420,7 @@ const AppShellContent = () => {
     <ResourceViewSourceProvider>
       <QuickPanelProvider>
         <div
+          data-ui="app.shell"
           className={cn(
             'relative flex h-screen w-screen flex-row overflow-hidden text-foreground',
             isMacTransparentWindow ? 'bg-transparent' : 'bg-sidebar'

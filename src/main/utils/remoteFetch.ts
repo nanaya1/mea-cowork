@@ -111,7 +111,7 @@ async function fetchRemoteResponse(
   redirectsRemaining: number,
   destination?: string
 ): Promise<{ body: Buffer; headers: IncomingHttpHeaders; url: string }> {
-  if (isBlockedCherryServiceUrl(url)) throw new Error('Cherry services are disabled')
+  if (isBlockedCherryServiceUrl(url)) throw new Error('雪浪工匠已禁用该服务')
   const target = await resolveRemoteFetchUrl(url, {
     signal,
     allowPrivateNetwork:

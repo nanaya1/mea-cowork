@@ -911,6 +911,8 @@ describe('CodeCliService', () => {
         const writeCall = vi.mocked(fs.writeFileSync).mock.calls.at(-1)
         expect(writeCall).toBeDefined()
         const [batPath, batContent] = writeCall! as unknown as [string, string]
+        expect(batContent).toContain(`title ${CodeCli.CLAUDE_CODE} - 雪浪工匠`)
+        expect(batContent).toContain('echo 雪浪工匠 CLI 工具启动器')
 
         // CMD expands %…% even inside double quotes, so the bat writer must double them.
         expect(batContent).toContain('if not exist "C:\\Users\\me\\100%% proj" goto :dir_missing')
@@ -963,7 +965,7 @@ describe('CodeCliService', () => {
       }
     })
 
-    it('includes cherry.bin and appends the bundled MinGit dir to a managed launch PATH tail (#16402)', async () => {
+    it('includes meacowork.bin and appends the bundled MinGit dir to a managed launch PATH tail (#16402)', async () => {
       // Regression (PR #16402 review): the launch env must carry the bundled
       // git dir at the very tail so a terminal-launched CLI resolves a bare
       // `git` on a machine without system git, while any real git ahead wins.

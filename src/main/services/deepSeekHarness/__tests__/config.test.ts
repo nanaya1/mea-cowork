@@ -24,7 +24,7 @@ vi.mock('@main/utils/file', async () => {
       if (
         mocks.failSettingsWrite &&
         nodePath.default.basename(args[0]) === 'settings.yaml' &&
-        String(args[1]).includes('cherry-studio-codemate-481bd06fdd6c')
+        String(args[1]).includes('meacowork-codemate-481bd06fdd6c')
       ) {
         mocks.failSettingsWrite = false
         throw new Error('injected settings write failure')
@@ -75,7 +75,7 @@ const provider = (partial: Partial<Provider> = {}): Provider => ({
 const projection = () => ({
   ...createDeepSeekHarnessDirectIdentity('anthropic', 'anthropic-messages'),
   credentialValue: 'sk-sensitive',
-  displayName: 'MEA Cowork: Anthropic',
+  displayName: '雪浪工匠：Anthropic',
   protocol: 'anthropic-messages' as const,
   baseUrl: 'https://api.anthropic.com',
   model: model(),
@@ -99,8 +99,55 @@ describe('DeepSeek Harness config transaction', () => {
 
   it('derives a stable route and credential marker from provider plus protocol', () => {
     expect(createDeepSeekHarnessDirectIdentity('anthropic', 'anthropic-messages')).toEqual({
-      route: 'cherry-studio-codemate-481bd06fdd6c',
-      credentialRef: 'CHERRY_STUDIO_CODEMATE_481BD06FDD6C_API_KEY'
+      route: 'meacowork-codemate-481bd06fdd6c',
+      credentialRef: 'MEACOWORK_CODEMATE_481BD06FDD6C_API_KEY'
+    })
+  })
+
+  it.each(['gateway', '481bd06fdd6c'])(
+    'migrates the managed %s route and preserves existing models',
+    async (suffix) => {
+      const route = `meacowork-codemate-${suffix}`
+      const legacy = `cherry-studio-codemate-${suffix}`
+      const credentialRef = `MEACOWORK_CODEMATE_${suffix.toUpperCase()}_API_KEY`
+      const legacyRef = `CHERRY_STUDIO_CODEMATE_${suffix.toUpperCase()}_API_KEY`
+      const file = path.join(dir, 'settings.yaml')
+      const original = `llm-pi-ai:
+  providers:
+    ${legacy}:
+      apiKeyEnv: ${legacyRef}
+      models: [{id: previous}]
+agent-default-model:
+  provider: ${legacy}
+`
+      await writeFile(file, original, { mode: 0o600 })
+      const credentials = path.join(dir, '.credentials.yaml')
+      const before = `${legacyRef}: previous-key\n`
+      await writeFile(credentials, before, { mode: 0o600 })
+      const receipt = await writeDeepSeekHarnessConfig(dir, { ...projection(), route, credentialRef })
+      expect(parse(await readFile(credentials, 'utf8'))).toEqual({ [credentialRef]: 'sk-sensitive' })
+      const settings = parse(await readFile(file, 'utf8'))
+      expect(settings['agent-default-model'].provider).toBe(route)
+      expect(settings['llm-pi-ai'].providers[legacy]).toBeUndefined()
+      expect(settings['llm-pi-ai'].providers[route].apiKeyEnv).toBe(credentialRef)
+      expect(settings['llm-pi-ai'].providers[route].models[0].id).toBe('previous')
+      await rollbackDeepSeekHarnessConfig(receipt)
+      expect(await readFile(credentials, 'utf8')).toBe(before)
+      expect(await readFile(file, 'utf8')).toBe(original)
+    }
+  )
+
+  it.each([true, false])('upgrades a current route with legacy refs, shared=%s', async (shared) => {
+    const { route, credentialRef } = projection()
+    const old = 'CHERRY_STUDIO_CODEMATE_481BD06FDD6C_API_KEY'
+    const file = path.join(dir, '.credentials.yaml')
+    await writeFile(file, `version: 1\nrefs:\n  ${old}: previous\n  ${credentialRef}: stale\n`, { mode: 0o600 })
+    const providers = { [route]: { apiKeyEnv: old }, ...(shared ? { custom: { apiKeyEnv: old } } : {}) }
+    await writeFile(path.join(dir, 'settings.yaml'), JSON.stringify({ 'llm-pi-ai': { providers } }), { mode: 0o600 })
+    await writeDeepSeekHarnessConfig(dir, projection())
+    expect(parse(await readFile(file, 'utf8')).refs).toEqual({
+      [credentialRef]: 'sk-sensitive',
+      ...(shared ? { [old]: 'previous' } : {})
     })
   })
 
@@ -203,6 +250,7 @@ describe('DeepSeek Harness config transaction', () => {
     expect(settingsText).toContain('# settings note')
     expect(settings.unrelated).toEqual({ keep: true })
     expect(settings['llm-pi-ai'].providers['foreign-route']).toEqual({ apiKeyEnv: 'FOREIGN_KEY' })
+    expect(settings['llm-pi-ai'].providers[identity.route].displayName).toBe('雪浪工匠：Anthropic')
     expect(settings['llm-pi-ai'].providers[identity.route].headers).toBeUndefined()
     expect(settings['llm-pi-ai'].providers[identity.route].models.map((item: { id: string }) => item.id)).toEqual([
       'old-model',

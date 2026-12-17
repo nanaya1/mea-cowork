@@ -61,7 +61,8 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@cherrystudio/ui', async () => {
   const { MockCherrystudioUI } = await import('@test-mocks/renderer/CherrystudioUI')
-  return MockCherrystudioUI
+  const actual = await vi.importActual<Record<string, unknown>>('@cherrystudio/ui')
+  return { ...actual, ...MockCherrystudioUI }
 })
 
 interface IpcStub {

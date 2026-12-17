@@ -88,7 +88,7 @@ pnpm playwright show-report
 Use the [regression workflow](../../.github/workflows/e2e-regression-test.yml) for hosted macOS and Windows runs.
 It prepares the application, isolated run directory, and provider configuration before running the scenarios.
 `pnpm test:e2e:regression` selects the regression config, but does not perform that preparation itself:
-execution requires `CHERRY_TEST_RUN_DIR` to point to an initialized controller run.
+execution requires `MEACOWORK_TEST_RUN_DIR` to point to an initialized controller run.
 See the [scenario guide](regression/README.md) and [controller guide](../../scripts/e2e/regression/README.md)
 for phase execution and configuration. Do not use the smoke suite's launch fixture for regression scenarios.
 
@@ -130,7 +130,7 @@ The regression suite uses [playwright.regression.config.ts](../../playwright.reg
 - `testDir`: `./tests/e2e/regression`, matching `phases/*.test.ts` files
 - `workers`: 1 within each platform; the workflow runs macOS and Windows in parallel
 - `retries`: 0
-- Reports and failure evidence are written under `CHERRY_TEST_RUN_DIR`.
+- Reports and failure evidence are written under `MEACOWORK_TEST_RUN_DIR`.
 
 ---
 

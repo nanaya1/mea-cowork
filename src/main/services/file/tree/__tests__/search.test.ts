@@ -47,7 +47,7 @@ vi.mock('node:fs', async (importOriginal) => {
 })
 
 // Production resolves ripgrep via BinaryManager (`getBinaryPath('rg')`), which
-// reads cherry.bin / mise shims — neither is populated under vitest. Point it
+// reads meacowork.bin / mise shims — neither is populated under vitest. Point it
 // at the test ripgrep binary so scans spawn a real ripgrep; `existsSync` (mocked
 // above) still governs the "binary not available" branch.
 vi.mock('@main/utils/binaryResolver', async () => {

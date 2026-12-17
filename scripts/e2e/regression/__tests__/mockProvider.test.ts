@@ -8,6 +8,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, vi } from 'vitest'
 
+import { PDF_TRANSLATION_MARKER, PDF_TRANSLATION_TEXT, TRANSLATION_MARKER } from '../../fixtureMarkers'
 import {
   AIMOCK_VERSION,
   assertMockRequests,
@@ -22,7 +23,7 @@ import { createRun, readRun, writeRun } from '../state'
 
 let paths: ReturnType<typeof getRunPaths>
 beforeEach(() => {
-  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'cherry-aimock-')))
+  paths = getRunPaths(mkdtempSync(join(tmpdir(), 'meacowork-aimock-')))
   ensureRunDirectories(paths)
   writeRun(
     paths.runState,
@@ -197,27 +198,24 @@ it('matches the complete fixture prompt and rejects added unreviewed instruction
   await expect(assertMockRequests(paths)).rejects.toThrow('unmatched requests')
 })
 
-it.each(['CherryStudio Neptune 27182 TRANSLATION_MARKER', 'Cherry regression PDF: PDF_TRANSLATION_MARKER_314159'])(
-  'matches the translation envelope for %s',
-  async (source) => {
-    const record = await startMockProvider(paths)
-    const response = await fetch(`http://127.0.0.1:${record.port}/v1/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'mock-chat',
-        messages: [
-          {
-            role: 'user',
-            content: `Translate into Chinese.\n<translate_input>\n${source}\n</translate_input>`
-          }
-        ]
-      })
+it.each([TRANSLATION_MARKER, PDF_TRANSLATION_TEXT])('matches the translation envelope for %s', async (source) => {
+  const record = await startMockProvider(paths)
+  const response = await fetch(`http://127.0.0.1:${record.port}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'mock-chat',
+      messages: [
+        {
+          role: 'user',
+          content: `Translate into Chinese.\n<translate_input>\n${source}\n</translate_input>`
+        }
+      ]
     })
-    expect(response.status).toBe(200)
-    expect((await response.json()).choices[0].message.content).toContain(
-      source.includes('PDF_') ? 'PDF_TRANSLATION_MARKER' : 'TRANSLATION_MARKER'
-    )
-    await expect(assertMockRequests(paths)).resolves.toBeUndefined()
-  }
-)
+  })
+  expect(response.status).toBe(200)
+  expect((await response.json()).choices[0].message.content).toContain(
+    source === PDF_TRANSLATION_TEXT ? PDF_TRANSLATION_MARKER : TRANSLATION_MARKER
+  )
+  await expect(assertMockRequests(paths)).resolves.toBeUndefined()
+})

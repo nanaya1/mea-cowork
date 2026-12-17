@@ -7,7 +7,7 @@ import XuelangAccountSettings, { XuelangModelRefresh } from '../ProviderSpecific
 const request = vi.hoisted(() => vi.fn())
 vi.unmock('@cherrystudio/ui')
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request } }))
-vi.mock('../ProviderSpecific/CherryInOauth', () => ({ default: () => <div>OAuth setup</div> }))
+vi.mock('../ProviderSpecific/XuelangOauth', () => ({ default: () => <div>OAuth setup</div> }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 function renderSettings() {

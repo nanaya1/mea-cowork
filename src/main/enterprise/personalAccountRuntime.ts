@@ -106,14 +106,14 @@ export function wasPersonalLoginExpired(): boolean {
 
 function readCredential(file: string): PersonalOAuthCredential {
   const credential = parsePersonalOAuthCredential(safeStorage.decryptString(readFileSync(file)))
-  if (!credential) throw new PersonalOAuthExpiredError('Cowork sign-in must be renewed')
+  if (!credential) throw new PersonalOAuthExpiredError('雪浪工匠 sign-in must be renewed')
   return credential
 }
 
 function refreshAccount(root: string, profile: PersonalProfile, file: string, credential: PersonalOAuthCredential) {
   if (refresh?.file === file) return refresh.promise
-  if (credential.refreshPending) throw new Error('Cowork token refresh result was unavailable')
-  if (!net.isOnline()) throw new Error('Cowork token refresh requires a network connection')
+  if (credential.refreshPending) throw new Error('雪浪工匠 token refresh result was unavailable')
+  if (!net.isOnline()) throw new Error('雪浪工匠 token refresh requires a network connection')
   // A lost rotation response must not cause a replay, including after restart.
   writePersonalCredential(
     root,
@@ -124,7 +124,7 @@ function refreshAccount(root: string, profile: PersonalProfile, file: string, cr
     .then((updated) => {
       if (stoppedRuntime || readCredential(file).refreshToken !== credential.refreshToken) {
         void revokePersonalOAuthCredential(updated).catch(() => undefined)
-        throw new Error('Cowork account changed during refresh')
+        throw new Error('雪浪工匠 account changed during refresh')
       }
       writePersonalCredential(root, profile, safeStorage.encryptString(JSON.stringify(updated)))
       return updated
@@ -182,7 +182,7 @@ async function accountRequest(
 export function requirePersonalResourceSession() {
   const root = getPersonalDataRoot()
   const profile = readPersonalProfileSelection(root)
-  if (profile.kind !== 'account' || stoppedRuntime) throw new Error('请先登录 Cowork 账号')
+  if (profile.kind !== 'account' || stoppedRuntime) throw new Error('请先登录雪浪工匠账号')
 
   const assertCurrent = () => {
     const current = readPersonalProfileSelection(root)
@@ -192,7 +192,7 @@ export function requirePersonalResourceSession() {
       current.serverInstanceId !== profile.serverInstanceId ||
       current.userId !== profile.userId
     ) {
-      throw new Error('Cowork 账号已切换，请重新打开资源目录')
+      throw new Error('雪浪工匠账号已切换，请重新打开资源目录')
     }
   }
 
@@ -268,10 +268,10 @@ export async function getPersonalAccountDetails(): Promise<{ username: string; d
 }
 
 export async function updatePersonalDisplayName(showName: string) {
-  if (busy || stoppedRuntime) throw new Error('Cowork account is changing')
+  if (busy || stoppedRuntime) throw new Error('雪浪工匠 account is changing')
   const root = getPersonalDataRoot()
   const profile = readPersonalProfileSelection(root)
-  if (profile.kind !== 'account' || !profile.username) throw new Error('Sign in to edit the Cowork display name')
+  if (profile.kind !== 'account' || !profile.username) throw new Error('Sign in to edit the 雪浪工匠 display name')
 
   busy = true
   try {
@@ -288,7 +288,7 @@ export async function updatePersonalDisplayName(showName: string) {
       return { status: 'authorization_required' } as const
     }
     if (response.status === 404 || response.status === 405) return { status: 'unsupported' } as const
-    if (!response.ok) throw new Error('Cowork display name update failed')
+    if (!response.ok) throw new Error('雪浪工匠 display name update failed')
     const body = await response.json()
     // Older Cowork builds report unknown routes with the business error envelope.
     if (body?.code === 10001) return { status: 'unsupported' } as const
@@ -303,7 +303,7 @@ export async function updatePersonalDisplayName(showName: string) {
 export async function authorizePersonalDisplayNameEditing() {
   const root = getPersonalDataRoot()
   const profile = readPersonalProfileSelection(root)
-  if (profile.kind !== 'account' || busy || stoppedRuntime) throw new Error('Cowork account is unavailable')
+  if (profile.kind !== 'account' || busy || stoppedRuntime) throw new Error('雪浪工匠 account is unavailable')
   return startPersonalOAuth(async (session) => {
     const current = readPersonalProfileSelection(root)
     if (
@@ -466,17 +466,17 @@ export async function changePersonalAccount(
     const coordinator = new PersonalProfileSwitch({
       confirmSwitch: async () => {
         if (expired || (input && !hasWork)) return true
-        const messageKey = work.generation
+        const message = work.generation
           ? work.upload
-            ? 'confirm'
-            : 'confirm_generation'
+            ? t('dialog.personal_profile.confirm')
+            : t('dialog.personal_profile.confirm_generation')
           : work.upload
-            ? 'confirm_upload'
-            : 'confirm_signout'
+            ? t('dialog.personal_profile.confirm_upload')
+            : t('dialog.personal_profile.confirm_signout')
         const options: MessageBoxOptions = {
           type: 'question',
           title: switchTitle,
-          message: t(`dialog.personal_profile.${messageKey}`),
+          message,
           buttons: [confirmation.cancel, hasWork ? t('dialog.personal_profile.stop_and_switch') : confirmation.proceed],
           defaultId: 0,
           cancelId: 0

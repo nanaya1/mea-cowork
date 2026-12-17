@@ -29,7 +29,7 @@ const {
   defaultSessionMock
 } = vi.hoisted(() => {
   const createSessionMock = () => ({
-    getUserAgent: vi.fn(() => 'CherryStudio/1.0 Electron/1.0 Browser/1.0'),
+    getUserAgent: vi.fn(() => 'MEACowork/1.0 Electron/1.0 Browser/1.0'),
     on: vi.fn(),
     removeListener: vi.fn(),
     setPermissionCheckHandler: vi.fn(),
@@ -162,6 +162,7 @@ vi.mock('@application', () => ({
 
 vi.mock('electron', () => ({
   app: {
+    getName: () => 'MEA Cowork',
     dock: { hide: vi.fn(), show: vi.fn() },
     focus: vi.fn(),
     on: vi.fn(),
@@ -375,8 +376,8 @@ describe('MainWindowService', () => {
     })
 
     it.each([
-      ['en-US', 'Got it', 'MEA Cowork software distribution channels'],
-      ['zh-CN', '知道了', 'MEA Cowork 软件分发渠道']
+      ['en-US', 'Got it', '雪浪工匠 software distribution channels'],
+      ['zh-CN', '知道了', '雪浪工匠 软件分发渠道']
     ])('acknowledges the %s ARM64 guidance without opening a website', async (language, button, channel) => {
       prefValues['app.language'] = language
       ;(svc as any).setupWindowEvents(win)
@@ -584,13 +585,18 @@ describe('MainWindowService', () => {
       expect(shell.openExternal).not.toHaveBeenCalled()
     })
 
-    it('leaves main-window OAuth handling to its specialized policy', async () => {
+    it('keeps main-window billing popups sandboxed', async () => {
       await (svc as any).onInit()
       const created = windowManagerMock.onWindowCreated.mock.calls[0][0]
       ;(svc as any).setupWebContentsHandlers(win.webContents)
       created({ type: WindowType.Main, window: win })
       const popup = win.webContents.setWindowOpenHandler.mock.calls.at(-1)![0]
-      expect(popup({ url: 'https://console.inferera.com/token?state=test' })).toMatchObject({ action: 'allow' })
+      expect(popup({ url: 'https://console.inferera.com/topup?lang=en-US' })).toMatchObject({
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true }
+        }
+      })
       expect(shell.openExternal).not.toHaveBeenCalled()
     })
 
@@ -1865,29 +1871,8 @@ describe('MainWindowService', () => {
 
   it.each([
     'https://console.inferera.com/token?state=test',
+    'https://maas.aiionly.com/login',
     'https://dash.302.ai/sso/login',
-    'https://maas.aiionly.com/login'
-  ])('preserves the opener without exposing Node or preload APIs for %s', (url) => {
-    ;(svc as any).setupWebContentsHandlers(win.webContents)
-    const handler = win.webContents.setWindowOpenHandler.mock.calls[0]?.[0]
-    if (!handler) throw new Error('window open handler was not registered')
-
-    expect(handler({ url })).toEqual({
-      action: 'allow',
-      overrideBrowserWindowOptions: {
-        webPreferences: {
-          partition: getWebviewPartition(WebviewSecurityProfile.MiniApp),
-          sandbox: false,
-          nodeIntegration: false,
-          contextIsolation: true,
-          preload: undefined,
-          webviewTag: false
-        }
-      }
-    })
-  })
-
-  it.each([
     'https://account.siliconflow.cn/oauth?client_id=retired',
     'https://account.siliconflow.cn/oauth/callback',
     'https://account.siliconflow.cn/oauth-evil',

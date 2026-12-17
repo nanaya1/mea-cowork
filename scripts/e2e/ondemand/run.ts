@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 
 import { chromium, expect, type Browser, type Page } from '@playwright/test'
 
+import { APP_READY_SELECTOR } from '../appReady'
 import { getSensitiveConfigValues, mockTestConfig } from '../regression/config'
 import { prepareWindowsCdpConnection } from '../regression/debugBridge'
 import { EMBEDDING_DATA_SOURCE, startEmbeddingMock } from '../regression/embeddingMock'
@@ -15,7 +16,7 @@ import { createRedactor } from '../regression/redaction'
 import { resolveRepositoryRef } from '../regression/ref'
 import { captureMaskedScreenshot } from '../regression/screenshotEvidence'
 import { collectEnvironment, ensureChinese, verifyTimezone } from './environment'
-import { readRequest, type Request } from './plan'
+import { readRepository, readRequest, type Request } from './plan'
 import { prepareAuthenticatedProfile, type ProfileConfig } from './profile'
 import { addFailure, completeResult, createResult, QaError, readResult, type Result, saveResult } from './report'
 import { createScenarioContext, executePlan, type ScenarioContext } from './steps'
@@ -144,11 +145,7 @@ async function run(request: Request): Promise<void> {
       })
     if (!page) throw new QaError('ready', 3, 'APP_NOT_READY', '应用未就绪: owned main window is unavailable')
     attachedPage = page
-    await expect(page.locator('[data-ui~="app.shell"]:visible, [data-onboarding-language-select]:visible')).toBeVisible(
-      {
-        timeout: remaining()
-      }
-    )
+    await expect(page.locator(APP_READY_SELECTOR).first()).toBeVisible({ timeout: remaining() })
     result.timings.readinessSeconds = (Date.now() - readyStarted) / 1000
     phase('environment')
     try {
@@ -252,7 +249,7 @@ async function main(): Promise<void> {
   ]
   switch (command) {
     case 'resolve': {
-      const target = resolveRepositoryRef(request.ref, process.env.GITHUB_REPOSITORY ?? 'CherryHQ/cherry-studio')
+      const target = resolveRepositoryRef(request.ref, readRepository())
       if (target.kind !== request.mode)
         throw new QaError(
           'input',
@@ -282,7 +279,7 @@ async function main(): Promise<void> {
     case 'release':
       phase('prepare')
       await prepareRelease(paths, {
-        repository: process.env.GITHUB_REPOSITORY ?? 'CherryHQ/cherry-studio',
+        repository: readRepository(),
         ref: request.ref,
         platform: request.platform,
         arch: process.env.RUNNER_ARCH ?? process.arch

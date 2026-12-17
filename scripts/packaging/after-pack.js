@@ -61,7 +61,7 @@ function copyComputerUseRuntime(context, runtimeRoot, noticesRoot) {
     const plist = createRequire(require.resolve('@electron/osx-sign'))('plist')
     const infoPath = path.join(packagedBundle, 'Contents', 'Info.plist')
     const info = plist.parse(fs.readFileSync(infoPath, 'utf8'))
-    info.CFBundleDisplayName = 'MEA Cowork Computer Use'
+    info.CFBundleDisplayName = '雪浪工匠电脑操作'
     info.CFBundleName = 'MEA Cowork Computer Use'
     fs.writeFileSync(infoPath, plist.build(info))
   }

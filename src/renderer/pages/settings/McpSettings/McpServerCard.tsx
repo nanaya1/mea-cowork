@@ -26,6 +26,7 @@ import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
 import { ConnectorMetadata } from './ConnectorMetadata'
+import { getMcpProviderLabel } from './utils'
 
 const logger = loggerService.withContext('McpServerCard')
 
@@ -237,7 +238,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
                 source={
                   server.installSource === 'builtin' ? t('workspace.skillsConnectors.sources.builtin') : undefined
                 }
-                provider={server.provider}
+                provider={getMcpProviderLabel(server)}
               />
             }
             actions={

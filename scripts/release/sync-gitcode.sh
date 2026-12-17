@@ -6,6 +6,15 @@ if [ "${RUNNER_OS:-}" = "Windows" ]; then
   jq() { command jq --binary "$@"; }
 fi
 
+if [ "${RELEASE_VIA_SCF:-false}" = "true" ] && [ "${DRY_RUN:-false}" != "true" ]; then
+  for setting in TENCENT_SCF_FUNCTION_NAME TENCENT_SCF_NAMESPACE TENCENT_SCF_REGION; do
+    if [[ ! "${!setting:-}" =~ [^[:space:]] ]]; then
+      echo "$setting is required for release sync" >&2
+      exit 1
+    fi
+  done
+fi
+
 API_URL="${GITCODE_API_URL:-https://api.gitcode.com/api/v5}"
 RELEASE_INFO=$(gh release view "$TAG" --repo "$GH_REPO" --json name,isPrerelease,isDraft)
 if [ "$(jq -r '.isDraft' <<< "$RELEASE_INFO")" != "false" ]; then

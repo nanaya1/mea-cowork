@@ -135,7 +135,7 @@ function browserEnvironment(
         fileEntryId: 'e0b0c5ec-dcb8-4f77-b027-0a3c05637786'
       }
       return {
-        output: { id: lease.fileEntryId, url: `cherry-media://audio/${lease.fileEntryId}`, mimeType: 'audio/wav' }
+        output: { id: lease.fileEntryId, url: `meacowork-media://audio/${lease.fileEntryId}`, mimeType: 'audio/wav' }
       }
     }
     if (route === 'ai.voice.recording.start') {
@@ -185,7 +185,7 @@ function browserEnvironment(
   return {
     globals: {
       fetch: async (url: string) => {
-        if (!lease || lease.phase !== 'ready' || url !== `cherry-media://audio/${lease.fileEntryId}`)
+        if (!lease || lease.phase !== 'ready' || url !== `meacowork-media://audio/${lease.fileEntryId}`)
           throw new Error('Unauthorized output')
         return new Response(new Uint8Array([82, 73, 70, 70]), { headers: { 'Content-Type': 'audio/wav' } })
       },

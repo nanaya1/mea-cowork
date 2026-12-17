@@ -44,7 +44,7 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-const exportNewNote = async (title: string, tags: string) => {
+const exportNewNote = async (title: string, tags: string, source?: string) => {
   const user = userEvent.setup()
   render(
     <PopupContainer
@@ -59,6 +59,11 @@ const exportNewNote = async (title: string, tags: string) => {
 
   const confirm = await screen.findByRole('button', { name: i18n.t('chat.topics.export.obsidian_btn') })
   await waitFor(() => expect(confirm).toBeEnabled())
+  if (source !== undefined) {
+    const input = screen.getByDisplayValue('雪浪工匠')
+    await user.clear(input)
+    await user.type(input, source)
+  }
   await user.click(confirm)
   await waitFor(() => expect(exportMarkdownToObsidian).toHaveBeenCalled())
 
@@ -66,6 +71,16 @@ const exportNewNote = async (title: string, tags: string) => {
 }
 
 describe('ObsidianExportDialog front matter', () => {
+  it('uses the product name by default', async () => {
+    const note = await exportNewNote('Default', '')
+    expect(note.data.source).toBe('雪浪工匠')
+  })
+
+  it('exports the source entered by the user', async () => {
+    const note = await exportNewNote('Custom', '', 'Team Notes')
+    expect(note.data.source).toBe('Team Notes')
+  })
+
   it('keeps a ": " title and turns comma-separated "#" tags into a plain tag list', async () => {
     const note = await exportNewNote('Meeting: sprint planning', '#work, notes')
 

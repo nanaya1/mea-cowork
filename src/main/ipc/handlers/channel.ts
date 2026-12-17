@@ -2,7 +2,14 @@ import fs from 'fs'
 
 import { DWClient } from 'dingtalk-stream'
 
+import { application } from '@application'
+import { createAgentChannel, deleteAgentChannel, updateAgentChannel } from '@main/ai/channels'
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
+import { ErrorCode, isDataApiError } from '@shared/data/api/errors'
+import { channelErrorCodes } from '@shared/ipc/errors/channel'
+import { IpcError } from '@shared/ipc/errors/IpcError'
+import { channelRequestSchemas } from '@shared/ipc/schemas/channel'
+import type { IpcHandlersFor } from '@shared/ipc/types'
 
 const DINGTALK_CONNECTION_TIMEOUT_MS = 15_000
 const DINGTALK_TOKEN_TIMEOUT_MS = 15_000
@@ -17,14 +24,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
     if (timer) clearTimeout(timer)
   })
 }
-
-import { application } from '@application'
-import { createAgentChannel, deleteAgentChannel, updateAgentChannel } from '@main/ai/channels'
-import { ErrorCode, isDataApiError } from '@shared/data/api/errors'
-import { channelErrorCodes } from '@shared/ipc/errors/channel'
-import { IpcError } from '@shared/ipc/errors/IpcError'
-import { channelRequestSchemas } from '@shared/ipc/schemas/channel'
-import type { IpcHandlersFor } from '@shared/ipc/types'
 
 async function exposeChannelError<T>(operation: () => T | Promise<T>): Promise<T> {
   try {

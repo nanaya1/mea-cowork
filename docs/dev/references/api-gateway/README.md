@@ -546,10 +546,10 @@ The owning data service validates device metadata before persisting a claim.
 The QR code contains JSON, not a URL:
 
 ```json
-{"v":2,"t":"cherry-studio-pair","name":"Desktop","port":34444,"ips":["192.168.1.8"],"invitationId":"…","invitationSecret":"…","desktopIdentity":"12D3Koo…","protocolVersions":[1]}
+{"v":2,"t":"meacowork-pair","name":"Desktop","port":34444,"ips":["192.168.1.8"],"invitationId":"…","invitationSecret":"…","desktopIdentity":"12D3Koo…","protocolVersions":[1]}
 ```
 
-`v` is the QR format version; `t` identifies a Cherry Studio pairing payload.
+`v` is the QR format version. Both v2 and v3 require `t` to be `meacowork-pair`. Mobile clients must recognize this identifier before scanning MEA Cowork invitations.
 `name` is the desktop hostname. `ips` contains its non-loopback IPv4 addresses;
 the mobile client must choose an address reachable on its network and open
 `ws://<ip>:<port>/v1/remote/connect`. `port` is the active gateway port, shared with local API clients. It stays

@@ -8,13 +8,13 @@ export const relocationLocales = {
         committing: 'Saving new data directory...',
         completed: {
           title: 'Migration complete',
-          description: 'Restart MEA Cowork to use the new data directory.'
+          description: 'Restart 雪浪工匠 to use the new data directory.'
         },
         failed: {
           title: 'Migration failed',
-          description: 'MEA Cowork will keep using the previous data directory.'
+          description: '雪浪工匠 will keep using the previous data directory.'
         },
-        restart_success: 'Restart MEA Cowork',
+        restart_success: 'Restart 雪浪工匠',
         restart_failure: 'Continue with Previous Directory',
         from: 'Current directory',
         to: 'New directory'

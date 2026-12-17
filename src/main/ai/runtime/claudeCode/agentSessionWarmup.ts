@@ -13,9 +13,9 @@ import { projectRuntimeReasoning, providerRegistryService } from '@data/services
 import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
 import {
-  CHERRY_FAST_MODE_HEADER,
-  CHERRY_REASONING_EFFORT_HEADER,
-  CHERRY_SERVICE_TIER_HEADER,
+  MEACOWORK_FAST_MODE_HEADER,
+  MEACOWORK_REASONING_EFFORT_HEADER,
+  MEACOWORK_SERVICE_TIER_HEADER,
   DEFAULT_TIMEOUT
 } from '@main/ai/constants'
 import {
@@ -890,9 +890,9 @@ function mergeRuntimeSettings(
   const requestHeaders =
     route.branch === 'gateway'
       ? {
-          [CHERRY_REASONING_EFFORT_HEADER]: requestOptions.reasoningEffort ?? 'default',
-          [CHERRY_SERVICE_TIER_HEADER]: requestOptions.serviceTier ?? 'standard',
-          [CHERRY_FAST_MODE_HEADER]: String(requestOptions.fastMode === true)
+          [MEACOWORK_REASONING_EFFORT_HEADER]: requestOptions.reasoningEffort ?? 'default',
+          [MEACOWORK_SERVICE_TIER_HEADER]: requestOptions.serviceTier ?? 'standard',
+          [MEACOWORK_FAST_MODE_HEADER]: String(requestOptions.fastMode === true)
         }
       : undefined
   const customHeaders = mergeAnthropicCustomHeaders(

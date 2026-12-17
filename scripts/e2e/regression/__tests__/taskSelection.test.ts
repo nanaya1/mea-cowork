@@ -18,7 +18,7 @@ describe('combined regression tasks', () => {
   it('limits the added settings smoke to its existing test file', () => {
     const workflow = parse(readFileSync('.github/workflows/e2e-regression-test.yml', 'utf8'))
     const step = workflow.jobs.test.steps.find((step: { name: string }) => step.name === 'Run standalone smoke suite')
-    const root = mkdtempSync(join(tmpdir(), 'cherry-smoke-selection-'))
+    const root = mkdtempSync(join(tmpdir(), 'meacowork-smoke-selection-'))
     try {
       const cli = join(root, 'node_modules', '@playwright', 'test')
       mkdirSync(cli, { recursive: true })

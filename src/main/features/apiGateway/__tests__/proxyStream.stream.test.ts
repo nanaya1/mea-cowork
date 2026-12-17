@@ -59,7 +59,7 @@ vi.mock('@application', () => ({
           ? {
               resolveAgentSessionUsage: mockResolveAgentSessionUsage,
               isInternalRequest: (headers: Headers) => mockIsInternalAgentRequest(headers),
-              getAgentSessionId: (headers: Headers) => headers.get('x-cherry-agent-session-id') ?? undefined
+              getAgentSessionId: (headers: Headers) => headers.get('x-meacowork-agent-session-id') ?? undefined
             }
           : undefined
     )
@@ -711,7 +711,10 @@ describe('processMessage (streaming)', () => {
     }
     mockIsInternalAgentRequest.mockReturnValue(true)
     mockResolveAgentSessionUsage.mockReturnValue(usageContext)
-    const requestHeaders = new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
+    const requestHeaders = new Headers({
+      'x-api-key': 'internal-agent-key',
+      'x-meacowork-agent-session-id': 'session-1'
+    })
     const response = processMessage({
       params: { model: 'openai:gpt-4', stream: true, messages: [] },
       inputFormat: 'openai',
@@ -752,7 +755,7 @@ describe('processMessage (streaming)', () => {
       params: { model: 'openai:gpt-4', stream: true, messages: [] },
       inputFormat: 'openai',
       outputFormat: 'openai',
-      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
+      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-meacowork-agent-session-id': 'session-1' })
     })
     await vi.waitFor(() => expect(captured.listener).toBeDefined())
 
@@ -867,7 +870,7 @@ describe('processMessage (streaming)', () => {
       params: { model: 'openai:gpt-4', messages: [] },
       inputFormat: 'openai',
       outputFormat: 'openai',
-      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-cherry-agent-session-id': 'session-1' })
+      requestHeaders: new Headers({ 'x-api-key': 'internal-agent-key', 'x-meacowork-agent-session-id': 'session-1' })
     })
 
     await vi.waitFor(() => expect(captured.listener).toBeDefined())
@@ -1188,7 +1191,7 @@ describe('caller-owned Responses instructions', () => {
         },
         inputFormat: 'openai-responses',
         outputFormat: 'openai-responses',
-        requestHeaders: new Headers({ 'x-cherry-reasoning-effort': 'low' })
+        requestHeaders: new Headers({ 'x-meacowork-reasoning-effort': 'low' })
       })
       await vi.waitFor(() => expect(captured.listener).toBeDefined())
       const request = mockStreamPrompt.mock.calls[0][0]

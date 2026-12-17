@@ -129,10 +129,9 @@ function summarize(
   placement: Placement
 ): Promise<InstallPreviewSummary> {
   const { ownerId, claim, manifest, iconDataUrl, payload, repin } = input
+  assertOfficialNamespace(manifest.id, repin.source, repin.sourceOrigin, repin.sourceOriginCn)
   if (placement.relation === 'upgrade') {
     return (async () => {
-      // The namespace rule the install path enforces, applied to the source being pinned.
-      assertOfficialNamespace(manifest.id, repin.source, repin.sourceOrigin, repin.sourceOriginCn)
       const upgradePayload = await input.upgradePayload()
       // The newest preview still wins, even though no install token is minted here.
       miniAppInstallConsentService.assertLive(ownerId, claim)

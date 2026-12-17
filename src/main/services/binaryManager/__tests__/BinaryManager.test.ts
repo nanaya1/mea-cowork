@@ -453,11 +453,11 @@ describe('BinaryManager', () => {
         [
           path.join('/mock/feature.binary.data', 'shims', 'myfd'),
           path.join('/mock/feature.binary.data', 'shims', 'node'),
-          path.join('/mock/cherry.bin', 'bun')
+          path.join('/mock/meacowork.bin', 'bun')
         ].includes(candidate)
       )
       mockFs.readFileSync.mockImplementation((candidate: string) =>
-        candidate === path.join('/mock/cherry.bin', '.bun-version')
+        candidate === path.join('/mock/meacowork.bin', '.bun-version')
           ? '1.2.3'
           : (() => {
               throw new Error('ENOENT')
@@ -477,7 +477,7 @@ describe('BinaryManager', () => {
       await expect(service.getToolSnapshots(['bun', 'missing'])).resolves.toEqual({
         bun: {
           name: 'bun',
-          availability: { source: 'bundled', path: '/mock/cherry.bin/bun', version: '1.2.3' },
+          availability: { source: 'bundled', path: '/mock/meacowork.bin/bun', version: '1.2.3' },
           application: { status: 'absent' }
         },
         missing: {
@@ -956,10 +956,10 @@ describe('BinaryManager', () => {
         bun: { status: 'failed', action: 'install', error: 'offline' }
       })
       ;(mockFs.existsSync as any).mockImplementation(
-        (candidate: string) => candidate === path.join('/mock/cherry.bin', 'bun')
+        (candidate: string) => candidate === path.join('/mock/meacowork.bin', 'bun')
       )
       mockFs.readFileSync.mockImplementation((candidate: string) =>
-        candidate === path.join('/mock/cherry.bin', '.bun-version')
+        candidate === path.join('/mock/meacowork.bin', '.bun-version')
           ? '1.2.3'
           : (() => {
               throw new Error('ENOENT')
@@ -1015,10 +1015,10 @@ describe('BinaryManager', () => {
         { name: 'gone', tool: 'gone' }
       ]
       ;(mockFs.existsSync as any).mockImplementation(
-        (candidate: string) => candidate === path.join('/mock/cherry.bin', 'bun')
+        (candidate: string) => candidate === path.join('/mock/meacowork.bin', 'bun')
       )
       mockFs.readFileSync.mockImplementation((candidate: string) =>
-        candidate === path.join('/mock/cherry.bin', '.bun-version')
+        candidate === path.join('/mock/meacowork.bin', '.bun-version')
           ? '1.2.3'
           : (() => {
               throw new Error('ENOENT')
@@ -1042,7 +1042,7 @@ describe('BinaryManager', () => {
       expect(snapshots.fd?.definition).toBeUndefined()
       expect(snapshots.bun?.availability).toEqual({
         source: 'bundled',
-        path: '/mock/cherry.bin/bun',
+        path: '/mock/meacowork.bin/bun',
         version: '1.2.3'
       })
       expect(snapshots.fd?.availability).toEqual({ source: 'system', path: '/usr/local/bin/fd' })
@@ -1252,10 +1252,10 @@ describe('BinaryManager', () => {
         const service = new BinaryManager()
         // miseBin stays null.
         ;(mockFs.existsSync as any).mockImplementation(
-          (candidate: string) => candidate === path.join('/mock/cherry.bin', 'bun')
+          (candidate: string) => candidate === path.join('/mock/meacowork.bin', 'bun')
         )
         mockFs.readFileSync.mockImplementation((candidate: string) =>
-          candidate === path.join('/mock/cherry.bin', '.bun-version')
+          candidate === path.join('/mock/meacowork.bin', '.bun-version')
             ? '1.2.3'
             : (() => {
                 throw new Error('ENOENT')
@@ -1269,7 +1269,7 @@ describe('BinaryManager', () => {
         // Bundled/system availability is still resolved independently of the fact.
         expect(snapshots.bun).toEqual({
           name: 'bun',
-          availability: { source: 'bundled', path: '/mock/cherry.bin/bun', version: '1.2.3' },
+          availability: { source: 'bundled', path: '/mock/meacowork.bin/bun', version: '1.2.3' },
           application: { status: 'unknown', reason: 'backend_unavailable' }
         })
         expect(snapshots.fd).toEqual({
@@ -1284,10 +1284,10 @@ describe('BinaryManager', () => {
         ;(service as any).miseBin = '/mock/mise'
         ;(service as any).isolatedEnv = { env: {}, usesDefaultChinaPipIndex: false }
         ;(mockFs.existsSync as any).mockImplementation(
-          (candidate: string) => candidate === path.join('/mock/cherry.bin', 'bun')
+          (candidate: string) => candidate === path.join('/mock/meacowork.bin', 'bun')
         )
         mockFs.readFileSync.mockImplementation((candidate: string) =>
-          candidate === path.join('/mock/cherry.bin', '.bun-version')
+          candidate === path.join('/mock/meacowork.bin', '.bun-version')
             ? '1.2.3'
             : (() => {
                 throw new Error('ENOENT')
@@ -1302,7 +1302,7 @@ describe('BinaryManager', () => {
 
         expect(snapshots.bun).toEqual({
           name: 'bun',
-          availability: { source: 'bundled', path: '/mock/cherry.bin/bun', version: '1.2.3' },
+          availability: { source: 'bundled', path: '/mock/meacowork.bin/bun', version: '1.2.3' },
           application: { status: 'unknown', reason: 'query_failed', message: 'mise ls boom' }
         })
         expect(snapshots.fd).toEqual({
@@ -2518,9 +2518,9 @@ describe('BinaryManager', () => {
       const bundledService = (version: string | undefined) => {
         const service = makeService()
         mockExecFileAsync.mockResolvedValue({ stdout: '{}', stderr: '' })
-        mockFs.existsSync.mockImplementation((...args: unknown[]) => String(args[0]) === '/mock/cherry.bin/uv')
+        mockFs.existsSync.mockImplementation((...args: unknown[]) => String(args[0]) === '/mock/meacowork.bin/uv')
         mockFs.readFileSync.mockImplementation((candidate) => {
-          if (String(candidate) === '/mock/cherry.bin/.uv-version' && version !== undefined) return version
+          if (String(candidate) === '/mock/meacowork.bin/.uv-version' && version !== undefined) return version
           throw new Error('ENOENT')
         })
         return service
@@ -2536,7 +2536,7 @@ describe('BinaryManager', () => {
         ['latest', 'latest']
       ])('rejects bundled marker %s with unproven exact target %s', async (version, targetVersion) => {
         const service = bundledService(version)
-        const error = `Cannot satisfy uv@${targetVersion}: source=bundled; bundled version=${version || 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall MEA Cowork; bundled tools cannot be updated independently.`
+        const error = `Cannot satisfy uv@${targetVersion}: source=bundled; bundled version=${version || 'unknown (version marker missing or empty)'}. The requested version could not be verified as an exact semantic-version match. Omit the version target (requestedVersion in cli_install) to use the bundled copy, or update/reinstall 雪浪工匠; bundled tools cannot be updated independently.`
 
         await expect(service.installByName({ name: 'uv', targetVersion })).rejects.toThrow(error)
         await expect(service.installByName({ name: 'uv', targetVersion })).rejects.toThrow(error)
@@ -2586,7 +2586,7 @@ describe('BinaryManager', () => {
         vi.mocked(findCommandInShellEnv).mockResolvedValue('/usr/local/bin/fd')
         mockExecFileAsync.mockResolvedValue({ stdout: '{}', stderr: '' })
         const error =
-          'Cannot satisfy fd@11.0.0: source=system; installed version cannot be verified. MEA Cowork cannot update or replace this system installation. Manage it outside MEA Cowork, or omit the version target (requestedVersion in cli_install) to use the available executable.'
+          'Cannot satisfy fd@11.0.0: source=system; installed version cannot be verified. 雪浪工匠 cannot update or replace this system installation. Manage it outside 雪浪工匠, or omit the version target (requestedVersion in cli_install) to use the available executable.'
 
         await expect(service.installByName({ name: 'fd', targetVersion: '11.0.0' })).rejects.toThrow(error)
         expect((await service.getToolSnapshots(['fd'])).fd).toMatchObject({
@@ -3247,7 +3247,7 @@ describe('BinaryManager', () => {
   })
 
   describe('installWithMise', () => {
-    const UV_BIN = '/mock/cherry.bin/uv'
+    const UV_BIN = '/mock/meacowork.bin/uv'
     const MANAGED_PYTHON = '/mock/feature.binary.data.uv_python/cpython-3.12.13/bin/python'
     const BABELDOC = { name: 'babeldoc-stream', tool: 'pipx:babeldoc-stream' }
     const BABELDOC_INSTALL_PATH = '/mock/mise/installs/pipx-babeldoc-stream/0.6.4.post4'
@@ -3684,7 +3684,7 @@ describe('BinaryManager', () => {
     const TSINGHUA = 'https://pypi.tuna.tsinghua.edu.cn/simple'
     const TENCENT = 'https://mirrors.cloud.tencent.com/pypi/simple'
     const OFFICIAL = 'https://pypi.org/simple'
-    const UV_BIN = '/mock/cherry.bin/uv'
+    const UV_BIN = '/mock/meacowork.bin/uv'
     const MANAGED_PYTHON = '/mock/feature.binary.data.uv_python/cpython-3.12.13/bin/python'
 
     let originalEnv: NodeJS.ProcessEnv
@@ -4276,9 +4276,9 @@ describe('BinaryManager', () => {
       ;(service as any).miseBin = '/mock/mise'
       ;(service as any).isolatedEnv = { env: {}, usesDefaultChinaPipIndex: false }
       mockExecFileAsync.mockResolvedValue({ stdout: '{}', stderr: '' })
-      mockFs.existsSync.mockImplementation((...args: unknown[]) => String(args[0]) === '/mock/cherry.bin/uv')
+      mockFs.existsSync.mockImplementation((...args: unknown[]) => String(args[0]) === '/mock/meacowork.bin/uv')
       mockFs.readFileSync.mockImplementation((candidate) => {
-        if (String(candidate) === '/mock/cherry.bin/.uv-version') return '0.13.6'
+        if (String(candidate) === '/mock/meacowork.bin/.uv-version') return '0.13.6'
         throw new Error('ENOENT')
       })
       const operation = { status: 'failed', action: 'install', error: 'target mismatch', targetVersion: '0.13.4' }
@@ -4362,10 +4362,10 @@ describe('BinaryManager', () => {
           : []
       )
       ;(mockFs.existsSync as any).mockImplementation(
-        (candidate: string) => candidate === path.join('/mock/cherry.bin', 'bun')
+        (candidate: string) => candidate === path.join('/mock/meacowork.bin', 'bun')
       )
       mockFs.readFileSync.mockImplementation((candidate: string) =>
-        candidate === path.join('/mock/cherry.bin', '.bun-version')
+        candidate === path.join('/mock/meacowork.bin', '.bun-version')
           ? '1.3.0'
           : (() => {
               throw new Error('ENOENT')
@@ -4546,18 +4546,18 @@ describe('BinaryManager', () => {
         mockFs.existsSync.mockImplementation((...args: unknown[]) => {
           const p = String(args[0])
           if (p.includes(path.join('app.root.resources.binaries', 'win32-x64', 'mise'))) return true
-          return p.endsWith(path.join('cherry.bin', 'mise.exe'))
+          return p.endsWith(path.join('meacowork.bin', 'mise.exe'))
         })
 
         await (service as any).extractBundledBinaries()
 
         expect(mockFsp.copyFile).toHaveBeenCalledWith(
           expect.stringContaining(path.join('app.root.resources.binaries', 'win32-x64', 'mise.exe')),
-          expect.stringContaining(path.join('cherry.bin', 'mise.exe.tmp-'))
+          expect.stringContaining(path.join('meacowork.bin', 'mise.exe.tmp-'))
         )
         expect(mockFsp.copyFile).toHaveBeenCalledWith(
           expect.stringContaining(path.join('app.root.resources.binaries', 'win32-x64', 'mise-shim.exe')),
-          expect.stringContaining(path.join('cherry.bin', 'mise-shim.exe.tmp-'))
+          expect.stringContaining(path.join('meacowork.bin', 'mise-shim.exe.tmp-'))
         )
       } finally {
         Object.defineProperties(process, { platform: originalPlatform, arch: originalArch })

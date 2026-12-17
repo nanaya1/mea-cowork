@@ -28,7 +28,7 @@ const logger = loggerService.withContext('I18N')
 
 // Lazy locale-pack loaders. Each dynamic import() is emitted as its own async
 // chunk, so a window entry bundles zero translation JSON up front — i18next pulls
-// the current language (and the en-US fallback) on demand inside initI18n().
+// the current language (and the configured fallback) on demand inside initI18n().
 const localeLoaders = {
   'en-US': () => import('./locales/en-us.json'),
   'zh-CN': () => import('./locales/zh-cn.json'),

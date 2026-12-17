@@ -17,7 +17,6 @@ import { cacheService } from '@data/CacheService'
 import { dataApiService } from '@data/DataApiService'
 import { ChatSidePaddingProvider } from '@renderer/components/chat/layout/ChatLayoutModeContext'
 import type * as ModelSpeedControlModule from '@renderer/components/ModelSpeedControl'
-import type { CherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
 import { handOffAgentDraft } from '@renderer/services/agentDraftHandoff'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import { toast } from '@renderer/services/toast'
@@ -50,7 +49,7 @@ type SpeedControlProps = ComponentProps<typeof ModelSpeedControlModule.ModelSpee
   >
 
 const mocks = vi.hoisted(() => ({
-  quotaExhaustion: null as CherryCloudQuotaExhaustion | null,
+  legacyModelBlocked: false,
   exhaustedTargets: new Set<string>(),
   availabilityRevision: 1,
   screenshotEnabled: false,
@@ -559,17 +558,9 @@ vi.mock('@renderer/hooks/useProvider', () => ({
   useProviderDisplayName: (providerId?: string) => (providerId ? mocks.providerNames[providerId] : '')
 }))
 
-vi.mock('@renderer/hooks/useCherryCloudModelAvailability', () => ({
-  useCherryCloudModelAvailability: () => ({
-    availabilityFreshness: 'fresh',
-    scopeId: 'account-scope',
-    revision: mocks.availabilityRevision,
-    isModelUnavailable: (model: Pick<Model, 'id' | 'providerId'>) => mocks.exhaustedTargets.has(model.id)
-  })
-}))
-
-vi.mock('@renderer/hooks/useCherryCloudQuotaExhaustion', () => ({
-  useCherryCloudQuotaExhaustion: () => mocks.quotaExhaustion
+vi.mock('@shared/data/presets/cherryai', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isManagedCherryCloudModel: () => mocks.legacyModelBlocked
 }))
 
 vi.mock('@renderer/hooks/command', () => ({
@@ -790,7 +781,7 @@ const originalFetch = globalThis.fetch
 
 describe('AgentComposer', () => {
   beforeEach(() => {
-    mocks.quotaExhaustion = null
+    mocks.legacyModelBlocked = false
     mocks.exhaustedTargets.clear()
     mocks.availabilityRevision = 1
     MockCacheUtils.resetMocks()
@@ -995,8 +986,8 @@ describe('AgentComposer', () => {
     expect(mocks.surfaceProps?.markdownLivePreview).toBe(enabled)
   })
 
-  it('blocks sending and shows the quota notice while the current model is out of quota', () => {
-    mocks.quotaExhaustion = { reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }
+  it('blocks legacy subscription models without offering a subscription', () => {
+    mocks.legacyModelBlocked = true
 
     render(
       <AgentComposer
@@ -1012,7 +1003,7 @@ describe('AgentComposer', () => {
     // The notice explains the block; a send-blocked toast would repeat it.
     expect(mocks.surfaceProps?.sendBlockedReason).toBeUndefined()
     render(<>{mocks.surfaceProps?.queueContent}</>)
-    expect(screen.getByRole('button', { name: 'settings.subscription.go_to_subscribe' })).toBeInTheDocument()
+    expect(screen.getByText('settings.doctor.checks.provider-model.detail.model_unavailable')).toBeInTheDocument()
   })
   it('receives a screenshot and optional text into the Agent draft without sending', async () => {
     mocks.screenshotEnabled = true
@@ -1035,7 +1026,7 @@ describe('AgentComposer', () => {
     const capture = {
       deliveryId: 'agent-capture',
       scopeKey,
-      imageUrl: 'cherry-media://image/capture',
+      imageUrl: 'meacowork-media://image/capture',
       name: 'capture.png',
       size: 42,
       text: 'Explain this'

@@ -48,7 +48,6 @@ export const KnowledgeModelSelect = ({
   const triggerLabel = selectedModel?.name ?? (value || placeholder)
   return (
     <ModelSelector
-      showSubscriptionOffers={false}
       multiple={false}
       selectionType="id"
       value={selectorValue}

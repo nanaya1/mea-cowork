@@ -64,11 +64,11 @@ pnpm exec tsx scripts/e2e/regression/cli.ts run-phase \
 
 The task selected when initializing the run determines which cases execute.
 For a Notes-only run, initialize with `--task notes`. Enumeration is read-only:
-set `CHERRY_TEST_RUN_DIR` to an absolute path, but no initialized run directory
+set `MEACOWORK_TEST_RUN_DIR` to an absolute path, but no initialized run directory
 or running Electron process is required because `--list` does not execute fixtures.
 
 ```bash
-CHERRY_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list
+MEACOWORK_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list
 ```
 
 Do not call the regression cleanup command for an Electron instance owned by
@@ -80,7 +80,7 @@ Run the focused script suite and enumerate Playwright cases:
 
 ```bash
 pnpm exec vitest run --project scripts scripts/e2e/regression
-CHERRY_TEST_RUN_DIR=/tmp/cherry-regression-list \
+MEACOWORK_TEST_RUN_DIR=/tmp/cherry-regression-list \
   pnpm test:e2e:regression --list
 pnpm typecheck:e2e
 pnpm test:lint

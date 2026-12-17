@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { authorizeTokenDanceApiKeyMock } = vi.hoisted(() => ({
-  authorizeTokenDanceApiKeyMock: vi.fn(() => Promise.resolve('td-key'))
-}))
-vi.mock('@main/services/tokenDanceOAuth', () => ({ authorizeTokenDanceApiKey: authorizeTokenDanceApiKeyMock }))
-
 import { application } from '@application'
 import { OAuthSignInCancelledError } from '@main/services/oauth/errors'
 import { IpcError } from '@shared/ipc/errors/IpcError'
@@ -103,9 +98,8 @@ describe('oauthHandlers', () => {
     expect(runtimeService.logout).toHaveBeenCalledWith('codex')
   })
 
-  it('authorizes a TokenDance API key', async () => {
-    await expect(oauthHandlers['oauth.tokendance.authorize_api_key'](undefined, ctx)).resolves.toBe('td-key')
-    expect(authorizeTokenDanceApiKeyMock).toHaveBeenCalledOnce()
+  it('does not register TokenDance key acquisition', () => {
+    expect(Object.keys(oauthHandlers).some((route) => route.includes('tokendance'))).toBe(false)
   })
 
   it('dispatches check_external_login to CodeCliService', async () => {

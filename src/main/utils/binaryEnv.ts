@@ -70,14 +70,14 @@ export function getBinaryShimsDir(): string {
 
 /**
  * Directories that hold Cherry-managed binaries, in resolution order:
- * mise shims first (user-installed wins), then `cherry.bin` (bundled fallback).
+ * mise shims first (user-installed wins), then `meacowork.bin` (bundled fallback).
  *
  * Single source of truth for the binary path layout — `getBinaryPath()`
  * (binaryResolver.ts) and the PATH-appending logic in `shellEnv.ts` consume this. Do not hand-join
- * `cherry.bin` / `feature.binary.data` elsewhere.
+ * `meacowork.bin` / `feature.binary.data` elsewhere.
  */
 export function getBinarySearchDirs(): string[] {
-  return [getBinaryShimsDir(), application.getPath('cherry.bin')]
+  return [getBinaryShimsDir(), application.getPath('meacowork.bin')]
 }
 
 /**

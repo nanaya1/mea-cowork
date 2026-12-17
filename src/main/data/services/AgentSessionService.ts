@@ -29,6 +29,7 @@ import { Emitter, type Event } from '@main/core/lifecycle'
 import { getAppLanguage } from '@main/i18n'
 import { parseJsonSortKey, selectNamePage } from '@main/utils/listOrdering'
 import { buildSearchSnippet } from '@main/utils/searchSnippet'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { isPiCompatibleModel } from '@shared/ai/piModelCompatibility'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
@@ -178,6 +179,12 @@ function isPiServableUniqueModel(uniqueModelId: string): boolean {
   } catch {
     return false
   }
+}
+
+// Keep historical sessions addressable without allowing new feedback conversations.
+function assertSessionTargetAvailable(agentId: string): void {
+  if (agentId === SUPPORT_AGENT_ID)
+    throw DataApiErrorFactory.invalidOperation('assign session', '雪浪工匠已停用反馈助手')
 }
 
 export class AgentSessionService {
@@ -351,6 +358,7 @@ export class AgentSessionService {
     createdAt = Date.now(),
     taskId: string | null = null
   ): void {
+    assertSessionTargetAvailable(dto.agentId)
     this.assertAgentExistsTx(tx, dto.agentId)
     if (dto.model !== undefined && dto.model !== null && !isUniqueModelId(dto.model)) {
       throw DataApiErrorFactory.invalidOperation('create session', `unknown model: ${dto.model}`)
@@ -668,6 +676,7 @@ export class AgentSessionService {
     const result = withSqliteErrors(
       () =>
         application.get('DbService').withWriteTx((tx) => {
+          assertSessionTargetAvailable(dto.agentId)
           this.assertAgentExistsTx(tx, dto.agentId)
 
           const workspaceFilter = (() => {
@@ -1007,7 +1016,10 @@ export class AgentSessionService {
       .limit(1)
       .all()
     if (!current) return { row: undefined, clearedTaskScheduleIds: [] }
-    if (patch.agentId !== undefined) this.assertAgentExistsTx(tx, patch.agentId)
+    if (patch.agentId !== undefined) {
+      if (patch.agentId !== current.agentId) assertSessionTargetAvailable(patch.agentId)
+      this.assertAgentExistsTx(tx, patch.agentId)
+    }
     if (patch.model !== undefined && patch.model !== null && !isUniqueModelId(patch.model)) {
       throw DataApiErrorFactory.invalidOperation('update session', `unknown model: ${patch.model}`)
     }

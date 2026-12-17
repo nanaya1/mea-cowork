@@ -37,14 +37,11 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@renderer/hooks/useModel', () => ({
   useDefaultModel: () => ({ defaultModel: modelHook.defaultModel }),
-  useModels: () => ({ models: modelHook.defaultModel?.isEnabled ? [modelHook.defaultModel] : [] })
-}))
-
-vi.mock('@renderer/hooks/useCherryCloudModelAvailability', () => ({
-  useCherryCloudModelAvailability: () => ({
-    isModelHidden: () => false,
-    isModelUnavailable: (model: Model) => modelHook.unavailableModelIds.has(model.id),
-    getModelDescription: () => undefined
+  useModels: () => ({
+    models:
+      modelHook.defaultModel?.isEnabled && !modelHook.unavailableModelIds.has(modelHook.defaultModel.id)
+        ? [modelHook.defaultModel]
+        : []
   })
 }))
 

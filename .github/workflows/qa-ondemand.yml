@@ -14,7 +14,7 @@ on:
         options: [branch, tag]
         default: branch
       profile:
-        description: "clean onboarding or authenticated with repository test providers"
+        description: "clean for sign-in checks or authenticated for test providers (requires a signed-in workspace)"
         type: choice
         options: [clean, authenticated]
         default: clean

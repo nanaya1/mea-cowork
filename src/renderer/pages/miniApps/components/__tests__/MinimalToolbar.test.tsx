@@ -48,7 +48,7 @@ const localApp = {
   appId: 'com.example.game',
   kind: 'app',
   name: 'Game',
-  url: 'cherry-miniapp://com.example.game/index.html'
+  url: 'meacowork-miniapp://com.example.game/index.html'
 } as unknown as MiniAppType
 const site = { appId: 'google', kind: 'site', name: 'Google', url: 'https://google.com' } as unknown as MiniAppType
 

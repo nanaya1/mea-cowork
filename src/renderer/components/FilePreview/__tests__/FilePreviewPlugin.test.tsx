@@ -41,6 +41,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
 
+vi.mock('@renderer/hooks/useFileObservation', () => {
+  const whenReady = async () => {}
+  return { useFileObservation: () => ({ version: 0, whenReady, coverage: 'available' }) }
+})
+
 vi.mock('../filePreviewRegistry', async (importOriginal) => {
   const actual = await importOriginal<typeof FilePreviewRegistryModule>()
   const plugin = {
@@ -188,23 +193,6 @@ describe('FilePreview plugin loading', () => {
 
     expect(await screen.findByText('file_preview.load_error.title')).toBeInTheDocument()
     expect(screen.getByText('file_preview.load_error.description')).toBeInTheDocument()
-    expect(mocks.captureException).toHaveBeenCalledExactlyOnceWith(
-      error,
-      expect.objectContaining({
-        tags: expect.objectContaining({
-          operation: 'react.render',
-          'capture.source': 'log',
-          'failure.source': 'application',
-          'failure.kind': 'defect',
-          'failure.reason': 'render_failed',
-          'failure.outcome': 'failed'
-        })
-      })
-    )
+    expect(mocks.captureException).not.toHaveBeenCalled()
   })
-})
-
-vi.mock('@renderer/services/fileObservation', async () => {
-  const { mockFileObservationService } = await import('@test-mocks/renderer/FileObservationService')
-  return { fileObservationService: mockFileObservationService }
 })

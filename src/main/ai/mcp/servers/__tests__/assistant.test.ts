@@ -386,7 +386,7 @@ describe('create_agent', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(toolResultText(result)).toContain('Model is not configured in MEA Cowork: anthropic::missing')
+    expect(toolResultText(result)).toContain('Model is not configured in 雪浪工匠: anthropic::missing')
     expect(mocks.agentCreate).not.toHaveBeenCalled()
   })
 

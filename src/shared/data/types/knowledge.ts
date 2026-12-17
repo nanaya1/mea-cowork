@@ -37,7 +37,7 @@ import { GroupIdSchema } from './group'
  *   would make the base its own material — `deleteKnowledgeItemFiles` would then
  *   remove the entire `raw/` tree instead of one item's file.
  *
- * The remaining knowledge rule — the reserved `CHERRY_META_DIR` prefix — stays
+ * The remaining knowledge rule — the reserved current and legacy index prefixes — stays
  * imperative in `assertSafeKnowledgeRelativePath` (`main/features/knowledge/
  * pathStorage.ts`), which guards the filesystem boundary and so also covers
  * paths derived after this schema has run.

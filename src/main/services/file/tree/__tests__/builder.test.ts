@@ -11,7 +11,7 @@ import { tryTestRipgrepPath } from './ripgrepTestUtils'
 import { createObservedDirectoryTree as createDirectoryTree } from './treeTestUtils'
 
 // Production resolves ripgrep via BinaryManager (`getBinaryPath('rg')`), which
-// reads cherry.bin / mise shims — neither is populated under vitest. Point it
+// reads meacowork.bin / mise shims — neither is populated under vitest. Point it
 // at the test ripgrep binary so the underlying directory scan spawns a real ripgrep.
 vi.mock('@main/utils/binaryResolver', async () => {
   const { tryTestRipgrepPath: tryPath } = await import('./ripgrepTestUtils')

@@ -19,6 +19,7 @@ import { createUniqueModelId } from '@shared/data/types/model'
 import type { IpcResult } from '@shared/ipc/errors/IpcError'
 import { formatApiHost } from '@shared/utils/api'
 
+import { KNOWLEDGE_MARKER } from '../../../../scripts/e2e/fixtureMarkers'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
@@ -50,7 +51,7 @@ test(...caseDefinition('K-01'), async ({ app, mainWindow }) => {
       .getByRole('button', { name: /Search|Test|Send/ })
       .last()
       .click()
-    await expect(page.getByRole('dialog').last()).toContainText('CHERRY_KNOWLEDGE_58597', { timeout: 2 * 60_000 })
+    await expect(page.getByRole('dialog').last()).toContainText(KNOWLEDGE_MARKER, { timeout: 2 * 60_000 })
   })
 
   await test.step('Restart and verify the knowledge base persists', async () => {
@@ -92,7 +93,7 @@ test(...caseDefinition('K-01'), async ({ app, mainWindow }) => {
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
     }
-    const marker = page.getByText('CHERRY_KNOWLEDGE_58597', { exact: false }).last()
+    const marker = page.getByText(KNOWLEDGE_MARKER, { exact: false }).last()
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await sendQuestion()
       const visible = await marker

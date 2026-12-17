@@ -40,7 +40,8 @@ describe('MiniAppManifestSchema', () => {
   it.each([
     ['parent traversal', '../outside.html'],
     ['absolute path', '/etc/passwd'],
-    ['reserved dir', '__cherry/index.html']
+    ['reserved dir', '__meacowork/index.html'],
+    ['legacy reserved dir', '__cherry/index.html']
   ])('rejects an entry with %s', (_l, entry) => {
     expect(() => MiniAppManifestSchema.parse({ ...valid, entry })).toThrow()
   })

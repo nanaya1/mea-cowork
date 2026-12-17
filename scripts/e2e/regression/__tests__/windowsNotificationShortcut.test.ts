@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 import { afterEach, expect, it } from 'vitest'
 
@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 function fixture() {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-notification-shortcut-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-notification-shortcut-'))
   directories.push(directory)
   const paths = getRunPaths(join(directory, 'run'))
   ensureRunDirectories(paths)
@@ -31,6 +31,7 @@ it('removes only the unchanged registered copy and keeps the isolated SDK source
   const { paths, source, programs, record, destination } = fixture()
   registerWindowsNotificationShortcut(paths, source, programs)
   const copy = destination()
+  expect(basename(copy)).toMatch(/^雪浪工匠 E2E [a-f0-9]{12}\.lnk$/)
   expect(readFileSync(copy)).toEqual(readFileSync(source))
 
   cleanupWindowsNotificationShortcut(paths)

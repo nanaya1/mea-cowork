@@ -6,10 +6,10 @@ import { loggerService } from '@logger'
 const logger = loggerService.withContext('SingleInstance')
 
 /**
- * Require this process to be the primary MEA Cowork instance.
+ * Require this process to be the primary 雪浪工匠 instance.
  *
  * Claims Electron's single-instance lock via `app.requestSingleInstanceLock()`.
- * If another MEA Cowork process already holds the lock, this function
+ * If another 雪浪工匠 process already holds the lock, this function
  * logs the outcome, calls `application.quit()` to let the shared quit
  * machinery run, and then calls `process.exit(0)` as a belt-and-suspenders
  * terminator in case the Electron `quit` path is slow or blocked. Callers
@@ -38,7 +38,7 @@ const logger = loggerService.withContext('SingleInstance')
 export function requireSingleInstance(): void {
   if (app.requestSingleInstanceLock()) return
 
-  logger.info('Another MEA Cowork instance already holds the single-instance lock; exiting')
+  logger.info('Another 雪浪工匠 instance already holds the single-instance lock; exiting')
   application.quit()
   process.exit(0)
 }

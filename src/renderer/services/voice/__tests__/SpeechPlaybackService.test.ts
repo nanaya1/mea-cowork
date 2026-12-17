@@ -104,7 +104,7 @@ class FakeVoiceService {
       result: Promise.resolve({
         sessionId: id,
         requestId,
-        output: { kind: 'audio', id: `file-${index}`, url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+        output: { kind: 'audio', id: `file-${index}`, url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
       })
     }
   })
@@ -254,7 +254,7 @@ describe('SpeechPlaybackService planning and playback', () => {
           output: {
             kind: 'audio',
             id: `file-${synthesizedVoices.length}`,
-            url: 'cherry-media://audio/output',
+            url: 'meacowork-media://audio/output',
             mimeType: 'audio/wav'
           }
         })
@@ -389,7 +389,7 @@ describe('SpeechPlaybackService planning and playback', () => {
     resolveOutput({
       sessionId,
       requestId,
-      output: { kind: 'audio', id: 'output', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+      output: { kind: 'audio', id: 'output', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
     })
     await aborted
     resolveStop()
@@ -415,7 +415,7 @@ describe('SpeechPlaybackService planning and playback', () => {
     resolve({
       sessionId,
       requestId,
-      output: { kind: 'audio', id: 'file-1', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+      output: { kind: 'audio', id: 'file-1', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
     })
     await starting
 
@@ -578,17 +578,17 @@ describe('SpeechPlaybackService planning and playback', () => {
     await harness.service.start(baseInput)
 
     expect(harness.voice.generateSpeech).toHaveBeenCalledTimes(1)
-    expect(harness.audios[0].src).toBe('cherry-media://audio/output')
+    expect(harness.audios[0].src).toBe('meacowork-media://audio/output')
 
     harness.audios[0].dispatchEvent(new Event('ended'))
     await vi.waitFor(() => expect(harness.voice.generateSpeech).toHaveBeenCalledTimes(2))
 
     expect(harness.voice.events).toEqual([
       'generate:first',
-      'create-audio:cherry-media://audio/output',
+      'create-audio:meacowork-media://audio/output',
       'release:file-1',
       'generate:second',
-      'create-audio:cherry-media://audio/output'
+      'create-audio:meacowork-media://audio/output'
     ])
   })
 
@@ -656,7 +656,7 @@ describe('SpeechPlaybackService planning and playback', () => {
           resolve({
             sessionId,
             requestId,
-            output: { kind: 'audio', id: 'output', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+            output: { kind: 'audio', id: 'output', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
           })
       })
     }))
@@ -686,7 +686,7 @@ describe('SpeechPlaybackService planning and playback', () => {
           resolve({
             sessionId,
             requestId,
-            output: { kind: 'audio', id: 'output', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+            output: { kind: 'audio', id: 'output', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
           })
       })
     }))
@@ -817,7 +817,7 @@ describe('SpeechPlaybackService planning and playback', () => {
     await vi.waitFor(() => expect(service.getSnapshot()).toMatchObject({ phase: 'failed', error: 'operation_failed' }))
 
     expect(voice.releaseOutput).not.toHaveBeenCalled()
-    expect(audios[0].src).toBe('cherry-media://audio/output')
+    expect(audios[0].src).toBe('meacowork-media://audio/output')
     expect(service.canRetry(sessionId)).toBe(true)
     expect(service.canRetry('another-session')).toBe(false)
     await service.retry()
@@ -1326,7 +1326,7 @@ describe('SpeechPlaybackService ownership and lifecycle', () => {
         result: Promise.resolve({
           sessionId: newSessionId,
           requestId,
-          output: { kind: 'audio', id: 'new-output', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+          output: { kind: 'audio', id: 'new-output', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
         })
       }))
     const oldStart = service.start(baseInput)
@@ -1368,7 +1368,7 @@ describe('SpeechPlaybackService ownership and lifecycle', () => {
       result: Promise.resolve({
         sessionId: newSessionId,
         requestId,
-        output: { kind: 'audio', id: 'new-output', url: 'cherry-media://audio/output', mimeType: 'audio/wav' }
+        output: { kind: 'audio', id: 'new-output', url: 'meacowork-media://audio/output', mimeType: 'audio/wav' }
       })
     }))
 

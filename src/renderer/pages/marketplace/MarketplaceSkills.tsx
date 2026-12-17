@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog, ScrollArea } from '@cherrystudio/ui'
 import type { MarketplaceSkill } from '@shared/types/skillMarketplace'
-import { localizeMarketplaceText } from '@shared/utils/cherrySkillMarketplace'
+import { localizeMarketplaceText } from '@shared/utils/skillMarketplace'
 
 import { MarketplaceCard, MarketplaceCardAction, MarketplaceGrid, MarketplaceLoadState } from './MarketplaceComponents'
 import { MARKETPLACE_CATEGORY_KEYS } from './marketplaceLabels'

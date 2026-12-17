@@ -1,10 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/utils/constants')>()),
-  ENABLE_CHERRY_OFFICIAL_SERVICES: true
-}))
-
 vi.mock('electron', () => ({ net: { fetch: vi.fn() } }))
 vi.mock('@shared/utils/systemProviderId', () => ({
   SystemProviderIds: { cherryin: 'cherryin', xuelang: 'xuelang' }
@@ -22,31 +17,11 @@ describe('createGatewayOAuthProvider', () => {
     vi.clearAllMocks()
   })
 
-  it('builds the CherryIN definition with its legacy endpoints', () => {
+  it('blocks legacy authorization even without an explicit host', () => {
     const def = createGatewayOAuthProvider('cherryin')
-
-    expect(def.providerId).toBe('cherryin')
-    expect(def.clientId).toBe('2a348c87-bae1-4756-a62f-b2e97200fd6d')
-    expect(def.transport).toEqual({
-      type: 'loopback',
-      config: {
-        hosts: ['127.0.0.1'],
-        port: 29873,
-        path: '/oauth/callback',
-        redirectUri: 'http://127.0.0.1:29873/oauth/callback'
-      }
-    })
-
-    // PkceOAuthClient keeps its config private; the authorize URL it builds is
-    // the observable contract (minus the per-request PKCE/state randomness).
-    const request = (
-      def.createClient({}) as { createAuthorizationRequest: () => { authUrl: string } }
-    ).createAuthorizationRequest()
-    expect(request.authUrl.startsWith('https://open.cherryin.ai/oauth2/auth?')).toBe(true)
-    expect(request.authUrl).toContain('client_id=2a348c87-bae1-4756-a62f-b2e97200fd6d')
-    expect(request.authUrl).toContain('redirect_uri=http%3A%2F%2F127.0.0.1%3A29873%2Foauth%2Fcallback')
+    expect(() => def.createClient({})).toThrow('雪浪工匠已禁用该服务商')
+    expect(() => def.createClient({ oauthServer: 'https://open.cherryin.ai' })).toThrow('雪浪工匠已禁用该服务商')
   })
-
   it('builds the xuelang definition pointing at the xuelang host', () => {
     const def = createGatewayOAuthProvider('xuelang')
 
@@ -83,7 +58,7 @@ describe('createGatewayOAuthProvider', () => {
 
   it('rejects hosts outside the provider allowlist for CherryIN', () => {
     const def = createGatewayOAuthProvider('cherryin')
-    expect(() => def.createClient({ oauthServer: 'https://api.xuelanglm.com' })).toThrow(/Unauthorized API host/)
+    expect(() => def.createClient({ oauthServer: 'https://api.xuelanglm.com' })).toThrow('雪浪工匠已禁用该服务商')
   })
 
   it('preserves gateway API error codes for renderer i18n mapping', async () => {

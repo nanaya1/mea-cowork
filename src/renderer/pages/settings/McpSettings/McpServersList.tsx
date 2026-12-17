@@ -52,6 +52,7 @@ import McpProtocolInstallDialog from './McpProtocolInstallDialog'
 import McpServerCard from './McpServerCard'
 import McpSettings from './McpSettings'
 import QuickCreateMcpServerDialog from './QuickCreateMcpServerDialog'
+import { getMcpProviderLabel } from './utils'
 
 const logger = loggerService.withContext('McpServersList')
 // 停用原路由 API 实例（配合下方 useMatches 方案；恢复时取消注释即可）：
@@ -197,7 +198,7 @@ const McpServersList: FC<McpServersListProps> = ({
 
       if (keywords.length === 0) return true
 
-      const searchTarget = `${server.name} ${server.description} ${server.tags?.join(' ')} ${server.provider ?? ''}`
+      const searchTarget = `${server.name} ${server.description} ${server.tags?.join(' ')} ${server.provider ?? ''} ${getMcpProviderLabel(server) ?? ''}`
       return matchKeywordsInString(keywords, searchTarget)
     })
   }, [deferredSearchText, filter, mcpServers])

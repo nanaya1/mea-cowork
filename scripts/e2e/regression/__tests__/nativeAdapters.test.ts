@@ -14,6 +14,8 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { vi } from 'vitest'
+
 import { macNativeFixtureExecutable } from '../macRuntime'
 import { ensureRunDirectories, getRunPaths, type RunPaths } from '../paths'
 import { CDP_PORT, isAlive, processCommand, waitForExit } from '../process'
@@ -30,6 +32,22 @@ import {
 import { readWindowsFileOwners } from '../windowsFileOwners'
 import { WINDOWS_DIAGNOSTIC_RECTANGLE } from '../windowsNativeDiagnostics'
 import { listWindowsCodeTerminals, type WindowsTerminal, windowsTerminalText } from '../windowsTerminal'
+
+// The fixture must own its CDP listener even when another app uses the default port.
+// Choose a loopback port before the regression modules read their environment.
+await vi.hoisted(async () => {
+  if (process.env.MEACOWORK_CDP_PORT || !['darwin', 'win32'].includes(process.platform)) return
+  const { createServer } = await import('node:net')
+  const server = createServer()
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const address = server.address()
+  await new Promise<void>((resolve) => server.close(() => resolve()))
+  if (!address || typeof address === 'string') throw new Error('Expected a loopback port for the native dialog fixture')
+  vi.stubEnv('MEACOWORK_CDP_PORT', String(address.port))
+})
 
 function saveConsoleFixtureIdentity(identityPath: string): string {
   return [
@@ -91,7 +109,7 @@ async function cleanupConsoleFixture(
 }
 
 it('rejects file-owner inspection outside the isolated profile', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-native-owners-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-owners-'))
   try {
     expect(() => readWindowsFileOwners(getRunPaths(directory), join(directory, 'outside.db'))).toThrow(
       'outside the regression test directories'
@@ -126,7 +144,7 @@ it.skipIf(process.platform !== 'win32')('serializes native non-finite rectangles
 })
 
 it.skipIf(process.platform !== 'win32')('reports the real owner only while its file handle is open', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-native-owners-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-owners-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   const file = join(paths.profiles, 'owned.db')
@@ -146,7 +164,7 @@ it.skipIf(process.platform !== 'win32')('reports the real owner only while its f
 it.skipIf(process.platform !== 'win32').each(['direct', 'shared', 'detached'] as const)(
   'reads and types through the owned native console (%s shell)',
   async (mode) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-native-console-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-console-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const batch = join(paths.profiles, 'launch_claude-code_fixture.bat')
@@ -224,7 +242,7 @@ it.skipIf(process.platform !== 'win32').each(['direct', 'shared', 'detached'] as
 it.skipIf(process.platform !== 'win32')(
   'waits for an owned console handle without dropping input failures',
   async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-pending-console-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-pending-console-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const batch = join(paths.profiles, 'launch_claude-code_pending.bat')
@@ -279,7 +297,7 @@ const dialogModes =
 it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
   `completes the real ${nativePlatform} %s dialog`,
   async (mode) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-native-dialog-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-dialog-'))
     const paths = getRunPaths(directory)
     const script = join(paths.private, 'dialog.cjs')
     let child: ChildProcess | undefined
@@ -340,7 +358,7 @@ it.skipIf(!['darwin', 'win32'].includes(process.platform)).each(dialogModes)(
       const downloadedElectron = createRequire(import.meta.url)('electron') as string
       const executable =
         process.platform === 'darwin'
-          ? macNativeFixtureExecutable(process.env.CHERRY_TEST_RUN_DIR, downloadedElectron)
+          ? macNativeFixtureExecutable(process.env.MEACOWORK_TEST_RUN_DIR, downloadedElectron)
           : downloadedElectron
       child = spawn(executable, [script], {
         env: environment,

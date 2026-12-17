@@ -3,7 +3,7 @@
     { "verb": "expectVisible", "selector": "#root" },
     {
       "verb": "expectVisible",
-      "selector": "[data-ui~=\"app.shell\"]:visible, [data-onboarding-language-select]:visible"
+      "selector": "#personal-login-title:visible, [data-ui~=\"app.content\"]:visible, [data-ui~=\"app.shell\"]:visible"
     },
     { "verb": "screenshot", "name": "smoke" }
   ]

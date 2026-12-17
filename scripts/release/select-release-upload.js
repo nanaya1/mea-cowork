@@ -10,7 +10,7 @@ async function selectReleaseUpload({ edition, platform, tag, architecture, distD
   const options = {
     edition,
     platform,
-    productName: 'Cherry Studio',
+    productName: 'MEA Cowork',
     version: tag.slice(1),
     distDirectory,
     architecture

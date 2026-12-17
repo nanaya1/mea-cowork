@@ -7,7 +7,8 @@ const logger = loggerService.withContext('LegacyV1BrowserData')
 
 const LEGACY_DATABASE_NAME = 'CherryStudio'
 const LEGACY_PERSISTED_STATE_KEY = 'persist:cherry-studio'
-const LEGACY_CLEANUP_RETRY_MARKER_KEY = 'cherry-studio:legacy-v1-cleanup-pending'
+const CLEANUP_RETRY_MARKER_KEY = 'meacowork:legacy-v1-cleanup-pending'
+const CLEANUP_RETRY_MARKER_KEYS = [CLEANUP_RETRY_MARKER_KEY, 'cherry-studio:legacy-v1-cleanup-pending']
 const INDEXED_DB_PAGE_SIZE = 100
 const textEncoder = new TextEncoder()
 
@@ -38,7 +39,7 @@ export function hasLegacyV1Marker(): boolean {
   try {
     return (
       localStorage.getItem(LEGACY_PERSISTED_STATE_KEY) !== null ||
-      localStorage.getItem(LEGACY_CLEANUP_RETRY_MARKER_KEY) !== null
+      CLEANUP_RETRY_MARKER_KEYS.some((key) => localStorage.getItem(key) !== null)
     )
   } catch (error) {
     logger.warn('Failed to inspect legacy localStorage marker', error as Error)
@@ -48,7 +49,7 @@ export function hasLegacyV1Marker(): boolean {
 
 export function beginLegacyV1Cleanup(): boolean {
   try {
-    localStorage.setItem(LEGACY_CLEANUP_RETRY_MARKER_KEY, 'true')
+    localStorage.setItem(CLEANUP_RETRY_MARKER_KEY, 'true')
     return true
   } catch (error) {
     logger.error('Failed to persist legacy cleanup retry marker', error as Error)
@@ -58,10 +59,12 @@ export function beginLegacyV1Cleanup(): boolean {
 
 export function finalizeLegacyV1Cleanup(result: CacheCleanupGroupResult): CacheCleanupGroupResult {
   if (result.status === 'cleared' || result.status === 'not_found') {
-    try {
-      localStorage.removeItem(LEGACY_CLEANUP_RETRY_MARKER_KEY)
-    } catch (error) {
-      logger.warn('Failed to clear legacy cleanup retry marker', error as Error)
+    for (const key of CLEANUP_RETRY_MARKER_KEYS) {
+      try {
+        localStorage.removeItem(key)
+      } catch (error) {
+        logger.warn('Failed to clear legacy cleanup retry marker', { key, error })
+      }
     }
   }
   return result

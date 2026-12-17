@@ -165,15 +165,15 @@ const callStreaming = async (method: string, params: unknown, onChunk: (chunk: s
  * Not a style preference. The gates above (`gateChat`, `gateKey`, `gateName`,
  * `gateCallId`, `gateFetch`, `assertPayloadSize`) throw SYNCHRONOUSLY, and they run
  * before `call` is ever reached. In a non-async arrow that throw escapes as an
- * exception rather than a rejected promise, so `cherry.storage.set(k, v).catch(...)`
- * — which is exactly what `cherry.d.ts` tells an author to write, since every
+ * exception rather than a rejected promise, so `meacowork.storage.set(k, v).catch(...)`
+ * — which is exactly what `meacowork.d.ts` tells an author to write, since every
  * signature there returns a Promise — never sees it.
  *
  * The rule is written on the whole surface rather than on the methods that happen to
  * have a gate today, because a gate added to an ungated method later is a one-line
  * change that would otherwise silently break its caller's error handling.
  */
-contextBridge.exposeInMainWorld('cherry', {
+const miniAppApi = {
   ai: {
     // The APP's own label. Attaching an id to the returned promise would depend on
     // contextBridge preserving custom properties across worlds — unverified.
@@ -184,8 +184,8 @@ contextBridge.exposeInMainWorld('cherry', {
     cancel: async (callId: string) => call('ai.cancel', { callId: gateCallId(callId) }),
     getCapabilities: async (params?: { model?: unknown } | null) => {
       // `?? {}`, not a default parameter or an `=== undefined` test: a default fills in for
-      // `undefined` ALONE, so `cherry.ai.getCapabilities(null)` reaches the property read and
-      // rejects with a native TypeError — outside the seven names `cherry.d.ts` promises.
+      // `undefined` ALONE, so `meacowork.ai.getCapabilities(null)` reaches the property read and
+      // rejects with a native TypeError — outside the seven names `meacowork.d.ts` promises.
       const { model } = params ?? {}
       return call('ai.getCapabilities', model === undefined ? undefined : { model: str(model)?.slice(0, 16) })
     }
@@ -222,7 +222,7 @@ contextBridge.exposeInMainWorld('cherry', {
     getPermissions: async () => call('app.getPermissions')
   },
   network: {
-    /** One object parameter, matching `cherry.d.ts` — NOT `fetch(url, init)`. */
+    /** One object parameter, matching `meacowork.d.ts` — NOT `fetch(url, init)`. */
     fetch: async (params?: { url?: unknown; method?: unknown; headers?: unknown; body?: unknown } | null) =>
       call('network.fetch', gateFetch(params ?? {}))
   },
@@ -246,12 +246,16 @@ contextBridge.exposeInMainWorld('cherry', {
       })
     }
   },
-  // NOT async: it returns the unsubscribe function itself, and `cherry.d.ts` types it
-  // that way. An author writes `const off = cherry.on(...)`, not `await`.
+  // NOT async: it returns the unsubscribe function itself, and `meacowork.d.ts` types it
+  // that way. An author writes `const off = meacowork.on(...)`, not `await`.
   on: (event: string, handler: (payload: unknown) => unknown) => {
     const set = listeners.get(event) ?? new Set()
     set.add(handler)
     listeners.set(event, set)
     return () => set.delete(handler)
   }
-})
+}
+
+// MEA:mini-app-protocol Both names use the same guest state and host permission checks.
+contextBridge.exposeInMainWorld('meacowork', miniAppApi)
+contextBridge.exposeInMainWorld('cherry', miniAppApi)

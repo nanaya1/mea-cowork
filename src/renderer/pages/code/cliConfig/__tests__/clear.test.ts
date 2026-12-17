@@ -172,7 +172,7 @@ describe('clearCliConfig', () => {
     existing['/resolved~/.config/opencode/opencode.json'] = JSON.stringify({
       $schema: 'https://opencode.ai/config.json',
       model: 'cherry-deepseek/deepseek-chat',
-      provider: { 'cherry-deepseek': { npm: 'x' }, userprov: { npm: 'y' } },
+      provider: { 'meacowork-old': { npm: 'z' }, 'cherry-deepseek': { npm: 'x' }, userprov: { npm: 'y' } },
       autoCompact: true,
       compaction: { auto: true, prune: false, reserved: 10000 },
       maxTurns: 30,

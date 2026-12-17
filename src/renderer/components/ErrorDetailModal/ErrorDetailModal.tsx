@@ -597,7 +597,7 @@ const ErrorDetailContent: React.FC<ErrorDetailContentInternalProps> = ({
           {showDiagnosticReportAction ? (
             <Button variant="outline" disabled={doctorCloseBlocked} onClick={openDiagnosticReport}>
               <FileUp size={14} />
-              {t('error.diagnostic_report.action')}
+              {t('settings.doctor.panels.export')}
             </Button>
           ) : null}
           {subject ? (

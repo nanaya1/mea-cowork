@@ -44,7 +44,7 @@ vi.mock('@application', () => ({
     getPath: (key: string, filename?: string) => {
       let root: unknown
       if (key === 'app.install') root = relocationState.installPath
-      else if (key === 'cherry.home') root = relocationState.cherryHome
+      else if (key === 'meacowork.home') root = relocationState.cherryHome
       else if (key in relocationState) root = relocationState[key]
       else root = path.join(String(relocationState.protectedRoot), key.replaceAll('.', '-'))
       return filename ? path.join(String(root), filename) : root
@@ -283,7 +283,10 @@ describe('userDataRelocation execution', () => {
       copy: true
     })
     expect(fs.existsSync(fixture.target)).toBe(true)
-    expect(fs.existsSync(path.join(fixture.target, '.cherry-relocation-owner.json'))).toBe(true)
+    expect(JSON.parse(fs.readFileSync(path.join(fixture.target, '.meacowork-relocation-owner.json'), 'utf8'))).toEqual({
+      kind: 'meacowork-user-data-relocation',
+      taskId: TASK_ID
+    })
     expect(relocatedExport).toBeDefined()
     expect(fs.readFileSync(path.join(relocatedExport!, 'SKILL.md'), 'utf8')).toMatch(/^# (original|second)$/)
 
@@ -689,6 +692,8 @@ describe('userDataRelocation execution', () => {
     const target = path.join(root, 'target')
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'data')
+    fs.writeFileSync(path.join(source, '.cherry-relocation-owner.json'), 'stale')
+    fs.writeFileSync(path.join(source, '.meacowork-relocation-owner.json'), 'stale')
     const selections = '{"version":1,"kind":"account","serverInstanceId":"test","userId":"1"}'
     fs.writeFileSync(path.join(source, 'personal-profile.json'), selections)
     for (const profile of ['account-a', 'account-b']) {
@@ -709,6 +714,7 @@ describe('userDataRelocation execution', () => {
     for (const profile of ['account-a', 'account-b']) {
       expect(fs.readFileSync(path.join(target, 'PersonalProfiles', profile, 'data.txt'), 'utf8')).toBe(profile)
     }
+    expect(fs.existsSync(path.join(target, '.meacowork-relocation-owner.json'))).toBe(false)
     expect(fs.existsSync(path.join(target, '.cherry-relocation-owner.json'))).toBe(false)
     expectCommitted(target, { '/other/exe': '/other/data' })
   })
@@ -836,18 +842,19 @@ describe('userDataRelocation execution', () => {
     })
   })
 
-  it('resumes after a power loss by deleting a matching owned work tree only', async () => {
+  it.each([
+    ['meacowork', 'meacowork-user-data-relocation'],
+    ['cherry', 'meacowork-user-data-relocation'],
+    ['cherry', 'cherry-studio-user-data-relocation']
+  ])('resumes after a power loss with %s work paths and %s ownership', async (prefix, kind) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
-    const work = path.join(root, `.target.cherry-relocation-${TASK_ID}-work`)
+    const work = path.join(root, `.target.${prefix}-relocation-${TASK_ID}-work`)
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'data')
     fs.mkdirSync(work)
-    fs.writeFileSync(
-      path.join(work, '.cherry-relocation-owner.json'),
-      JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId: TASK_ID })
-    )
+    fs.writeFileSync(path.join(work, `.${prefix}-relocation-owner.json`), JSON.stringify({ kind, taskId: TASK_ID }))
     fs.writeFileSync(path.join(work, 'partial.txt'), 'partial')
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)
@@ -860,17 +867,41 @@ describe('userDataRelocation execution', () => {
     expectCommitted(target)
   })
 
-  it('recovers a power loss after promotion by removing only the owned promoted target', async () => {
+  it.each(['directories', 'markers'])('preserves conflicting relocation %s', async (conflict) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
+    const work = path.join(root, `.target.meacowork-relocation-${TASK_ID}-work`)
     const aside = path.join(root, `.target.cherry-relocation-${TASK_ID}-aside`)
+    fs.mkdirSync(source)
+    fs.mkdirSync(work)
+    const owner = JSON.stringify({ kind: 'meacowork-user-data-relocation', taskId: TASK_ID })
+    fs.writeFileSync(path.join(work, '.meacowork-relocation-owner.json'), owner)
+    if (conflict === 'directories') fs.mkdirSync(aside)
+    else fs.writeFileSync(path.join(work, '.cherry-relocation-owner.json'), owner)
+    relocationState['app.userdata'] = source
+    relocationState['temp.user_data_relocation'] = pending(source, target)
+    const { runUserDataRelocation } = await loadDomain()
+    await runUserDataRelocation()
+    expectNotCommitted()
+    expect(fs.readFileSync(path.join(work, '.meacowork-relocation-owner.json'), 'utf8')).toBe(owner)
+    if (conflict === 'directories') expect(fs.existsSync(aside)).toBe(true)
+  })
+
+  it.each(['meacowork', 'cherry'])('recovers an owned promoted target with %s paths', async (prefix) => {
+    const root = makeRoot()
+    const source = path.join(root, 'source')
+    const target = path.join(root, 'target')
+    const aside = path.join(root, `.target.${prefix}-relocation-${TASK_ID}-aside`)
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'fresh')
     fs.mkdirSync(target)
     fs.writeFileSync(
-      path.join(target, '.cherry-relocation-owner.json'),
-      JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId: TASK_ID })
+      path.join(target, `.${prefix}-relocation-owner.json`),
+      JSON.stringify({
+        kind: prefix === 'cherry' ? 'cherry-studio-user-data-relocation' : 'meacowork-user-data-relocation',
+        taskId: TASK_ID
+      })
     )
     fs.writeFileSync(path.join(target, 'stale-promoted.txt'), 'stale')
     fs.mkdirSync(aside)
@@ -886,7 +917,12 @@ describe('userDataRelocation execution', () => {
     expectCommitted(target)
   })
 
-  it('never deletes an unowned target found beside an interrupted aside', async () => {
+  it.each([
+    undefined,
+    { kind: 'meacowork-user-data-relocation', taskId: 'other-task' },
+    { kind: 'cherry-studio-user-data-relocation', taskId: 'other-task' },
+    { kind: 'unknown', taskId: TASK_ID }
+  ])('never deletes an unowned target beside an interrupted aside with marker %j', async (marker) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
@@ -895,6 +931,7 @@ describe('userDataRelocation execution', () => {
     fs.mkdirSync(target)
     fs.mkdirSync(aside)
     fs.writeFileSync(path.join(target, 'existing.txt'), 'existing')
+    if (marker) fs.writeFileSync(path.join(target, '.cherry-relocation-owner.json'), JSON.stringify(marker))
     fs.writeFileSync(path.join(target, 'new-after-crash.txt'), 'preserve')
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)

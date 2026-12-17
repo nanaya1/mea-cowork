@@ -101,16 +101,26 @@ describe('packaging tool assets', () => {
   it('overlaps real cold downloads while limiting active requests to three', async () => {
     let active = 0
     let maximum = 0
+    // Hold the first wave until all three requests arrive, even on a busy CI host.
+    const firstWave = Promise.withResolvers<void>()
+    const deadline = setTimeout(firstWave.resolve, 3000)
     respond = (request, response) => {
       active += 1
       maximum = Math.max(maximum, active)
-      setTimeout(() => {
-        active -= 1
-        response.end(`payload:${request.url}`)
-      }, 30)
+      if (active === 3) firstWave.resolve()
+      void firstWave.promise.then(() => {
+        setTimeout(() => {
+          active -= 1
+          response.end(`payload:${request.url}`)
+        }, 30)
+      })
     }
     const tools = ['one', 'two', 'three', 'four', 'five'].map(tool)
-    await prepareTools('test', 'x64', options('bundle', tools))
+    try {
+      await prepareTools('test', 'x64', options('bundle', tools))
+    } finally {
+      clearTimeout(deadline)
+    }
 
     expect(maximum).toBe(3)
     expect(active).toBe(0)

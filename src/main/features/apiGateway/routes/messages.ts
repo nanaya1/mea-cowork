@@ -2,7 +2,7 @@ import type { MessageCreateParams } from '@anthropic-ai/sdk/resources'
 import { Elysia } from 'elysia'
 
 import { application } from '@application'
-import { CHERRY_FAST_MODE_HEADER } from '@main/ai/constants'
+import { MEACOWORK_FAST_MODE_HEADER } from '@main/ai/constants'
 
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
@@ -33,7 +33,7 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
         params: body,
         inputFormat: 'anthropic',
         outputFormat: 'anthropic',
-        fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
+        fastMode: isInternalRequest && headers[MEACOWORK_FAST_MODE_HEADER.toLowerCase()] === 'true',
         signal: request.signal,
         requestHeaders: request.headers
       })

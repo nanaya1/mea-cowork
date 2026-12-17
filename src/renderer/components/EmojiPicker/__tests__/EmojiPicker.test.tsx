@@ -184,7 +184,7 @@ describe('EmojiPicker', () => {
 
   it('uses the bundled country flag font for native emojis on Windows', () => {
     const windowsNativeEmojiRule = emojiPickerCss.match(
-      /body\[os='windows'\] \.cherry-emoji-picker-react \.epr-emoji-native\s*\{([^}]*)\}/
+      /body\[os='windows'\] \.meacowork-emoji-picker-react \.epr-emoji-native\s*\{([^}]*)\}/
     )?.[1]
 
     expect(windowsNativeEmojiRule).toMatch(/font-family:\s*'Twemoji Country Flags'/)

@@ -86,8 +86,8 @@ export class AppService extends BaseService {
         // Create desktop file content
         const desktopContent = `[Desktop Entry]
   Type=Application
-  Name=MEA Cowork
-  Comment=A powerful AI assistant for producer.
+  Name=雪浪工匠
+  Comment=雪浪工匠 AI 助手
   Exec=${executablePath}
   Icon=MEACowork
   Terminal=false

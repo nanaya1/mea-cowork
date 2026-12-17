@@ -1,9 +1,10 @@
-import { loggerService } from '@logger'
 /**
  * [enterprise] T0 企业扩展插件入口
  * 聚合 OrgAuthManager / OrgSkillCatalog / OrgMcpCatalog，注册为主进程服务。
  * C1/C2/C6 扩展：启动时执行 startupScan + compareAndSync（静默自动更新/停用标记/连接器同步）。
  */
+
+import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 
 import { OrgAuthManager } from './OrgAuthManager'

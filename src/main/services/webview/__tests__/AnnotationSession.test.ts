@@ -34,7 +34,7 @@ describe('AnnotationSession', () => {
     contents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
     contents.emit('dom-ready')
 
-    expect(contents.send).toHaveBeenCalledWith('cherry:webview-annotation', {
+    expect(contents.send).toHaveBeenCalledWith('meacowork:webview-annotation', {
       type: 'start_session',
       sessionId: '00000000-0000-4000-8000-000000000001'
     })
@@ -86,7 +86,7 @@ describe('AnnotationSession', () => {
     contents.emit('did-navigate', {}, 'https://example.com/next')
     contents.emit('dom-ready')
 
-    expect(contents.send).toHaveBeenLastCalledWith('cherry:webview-annotation', {
+    expect(contents.send).toHaveBeenLastCalledWith('meacowork:webview-annotation', {
       type: 'start_session',
       sessionId: '00000000-0000-4000-8000-000000000002'
     })
@@ -154,7 +154,7 @@ describe('AnnotationSession', () => {
     expect(session.isCurrent(sessionId)).toBe(false)
 
     contents.emit('dom-ready')
-    expect(contents.send).toHaveBeenLastCalledWith('cherry:webview-annotation', {
+    expect(contents.send).toHaveBeenLastCalledWith('meacowork:webview-annotation', {
       type: 'start_session',
       sessionId
     })

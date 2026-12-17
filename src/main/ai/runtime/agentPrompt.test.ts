@@ -5,12 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { setupTestDatabase } from '@test-helpers/db'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { agentService } from '@data/services/AgentService'
 import { createAgentDataDirectory } from '@main/ai/agents/agentDataDirectory'
+import * as builtinAgents from '@main/ai/agents/builtin/BuiltinAgentProvisioner'
 import { PromptBuilder } from '@main/ai/agents/prompt'
 
 import { buildAgentRuntimePrompt } from './agentPrompt'
@@ -42,6 +43,28 @@ describe('Agent prompt onboarding', () => {
 
   afterEach(async () => {
     await rm(root, { recursive: true, force: true })
+  })
+
+  it('uses the product identity when the built-in assistant has no instructions or definition', async () => {
+    const id = randomUUID()
+    const agentDataPath = await createAgentDataDirectory(root, id)
+    agentService.createAgentWithId(id, { type: 'claude-code', name: 'Assistant', model, instructions: '' })
+    const agent = agentService.getAgent(id)!
+    const load = vi.spyOn(builtinAgents, 'loadBuiltinAgentDefinition').mockReturnValue(undefined)
+    const provision = vi.spyOn(builtinAgents, 'provisionBuiltinAgent').mockResolvedValue(undefined)
+    try {
+      const { append } = await buildAgentRuntimePrompt({
+        workspacePath,
+        agentDataPath,
+        agent: { ...agent, configuration: { ...agent.configuration, builtin_role: 'assistant' } }
+      })
+      expect(append).toContain(
+        'You are 雪浪工匠, the built-in general-purpose Agent and onboarding guide for 雪浪工匠.'
+      )
+    } finally {
+      load.mockRestore()
+      provision.mockRestore()
+    }
   })
 
   it.each([undefined, ''])('discovers the role when created with instructions=%j', async (instructions) => {

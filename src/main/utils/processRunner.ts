@@ -21,6 +21,8 @@ const execFileAsync = promisify(execFile)
 const logger = loggerService.withContext('Utils:ProcessRunner')
 
 const PROXY_ENV_KEYS = new Set([
+  'MEACOWORK_NODE_PROXY_RULES',
+  'MEACOWORK_NODE_PROXY_BYPASS_RULES',
   'CHERRY_STUDIO_NODE_PROXY_RULES',
   'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES',
   'HTTP_PROXY',

@@ -64,6 +64,10 @@ vi.mock('@renderer/services/toast', () => ({
   }
 }))
 
+vi.mock('@renderer/hooks/useRemoteKnowledge', () => ({
+  useRemoteKnowledgeBases: () => ({ bases: [], isLoading: false })
+}))
+
 vi.mock('@renderer/hooks/useKnowledgeBase', () => ({
   useKnowledgeBases: mockUseKnowledgeBases
 }))

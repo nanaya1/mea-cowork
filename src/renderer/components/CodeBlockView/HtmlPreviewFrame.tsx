@@ -92,7 +92,7 @@ export function injectHtmlPreviewCsp(html: string, csp: string): string {
   )
 }
 
-export const HTML_PREVIEW_SCROLLBAR_GUTTER_MARKER = 'data-cherry-html-preview-scrollbar'
+export const HTML_PREVIEW_SCROLLBAR_GUTTER_MARKER = 'data-meacowork-html-preview-scrollbar'
 const HTML_PREVIEW_SCROLLBAR_GUTTER_CSS = 'html{overflow-y:auto;scrollbar-gutter:stable}'
 export const HTML_PREVIEW_SCROLLBAR_GUTTER_STYLE = `<style ${HTML_PREVIEW_SCROLLBAR_GUTTER_MARKER}>${HTML_PREVIEW_SCROLLBAR_GUTTER_CSS}</style>`
 

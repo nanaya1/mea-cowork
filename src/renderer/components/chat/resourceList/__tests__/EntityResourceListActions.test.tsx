@@ -13,7 +13,6 @@ import type * as RecycleBinFeedback from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
-import { createSidebarShortcutId, type SidebarShortcutTarget } from '@shared/data/preference/preferenceTypes'
 import { getDefaultValue } from '@shared/data/preference/preferenceUtils'
 import { aiErrorCodes } from '@shared/ipc/errors/ai'
 import { IpcError } from '@shared/ipc/errors/IpcError'
@@ -530,16 +529,6 @@ vi.mock('@renderer/utils/error', () => ({
 }))
 
 describe('classic layout entity resource list actions', () => {
-  const sidebarShortcut = (providerId: string, resourceId: string, fallbackLabel?: string) => {
-    const target: SidebarShortcutTarget = { kind: 'resource', locator: { providerId, resourceId } }
-    return {
-      type: 'shortcut' as const,
-      id: createSidebarShortcutId(target),
-      target,
-      ...(fallbackLabel ? { fallbackLabel } : {})
-    }
-  }
-
   beforeEach(() => {
     assistantDataMocks.avatarSrc = undefined
     MockUseCacheUtils.resetMocks()
@@ -646,7 +635,7 @@ describe('classic layout entity resource list actions', () => {
     permanentDeletePopupMocks.show.mockResolvedValue(false)
   })
 
-  it('shows assistant image icons and preserves the emoji fallback', () => {
+  it('keeps the assistant selectable after an avatar fails or is missing', () => {
     assistantDataMocks.avatarSrc = 'file:///avatar.webp'
     const { rerender } = render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
@@ -654,12 +643,14 @@ describe('classic layout entity resource list actions', () => {
     const image = screen.getByAltText('')
     expect(image).toHaveAttribute('src', 'file:///avatar.webp')
     fireEvent.error(image)
-    expect(screen.getByText('A')).toBeVisible()
+    expect(screen.queryByAltText('')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Select Assistant 1')).toBeVisible()
     assistantDataMocks.avatarSrc = undefined
     rerender(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
     )
-    expect(screen.getByText('A')).toBeVisible()
+    expect(screen.queryByAltText('')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Select Assistant 1')).toBeVisible()
   })
 
   it('uses archive-assistant actions for the classic layout assistant context and more menus', async () => {
@@ -2515,14 +2506,14 @@ describe('classic layout entity resource list actions', () => {
     fireEvent.click(within(menu).getByRole('button', { name: 'launchpad.pin_to_sidebar' }))
 
     await waitFor(() =>
-      expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar_shortcut', [
-        sidebarShortcut('core.agent', 'agent-1', 'Agent 1')
+      expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar.favorites', [
+        { type: 'agent', id: 'agent-1' }
       ])
     )
   })
 
   it('toggles an already-pinned agent out of the sidebar from the classic rail context menu', async () => {
-    preferenceMocks.values.set('ui.sidebar_shortcut', [sidebarShortcut('core.agent', 'agent-1')])
+    preferenceMocks.values.set('ui.sidebar.favorites', [{ type: 'agent', id: 'agent-1' }])
 
     render(
       <AgentResourceList
@@ -2539,7 +2530,7 @@ describe('classic layout entity resource list actions', () => {
 
     fireEvent.click(within(menu).getByRole('button', { name: 'launchpad.unpin_from_sidebar' }))
 
-    await waitFor(() => expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar_shortcut', []))
+    await waitFor(() => expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar.favorites', []))
   })
 
   it('offers toggling an assistant into the sidebar from the classic rail context menu', async () => {
@@ -2553,14 +2544,14 @@ describe('classic layout entity resource list actions', () => {
     fireEvent.click(within(menu).getByRole('button', { name: 'launchpad.pin_to_sidebar' }))
 
     await waitFor(() =>
-      expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar_shortcut', [
-        sidebarShortcut('core.assistant', 'assistant-1', 'Assistant 1')
+      expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar.favorites', [
+        { type: 'assistant', id: 'assistant-1' }
       ])
     )
   })
 
   it('toggles an already-pinned assistant out of the sidebar from the classic rail context menu', async () => {
-    preferenceMocks.values.set('ui.sidebar_shortcut', [sidebarShortcut('core.assistant', 'assistant-1')])
+    preferenceMocks.values.set('ui.sidebar.favorites', [{ type: 'assistant', id: 'assistant-1' }])
 
     render(
       <TestAssistantResourceList activeAssistantId="assistant-1" onSelectTopic={vi.fn()} onCreateTopic={vi.fn()} />
@@ -2571,6 +2562,6 @@ describe('classic layout entity resource list actions', () => {
 
     fireEvent.click(within(menu).getByRole('button', { name: 'launchpad.unpin_from_sidebar' }))
 
-    await waitFor(() => expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar_shortcut', []))
+    await waitFor(() => expect(preferenceMocks.setPreference).toHaveBeenCalledWith('ui.sidebar.favorites', []))
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { CreatePinSchema } from '@shared/data/api/schemas/pins'
 import { EntityIdSchema, EntityTypeSchema } from '@shared/data/types/entityType'
 import { PinSchema } from '@shared/data/types/pin'
@@ -34,7 +34,8 @@ describe('pin schemas', () => {
   })
 
   it('accepts only the fixed built-in Agent slug', () => {
-    expect(EntityIdSchema.safeParse(CHERRY_SUPPORT_AGENT_ID).success).toBe(true)
+    expect(SUPPORT_AGENT_ID).toBe('cherry-support')
+    expect(EntityIdSchema.safeParse(SUPPORT_AGENT_ID).success).toBe(true)
     for (const id of ['cherry-support-agent', 'Cherry-Support', 'cherry_support', ' cherry-support']) {
       expect(EntityIdSchema.safeParse(id).success).toBe(false)
     }
@@ -43,9 +44,7 @@ describe('pin schemas', () => {
   it('uses a flat pin schema over the shared entity type and id schemas', () => {
     expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'model', entityId: MODEL_ENTITY_ID }).success).toBe(true)
     expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'agent', entityId: AGENT_ENTITY_ID }).success).toBe(true)
-    expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID }).success).toBe(
-      true
-    )
+    expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'agent', entityId: SUPPORT_AGENT_ID }).success).toBe(true)
     expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'assistant', entityId: UUID_ENTITY_ID }).success).toBe(true)
     expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'assistant', entityId: MODEL_ENTITY_ID }).success).toBe(true)
     expect(PinSchema.safeParse({ ...PIN_BASE, entityType: 'topic', entityId: AGENT_ENTITY_ID }).success).toBe(true)
@@ -55,7 +54,7 @@ describe('pin schemas', () => {
   it('derives create-pin input from the shared flat entity reference', () => {
     expect(CreatePinSchema.safeParse({ entityType: 'model', entityId: MODEL_ENTITY_ID }).success).toBe(true)
     expect(CreatePinSchema.safeParse({ entityType: 'agent', entityId: AGENT_ENTITY_ID }).success).toBe(true)
-    expect(CreatePinSchema.safeParse({ entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID }).success).toBe(true)
+    expect(CreatePinSchema.safeParse({ entityType: 'agent', entityId: SUPPORT_AGENT_ID }).success).toBe(true)
     expect(CreatePinSchema.safeParse({ entityType: 'topic', entityId: UUID_ENTITY_ID }).success).toBe(true)
     expect(CreatePinSchema.safeParse({ entityType: 'topic', entityId: MODEL_ENTITY_ID }).success).toBe(true)
   })

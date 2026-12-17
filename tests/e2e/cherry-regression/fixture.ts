@@ -23,8 +23,8 @@ export const test = base.extend<RegressionFixtures & RegressionOptions>({
   profile: ['authenticated', { option: true }],
 
   app: async ({}, use, testInfo) => {
-    const runDirectory = process.env.CHERRY_TEST_RUN_DIR
-    if (!runDirectory) throw new Error('CHERRY_TEST_RUN_DIR is required')
+    const runDirectory = process.env.MEACOWORK_TEST_RUN_DIR
+    if (!runDirectory) throw new Error('MEACOWORK_TEST_RUN_DIR is required')
     const id = testInfo.annotations.find(({ type }) => type === 'regression-case')?.description
     const testCase = getCase(id ?? '')
     const run = readRun(getRunPaths(runDirectory).runState)

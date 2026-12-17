@@ -8,7 +8,7 @@ import { getBinaryName, getBinaryPath } from '../binaryResolver'
 vi.mock('fs')
 
 describe('getBinaryPath', () => {
-  const binDir = path.resolve('/mock/cherry.bin')
+  const binDir = path.resolve('/mock/meacowork.bin')
   const shimsDir = path.resolve('/mock/feature.binary.data/shims')
 
   beforeEach(() => {
@@ -20,7 +20,7 @@ describe('getBinaryPath', () => {
     expect(result).toBe(binDir)
   })
 
-  it('returns the mise shim path when that binary exists, preferring it over cherry.bin', async () => {
+  it('returns the mise shim path when that binary exists, preferring it over meacowork.bin', async () => {
     const binaryName = getBinaryName('bun')
     vi.mocked(fs.existsSync).mockReturnValue(true)
 
@@ -30,7 +30,7 @@ describe('getBinaryPath', () => {
     expect(result).toBe(path.join(shimsDir, binaryName))
   })
 
-  it('falls back to the cherry.bin path when the binary exists only there', async () => {
+  it('falls back to the meacowork.bin path when the binary exists only there', async () => {
     const binaryName = getBinaryName('bun')
     vi.mocked(fs.existsSync).mockImplementation((p) => p === path.join(binDir, binaryName))
 

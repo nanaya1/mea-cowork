@@ -31,7 +31,7 @@ export default function ReleaseNotesPage() {
     void ipcApi
       .request('app.updater.release_notes.get')
       .then((releaseHistory) => {
-        if (!active || !releaseHistory) return
+        if (!active || !releaseHistory?.length) return
 
         setRemoteReleases(releaseHistory)
         setExpandedVersions([mergeReleaseHistory(releaseHistory, bundledReleases)[0].version])
@@ -49,10 +49,15 @@ export default function ReleaseNotesPage() {
         bordered
         className="my-0 h-10.5"
         title={t('settings.about.releases.title')}
-        action={<span className="text-foreground-tertiary text-xs">v{releases[0].version}</span>}
+        action={
+          <span className="text-foreground-tertiary text-xs">v{releases[0]?.version ?? __APP_RELEASE_VERSION__}</span>
+        }
       />
       <ScrollArea viewportProps={{ className: 'overflow-x-hidden' }} className="min-h-0 flex-1">
         <main className="mx-auto w-full min-w-0 max-w-3xl px-6 py-6">
+          {releases.length === 0 && (
+            <p className="text-muted-foreground text-sm">{t('settings.usage.explore.noEntries')}</p>
+          )}
           <Accordion type="multiple" value={expandedVersions} onValueChange={setExpandedVersions} className="min-w-0">
             {releases.map(({ releaseNotes, version }) => (
               <AccordionItem key={version} value={version} className="min-w-0 border-border-subtle first:border-t-0">

@@ -95,7 +95,7 @@ describe('packaged Computer Use runtime', () => {
       expect(buildMacRuntime).toHaveBeenCalledExactlyOnceWith(arch, '0.1.4', expect.any(Function))
       const info = readFileSync(path.join(runtime, 'MEA Cowork Computer Use.app/Contents/Info.plist'), 'utf8')
       expect(info).toMatch(/<key>CFBundleIdentifier<\/key>\s*<string>com.example.computer-use<\/string>/)
-      expect(info).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>MEA Cowork Computer Use<\/string>/)
+      expect(info).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>雪浪工匠电脑操作<\/string>/)
       expect(info).toMatch(/<key>CFBundleName<\/key>\s*<string>MEA Cowork Computer Use<\/string>/)
       expect(existsSync(path.join(runtime, 'Cherry Computer Use.app'))).toBe(false)
     } else {

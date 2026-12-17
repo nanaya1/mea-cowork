@@ -25,8 +25,8 @@ import { getInterfaceMetadata, getRemoteAddressOptions } from './remoteAddresses
 import type { ApiGateway } from './server'
 
 const logger = loggerService.withContext('ApiGatewayService')
-const AGENT_SESSION_ID_HEADER = 'x-cherry-agent-session-id'
-const AGENT_USAGE_CAPTURE_HEADER = 'x-cherry-agent-usage-capture'
+const AGENT_SESSION_ID_HEADER = 'x-meacowork-agent-session-id'
+const AGENT_USAGE_CAPTURE_HEADER = 'x-meacowork-agent-usage-capture'
 const INTERNAL_GATEWAY_HOST = '127.0.0.1'
 
 /** What a scoped internal credential may call: one generation path, one model address. */

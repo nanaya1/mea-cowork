@@ -21,7 +21,7 @@ function caseId(test: TestCase): string {
 }
 
 export default class RegressionReporter implements Reporter {
-  private readonly paths = getRunPaths(process.env.CHERRY_TEST_RUN_DIR ?? '')
+  private readonly paths = getRunPaths(process.env.MEACOWORK_TEST_RUN_DIR ?? '')
   private readonly phases = new Set<string>()
   private readonly errors: string[] = []
   private readonly redact = createRedactor(getSensitiveConfigValues())

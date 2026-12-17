@@ -75,7 +75,7 @@ describe('Grok OIDC discovery host-pinning', () => {
   })
 })
 
-describe('CherryIN HTTP callback contract', () => {
+describe('Xuelang gateway callback contract', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it.each(['headers', 'body'])('times out a stalled API-key response at the %s stage', async (stage) => {
@@ -97,8 +97,8 @@ describe('CherryIN HTTP callback contract', () => {
       )
     })
     let result: unknown = 'pending'
-    expect(cherryInOAuthProvider.afterPersistTokens).toBeDefined()
-    void cherryInOAuthProvider.afterPersistTokens?.({ access_token: 'private-token' }, {}).catch((error) => {
+    expect(oauthProviderDefinitions.xuelang.afterPersistTokens).toBeDefined()
+    void oauthProviderDefinitions.xuelang.afterPersistTokens?.({ access_token: 'private-token' }, {}).catch((error) => {
       result = error
     })
     timeout.abort(timeoutError)
@@ -107,28 +107,20 @@ describe('CherryIN HTTP callback contract', () => {
     expect(timeoutSpy).toHaveBeenCalledWith(30_000)
   })
 
-  it('uses the registered loopback URI for both authorization and token exchange', async () => {
-    const client = await cherryInOAuthProvider.createClient({ oauthServer: 'https://open.cherryin.dev' })
+  it('uses the registered deep link for authorization and token exchange', async () => {
+    const client = await oauthProviderDefinitions.xuelang.createClient({})
     const request = client.createAuthorizationRequest()
     const url = new URL(request.authUrl)
-    expect(url.origin).toBe('https://open.cherryin.dev')
-    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:29873/oauth/callback')
+    expect(url.searchParams.get('redirect_uri')).toBe('meacowork://oauth/callback')
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
-    expect(request.state).not.toBe('')
-    expect(cherryInOAuthProvider.transport).toMatchObject({
-      type: 'loopback',
-      config: {
-        hosts: ['127.0.0.1'],
-        port: 29873,
-        path: '/oauth/callback'
-      }
-    })
     vi.mocked(net.fetch).mockImplementationOnce(async (_url, options) => {
       const body = new URLSearchParams(String(options?.body))
       expect(body.get('redirect_uri')).toBe(url.searchParams.get('redirect_uri'))
       expect(body.get('code_verifier')).toBe(request.codeVerifier)
       expect(body.get('code')).toBe('test-code')
-      return new Response(JSON.stringify({ access_token: 'test-token' }))
+      return new Response(
+        JSON.stringify({ access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600 })
+      )
     })
     await expect(client.exchangeCode('test-code', request.codeVerifier)).resolves.toMatchObject({
       access_token: 'test-token'
@@ -136,6 +128,8 @@ describe('CherryIN HTTP callback contract', () => {
   })
 
   it('rejects an untrusted authorization host before opening a browser', () => {
-    expect(() => cherryInOAuthProvider.createClient({ oauthServer: 'https://evil.example' })).toThrow(/Unauthorized/)
+    expect(() => cherryInOAuthProvider.createClient({ oauthServer: 'https://evil.example' })).toThrow(
+      '雪浪工匠已禁用该服务商'
+    )
   })
 })

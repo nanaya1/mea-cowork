@@ -1,26 +1,26 @@
 # mediaProtocol
 
-Serves in-memory binary media to renderer processes over the custom `cherry-media://` scheme, so a renderer can read large bytes the main process already holds without an IPC copy or a temp file on disk.
+Serves in-memory binary media to renderer processes over the custom `meacowork-media://` scheme, so a renderer can read large bytes the main process already holds without an IPC copy or a temp file on disk.
 
 The first consumer is the screenshot overlay: each display's full-screen capture is tens of MB, and the overlay both paints it and re-reads regions of it. Structured-cloning that through IPC, or round-tripping it via disk, costs more than the whole capture.
 
 ## URL shape
 
 ```
-cherry-media://<kind>/<id>
+meacowork-media://<kind>/<id>
               └ host  └ path
 ```
 
 One scheme carries every kind, with the kind as the host segment. `protocol.registerSchemesAsPrivileged` may only be called once per process and only before the app is ready, so a per-kind scheme would make every new media type a preboot change; a new kind is instead one entry in `MediaKind`.
 
-An unknown kind is a 400, not a fallthrough to another kind's store — ids are per-kind, so serving `cherry-media://video/<image-id>` would hand out the wrong bytes.
+An unknown kind is a 400, not a fallthrough to another kind's store — ids are per-kind, so serving `meacowork-media://video/<image-id>` would hand out the wrong bytes.
 
 ## Module map
 
 | File | Role |
 |---|---|
-| `types.ts` | `CHERRY_MEDIA_SCHEME`, `MediaKind` + `MEDIA_KINDS`, the internal `MediaEntry` shape |
-| `registerSchemes.ts` | `CHERRY_MEDIA_SCHEME_DECLARATION` — the pre-ready privilege declaration; `main.ts` passes it to the process's single `registerSchemesAsPrivileged` call together with the mini-app scheme |
+| `types.ts` | `MEACOWORK_MEDIA_SCHEME`, `MediaKind` + `MEDIA_KINDS`, the internal `MediaEntry` shape |
+| `registerSchemes.ts` | `MEACOWORK_MEDIA_SCHEME_DECLARATION` — the pre-ready privilege declaration; `main.ts` passes it to the process's single `registerSchemesAsPrivileged` call together with the mini-app scheme |
 | `MediaProtocolService.ts` | the store and the `protocol.handle` responder |
 | `index.ts` | barrel — the only import surface for code outside this directory |
 
@@ -33,7 +33,7 @@ Electron splits this in two, and the halves have opposite timing constraints:
 | Declare privileges | `protocol.registerSchemesAsPrivileged` | before the app is ready — throws afterwards | `main.ts` preboot sequence |
 | Install the responder | `protocol.handle` | app-ready only | `MediaProtocolService.onInit` (`Phase.WhenReady`) |
 
-The `registerSchemesAsPrivileged([...])` call that consumes `CHERRY_MEDIA_SCHEME_DECLARATION` therefore lives in the **top-level synchronous section** of `main.ts`, not inside `startApp()` — `runV2MigrationGate()` awaits `app.whenReady()`, so anything after it is already too late.
+The `registerSchemesAsPrivileged([...])` call that consumes `MEACOWORK_MEDIA_SCHEME_DECLARATION` therefore lives in the **top-level synchronous section** of `main.ts`, not inside `startApp()` — `runV2MigrationGate()` awaits `app.whenReady()`, so anything after it is already too late.
 
 Per `core/preboot/README.md` membership criterion 2, this module is *not* in `core/preboot/`: screenshots are a removable capability, so it lives in its nature-home and is invoked from `main.ts` at the right point in the sequence.
 
@@ -77,7 +77,7 @@ Two modules with "protocol" in the name, no overlap:
 | | `services/protocol/ProtocolService` | this module |
 |---|---|---|
 | Direction | external → app (the OS hands us a URL) | in-process (a renderer asks us for bytes) |
-| Scheme | `cherrystudio://` deep links | `cherry-media://` |
+| Scheme | `cherrystudio://` deep links | `meacowork-media://` |
 | Electron API | `app.setAsDefaultProtocolClient` + `open-url` / `second-instance` | `protocol.registerSchemesAsPrivileged` + `protocol.handle` |
 | Registration timing | after the app is ready is fine | privileges must be declared *before* the app is ready |
 | State | pending URLs awaiting a ready renderer | binary entries awaiting a renderer request |
@@ -97,7 +97,7 @@ import { MediaKind } from '@main/services/mediaProtocol'
 
 const media = application.get('MediaProtocolService')
 const id = media.store(MediaKind.Image, pngBuffer, 'image/png')
-const url = media.getUrl(MediaKind.Image, id) // cherry-media://image/<uuid>
+const url = media.getUrl(MediaKind.Image, id) // meacowork-media://image/<uuid>
 // ... when the session that owns it ends:
 media.remove(MediaKind.Image, id)
 ```

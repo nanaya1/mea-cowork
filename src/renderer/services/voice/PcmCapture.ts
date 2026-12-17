@@ -45,7 +45,7 @@ export class PcmCapture {
     stream.getTracks().forEach((track) => {
       track.onended = () => this.fail(new VoiceDomainError('microphone_unavailable'))
     })
-    this.node = new AudioWorkletNode(this.context, 'cherry-pcm-capture', {
+    this.node = new AudioWorkletNode(this.context, 'meacowork-pcm-capture', {
       channelCount: 1,
       channelCountMode: 'explicit',
       numberOfInputs: 1,

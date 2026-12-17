@@ -341,7 +341,7 @@ function Consultation({
           <>
             {onReportProblem ? (
               <Button variant="outline" onClick={onReportProblem}>
-                {t('settings.doctor.actions.report_problem')}
+                {t('settings.doctor.panels.export')}
               </Button>
             ) : null}
             <Button variant="outline" onClick={onRestart}>

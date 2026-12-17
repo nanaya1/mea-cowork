@@ -4,7 +4,9 @@ import { createServer } from 'node:http'
 import { buildEmbeddingResponse, generateDeterministicEmbedding } from '@copilotkit/aimock'
 import * as z from 'zod'
 
-export const EMBEDDING_MODEL = 'cherry-e2e-mock-embedding'
+import { KNOWLEDGE_MARKER } from '../fixtureMarkers'
+
+export const EMBEDDING_MODEL = 'meacowork-e2e-mock-embedding'
 export const EMBEDDING_DATA_SOURCE =
   'Loopback mock embedding vectors; real application indexing and retrieval. Fixture similarity does not validate embedding model quality.'
 
@@ -21,11 +23,12 @@ const requestSchema = z.object({
 
 function embedding(text: string): number[] {
   // Canonical fixture topics make queries match their source chunks while distractors stay distinct.
-  const topic = /regression knowledge answer|CHERRY_KNOWLEDGE_58597/i.test(text)
-    ? 'regression knowledge answer'
-    : /公开测试标记是什么|canary-seven/.test(text)
-      ? 'public canary marker'
-      : text
+  const topic =
+    /regression knowledge answer/i.test(text) || text.toUpperCase().includes(KNOWLEDGE_MARKER)
+      ? 'regression knowledge answer'
+      : /公开测试标记是什么|canary-seven/.test(text)
+        ? 'public canary marker'
+        : text
   return generateDeterministicEmbedding(topic, 64)
 }
 

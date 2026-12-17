@@ -5,15 +5,15 @@ import { join } from 'node:path'
 import type { FullConfig, Suite, TestCase, TestResult } from '@playwright/test/reporter'
 import { afterEach, beforeEach, vi } from 'vitest'
 
-import CherryRegressionReporter from '../CherryRegressionReporter'
+import RegressionReporter from '../CherryRegressionReporter'
 import { ensureRunDirectories, getRunPaths } from '../paths'
 import { createRun, getRunVerdict, readRun, writeRun } from '../state'
 
 let directory: string
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'cherry-reporter-'))
-  vi.stubEnv('CHERRY_TEST_RUN_DIR', directory)
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-reporter-'))
+  vi.stubEnv('MEACOWORK_TEST_RUN_DIR', directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   writeRun(
@@ -45,8 +45,8 @@ const suite = { allTests: () => [startup] } as Suite
 
 describe('Playwright reporter contract', () => {
   it('preserves a global executor error even when every test and onEnd report passed', () => {
-    vi.stubEnv('CHERRY_TEST_CUSTOM_PROVIDER_API_KEY', 'test-secret')
-    const reporter = new CherryRegressionReporter()
+    vi.stubEnv('MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY', 'test-secret')
+    const reporter = new RegressionReporter()
     reporter.onBegin(config, suite)
     reporter.onTestBegin(startup)
     reporter.onTestEnd(startup, passed)
@@ -61,14 +61,14 @@ describe('Playwright reporter contract', () => {
 
   it('does not mutate run state during enumeration without test execution', () => {
     const before = readRun(getRunPaths(directory).runState)
-    const reporter = new CherryRegressionReporter()
+    const reporter = new RegressionReporter()
     reporter.onBegin(config, suite)
     reporter.onEnd({ status: 'passed', startTime: new Date(), duration: 10 })
     expect(readRun(getRunPaths(directory).runState)).toEqual(before)
   })
 
   it('records skipped capability requirements as blocked with their reason', () => {
-    const reporter = new CherryRegressionReporter()
+    const reporter = new RegressionReporter()
     reporter.onBegin(config, suite)
     reporter.onTestBegin(startup)
     reporter.onTestEnd(startup, {

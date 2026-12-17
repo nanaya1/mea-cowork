@@ -186,7 +186,7 @@ async function finalizeCommand(): Promise<void> {
 async function gateCommand(): Promise<void> {
   const paths = runDirectory()
   const verdict = getRunVerdict(readRun(paths.runState))
-  process.stdout.write(`Cherry regression verdict: ${verdict}\n`)
+  process.stdout.write(`MEA Cowork regression verdict: ${verdict}\n`)
   if (!verdict.endsWith('_pass') && !verdict.endsWith('_not_applicable')) process.exitCode = 1
 }
 
@@ -201,7 +201,7 @@ async function aggregateCommand(): Promise<void> {
   writeFileSync(join(output, 'combined-results.json'), `${JSON.stringify(report, null, 2)}\n`)
   writeFileSync(join(output, 'combined-report.md'), markdown)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`)
-  process.stdout.write(`Cherry aggregate regression verdict: ${report.verdict}\n`)
+  process.stdout.write(`MEA Cowork aggregate regression verdict: ${report.verdict}\n`)
 }
 
 async function aggregateGateCommand(): Promise<void> {
@@ -210,7 +210,7 @@ async function aggregateGateCommand(): Promise<void> {
     verdict: string
   }
   if (!report.verdict.endsWith('_pass') && !report.verdict.endsWith('_not_applicable')) {
-    process.stderr.write(`Cherry aggregate regression failed: ${report.verdict}\n`)
+    process.stderr.write(`MEA Cowork aggregate regression failed: ${report.verdict}\n`)
     process.exitCode = 1
   }
 }
@@ -282,7 +282,7 @@ async function main(): Promise<void> {
       await cleanupCommand()
       break
     default:
-      throw new Error(`Unknown Cherry regression command: ${command ?? '(missing)'}`)
+      throw new Error(`Unknown MEA Cowork regression command: ${command ?? '(missing)'}`)
   }
 }
 

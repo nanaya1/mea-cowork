@@ -50,8 +50,6 @@ import { AppUpdaterService } from '@main/services/AppUpdaterService'
 import { AutoBackupService } from '@main/services/AutoBackupService'
 import { AutomationReplService } from '@main/services/automation'
 import { BinaryManager } from '@main/services/binaryManager'
-import { CherryCloudNotificationService } from '@main/services/cherryCloud/CherryCloudNotificationService'
-import { CherryCloudService } from '@main/services/cherryCloud/CherryCloudService'
 import { CherryInModelSyncService } from '@main/services/CherryInModelSyncService'
 import { CitationPreviewService } from '@main/services/CitationPreviewService'
 import { CodeCliService } from '@main/services/codeCli'
@@ -77,7 +75,6 @@ import { MediaProtocolService } from '@main/services/mediaProtocol'
 import { NetworkService } from '@main/services/network'
 import { NotificationService } from '@main/services/NotificationService'
 import { OAuthRuntimeService } from '@main/services/oauth/runtime/OAuthRuntimeService'
-import { OfficialAnnouncementService } from '@main/services/OfficialAnnouncementService'
 import { OpenClawService } from '@main/services/OpenClawService'
 import { OvmsManager } from '@main/services/OvmsManager'
 import { PdfTranslationService } from '@main/services/PdfTranslationService'
@@ -149,10 +146,8 @@ export const services = {
   CommandService,
   ConversationNavigationService,
   CitationPreviewService,
-  CherryCloudService,
   // [enterprise] T0 企业扩展插件
   EnterprisePlugin,
-  CherryCloudNotificationService,
   DeepSeekHarnessService,
   HermesDashboardService,
   FileManager,
@@ -194,7 +189,6 @@ export const services = {
   NotificationService,
   ConversationNotificationService,
   UsageBudgetNotificationService,
-  OfficialAnnouncementService,
   QuickAssistantService,
   McpPackageService,
   McpRuntimeService,

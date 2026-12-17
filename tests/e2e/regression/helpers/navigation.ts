@@ -1,6 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import { requireWorkspace } from '../../../../scripts/e2e/appReady'
+
+// Keep existing scenario imports working after the guest flow was retired.
+export { requireWorkspace as dismissOnboarding }
+
 export async function dismissTransientDialogs(page: Page): Promise<void> {
   // Escape also closes popovers; repeated presses let nested dialogs finish their exit animations.
   await page.keyboard.press('Escape')
@@ -16,16 +21,8 @@ export async function dismissTransientDialogs(page: Page): Promise<void> {
     .toBe(0)
 }
 
-export async function dismissOnboarding(page: Page): Promise<void> {
-  const button = page.getByRole('button', { name: 'Set up later', exact: true })
-  if (await button.isVisible().catch(() => false)) await button.click()
-  await expect(page.locator('#app-sidebar, [data-ui~="settings.view"]:visible').first()).toBeVisible({
-    timeout: 30_000
-  })
-}
-
 export async function openLaunchpad(page: Page): Promise<void> {
-  await dismissOnboarding(page)
+  await requireWorkspace(page)
   if (await page.getByRole('heading', { name: 'Apps', exact: true }).isVisible()) return
   await page.getByRole('button', { name: 'Launchpad', exact: true }).last().click()
   await expect(page.getByRole('heading', { name: 'Apps', exact: true })).toBeVisible()
@@ -54,7 +51,7 @@ export async function openHelpMenu(page: Page): Promise<void> {
 }
 
 export async function selectSidebarApp(page: Page, name: string): Promise<void> {
-  await dismissOnboarding(page)
+  await requireWorkspace(page)
   if (name === 'Settings') {
     const settings = page.locator('[data-ui~="settings.view"]:visible')
     // The account menu re-renders while its entry animation runs, so a single click can land on

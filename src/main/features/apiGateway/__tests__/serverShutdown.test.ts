@@ -88,8 +88,8 @@ import type { Server as HttpServer } from 'http'
 import type { McpSessionStore } from '../McpSessionStore'
 import { ApiGateway } from '../server'
 
-const rawServer = (gateway: ApiGateway): HttpServer =>
-  (gateway as unknown as { servers: Array<{ raw: { node: { server: HttpServer } } }> }).servers[0].raw.node.server
+const rawServer = (gateway: ApiGateway, index = 0): HttpServer =>
+  (gateway as unknown as { servers: Array<{ raw: { node: { server: HttpServer } } }> }).servers[index].raw.node.server
 
 const portOf = (gateway: ApiGateway): number => (rawServer(gateway).address() as { port: number }).port
 
@@ -294,21 +294,18 @@ describe('ApiGateway listening scope', () => {
     }
   })
 
-  const ipv6Address = Object.entries(networkInterfaces()).flatMap(([name, addresses]) =>
-    (addresses ?? [])
-      .filter((address) => address.family === 'IPv6' && !address.internal)
-      .map((address) => (/^fe[89ab]/i.test(address.address) ? `${address.address}%${name}` : address.address))
-  )[0]
-
-  it.skipIf(!ipv6Address)('closes IPv6 network access while keeping IPv6 loopback available', async () => {
+  it('closes IPv6 network access while keeping IPv6 loopback available', async () => {
     gateway = new ApiGateway({ host: '127.0.0.1', port: 0 })
     await gateway.start()
     const port = gateway.getPort()
-    expect(await canConnect(ipv6Address, port)).toBe(false)
+    // Check the actual bound socket, including on hosts with only unroutable tunnel interfaces.
+    const ipv6 = rawServer(gateway, 1)
+    expect(ipv6.address()).toMatchObject({ address: '::1', port })
     await gateway.rebind('0.0.0.0')
-    expect(await canConnect(ipv6Address, port)).toBe(true)
+    expect(ipv6.address()).toMatchObject({ address: '::', port })
+    expect(await canConnect('::1', port)).toBe(true)
     await gateway.rebind('127.0.0.1')
-    expect(await canConnect(ipv6Address, port)).toBe(false)
+    expect(ipv6.address()).toMatchObject({ address: '::1', port })
     expect(await canConnect('::1', port)).toBe(true)
   })
 

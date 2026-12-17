@@ -45,6 +45,8 @@ permissions:
   pull-requests: read
 
 env:
+  TENCENT_COS_BUCKET: ${{ vars.TENCENT_COS_BUCKET }}
+  TENCENT_COS_REGION: ${{ vars.TENCENT_COS_REGION }}
   RELEASE_SHA: ${{ inputs.expected_sha }}
   RELEASE_BRANCH: release/${{ inputs.tag }}
 
@@ -55,7 +57,7 @@ jobs:
       group: release-state
       cancel-in-progress: false
       queue: max
-    if: github.repository == 'CherryHQ/cherry-studio' && github.ref == 'refs/heads/main' && inputs.mode != 'sync-only'
+    if: vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY && github.ref == 'refs/heads/main' && inputs.mode != 'sync-only'
     runs-on: ubuntu-latest
     permissions:
       # Draft releases are only visible to tokens with push access.
@@ -239,15 +241,11 @@ jobs:
         run: pnpm run ${{ matrix.edition == 'cn' && 'build:release:cn' || 'build:release' }}
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-          MAIN_VITE_CHERRYAI_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}
-          MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET: ${{ secrets.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET }}
           SENTRY_SOURCE_MAP_UPLOAD: "true"
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
           MAIN_VITE_MINERU_API_KEY: ${{ secrets.MAIN_VITE_MINERU_API_KEY }}
-          RENDERER_VITE_AIHUBMIX_SECRET: ${{ secrets.RENDERER_VITE_AIHUBMIX_SECRET }}
-          RENDERER_VITE_PPIO_APP_SECRET: ${{ secrets.RENDERER_VITE_PPIO_APP_SECRET }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -422,7 +420,7 @@ jobs:
           if [ -n "$RELEASE" ]; then
             while IFS= read -r asset_id; do
               gh api --method DELETE "repos/$REPO/releases/assets/$asset_id"
-            done < <(jq -r '.assets[] | select((.name | startswith("Cherry-Studio-CN-")) or (.name | test("-cn([.-]|$)"))) | .id' <<< "$RELEASE")
+            done < <(jq -r '.assets[] | select((.name | startswith("MEA-Cowork-CN-")) or (.name | test("-cn([.-]|$)"))) | .id' <<< "$RELEASE")
           fi
 
       - name: Prepare release body
@@ -437,7 +435,7 @@ jobs:
             "$RUNNER_TEMP/release-body.md" \
             "$REPO" \
             "$TAG" \
-            "Cherry Studio"
+            "MEA Cowork"
 
       - name: Create or update draft release
         id: draft-release
@@ -576,7 +574,7 @@ jobs:
             "$RUNNER_TEMP/release-body.md" \
             "$REPO" \
             "$TAG" \
-            "Cherry Studio"
+            "MEA Cowork"
           # PATCH without tag_name resets a draft to untagged-<sha>
           jq -Rs --arg tag "$TAG" '{tag_name: $tag, body: .}' < "$RUNNER_TEMP/release-body.md" > "$RUNNER_TEMP/release-body.json"
           RELEASE="$(gh api --method PATCH "repos/$REPO/releases/$RELEASE_ID" \
@@ -780,7 +778,7 @@ jobs:
     name: Sync both editions to GitCode
     needs: [prepare, publish]
     if: >-
-      !cancelled() && github.repository == 'CherryHQ/cherry-studio' && github.ref == 'refs/heads/main' &&
+      !cancelled() && vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY && github.ref == 'refs/heads/main' &&
       (needs.publish.result == 'success' || inputs.mode == 'sync-only')
     runs-on: ubuntu-latest
     defaults:
@@ -830,6 +828,9 @@ jobs:
         env:
           RELEASE_FROM_COS: "true"
           RELEASE_VIA_SCF: "true"
+          TENCENT_SCF_FUNCTION_NAME: ${{ vars.TENCENT_SCF_FUNCTION_NAME }}
+          TENCENT_SCF_NAMESPACE: ${{ vars.TENCENT_SCF_NAMESPACE }}
+          TENCENT_SCF_REGION: ${{ vars.TENCENT_SCF_REGION }}
           TENCENT_CLOUD_SECRET_ID: ${{ secrets.TENCENT_CLOUD_SECRET_ID }}
           TENCENT_CLOUD_SECRET_KEY: ${{ secrets.TENCENT_CLOUD_SECRET_KEY }}
           GITCODE_TOKEN: ${{ secrets.GITCODE_TOKEN }}

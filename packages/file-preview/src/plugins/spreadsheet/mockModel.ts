@@ -74,9 +74,9 @@ export const createMockWorkbookModel = (): WorkbookRenderModel => ({
         '9:1': { text: 'Forecast', raw: 'Forecast' },
         '9:2': { text: '=FOOBAR(B3:B5)', formula: 'FOOBAR(B3:B5)', formulaState: 'unevaluated' },
         '10:1': {
-          text: 'Cherry Studio',
-          raw: 'Cherry Studio',
-          hyperlink: 'https://github.com/CherryHQ/cherry-studio'
+          text: 'Example',
+          raw: 'Example',
+          hyperlink: 'https://example.com'
         },
         // Far cell used to verify virtual scrolling.
         '60:10': { text: 'Scroll to me', raw: 'Scroll to me' }

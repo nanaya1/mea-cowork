@@ -75,16 +75,14 @@ export class LoopbackCallbackTransport {
         //   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
         //   res.end(
         //     `<!doctype html><html><body style="font-family:system-ui;text-align:center;padding-top:64px">` +
-        //       `<h2>${message}</h2><p>You can close this window and return to MEA Cowork.</p></body></html>`
+        //       `<h2>${message}</h2><p>You can close this window and return to 雪浪工匠.</p></body></html>`
         //   )
         // }
         const respond = (success: boolean) => {
           // 固定简体中文，避免浏览器或客户端语言设置让结果页再次显示英文。
-          const title = t(
-            success ? 'settings.mcp.oauth.callback.title' : 'settings.mcp.oauth.not_completed',
-            undefined,
-            'zh-CN'
-          )
+          const title = success
+            ? t('settings.mcp.oauth.callback.title', undefined, 'zh-CN')
+            : t('settings.mcp.oauth.not_completed', undefined, 'zh-CN')
           const message = t('settings.mcp.oauth.callback.message', undefined, 'zh-CN')
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
@@ -140,7 +138,6 @@ export class LoopbackCallbackTransport {
 <body>
     <main>
         <section class="callback-card ${success ? 'success' : 'failure'}" aria-labelledby="callback-title">
-            <!-- <header class="brand"><span class="brand-mark" aria-hidden="true">C</span>MEA Cowork</header> -->
             <header class="brand"><img src="${brandLogo}" width="28" height="28" alt="">雪浪工匠</header>
             <div class="result">
                 <div class="status-icon" aria-hidden="true"></div>

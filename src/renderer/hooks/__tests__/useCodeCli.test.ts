@@ -75,6 +75,47 @@ describe('useCodeCli', () => {
     MockUsePreferenceUtils.resetMocks()
   })
 
+  it('reads old virtual selections and persists all migrated keys on the next edit', async () => {
+    const login = { modelId: null, config: { mode: 'local' }, sortIndex: 1 }
+    const gateway = cfg({ sortIndex: 2 })
+    const real = cfg()
+    const original = {
+      'claude-code': state(
+        { 'cherry:cli-own-login': login, 'cherry:api-gateway': gateway, anthropic: real },
+        'cherry:cli-own-login'
+      ),
+      'openai-codex': state({}, 'cherry:api-gateway')
+    }
+    const save = setupConfigsMock(original)
+    const { result } = renderHook(() => useCodeCli())
+    expect(result.current.currentProviderId).toBe('meacowork:cli-own-login')
+    expect(result.current.currentProviderConfig).toEqual(login)
+    expect(save).not.toHaveBeenCalled()
+    await act(async () => result.current.setTerminal('terminal'))
+    expect(save).toHaveBeenCalledWith({
+      'claude-code': {
+        current: 'meacowork:cli-own-login',
+        terminal: 'terminal',
+        providers: { 'meacowork:cli-own-login': login, 'meacowork:api-gateway': gateway, anthropic: real }
+      },
+      'openai-codex': state({}, 'meacowork:api-gateway')
+    })
+    expect(original['claude-code'].providers['cherry:cli-own-login']).toEqual(login)
+  })
+
+  it('prefers the current gateway config when both keys exist', () => {
+    const current = cfg({ sortIndex: 0 })
+    setupConfigsMock({
+      'claude-code': state(
+        { 'cherry:api-gateway': cfg({ sortIndex: 4 }), 'meacowork:api-gateway': current },
+        'cherry:api-gateway'
+      )
+    })
+    const { result } = renderHook(() => useCodeCli())
+    expect(result.current.currentProviderId).toBe('meacowork:api-gateway')
+    expect(result.current.providerConfigs).toEqual({ 'meacowork:api-gateway': current })
+  })
+
   describe('selectedCliTool', () => {
     it('selectTool should switch the selected tool (navigation state)', () => {
       setupConfigsMock({

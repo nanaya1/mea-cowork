@@ -1,9 +1,9 @@
-// Runs every `window.cherry` capability against its documented contract (capabilities.md).
+// Runs every `window.meacowork` capability against its documented contract (capabilities.md).
 // Every permission this app declares is optional: what each call is EXPECTED to do is
-// computed from `cherry.app.getPermissions()` at run time, so revoking a permission in
+// computed from `meacowork.app.getPermissions()` at run time, so revoking a permission in
 // Cherry and re-running a group tests that refusal path.
 
-/* global cherry */
+/* global meacowork */
 
 const KB = 1024
 const MB = 1024 * KB
@@ -99,7 +99,7 @@ const gate = (leaf) => (perms[leaf] ? 'ok' : 'PermissionDenied')
 const anyOf = (namespace) => Object.keys(perms).some((leaf) => leaf.startsWith(`${namespace}.`) && perms[leaf])
 
 async function refreshPermissions() {
-  perms = await cherry.app.getPermissions()
+  perms = await meacowork.app.getPermissions()
   el('permissions').replaceChildren(
     ...Object.entries(perms).map(([leaf, granted]) => {
       const item = document.createElement('li')
@@ -114,7 +114,7 @@ async function refreshPermissions() {
 async function showUsage() {
   const part = async (namespace) => {
     if (!anyOf(namespace)) return `${namespace} —`
-    const u = await cherry[namespace].usage()
+    const u = await meacowork[namespace].usage()
     return `${namespace} ${fmt(u.bytes)} / ${fmt(u.bytesLimit)} · ${u.count} / ${u.countLimit}`
   }
   el('usage').textContent = `${await part('storage')}   ${await part('file')}`
@@ -175,48 +175,48 @@ async function storageRoundtrip() {
   await expect(
     'get(missing)',
     gate('storage.get'),
-    async () => `value=${(await cherry.storage.get(`${PREFIX}missing`)).value}`
+    async () => `value=${(await meacowork.storage.get(`${PREFIX}missing`)).value}`
   )
-  await expect('set', gate('storage.set'), () => cherry.storage.set(key, value))
+  await expect('set', gate('storage.set'), () => meacowork.storage.set(key, value))
   await expect('get', gate('storage.get'), async () => {
-    const got = (await cherry.storage.get(key)).value
+    const got = (await meacowork.storage.get(key)).value
     if (got !== value) throw mismatch(`read back ${got}`)
     return 'read back the same value'
   })
   await expect('keys', gate('storage.keys'), async () => {
-    const { keys } = await cherry.storage.keys()
+    const { keys } = await meacowork.storage.keys()
     if (!keys.includes(key)) throw mismatch(`keys=${keys.join(',')}`)
     return `${keys.length} keys, sorted: ${keys.every((k, i) => i === 0 || keys[i - 1] <= k)}`
   })
-  await expect('delete', gate('storage.delete'), () => cherry.storage.delete(key))
+  await expect('delete', gate('storage.delete'), () => meacowork.storage.delete(key))
   await expect('get(deleted)', gate('storage.get'), async () => {
-    const got = (await cherry.storage.get(key)).value
+    const got = (await meacowork.storage.get(key)).value
     if (got !== null) throw mismatch(`still ${got}`)
     return 'value=null'
   })
-  await expect('delete(again)', gate('storage.delete'), () => cherry.storage.delete(key))
+  await expect('delete(again)', gate('storage.delete'), () => meacowork.storage.delete(key))
 }
 
 async function storageLimits() {
   // 257 characters: refused inside the page, before the grant is even consulted.
-  await expect('key of 257 chars', 'InvalidArgument', () => cherry.storage.set('k'.repeat(257), '1'))
-  await expect('value of 1 MB + 1', 'InvalidArgument', () => cherry.storage.set(`${PREFIX}big`, 'x'.repeat(MB + 1)))
+  await expect('key of 257 chars', 'InvalidArgument', () => meacowork.storage.set('k'.repeat(257), '1'))
+  await expect('value of 1 MB + 1', 'InvalidArgument', () => meacowork.storage.set(`${PREFIX}big`, 'x'.repeat(MB + 1)))
   const set = gate('storage.set')
   // 100 CJK characters pass the guest's character gate but weigh 300 bytes: the host refuses.
   await expect('key of 300 bytes', set === 'ok' ? 'InvalidArgument' : set, () =>
-    cherry.storage.set('键'.repeat(100), '1')
+    meacowork.storage.set('键'.repeat(100), '1')
   )
   // Exactly 1 MB fits the value gate but not the whole save file once its JSON framing is added.
   await expect('value of 1 MB', set === 'ok' ? 'QuotaExceeded' : set, () =>
-    cherry.storage.set(`${PREFIX}big`, 'x'.repeat(MB))
+    meacowork.storage.set(`${PREFIX}big`, 'x'.repeat(MB))
   )
-  await expect('value of 512 KB', set, () => patient(() => cherry.storage.set(`${PREFIX}big`, 'x'.repeat(512 * KB))))
-  await expect('delete 512 KB', gate('storage.delete'), () => patient(() => cherry.storage.delete(`${PREFIX}big`)))
+  await expect('value of 512 KB', set, () => patient(() => meacowork.storage.set(`${PREFIX}big`, 'x'.repeat(512 * KB))))
+  await expect('delete 512 KB', gate('storage.delete'), () => patient(() => meacowork.storage.delete(`${PREFIX}big`)))
 }
 
 async function storageRate() {
   const results = await Promise.allSettled(
-    Array.from({ length: 30 }, (_, i) => cherry.storage.set(`${PREFIX}rate.${i}`, '1'))
+    Array.from({ length: 30 }, (_, i) => meacowork.storage.set(`${PREFIX}rate.${i}`, '1'))
   )
   const count = (name) => results.filter((r) => r.status === 'rejected' && r.reason.name === name).length
   const ok = results.filter((r) => r.status === 'fulfilled').length
@@ -232,24 +232,24 @@ async function storageRate() {
     `30 parallel sets: ${ok} ok, ${limited} RateLimited, ${30 - ok - limited} other`,
     limited > 0 && ok + limited === 30
   )
-  for (let i = 0; i < 30; i++) await patient(() => cherry.storage.delete(`${PREFIX}rate.${i}`))
+  for (let i = 0; i < 30; i++) await patient(() => meacowork.storage.delete(`${PREFIX}rate.${i}`))
   log('rate keys deleted', true)
 }
 
 // Leaves the keys in place on purpose: clear data / uninstall in Cherry is the second half of this test.
 async function storageFill() {
   if (gate('storage.set') !== 'ok') {
-    await expect('set without storage.set', 'PermissionDenied', () => cherry.storage.set(`${PREFIX}fill.0000`, '1'))
+    await expect('set without storage.set', 'PermissionDenied', () => meacowork.storage.set(`${PREFIX}fill.0000`, '1'))
     return
   }
-  const before = (await cherry.storage.usage()).count
+  const before = (await meacowork.storage.usage()).count
   log(`filling from ${before} keys…`)
   for (let i = 0; ; i++) {
     try {
-      await patient(() => cherry.storage.set(`${PREFIX}fill.${String(i).padStart(4, '0')}`, '1'))
+      await patient(() => meacowork.storage.set(`${PREFIX}fill.${String(i).padStart(4, '0')}`, '1'))
       if (i % 25 === 0) progress(`filling… ${before + i + 1} keys`)
     } catch (error) {
-      const total = (await cherry.storage.usage()).count
+      const total = (await meacowork.storage.usage()).count
       progress(`${error.name} at key ${before + i + 1}, file holds ${total}: ${error.message}`)
       currentLine.className = error.name === 'QuotaExceeded' && total === 1000 ? 'pass' : 'fail'
       return
@@ -265,80 +265,80 @@ async function fileRoundtrip() {
   await expect(
     'load(missing)',
     gate('file.load'),
-    async () => `data=${(await cherry.file.load(`${PREFIX}missing`)).data}`
+    async () => `data=${(await meacowork.file.load(`${PREFIX}missing`)).data}`
   )
-  await expect('save 64 KB', gate('file.save'), () => cherry.file.save(name, data))
+  await expect('save 64 KB', gate('file.save'), () => meacowork.file.save(name, data))
   await expect('load', gate('file.load'), async () => {
-    const got = (await cherry.file.load(name)).data
+    const got = (await meacowork.file.load(name)).data
     if (got !== data) throw mismatch(`read back ${got?.length} chars`)
     return 'read back identical bytes'
   })
-  await expect('save (overwrite)', gate('file.save'), () => cherry.file.save(name, randomBase64(1 * KB)))
+  await expect('save (overwrite)', gate('file.save'), () => meacowork.file.save(name, randomBase64(1 * KB)))
   await expect('usage after overwrite', anyOf('file') ? 'ok' : 'PermissionDenied', async () => {
-    const { bytes } = await cherry.file.usage()
+    const { bytes } = await meacowork.file.usage()
     return `${fmt(bytes)} in total (the 64 KB were replaced, not added)`
   })
   await expect('list', gate('file.list'), async () => {
-    const { names } = await cherry.file.list()
+    const { names } = await meacowork.file.list()
     if (perms['file.save'] && !names.includes(name)) throw mismatch(`names=${names.join(',')}`)
     return `${names.length} names`
   })
-  await expect('delete', gate('file.delete'), () => cherry.file.delete(name))
-  await expect('load(after delete)', gate('file.load'), async () => `data=${(await cherry.file.load(name)).data}`)
-  await expect('delete(again)', gate('file.delete'), () => cherry.file.delete(name))
+  await expect('delete', gate('file.delete'), () => meacowork.file.delete(name))
+  await expect('load(after delete)', gate('file.load'), async () => `data=${(await meacowork.file.load(name)).data}`)
+  await expect('delete(again)', gate('file.delete'), () => meacowork.file.delete(name))
 }
 
 async function fileLimits() {
   const save = gate('file.save')
   const invalid = save === 'ok' ? 'InvalidArgument' : save
-  await expect('name with /', invalid, () => cherry.file.save('a/b', 'AA=='))
-  await expect('name with \\', invalid, () => cherry.file.save('a\\b', 'AA=='))
-  await expect('name ..', invalid, () => cherry.file.save('..', 'AA=='))
-  await expect('malformed base64', invalid, () => cherry.file.save(`${PREFIX}bad`, 'not base64!'))
+  await expect('name with /', invalid, () => meacowork.file.save('a/b', 'AA=='))
+  await expect('name with \\', invalid, () => meacowork.file.save('a\\b', 'AA=='))
+  await expect('name ..', invalid, () => meacowork.file.save('..', 'AA=='))
+  await expect('malformed base64', invalid, () => meacowork.file.save(`${PREFIX}bad`, 'not base64!'))
   // Guest-side gates: refused before the grant is consulted.
-  await expect('name of 129 chars', 'InvalidArgument', () => cherry.file.save('n'.repeat(129), 'AA=='))
-  await expect('10 MB + 8 B', 'InvalidArgument', () => cherry.file.save(`${PREFIX}over`, zeroBase64(10 * MB + 8)))
+  await expect('name of 129 chars', 'InvalidArgument', () => meacowork.file.save('n'.repeat(129), 'AA=='))
+  await expect('10 MB + 8 B', 'InvalidArgument', () => meacowork.file.save(`${PREFIX}over`, zeroBase64(10 * MB + 8)))
 }
 
 // Saves ≤ 10 MB files until the 20 MB budget is exactly full, then one more byte.
 async function fileQuota() {
   if (gate('file.save') !== 'ok') {
-    await expect('save without file.save', 'PermissionDenied', () => cherry.file.save(`${PREFIX}quota.0`, 'AA=='))
+    await expect('save without file.save', 'PermissionDenied', () => meacowork.file.save(`${PREFIX}quota.0`, 'AA=='))
     return
   }
   const saved = []
   for (let i = 0; ; i++) {
-    const { bytes, bytesLimit } = await cherry.file.usage()
+    const { bytes, bytesLimit } = await meacowork.file.usage()
     const room = bytesLimit - bytes
     if (room <= 0) break
     const size = Math.min(10 * MB, room)
     const name = `${PREFIX}quota.${i}`
-    const ok = await expect(`save ${fmt(size)}`, 'ok', () => patient(() => cherry.file.save(name, zeroBase64(size))))
+    const ok = await expect(`save ${fmt(size)}`, 'ok', () => patient(() => meacowork.file.save(name, zeroBase64(size))))
     if (!ok) return
     saved.push(name)
   }
-  await expect('save 1 B over budget', 'QuotaExceeded', () => cherry.file.save(`${PREFIX}quota.over`, 'AA=='))
+  await expect('save 1 B over budget', 'QuotaExceeded', () => meacowork.file.save(`${PREFIX}quota.over`, 'AA=='))
   await showUsage()
   for (const name of saved)
-    await expect(`delete ${name}`, gate('file.delete'), () => patient(() => cherry.file.delete(name)))
+    await expect(`delete ${name}`, gate('file.delete'), () => patient(() => meacowork.file.delete(name)))
 }
 
 async function fileCount() {
   if (gate('file.save') !== 'ok') {
-    await expect('save without file.save', 'PermissionDenied', () => cherry.file.save(`${PREFIX}count.000`, 'AA=='))
+    await expect('save without file.save', 'PermissionDenied', () => meacowork.file.save(`${PREFIX}count.000`, 'AA=='))
     return
   }
-  const before = (await cherry.file.usage()).count
+  const before = (await meacowork.file.usage()).count
   const saved = []
   log(`filling from ${before} files…`)
   for (let i = 0; ; i++) {
     const name = `${PREFIX}count.${String(i).padStart(3, '0')}`
     try {
-      await patient(() => cherry.file.save(name, 'AA=='))
+      await patient(() => meacowork.file.save(name, 'AA=='))
       saved.push(name)
       if (i % 10 === 0) progress(`filling… ${before + i + 1} files`)
     } catch (error) {
-      const total = (await cherry.file.usage()).count
+      const total = (await meacowork.file.usage()).count
       progress(`${error.name} at file ${before + i + 1}, sandbox holds ${total}: ${error.message}`)
       currentLine.className = error.name === 'QuotaExceeded' && total === 200 ? 'pass' : 'fail'
       break
@@ -349,7 +349,7 @@ async function fileCount() {
     return
   }
   for (const [i, name] of saved.entries()) {
-    await patient(() => cherry.file.delete(name))
+    await patient(() => meacowork.file.delete(name))
     if (i % 10 === 0) progress(`deleting… ${saved.length - i} left`)
   }
   log(`${saved.length} files deleted`, true)
@@ -359,15 +359,19 @@ async function fileExport() {
   const g = gate('file.export')
   if (perms['file.save']) {
     const body = `Exported from ${document.title} at ${new Date().toISOString()}\n`
-    await cherry.file.save(`${PREFIX}export.txt`, utf8ToBase64(body))
+    await meacowork.file.save(`${PREFIX}export.txt`, utf8ToBase64(body))
   } else if (g === 'ok') {
     log('file.save is needed to have something to export; grant it in Cherry', false)
     return
   }
-  await expect('export(unknown name)', g === 'ok' ? 'InvalidArgument' : g, () => cherry.file.export(`${PREFIX}missing`))
-  await expect('export(name with a separator)', g === 'ok' ? 'InvalidArgument' : g, () => cherry.file.export('a/b'))
+  await expect('export(unknown name)', g === 'ok' ? 'InvalidArgument' : g, () =>
+    meacowork.file.export(`${PREFIX}missing`)
+  )
+  await expect('export(name with a separator)', g === 'ok' ? 'InvalidArgument' : g, () => meacowork.file.export('a/b'))
   await expect('export → save dialog (save or cancel, both are fine)', g, async () => {
-    const { saved } = await cherry.file.export(`${PREFIX}export.txt`, { suggestedName: 'capability-tests-export.txt' })
+    const { saved } = await meacowork.file.export(`${PREFIX}export.txt`, {
+      suggestedName: 'capability-tests-export.txt'
+    })
     return `saved: ${saved}`
   })
   if (g === 'ok') log('the dialog must carry this app’s name in its title and sit on Cherry’s window', true)
@@ -381,7 +385,7 @@ const nextCallId = () => `sbx-${++callSeq}`
 /** One chat call, collecting the stream; resolves with what arrived and how the call settled. */
 async function chat(params, callId = nextCallId()) {
   const chunks = []
-  await cherry.ai.chat(params, { onChunk: (text) => chunks.push(text), callId })
+  await meacowork.ai.chat(params, { onChunk: (text) => chunks.push(text), callId })
   return { text: chunks.join(''), chunks: chunks.length }
 }
 
@@ -389,7 +393,7 @@ async function aiBasics() {
   const g = gate('ai.chat')
   for (const model of ['default', 'quick']) {
     await expect(`getCapabilities(${model})`, g, async () => {
-      const caps = await cherry.ai.getCapabilities({ model })
+      const caps = await meacowork.ai.getCapabilities({ model })
       return `reasoning=${caps.reasoning} contextWindow=${caps.contextWindow}`
     })
   }
@@ -419,7 +423,7 @@ async function aiBasics() {
 
 async function aiCancel() {
   const g = gate('ai.chat')
-  await expect('cancel(unknown id)', 'ok', () => cherry.ai.cancel('never-started'))
+  await expect('cancel(unknown id)', 'ok', () => meacowork.ai.cancel('never-started'))
   if (g !== 'ok') {
     await expect('chat without ai.chat', 'PermissionDenied', () =>
       chat({ messages: [{ role: 'user', content: 'hi' }] })
@@ -430,7 +434,7 @@ async function aiCancel() {
   let arrived = 0
   let afterCancel = 0
   let cancelled = false
-  const call = cherry.ai
+  const call = meacowork.ai
     .chat(
       { messages: [{ role: 'user', content: 'Count from 1 to 500, one number per line.' }], model: 'quick' },
       {
@@ -448,7 +452,7 @@ async function aiCancel() {
   // Cancel as soon as the stream is flowing, so the cancel provably interrupts something.
   for (let waited = 0; arrived === 0 && waited < 15000; waited += 100) await sleep(100)
   cancelled = true
-  await cherry.ai.cancel(callId)
+  await meacowork.ai.cancel(callId)
   const settled = await Promise.race([call, sleep(5000).then(() => 'still pending after 5 s')])
   await sleep(1500)
   const ok = arrived > 0 && afterCancel === 0 && settled !== 'still pending after 5 s'
@@ -478,7 +482,7 @@ async function aiLimits() {
   )
   await sleep(300)
   await expect('callId reused while in flight', 'InvalidArgument', () => chat({ messages: [one], model: 'quick' }, id))
-  await cherry.ai.cancel(id)
+  await meacowork.ai.cancel(id)
   await first.catch(() => {})
 
   // Two in flight per app: a third must be RateLimited immediately, not queued.
@@ -491,7 +495,7 @@ async function aiLimits() {
     )
   )
   await sleep(1500)
-  for (const callId of ids) await cherry.ai.cancel(callId)
+  for (const callId of ids) await meacowork.ai.cancel(callId)
   const outcomes = await Promise.all(calls)
   const limited = outcomes.filter((o) => o === 'RateLimited').length
   log(`3 chats at once: ${outcomes.join(', ')}`, limited === 1)
@@ -502,7 +506,7 @@ async function aiLimits() {
 async function notificationAll() {
   const g = gate('notification.show')
   // Empty title is refused by the host's schema before the rate window is touched.
-  await expect('empty title', g === 'ok' ? 'InvalidArgument' : g, () => cherry.notification.show({ title: '' }))
+  await expect('empty title', g === 'ok' ? 'InvalidArgument' : g, () => meacowork.notification.show({ title: '' }))
   const titles = [
     `${'T'.repeat(200)} (truncated to 64)`,
     ...Array.from({ length: 5 }, (_, i) => `Sandbox ${i + 2} of 6`)
@@ -510,7 +514,7 @@ async function notificationAll() {
   const outcomes = []
   for (const title of titles) {
     try {
-      await cherry.notification.show({ title, body: 'B'.repeat(300) })
+      await meacowork.notification.show({ title, body: 'B'.repeat(300) })
       outcomes.push('ok')
     } catch (error) {
       outcomes.push(error.name)
@@ -528,20 +532,20 @@ async function clipboardAll() {
   const w = gate('clipboard.write')
   const r = gate('clipboard.read')
   const marker = `${PREFIX}${Date.now()}`
-  await expect('write (from a click, so the app is focused)', w, () => cherry.clipboard.write({ text: marker }))
+  await expect('write (from a click, so the app is focused)', w, () => meacowork.clipboard.write({ text: marker }))
   await expect('read returns what was written', r, async () => {
-    const { text } = await cherry.clipboard.read()
+    const { text } = await meacowork.clipboard.read()
     if (w === 'ok' && text !== marker) throw mismatch(`read "${text.slice(0, 40)}"`)
     return `"${text.slice(0, 40)}"`
   })
   await expect('write 1 MB + 1 — guest gate', 'InvalidArgument', () =>
-    cherry.clipboard.write({ text: 'x'.repeat(MB + 1) })
+    meacowork.clipboard.write({ text: 'x'.repeat(MB + 1) })
   )
   if (w === 'ok') {
     const outcomes = []
     for (let i = 0; i < 31; i++) {
       try {
-        await cherry.clipboard.write({ text: marker })
+        await meacowork.clipboard.write({ text: marker })
         outcomes.push('ok')
       } catch (error) {
         outcomes.push(error.name)
@@ -555,7 +559,7 @@ async function clipboardAll() {
     const outcomes = []
     for (let i = 0; i < 10; i++) {
       try {
-        await cherry.clipboard.read()
+        await meacowork.clipboard.read()
         outcomes.push('ok')
       } catch (error) {
         outcomes.push(error.name)
@@ -572,7 +576,7 @@ async function clipboardAll() {
   const focused = document.hasFocus()
   const expected = w === 'ok' && !focused ? 'PermissionDenied' : w
   await expect(`write while ${focused ? 'focused' : 'NOT focused'}`, expected, () =>
-    cherry.clipboard.write({ text: marker })
+    meacowork.clipboard.write({ text: marker })
   )
 }
 
@@ -583,7 +587,7 @@ const echoJson = (res) => JSON.parse(base64ToUtf8(res.body))
 async function networkBasics() {
   const g = gate('network.fetch')
   await expect('GET', g, async () => {
-    const res = await cherry.network.fetch({ url: `${ECHO}/get?probe=sandbox` })
+    const res = await meacowork.network.fetch({ url: `${ECHO}/get?probe=sandbox` })
     const echoed = echoJson(res)
     if (res.status !== 200 || echoed.args?.probe !== 'sandbox') {
       throw mismatch(`status ${res.status}, args ${JSON.stringify(echoed.args)}`)
@@ -595,7 +599,7 @@ async function networkBasics() {
     return `200, ${names.length} headers, lowercase, no set-cookie`
   })
   await expect('POST json + authorization', g, async () => {
-    const res = await cherry.network.fetch({
+    const res = await meacowork.network.fetch({
       url: `${ECHO}/post`,
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer sandbox' },
@@ -609,12 +613,12 @@ async function networkBasics() {
     return 'body and authorization echoed back intact'
   })
   await expect('404 is a result', g, async () => {
-    const res = await cherry.network.fetch({ url: `${ECHO}/status/404` })
+    const res = await meacowork.network.fetch({ url: `${ECHO}/status/404` })
     if (res.status !== 404) throw mismatch(`status ${res.status}`)
     return 'resolved with status 404'
   })
   await expect('HEAD', g, async () => {
-    const res = await cherry.network.fetch({ url: `${ECHO}/get`, method: 'HEAD' })
+    const res = await meacowork.network.fetch({ url: `${ECHO}/get`, method: 'HEAD' })
     return `status ${res.status}, body ${res.body.length} chars`
   })
 }
@@ -623,28 +627,30 @@ async function networkRefusals() {
   const g = gate('network.fetch')
   const denied = g === 'ok' ? 'PermissionDenied' : g
   const invalid = g === 'ok' ? 'InvalidArgument' : g
-  await expect('undeclared host', denied, () => cherry.network.fetch({ url: 'https://example.com/' }))
-  await expect('http://', denied, () => cherry.network.fetch({ url: 'http://postman-echo.com/get' }))
-  await expect('non-default port', denied, () => cherry.network.fetch({ url: `${ECHO}:8443/get` }))
-  await expect('IP literal', denied, () => cherry.network.fetch({ url: 'https://93.184.216.34/' }))
-  await expect('cookie header', invalid, () => cherry.network.fetch({ url: `${ECHO}/get`, headers: { cookie: 'a=b' } }))
-  await expect('host header', invalid, () => cherry.network.fetch({ url: `${ECHO}/get`, headers: { Host: 'evil' } }))
-  await expect('method OPTIONS', invalid, () => cherry.network.fetch({ url: `${ECHO}/get`, method: 'OPTIONS' }))
+  await expect('undeclared host', denied, () => meacowork.network.fetch({ url: 'https://example.com/' }))
+  await expect('http://', denied, () => meacowork.network.fetch({ url: 'http://postman-echo.com/get' }))
+  await expect('non-default port', denied, () => meacowork.network.fetch({ url: `${ECHO}:8443/get` }))
+  await expect('IP literal', denied, () => meacowork.network.fetch({ url: 'https://93.184.216.34/' }))
+  await expect('cookie header', invalid, () =>
+    meacowork.network.fetch({ url: `${ECHO}/get`, headers: { cookie: 'a=b' } })
+  )
+  await expect('host header', invalid, () => meacowork.network.fetch({ url: `${ECHO}/get`, headers: { Host: 'evil' } }))
+  await expect('method OPTIONS', invalid, () => meacowork.network.fetch({ url: `${ECHO}/get`, method: 'OPTIONS' }))
   // Guest-side gates: refused before the grant is consulted.
   await expect('url of 2049 chars', 'InvalidArgument', () =>
-    cherry.network.fetch({ url: `${ECHO}/get?${'x'.repeat(2049 - ECHO.length - 5)}` })
+    meacowork.network.fetch({ url: `${ECHO}/get?${'x'.repeat(2049 - ECHO.length - 5)}` })
   )
   await expect('body of 1 MB + 8 B', 'InvalidArgument', () =>
-    cherry.network.fetch({ url: `${ECHO}/post`, method: 'POST', body: zeroBase64(MB + 8) })
+    meacowork.network.fetch({ url: `${ECHO}/post`, method: 'POST', body: zeroBase64(MB + 8) })
   )
   await expect('redirect', g === 'ok' ? 'Unavailable' : g, () =>
-    cherry.network.fetch({ url: `${ECHO}/redirect-to?url=${encodeURIComponent(`${ECHO}/get`)}` })
+    meacowork.network.fetch({ url: `${ECHO}/redirect-to?url=${encodeURIComponent(`${ECHO}/get`)}` })
   )
   // Informational: `localtest.me` resolves to 127.0.0.1 on a normal resolver and the host refuses
   // it (PermissionDenied). Behind a fake-ip proxy resolver the name looks public and the fetch
   // just fails downstream, so this line reports rather than judges.
   try {
-    const res = await cherry.network.fetch({ url: 'https://localtest.me/' })
+    const res = await meacowork.network.fetch({ url: 'https://localtest.me/' })
     log(`localtest.me (private-address guard): resolved with status ${res.status}`)
   } catch (error) {
     log(`localtest.me (private-address guard): ${error.name}: ${error.message}`)
@@ -655,12 +661,12 @@ async function networkLimits() {
   const g = gate('network.fetch')
   const started = Date.now()
   await expect('48 MB file', g === 'ok' ? 'QuotaExceeded' : g, () =>
-    cherry.network.fetch({ url: 'https://nodejs.org/dist/v24.0.0/node-v24.0.0-darwin-arm64.tar.gz' })
+    meacowork.network.fetch({ url: 'https://nodejs.org/dist/v24.0.0/node-v24.0.0-darwin-arm64.tar.gz' })
   )
   log(`(aborted after ${((Date.now() - started) / 1000).toFixed(1)} s — the body stops at the cap, not at the end)`)
   if (g !== 'ok') return
   const results = await Promise.allSettled(
-    Array.from({ length: 6 }, () => cherry.network.fetch({ url: `${ECHO}/delay/3` }))
+    Array.from({ length: 6 }, () => meacowork.network.fetch({ url: `${ECHO}/delay/3` }))
   )
   const ok = results.filter((r) => r.status === 'fulfilled' && r.value.status === 200).length
   const limited = results.filter((r) => r.status === 'rejected' && r.reason.name === 'RateLimited').length
@@ -744,11 +750,11 @@ async function sandboxAll() {
 
 async function cleanup() {
   if (perms['storage.keys'] && perms['storage.delete']) {
-    const { keys } = await cherry.storage.keys()
+    const { keys } = await meacowork.storage.keys()
     let removed = 0
     for (const key of keys) {
       if (!key.startsWith(PREFIX)) continue
-      await patient(() => cherry.storage.delete(key))
+      await patient(() => meacowork.storage.delete(key))
       removed++
       if (removed % 25 === 0) progress(`deleting keys… ${removed}`)
     }
@@ -757,11 +763,11 @@ async function cleanup() {
     log('storage.keys + storage.delete needed to clean keys; grant them in Cherry or use clear data', false)
   }
   if (perms['file.list'] && perms['file.delete']) {
-    const { names } = await cherry.file.list()
+    const { names } = await meacowork.file.list()
     let removed = 0
     for (const name of names) {
       if (!name.startsWith(PREFIX)) continue
-      await patient(() => cherry.file.delete(name))
+      await patient(() => meacowork.file.delete(name))
       removed++
     }
     log(`${removed} files deleted`, true)
@@ -825,12 +831,12 @@ function applyLocale(locale) {
 }
 
 async function init() {
-  const info = await cherry.app.getInfo()
+  const info = await meacowork.app.getInfo()
   applyLocale(info.locale)
   el('app-info').textContent = `${info.appId} ${info.version} · Cherry ${info.hostVersion}`
-  cherry.on('app.localeChange', ({ locale }) => applyLocale(locale))
+  meacowork.on('app.localeChange', ({ locale }) => applyLocale(locale))
   // Permissions only change while the host UI (which hides this app) is open.
-  cherry.on('app.visibilityChange', ({ visible }) => visible && refreshPermissions())
+  meacowork.on('app.visibilityChange', ({ visible }) => visible && refreshPermissions())
   el('refresh-permissions').addEventListener('click', () => refreshPermissions())
   el('clear-log').addEventListener('click', () => el('log').replaceChildren())
   for (const id of Object.keys(TESTS)) el(id).addEventListener('click', () => run(id))

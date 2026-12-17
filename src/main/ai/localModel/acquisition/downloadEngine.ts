@@ -62,7 +62,7 @@ export async function streamToFileVerified(
   options: { sha256: string; signal: AbortSignal; onProgress?: (fraction: number) => void }
 ): Promise<void> {
   const { sha256, signal, onProgress } = options
-  if (isBlockedCherryServiceUrl(url)) throw new Error('Cherry release downloads are disabled')
+  if (isBlockedCherryServiceUrl(url)) throw new Error('Downloads from this release source are disabled')
   const response = await fetchFromDataSpace(url, { signal })
   if (!response.ok || !response.body) throw new Error(`HTTP ${response.status} for ${url}`)
 
@@ -105,7 +105,7 @@ export async function fetchTextVerified(
   url: string,
   options: { sha256: string; signal: AbortSignal }
 ): Promise<string> {
-  if (isBlockedCherryServiceUrl(url)) throw new Error('Cherry release downloads are disabled')
+  if (isBlockedCherryServiceUrl(url)) throw new Error('Downloads from this release source are disabled')
   const response = await fetchFromDataSpace(url, { signal: options.signal })
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`)
   const body = Buffer.from(await response.arrayBuffer())

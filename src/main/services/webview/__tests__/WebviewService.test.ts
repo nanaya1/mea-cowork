@@ -32,7 +32,7 @@ const {
   siteSession: {
     on: vi.fn(),
     removeListener: vi.fn(),
-    getUserAgent: vi.fn(() => 'CherryStudio/1.0 Electron/1.0 Browser/1.0'),
+    getUserAgent: vi.fn(() => 'MEACowork/1.0 Electron/1.0 Browser/1.0'),
     setUserAgent: vi.fn(),
     setSpellCheckerEnabled: vi.fn(),
     webRequest: { onBeforeSendHeaders: vi.fn() }
@@ -79,6 +79,7 @@ vi.mock('fs', async (importOriginal) => {
 })
 vi.mock('electron', () => ({
   app: {
+    getName: () => 'MEA Cowork',
     on: vi.fn(),
     removeListener: vi.fn(),
     commandLine: {
@@ -223,10 +224,10 @@ const input = (documentSessionId: string, annotations: WebviewAnnotation[] = [an
 
 describe('WebviewService request identity', () => {
   it.each([
-    ['https://accounts.google.com/', 'CherryStudio/1.0 Electron/1.0 Browser/1.0'],
-    ['https://accounts.google.com/v3/signin/identifier', 'CherryStudio/1.0 Electron/1.0 Browser/1.0'],
-    ['https://accounts.google.com/o/oauth2/v2/auth', 'CherryStudio/1.0 Electron/1.0 Browser/1.0'],
-    ['https://ACCOUNTS.GOOGLE.COM/', 'CherryStudio/1.0 Electron/1.0 Browser/1.0'],
+    ['https://accounts.google.com/', 'MEACowork/1.0 Electron/1.0 Browser/1.0'],
+    ['https://accounts.google.com/v3/signin/identifier', 'MEACowork/1.0 Electron/1.0 Browser/1.0'],
+    ['https://accounts.google.com/o/oauth2/v2/auth', 'MEACowork/1.0 Electron/1.0 Browser/1.0'],
+    ['https://ACCOUNTS.GOOGLE.COM/', 'MEACowork/1.0 Electron/1.0 Browser/1.0'],
     ['https://google.com/', 'Browser/1.0'],
     ['https://aistudio.google.com/', 'Browser/1.0'],
     [
@@ -250,7 +251,7 @@ describe('WebviewService request identity', () => {
     const handleRequest = siteSession.webRequest.onBeforeSendHeaders.mock.calls.at(-1)![0]
     let headers: Record<string, string> = {}
     handleRequest(
-      { url, requestHeaders: { 'User-Agent': 'CherryStudio/1.0 Electron/1.0 Browser/1.0', Accept: '*/*' } },
+      { url, requestHeaders: { 'User-Agent': 'MEACowork/1.0 Electron/1.0 Browser/1.0', Accept: '*/*' } },
       (response: { requestHeaders: Record<string, string> }) => {
         headers = response.requestHeaders
       }

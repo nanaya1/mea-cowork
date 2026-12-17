@@ -99,8 +99,10 @@ describe('pathStorage relative-path safety', () => {
     })
 
     it.each([
-      ['the reserved meta dir', '.cherry'],
-      ['a path under the reserved meta dir', '.cherry/index.sqlite']
+      ['the reserved meta dir', '.meacowork'],
+      ['a path under the reserved meta dir', '.meacowork/index.sqlite'],
+      ['the legacy meta dir', '.cherry'],
+      ['a path under the legacy meta dir', '.cherry/index.sqlite']
     ])('rejects %s', (_label, relativePath) => {
       expect(() => getKnowledgeBaseFilePath(BASE_ID, relativePath)).toThrow('Knowledge relative path is reserved')
     })

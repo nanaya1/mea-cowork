@@ -1,5 +1,4 @@
-import { Bot, ChevronRight, FileArchive } from 'lucide-react'
-// import { Github } from 'lucide-react' // Temporarily hide the direct GitHub Issues entry.
+import { ChevronRight, FileArchive } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -19,20 +18,7 @@ import {
 } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { DoctorPopup } from '@renderer/components/doctor'
-import { ipcApi } from '@renderer/ipc'
-import { openRoute } from '@renderer/services/mainWindowNavigation'
-import { toast } from '@renderer/services/toast'
-import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
-// import { openExternalWebsite } from '@renderer/services/website' // Used by the temporarily hidden GitHub Issues entry.
-
-// export const FEEDBACK_GITHUB_URL = 'https://github.com/CherryHQ/cherry-studio/issues/new/choose'
-export const FEEDBACK_GITHUB_URL = 'https://github.com/nanaya1/mea-cowork/issues/new/choose' // Temporarily hidden.
-
 const logger = loggerService.withContext('FeedbackDialog')
-
-export function getFeedbackAgentRoute(sessionId: string): string {
-  return `/app/agents?intent=feedback&sessionId=${encodeURIComponent(sessionId)}`
-}
 
 interface FeedbackDialogProps {
   open: boolean
@@ -88,25 +74,6 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
     }, 0)
   }
 
-  const openAgentFeedback = async () => {
-    try {
-      const { sessionId } = await ipcApi.request('ai.agent.support_session.create')
-      openRoute(getFeedbackAgentRoute(sessionId))
-    } catch (error) {
-      logger.error('Failed to create MEA Cowork feedback session', error as Error)
-      toast.error(t('settings.about.feedback.agent_error'))
-    }
-  }
-
-  // const openGitHubIssue = async () => {
-  //   try {
-  //     await openExternalWebsite(FEEDBACK_GITHUB_URL)
-  //   } catch (error) {
-  //     logger.error('Failed to open GitHub issue chooser', error as Error)
-  //     toast.error(t('settings.about.feedback.github.error'))
-  //   }
-  // }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -120,40 +87,15 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
         <ItemGroup className="min-h-0 gap-3 overflow-y-auto px-2">
           <FeedbackOption
             icon={<FileArchive className="size-5" />}
-            title={t(
-              ENABLE_CHERRY_OFFICIAL_SERVICES
-                ? 'settings.about.feedback.diagnostics.title'
-                : 'settings.doctor.panels.export'
-            )}
-            description={t(
-              ENABLE_CHERRY_OFFICIAL_SERVICES
-                ? 'settings.about.feedback.diagnostics.description'
-                : 'settings.doctor.panel_descriptions.export'
-            )}
+            title={t('settings.doctor.panels.export')}
+            description={t('settings.doctor.panel_descriptions.export')}
             recommended
             onSelect={() =>
               selectOption(async () => {
-                await DoctorPopup.show({ initialPanel: ENABLE_CHERRY_OFFICIAL_SERVICES ? 'report' : 'export' })
+                await DoctorPopup.show({ initialPanel: 'export' })
               })
             }
           />
-          {ENABLE_CHERRY_OFFICIAL_SERVICES && (
-            <FeedbackOption
-              icon={<Bot className="size-5" />}
-              title={t('settings.about.feedback.agent.title')}
-              description={t('settings.about.feedback.agent.description')}
-              onSelect={() => selectOption(openAgentFeedback)}
-            />
-          )}
-          {/* GitHub Issues entry temporarily hidden. */}
-          {/*
-          <FeedbackOption
-            icon={<Github className="size-5" />}
-            title={t('settings.about.feedback.github.title')}
-            description={t('settings.about.feedback.github.description')}
-            onSelect={() => selectOption(openGitHubIssue)}
-          />
-          */}
         </ItemGroup>
       </DialogContent>
     </Dialog>

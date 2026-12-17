@@ -27,12 +27,12 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { CherryInOAuthService } from '../CherryInOAuthService'
+import { GatewayOAuthService } from '../CherryInOAuthService'
 
 // The gateway service is one implementation behind per-provider hosts: xuelang
 // must drive the runtime with ITS provider id and only ITS own host.
-describe('CherryInOAuthService (gateway providers)', () => {
-  let service: CherryInOAuthService
+describe('GatewayOAuthService (gateway providers)', () => {
+  let service: GatewayOAuthService
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -46,7 +46,7 @@ describe('CherryInOAuthService (gateway providers)', () => {
       statusText: 'OK',
       json: async () => ({ success: true, data: { quota: 500000, used_quota: 0 } })
     })
-    service = new CherryInOAuthService()
+    service = new GatewayOAuthService()
   })
 
   it('prefers xuelang available_balance over legacy quota', async () => {
@@ -90,18 +90,23 @@ describe('CherryInOAuthService (gateway providers)', () => {
   })
 
   it('rejects a cherryin host used against the xuelang allowlist', async () => {
-    await expect(service.getBalance('https://open.cherryin.ai', 'xuelang')).rejects.toThrow(/Unauthorized API host/)
-    await expect(service.logout('https://open.cherryin.ai', 'xuelang')).rejects.toThrow(/Unauthorized API host/)
+    await expect(service.getBalance('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    await expect(service.logout('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('雪浪工匠已禁用该服务商')
   })
 
-  it('defaults to the cherryin provider id for legacy callers', async () => {
-    await service.getBalance('https://open.cherryin.ai')
+  it('rejects the disabled provider even when given the Xuelang host', async () => {
+    const host = 'https://api.xuelanglm.com'
+    await expect(service.getToken(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    await expect(service.getBalance(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    await expect(service.logout(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    expect(runtimeMocks.getValidAccessToken).not.toHaveBeenCalled()
+    expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
+    expect(runtimeMocks.logout).not.toHaveBeenCalled()
+  })
 
-    expect(runtimeMocks.authenticatedFetch).toHaveBeenCalledWith(
-      'cherryin',
-      expect.any(Function),
-      expect.any(Function),
-      expect.anything()
-    )
+  it('rejects calls without a provider before accessing the gateway', async () => {
+    // @ts-expect-error Runtime callers must also supply a provider ID.
+    await expect(service.getBalance('https://api.xuelanglm.com')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
   })
 })

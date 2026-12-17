@@ -1,11 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useImperativeHandle } from 'react'
-import type { RefObject } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DiagnosticUploadPanelHandle } from '@renderer/components/feedback/DiagnosticUploadPanel'
 import type { DoctorController } from '@renderer/hooks/doctor'
 import { buildDoctorViewModel } from '@renderer/utils/doctor'
 
@@ -13,7 +10,6 @@ vi.unmock('@cherrystudio/ui')
 
 const mocks = vi.hoisted(() => ({
   controller: undefined as unknown as DoctorController,
-  requestReportClose: vi.fn<DiagnosticUploadPanelHandle['requestClose']>(),
   useDoctorController: vi.fn()
 }))
 
@@ -28,18 +24,7 @@ vi.mock('../DoctorChecksPanel', () => ({
   DoctorChecksPanel: () => null
 }))
 
-vi.mock('@renderer/components/feedback/DiagnosticUploadPanel', () => ({
-  DiagnosticUploadPanel: ({ ref }: { ref?: RefObject<DiagnosticUploadPanelHandle | null> }) => {
-    useImperativeHandle(ref, () => ({ requestClose: mocks.requestReportClose }), [])
-    return <div>Report panel boundary</div>
-  }
-}))
-
-vi.mock('@renderer/components/feedback/DiagnosticHistoryDialog', () => ({
-  DiagnosticHistoryDialog: ({ open }: { open: boolean }) =>
-    open ? <div role="dialog" aria-label="Diagnostic history" /> : null
-}))
-
+vi.mock('@renderer/components/feedback/DiagnosticBundlePanel', () => ({ default: () => <div>Local export</div> }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
@@ -80,7 +65,7 @@ function createController(overrides: ControllerOverrides = {}) {
     run: vi.fn<DoctorController['run']>(),
     scope: 'global',
     session: {
-      activePanel: 'report',
+      activePanel: 'export',
       descriptionDraft: '',
       fixedCheckIds: [],
       interaction: { kind: 'idle' },
@@ -104,7 +89,6 @@ describe('DoctorDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.controller = createController()
-    mocks.requestReportClose.mockResolvedValue(true)
   })
 
   it('routes a directly requested report to local export without mounting upload', async () => {
@@ -117,15 +101,14 @@ describe('DoctorDialog', () => {
     expect(screen.queryByRole('button', { name: 'settings.about.feedback.history.title' })).not.toBeInTheDocument()
   })
 
-  it('returns an internally opened report to checks after the report panel accepts dismissal', async () => {
+  it('returns from local export to checks', async () => {
     const user = userEvent.setup()
     const resolve = vi.fn()
     render(<DoctorDialog initialPanel="checks" open resolve={resolve} />)
 
-    await screen.findByText('Report panel boundary')
+    await screen.findByText('Local export')
     await user.click(screen.getByRole('button', { name: 'settings.doctor.actions.back_to_checks' }))
 
-    expect(mocks.requestReportClose).toHaveBeenCalledOnce()
     expect(mocks.controller.setPanel).toHaveBeenCalledWith('checks')
     expect(resolve).not.toHaveBeenCalled()
   })
@@ -145,7 +128,6 @@ describe('DoctorDialog', () => {
     await user.keyboard('{Escape}')
 
     expect(dialog).toBeVisible()
-    expect(mocks.requestReportClose).not.toHaveBeenCalled()
     expect(resolve).not.toHaveBeenCalled()
   })
 })

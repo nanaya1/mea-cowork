@@ -108,11 +108,9 @@ describe('OrgConnectorList', () => {
       { id: 'local', name: 'Renamed', reference: `cowork-resource:mcp:${'a'.repeat(64)}:42`, isActive: true }
     ]
     Object.assign(mocks.connectorsState.connectors[0], { resourceId: '42', installed: true })
-    const navigate = vi.fn((event: Event) => event.preventDefault())
-    window.addEventListener('cherry:open-main-route', navigate, { once: true })
     render(<OrgConnectorList />)
-    await userEvent.click(screen.getByRole('button', { name: 'library.skill_detail.try' }))
-    expect((navigate.mock.calls[0][0] as CustomEvent).detail.path).toBe('/app/new-task?mode=agent&mcpServerId=local')
+    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'settings.mcp.install' })).not.toBeInTheDocument()
   })
 
   it('does not guess when two services share a resource ID and no source is supplied', () => {
@@ -127,7 +125,7 @@ describe('OrgConnectorList', () => {
     expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
   })
 
-  it('launches the matching local server even if its display name changed', async () => {
+  it('marks the matching local server installed even if its display name changed', async () => {
     mocks.servers = [
       { id: 'wrong', name: 'Weather', isActive: false },
       { id: 'local', name: 'Renamed', reference: 'source-42', isActive: true }
@@ -137,11 +135,9 @@ describe('OrgConnectorList', () => {
       sourceReference: 'source-42',
       installed: true
     })
-    const navigate = vi.fn((event: Event) => event.preventDefault())
-    window.addEventListener('cherry:open-main-route', navigate, { once: true })
     render(<OrgConnectorList />)
-    await userEvent.click(screen.getByRole('button', { name: 'library.skill_detail.try' }))
-    expect((navigate.mock.calls[0][0] as CustomEvent).detail.path).toBe('/app/new-task?mode=agent&mcpServerId=local')
+    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'settings.mcp.install' })).not.toBeInTheDocument()
     expect(mocks.install).not.toHaveBeenCalled()
   })
 

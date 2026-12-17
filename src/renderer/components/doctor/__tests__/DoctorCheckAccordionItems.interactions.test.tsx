@@ -289,7 +289,7 @@ describe('DoctorCheckAccordionItems interactions', () => {
     await userEvent
       .setup()
       .click(within(otherChecks).getByRole('button', { name: /settings\.doctor\.checks\.logs-recent-findings\.title/ }))
-    expect(within(otherChecks).getByRole('button', { name: 'settings.doctor.actions.report_problem' })).toBeVisible()
+    expect(within(otherChecks).getByRole('button', { name: 'settings.doctor.panels.export' })).toBeVisible()
     expect(screen.queryByText('settings.doctor.summary.basic_healthy')).not.toBeInTheDocument()
 
     view.rerender(

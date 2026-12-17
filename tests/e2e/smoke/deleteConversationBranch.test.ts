@@ -91,7 +91,7 @@ function request<T>(page: Page, method: DataRequest['method'], path: string, par
 async function openTopic(page: Page, seeded: { assistantId: string; topicId: string }) {
   await page.evaluate(({ assistantId, topicId }) => {
     window.dispatchEvent(
-      new CustomEvent('cherry:open-main-route', {
+      new CustomEvent('meacowork:open-main-route', {
         cancelable: true,
         detail: { path: `/app/chat?assistantId=${assistantId}&topicId=${topicId}` }
       })

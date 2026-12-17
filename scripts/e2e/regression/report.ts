@@ -123,7 +123,7 @@ export function renderMarkdown(run: RegressionRun): string {
   const availableCapabilities = capabilities.filter(([, result]) => result.available).length
 
   return [
-    '# Cherry Studio End-to-End Regression Report',
+    '# End-to-End Regression Report',
     '',
     `> **Overall verdict: ${VERDICT_LABELS[verdict]}**`,
     '',
@@ -199,25 +199,25 @@ export function renderJUnit(run: RegressionRun): string {
       .join('')
     const properties = sources ? `<properties>${sources}</properties>` : ''
     if (result.status === 'failed') {
-      return `    <testcase classname="cherry-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}<failure message="${escapeXml(result.summary)}" /></testcase>`
+      return `    <testcase classname="meacowork-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}<failure message="${escapeXml(result.summary)}" /></testcase>`
     }
     if (result.status !== 'passed') {
-      return `    <testcase classname="cherry-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}<skipped message="${escapeXml(result.summary)}" /></testcase>`
+      return `    <testcase classname="meacowork-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}<skipped message="${escapeXml(result.summary)}" /></testcase>`
     }
     if (properties)
-      return `    <testcase classname="cherry-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}</testcase>`
-    return `    <testcase classname="cherry-regression.${run.metadata.platform}" name="${escapeXml(name)}" />`
+      return `    <testcase classname="meacowork-regression.${run.metadata.platform}" name="${escapeXml(name)}">${properties}</testcase>`
+    return `    <testcase classname="meacowork-regression.${run.metadata.platform}" name="${escapeXml(name)}" />`
   })
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<testsuites tests="${results.length + phaseIssues.length}" failures="${failures}" skipped="${skipped}">`,
-    `  <testsuite name="cherry-regression-${run.metadata.platform}" tests="${results.length + phaseIssues.length}" failures="${failures}" skipped="${skipped}">`,
+    `  <testsuite name="meacowork-regression-${run.metadata.platform}" tests="${results.length + phaseIssues.length}" failures="${failures}" skipped="${skipped}">`,
     `    <properties><property name="provider_mode" value="${run.metadata.providerMode ?? 'unknown'}" /><property name="aimock_version" value="${escapeXml(run.metadata.mockVersion ?? '')}" /></properties>`,
     ...cases,
     ...phaseIssues.map(
       ({ id, failed, message }) =>
-        `    <testcase classname="cherry-regression.executor" name="${escapeXml(id)}"><${failed ? 'failure' : 'skipped'} message="${escapeXml(message)}" /></testcase>`
+        `    <testcase classname="meacowork-regression.executor" name="${escapeXml(id)}"><${failed ? 'failure' : 'skipped'} message="${escapeXml(message)}" /></testcase>`
     ),
     '  </testsuite>',
     '</testsuites>',
@@ -275,7 +275,7 @@ export function renderAggregateMarkdown(report: AggregateReport): string {
       })
   ])
   return [
-    '# Cherry Studio End-to-End Regression Summary',
+    '# End-to-End Regression Summary',
     '',
     `> **Overall verdict: ${VERDICT_LABELS[report.verdict]}**`,
     '',

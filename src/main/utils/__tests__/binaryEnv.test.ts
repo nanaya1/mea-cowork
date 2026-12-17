@@ -25,11 +25,11 @@ describe('getBinarySearchDirs', () => {
     expect(getBinaryShimsDir()).toBe('/mock/feature.binary.data/shims')
   })
 
-  it('returns the mise shims dir before the bundled cherry.bin dir', () => {
-    // Shims must precede cherry.bin so a user-installed copy shadows the bundled
+  it('returns the mise shims dir before the bundled meacowork.bin dir', () => {
+    // Shims must precede meacowork.bin so a user-installed copy shadows the bundled
     // one — the same ordering getBinaryPath() and shellEnv.ts rely on. The global
-    // '@application' mock resolves 'feature.binary.data' and 'cherry.bin'.
-    expect(getBinarySearchDirs()).toEqual(['/mock/feature.binary.data/shims', '/mock/cherry.bin'])
+    // '@application' mock resolves 'feature.binary.data' and 'meacowork.bin'.
+    expect(getBinarySearchDirs()).toEqual(['/mock/feature.binary.data/shims', '/mock/meacowork.bin'])
   })
 })
 
@@ -72,18 +72,18 @@ describe('mergePathPrefixes', () => {
         MISE_DATA_DIR: '/user/mise',
         CUSTOM: 'preserved'
       },
-      ['/mock/cherry.bin']
+      ['/mock/meacowork.bin']
     )
 
-    expect(env.PATH.split(':')).toEqual(['/mock/cherry.bin', '/user/mise/shims', '/usr/bin'])
+    expect(env.PATH.split(':')).toEqual(['/mock/meacowork.bin', '/user/mise/shims', '/usr/bin'])
     expect(env).toMatchObject({ MISE_DATA_DIR: '/user/mise', CUSTOM: 'preserved' })
     expect(env.MISE_CONFIG_DIR).toBeUndefined()
   })
 
   it('can append a fallback without replacing caller PATH precedence', () => {
-    const env = mergePathSuffixes({ PATH: '/user/mise/shims:/usr/bin' }, ['/mock/cherry.bin'])
+    const env = mergePathSuffixes({ PATH: '/user/mise/shims:/usr/bin' }, ['/mock/meacowork.bin'])
 
-    expect(env.PATH.split(':')).toEqual(['/user/mise/shims', '/usr/bin', '/mock/cherry.bin'])
+    expect(env.PATH.split(':')).toEqual(['/user/mise/shims', '/usr/bin', '/mock/meacowork.bin'])
   })
 })
 

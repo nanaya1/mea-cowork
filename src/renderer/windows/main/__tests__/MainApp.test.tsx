@@ -1,15 +1,18 @@
-import '@testing-library/jest-dom/vitest'
 import { MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
+import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as MockedModule from '@renderer/ipc'
 import { createSidebarShortcutId, type SidebarShortcutTarget } from '@shared/data/preference/preferenceTypes'
 
-const getPersonalStatus = vi.hoisted(() => vi.fn(async (_route: string): Promise<unknown> => ({ signedIn: false })))
+const getPersonalStatus = vi.hoisted(() =>
+  vi.fn<(route: string) => Promise<unknown>>(async () => ({ signedIn: false }))
+)
 vi.mock('@renderer/ipc', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@renderer/ipc')>()),
+  ...(await importOriginal<typeof MockedModule>()),
   ipcApi: { request: getPersonalStatus }
 }))
 

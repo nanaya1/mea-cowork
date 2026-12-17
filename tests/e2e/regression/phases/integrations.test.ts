@@ -7,6 +7,7 @@ import { createUniqueModelId } from '@shared/data/types/model'
 import { TopicSchema } from '@shared/data/types/topic'
 import type { IpcResult } from '@shared/ipc/errors/IpcError'
 
+import { REGRESSION_SKILL_NAME } from '../../../../scripts/e2e/fixtureMarkers'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { getSensitiveConfigValues } from '../../../../scripts/e2e/regression/config'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
@@ -267,7 +268,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   await openSettingsSection(page, 'Skills')
   if (
     !(await page
-      .getByText('cherry-regression-fixture', { exact: true })
+      .getByText(REGRESSION_SKILL_NAME, { exact: true })
       .isVisible()
       .catch(() => false))
   ) {
@@ -275,8 +276,8 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
     await page.getByText('Local import', { exact: true }).click()
     await page.getByRole('button', { name: 'Install from directory', exact: true }).click()
     await page.waitForTimeout(1_000)
-    chooseNativeFile(app.record.platform, app.paths, join(app.paths.fixtures, 'cherry-regression-fixture'))
-    await expect(page.getByText('cherry-regression-fixture', { exact: true })).toBeVisible({ timeout: 60_000 })
+    chooseNativeFile(app.record.platform, app.paths, join(app.paths.fixtures, REGRESSION_SKILL_NAME))
+    await expect(page.getByText(REGRESSION_SKILL_NAME, { exact: true })).toBeVisible({ timeout: 60_000 })
   }
 
   page = await app.restart('authenticated')
@@ -299,15 +300,15 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   await selectVisibleModel(page, app.config.customProvider.chatModel, providerId)
   await openSkillsPanel(page)
   await page.getByText('Manage skills', { exact: true }).click()
-  const skillSwitch = page.getByRole('switch', { name: 'cherry-regression-fixture', exact: true })
+  const skillSwitch = page.getByRole('switch', { name: REGRESSION_SKILL_NAME, exact: true })
   if ((await skillSwitch.getAttribute('aria-checked')) !== 'true') await skillSwitch.click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
   const composer = page.locator('[data-ui~="chat.composer"]:visible [contenteditable="true"]').first()
   await composer.fill('')
   await openSkillsPanel(page)
-  await composer.pressSequentially('cherry-regression-fixture')
-  await page.getByTestId('quick-panel').getByText('cherry-regression-fixture', { exact: true }).click()
+  await composer.pressSequentially(REGRESSION_SKILL_NAME)
+  await page.getByTestId('quick-panel').getByText(REGRESSION_SKILL_NAME, { exact: true }).click()
   await expect(composer.locator('[data-composer-token-kind="skill"]')).toHaveCount(1)
   await composer.press('End')
   await composer.pressSequentially(

@@ -25,7 +25,7 @@ vi.mock('../skillDependencies', () => ({
 }))
 
 vi.mock('@main/ai/toolApproval/userDataSqliteGuard', () => ({
-  USER_DATA_SQLITE_GUARD_REASON: 'Access to SQLite files inside Cherry Studio user data is blocked.',
+  USER_DATA_SQLITE_GUARD_REASON: 'Access to SQLite files inside 雪浪工匠 user data is blocked.',
   evaluateUserDataSqliteGuard: mocks.evaluateUserDataSqliteGuard
 }))
 
@@ -361,7 +361,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
       expect(decision).toEqual({
         effect: 'deny',
         reason:
-          'Headless channel or scheduled turns cannot submit MEA Cowork feedback. Keep only a sanitized local feedback draft for an interactive user to review and submit.',
+          'Headless channel or scheduled turns cannot submit 雪浪工匠 feedback. Keep only a sanitized local feedback draft for an interactive user to review and submit.',
         ruleId: 'assistant-feedback'
       })
     })
@@ -414,7 +414,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
         ).resolves.toEqual({
           effect: 'deny',
           reason:
-            'Headless channel or scheduled turns cannot present a diagnostic report for user review. Ask the user to open the feedback entry in MEA Cowork instead.',
+            'Headless channel or scheduled turns cannot present a diagnostic report for user review. Ask the user to open the feedback entry in 雪浪工匠 instead.',
           ruleId: 'support-diagnostic-draft'
         })
       }
@@ -530,7 +530,7 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
         ).resolves.toEqual({
           effect: 'deny',
           ruleId: 'user-data-sqlite-write',
-          reason: 'Access to SQLite files inside Cherry Studio user data is blocked.'
+          reason: 'Access to SQLite files inside 雪浪工匠 user data is blocked.'
         })
         expect(mocks.evaluateUserDataSqliteGuard).toHaveBeenCalledWith(
           expect.objectContaining({ runtime: 'claude-code', toolName: 'Write' })

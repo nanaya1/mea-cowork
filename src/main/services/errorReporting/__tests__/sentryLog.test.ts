@@ -33,6 +33,7 @@ import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import { IpcChannel } from '@shared/IpcChannel'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
+import type * as Constants from '@shared/utils/constants'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 import { markReportingHandled } from '@shared/utils/errorReporting'
 import { sanitizeSentryEvent } from '@shared/utils/sentry'
@@ -67,6 +68,15 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
   return { ...actual, access: vi.fn(actual.access), writeFile: vi.fn(actual.writeFile) }
 })
+// Exercise the optional reporting path with the mocked SDK only.
+const vendorServices = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof Constants>()),
+  get ENABLE_CHERRY_OFFICIAL_SERVICES() {
+    return vendorServices.enabled
+  }
+}))
+
 vi.mock('@sentry/electron/main', () => ({
   captureException: captureExceptionMock,
   captureEvent: captureEventMock,

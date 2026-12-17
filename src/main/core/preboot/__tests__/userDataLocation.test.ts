@@ -203,7 +203,7 @@ describe('getNormalizedExecutablePath', () => {
     stubFs()
     const { getNormalizedExecutablePath } = await loadModule()
     // path.join is globally mocked to args.join('/'); path.dirname is real.
-    expect(getNormalizedExecutablePath()).toBe(resolvePath('/home/alice/Applications/cherry-studio.appimage'))
+    expect(getNormalizedExecutablePath()).toBe(resolvePath('/home/alice/Applications/meacowork.appimage'))
   })
 
   it('Windows non-portable: returns app.getPath("exe") verbatim', async () => {
@@ -215,14 +215,14 @@ describe('getNormalizedExecutablePath', () => {
     expect(getNormalizedExecutablePath()).toBe('C:\\Program Files\\Cherry Studio\\Cherry Studio.exe')
   })
 
-  it('Windows portable: returns PORTABLE_EXECUTABLE_DIR/cherry-studio-portable.exe', async () => {
+  it('Windows portable: returns PORTABLE_EXECUTABLE_DIR/meacowork-portable.exe', async () => {
     vi.stubEnv('PORTABLE_EXECUTABLE_DIR', 'D:\\PortableApps\\CherryStudio')
     stubConstants({ isLinux: false, isWin: true, isPortable: true })
     stubElectron({ exePath: 'D:\\PortableApps\\CherryStudio\\Cherry Studio.exe' })
     stubBootConfig()
     stubFs()
     const { getNormalizedExecutablePath } = await loadModule()
-    expect(getNormalizedExecutablePath()).toBe(join('D:\\PortableApps\\CherryStudio', 'cherry-studio-portable.exe'))
+    expect(getNormalizedExecutablePath()).toBe(join('D:\\PortableApps\\CherryStudio', 'meacowork-portable.exe'))
   })
 })
 
@@ -443,7 +443,44 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).not.toHaveBeenCalled()
     })
 
-    it('AppImage normalized key matches in BootConfig: setPath called', async () => {
+    it('prefers the current mapping over a legacy mapping in the same directory', async () => {
+      vi.stubEnv('APPIMAGE', resolvePath('/apps/MEA Cowork.AppImage'))
+      stubConstants({ isLinux: true, isWin: false, isPortable: false })
+      stubElectron()
+      stubFs()
+      stubBootConfig({
+        'app.user_data_path': {
+          [resolvePath('/apps/cherry-studio.appimage')]: resolvePath('/old'),
+          [resolvePath('/apps/meacowork.appimage')]: resolvePath('/new')
+        }
+      })
+      const { resolveUserDataLocation } = await loadModule()
+      resolveUserDataLocation()
+      expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/new'))
+      expect(bootConfigSetMock).not.toHaveBeenCalled()
+    })
+
+    it('imports only the same-directory AppImage mapping from a legacy boot file', async () => {
+      vi.stubEnv('APPIMAGE', resolvePath('/apps/MEA Cowork.AppImage'))
+      stubConstants({ isLinux: true, isWin: false, isPortable: false })
+      stubElectron()
+      const store = stubBootConfig()
+      stubFs({ existsSyncImpl: (file) => String(file).includes('.cherrystudio') })
+      const fs = await import('node:fs')
+      vi.mocked(fs.default.readFileSync).mockReturnValue(
+        JSON.stringify({
+          'app.user_data_path': {
+            [resolvePath('/other/cherry-studio.appimage')]: resolvePath('/other-data'),
+            [resolvePath('/apps/cherry-studio.appimage')]: resolvePath('/chosen')
+          }
+        })
+      )
+      const { resolveUserDataLocation } = await loadModule()
+      resolveUserDataLocation()
+      expect(store['app.user_data_path']).toEqual({ [resolvePath('/apps/meacowork.appimage')]: resolvePath('/chosen') })
+    })
+
+    it('adopts the old AppImage key in BootConfig', async () => {
       vi.stubEnv('APPIMAGE', resolvePath('/home/alice/Apps/CherryStudio-1.0.0.AppImage'))
       stubConstants({ isLinux: true, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/tmp/.mount_abc/usr/bin/cherry-studio') })
@@ -459,12 +496,13 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/home/alice/cherry-data'))
     })
 
-    it('Windows portable normalized key matches in BootConfig: setPath called', async () => {
+    it('adopts the old Windows portable key without dropping other mappings', async () => {
       vi.stubEnv('PORTABLE_EXECUTABLE_DIR', 'D:\\PortableApps\\CherryStudio')
       stubConstants({ isLinux: false, isWin: true, isPortable: true })
       stubElectron({ exePath: 'D:\\PortableApps\\CherryStudio\\Cherry Studio.exe' })
-      stubBootConfig({
+      const store = stubBootConfig({
         'app.user_data_path': {
+          '/other': '/data',
           [join('D:\\PortableApps\\CherryStudio', 'cherry-studio-portable.exe')]: 'D:\\Data\\Cherry'
         }
       })
@@ -472,6 +510,11 @@ describe('resolveUserDataLocation', () => {
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
       expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\Data\\Cherry')
+      expect(store['app.user_data_path']).toEqual({
+        '/other': '/data',
+        [join('D:\\PortableApps\\CherryStudio', 'cherry-studio-portable.exe')]: 'D:\\Data\\Cherry',
+        [join('D:\\PortableApps\\CherryStudio', 'meacowork-portable.exe')]: 'D:\\Data\\Cherry'
+      })
     })
   })
 

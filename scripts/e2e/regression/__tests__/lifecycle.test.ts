@@ -6,6 +6,8 @@ import { dirname, join, posix, win32 } from 'node:path'
 
 import { afterEach, vi } from 'vitest'
 
+import { DATABASE_FILENAME } from '../../../../src/main/core/paths/databaseNames'
+
 const { execFileSyncMock, spawnMock } = vi.hoisted(() => ({
   spawnMock: vi.fn(),
   execFileSyncMock: vi.fn()
@@ -32,7 +34,7 @@ afterEach(() => {
 
 describe('isolated profile environment', () => {
   it('makes native shell directories available inside the isolated Windows profile', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-windows-profile-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-windows-profile-'))
     vi.stubGlobal('process', { ...process, platform: 'win32' })
     try {
       const environment = createProfileEnvironment(getRunPaths(directory), 'authenticated')
@@ -60,12 +62,12 @@ describe('owned application lifecycle', () => {
     'permits a complete %s profile backup only after the owned application finishes normal shutdown: %s',
     async (platform, outcome) => {
       vi.useFakeTimers()
-      const directory = mkdtempSync(join(tmpdir(), 'cherry-stopped-profile-'))
+      const directory = mkdtempSync(join(tmpdir(), 'meacowork-stopped-profile-'))
       const paths = getRunPaths(directory)
       ensureRunDirectories(paths)
       const profile = join(paths.profiles, 'authenticated', 'userData')
       const files = {
-        'Data/cherrystudio.sqlite': 'database committed during normal shutdown',
+        [`Data/${DATABASE_FILENAME}`]: 'database committed during normal shutdown',
         'Network/Cookies': 'cookie store closed during normal shutdown',
         'Data/Files/owned.txt': 'complete business file contents'
       }
@@ -154,7 +156,7 @@ describe('owned application lifecycle', () => {
     'observes an unverified macOS group without signalling its members: %s',
     async (outcome) => {
       vi.useFakeTimers()
-      const directory = mkdtempSync(join(tmpdir(), 'cherry-draining-runner-'))
+      const directory = mkdtempSync(join(tmpdir(), 'meacowork-draining-runner-'))
       const paths = getRunPaths(directory)
       ensureRunDirectories(paths)
       const runnerPid = 42_000
@@ -219,7 +221,7 @@ describe('owned application lifecycle', () => {
     'handles a still-visible macOS runner whose command lookup races with exit: %s',
     async (outcome) => {
       vi.useFakeTimers()
-      const directory = mkdtempSync(join(tmpdir(), 'cherry-visible-runner-'))
+      const directory = mkdtempSync(join(tmpdir(), 'meacowork-visible-runner-'))
       const paths = getRunPaths(directory)
       ensureRunDirectories(paths)
       const runnerPid = 42_000
@@ -299,7 +301,7 @@ describe('owned application lifecycle', () => {
     'observes an unverified macOS survivor after owned SIGTERM without escalating its signal: %s',
     async (outcome) => {
       vi.useFakeTimers()
-      const directory = mkdtempSync(join(tmpdir(), 'cherry-escalating-runner-'))
+      const directory = mkdtempSync(join(tmpdir(), 'meacowork-escalating-runner-'))
       const paths = getRunPaths(directory)
       ensureRunDirectories(paths)
       const runnerPid = 42_000
@@ -388,7 +390,7 @@ describe('owned application lifecycle', () => {
   it.each(['ESRCH', 'EPERM', 'UNKNOWN', 'alive'])(
     'handles a Windows identity lookup race without terminating an unverified PID: %s',
     async (liveness) => {
-      const directory = mkdtempSync(join(tmpdir(), 'cherry-exiting-runner-'))
+      const directory = mkdtempSync(join(tmpdir(), 'meacowork-exiting-runner-'))
       const paths = getRunPaths(directory)
       ensureRunDirectories(paths)
       const pid = 42_000
@@ -456,18 +458,18 @@ describe('owned application lifecycle', () => {
 
   it('stops a packaged macOS relocation without triggering a renderer-driven relaunch', async () => {
     vi.useFakeTimers()
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const mainPid = 42_000
     const rendererPid = 42_001
-    const executablePath = posix.join(directory, 'Cherry Studio.app/Contents/MacOS/Cherry Studio')
+    const executablePath = posix.join(directory, 'MEA Cowork.app/Contents/MacOS/MEA Cowork')
     const alive = new Set([mainPid, rendererPid])
     let relaunched = false
     let command = executablePath
     let helperCommand = posix.join(
       directory,
-      'Cherry Studio.app/Contents/Frameworks/Cherry Studio Helper.app/Contents/MacOS/Cherry Studio Helper'
+      'MEA Cowork.app/Contents/Frameworks/MEA Cowork Helper.app/Contents/MacOS/MEA Cowork Helper'
     )
     const record: AppRecord = {
       schemaVersion: 1,
@@ -535,7 +537,7 @@ describe('owned application lifecycle', () => {
   })
 
   it('reuses a live application when the requested profile already matches', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const record: AppRecord = {
@@ -570,7 +572,7 @@ describe('owned application lifecycle', () => {
   })
 
   it('force terminates the verified Windows process tree and waits for its CDP listener', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const runnerPid = 42_000
@@ -644,7 +646,7 @@ describe('owned application lifecycle', () => {
   })
 
   it('only terminates a replacement Windows Electron process owned by the recorded runner', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const runnerPid = 42_000
@@ -725,7 +727,7 @@ describe('owned application lifecycle', () => {
 it.each(['macos', 'windows'] as const)(
   'reports an inspector port that remains held after %s cleanup',
   async (platform) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-inspector-release-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-inspector-release-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     writeFileSync(
@@ -762,7 +764,7 @@ it.each(['macos', 'windows'] as const)(
 )
 
 it('launches a prebuilt branch without rebuilding or inheriting another renderer server', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-prebuilt-launch-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-prebuilt-launch-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   vi.stubEnv('ELECTRON_RENDERER_URL', 'http://unrelated.invalid')

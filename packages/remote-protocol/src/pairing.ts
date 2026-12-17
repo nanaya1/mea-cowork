@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { directEndpointSchema } from './discovery'
 
 const pairingProofShape = {
-  t: z.literal('cherry-studio-pair'),
+  t: z.literal('meacowork-pair'),
   name: z.string().min(1).max(128),
   desktopIdentity: z.string().min(1).max(256),
   invitationId: z.string().min(1).max(256),

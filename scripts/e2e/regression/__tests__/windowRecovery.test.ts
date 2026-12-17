@@ -53,7 +53,7 @@ interface SlowWindow {
 
 /** An owned run with controlled renderer readiness. */
 function slowWindowRun(platform: Platform = 'windows'): SlowWindow {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-window-recovery-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-window-recovery-'))
   directories.push(directory)
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)

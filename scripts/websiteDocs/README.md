@@ -12,13 +12,15 @@ Run focused contracts with `pnpm test:scripts scripts/websiteDocs/content.test.t
 
 ## Activation
 
-Install one GitHub App on `CherryHQ/cherry-studio` and `CherryHQ/cherry-studio-website`. Grant Contents, Pull requests and Commit statuses write permission. Configure `WEBSITE_DOCS_APP_ID` as a repository variable and `WEBSITE_DOCS_APP_PRIVATE_KEY` as a secret in both repositories. Keep `WEBSITE_DOCS_SYNC_ENABLED` unset until setup is complete.
+Set the Actions repository variables `MEACOWORK_REPOSITORY` (desktop) and `MEACOWORK_WEBSITE_REPOSITORY` (website) to distinct `owner/repository` names under the same owner. Export both variables locally before running the renderer or synchronization commands. The desktop workflows skip synchronization and remote checks when either value is missing. Set `websiteRevision` in `config.json` to the renderer commit in your website repository before enabling builds.
+
+Install one GitHub App on both repositories. Grant Contents, Pull requests and Commit statuses write permission. Configure `WEBSITE_DOCS_APP_ID` as a repository variable and `WEBSITE_DOCS_APP_PRIVATE_KEY` as a secret in both repositories. Keep `WEBSITE_DOCS_SYNC_ENABLED` unset until setup is complete.
 
 Merge the import/coordinator and the website companion notification/check workflow first. Recheck both main-branch content trees before bootstrapping. The bootstrap fails if they differ; reconcile any website updates after the initial import through a normal PR first. It never treats a missing import as a deletion.
 
 ```sh
-gh workflow run sync-website-docs.yml --repo CherryHQ/cherry-studio -f bootstrap=true
-gh workflow run sync-website-docs.yml --repo CherryHQ/cherry-studio -f bootstrap=true -f apply=true
+gh workflow run sync-website-docs.yml --repo "$MEACOWORK_REPOSITORY" -f bootstrap=true
+gh workflow run sync-website-docs.yml --repo "$MEACOWORK_REPOSITORY" -f bootstrap=true -f apply=true
 ```
 
 Inspect the first run's source/destination SHAs, tree IDs and proposed checkpoint before applying. The apply run creates a signed checkpoint in the `docs-sync-state` branch, not on main. After the baseline exists, run a normal dry-run and a controlled edit in each direction. Verify the resulting PR's checks, signature and diff, merge it, and verify convergence. Then set `WEBSITE_DOCS_SYNC_ENABLED=true` in both repositories. No workflow in this change configures credentials, protections, variables, or production deployments automatically.
@@ -27,14 +29,14 @@ Require these checks for synchronization PRs in addition to each repository's no
 
 | Repository | Content validation | Plan validation | Freshness |
 | --- | --- | --- | --- |
-| `CherryHQ/cherry-studio` | `Website docs content` | `Website docs plan` | `website-docs/freshness` |
-| `CherryHQ/cherry-studio-website` | `checks` | `Website docs plan` | `website-docs/freshness` |
+| `MEACOWORK_REPOSITORY` | `Website docs content` | `Website docs plan` | `website-docs/freshness` |
+| `MEACOWORK_WEBSITE_REPOSITORY` | `checks` | `Website docs plan` | `website-docs/freshness` |
 
 Content and plan validation run from ordinary read-only PR workflows. The coordinator maintains the freshness status when either repository changes. Only same-repository `docs-sync/content` PRs need the synchronization-specific requirements; do not add a status that never runs as a global requirement for unrelated PRs. Configure branch rules or a required aggregate accordingly. A cross-repository source can change between a check and merge; this is eventual synchronization, not an atomic release lock.
 
 ## Operation and recovery
 
-Both main branches request reconciliation after mapped content changes. Website notifications contain no caller-selected revision. The coordinator always reads both fixed repositories' current main heads. Every six hours it also retries missed notifications. Manual runs default to dry-run; automatic runs write only when the enable variable is true.
+Both main branches request reconciliation after mapped content changes. Website notifications contain no caller-selected revision. The coordinator always reads the current main heads of both configured repositories. Every six hours it also retries missed notifications. Manual runs default to dry-run; automatic runs write only when the enable variable is true.
 
 The shared baseline records two commit SHAs whose canonical mapped Git trees agree. Git merges text from this common baseline with rename detection disabled; conflicting text, binary, deletion/edit or file types stop the whole batch. The job summary reports all three trees, observed commits and conflict paths. Resolve conflicting paths in normal PRs on both repositories until their content agrees, then rerun. Remaining independent edits are still eligible for reconciliation. Never reset the checkpoint to hide divergence.
 
@@ -43,7 +45,7 @@ The coordinator maintains one `docs-sync/content` PR per repository. GitHub sign
 Editing a synchronization branch manually stops its automatic refresh. Complete that PR manually or move the intended resolution into an ordinary PR. If the edited synchronization PR is closed instead of merged, preserve its edits and remove its manually edited bot branch before resuming; the coordinator never deletes or overwrites that branch for you. Closing a synchronization PR without merging pauses that direction; closing a converged PR by the coordinator is distinguished from a deliberate pause. Resume explicitly:
 
 ```sh
-gh workflow run sync-website-docs.yml --repo CherryHQ/cherry-studio -f apply=true -f resume=website
+gh workflow run sync-website-docs.yml --repo "$MEACOWORK_REPOSITORY" -f apply=true -f resume=website
 ```
 
 Use `resume=desktop` or `resume=all` for the other directions. Duplicate and delayed events compare current content; they do not replay old directory copies. A retry reuses the existing PR when its result and plan are still current. One-sided merges and unchanged bot content do not create a reverse loop. The checkpoint advances only when both current mapped trees agree. Missing history, credentials, permissions, or a stale destination head fails the run without acknowledging unseen content. An interrupted first checkpoint can be retried with `bootstrap=true` after inspecting equal trees.

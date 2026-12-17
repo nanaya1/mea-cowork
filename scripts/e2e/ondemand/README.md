@@ -4,26 +4,28 @@
 
 ## Dispatch
 
+GitHub Actions supplies `GITHUB_REPOSITORY`. For local use, export `MEACOWORK_REPOSITORY` as `owner/repository`. The controller prefers a nonblank `GITHUB_REPOSITORY` for ref resolution and release downloads. If neither variable is set, those commands exit with code 2 before contacting GitHub.
+
 Use `--ref main` to select the controller and `-f ref=...` to select the application. The workflow pins and reports both SHAs. The workflow must first exist on the default branch before GitHub accepts a dispatch; `--ref` cannot bypass first-time registration. After that initial merge, selecting a development branch explicitly tests its controller version.
 
 ```sh
-gh workflow run qa-ondemand.yml --repo CherryHQ/cherry-studio --ref main \
+gh workflow run qa-ondemand.yml --repo "${GITHUB_REPOSITORY:-${MEACOWORK_REPOSITORY:?Set MEACOWORK_REPOSITORY}}" --ref main \
   -f platform=windows -f mode=branch -f ref=main -f spec=smoke
 
-gh workflow run qa-ondemand.yml --repo CherryHQ/cherry-studio --ref main \
+gh workflow run qa-ondemand.yml --repo "${GITHUB_REPOSITORY:-${MEACOWORK_REPOSITORY:?Set MEACOWORK_REPOSITORY}}" --ref main \
   -f platform=macos -f mode=tag -f ref=v2.1.7 -f spec=smoke
 
-gh workflow run qa-ondemand.yml --repo CherryHQ/cherry-studio --ref main \
-  -f platform=windows -f mode=branch -f ref=main -f spec=provider-setup \
+gh workflow run qa-ondemand.yml --repo "${GITHUB_REPOSITORY:-${MEACOWORK_REPOSITORY:?Set MEACOWORK_REPOSITORY}}" --ref main \
+  -f platform=windows -f mode=branch -f ref=main -f spec=personal-login \
   -f plan="$(cat tests/e2e/ondemand/plans/example.json)"
 
-gh workflow run qa-ondemand.yml --repo CherryHQ/cherry-studio --ref main \
+gh workflow run qa-ondemand.yml --repo "${GITHUB_REPOSITORY:-${MEACOWORK_REPOSITORY:?Set MEACOWORK_REPOSITORY}}" --ref main \
   -f platform=windows -f mode=branch -f ref=main -f profile=authenticated -f spec=smoke
 ```
 
 With a plan, `spec` is only the report name and needs no matching file. Without a plan, `smoke` uses the bundled JSON; other names require a reviewed code scenario. Names must match `^[a-z0-9][a-z0-9-]{0,40}$`. The plan's **10,240 UTF-8 byte** limit is a tool policy, separate from GitHub's dispatch payload limit. Use a reviewed scenario for longer flows. `timeout_minutes` defaults to 45; branch runs require 15–360 minutes, tag runs 1–360. Branch dependencies and Electron preparation can take several minutes before the test starts.
 
-The platform/spec concurrency group queues requests with `queue: max` and never cancels an active request; it does not deduplicate plans. Linux is tracked in [#22055](https://github.com/CherryHQ/cherry-studio/issues/22055): three consecutive running days of green Windows branch/main and tag smoke, at least six successful runs with complete evidence. Count dispatch dates in Asia/Shanghai, skip dates without runs, do not skip incomplete running days, and reset on related failure/cancellation. Controller SHA changes alone do not reset the evidence.
+The platform/spec concurrency group queues requests with `queue: max` and never cancels an active request; it does not deduplicate plans. Linux readiness requires three consecutive running days of green Windows branch/main and tag smoke, at least six successful runs with complete evidence. Count dispatch dates in Asia/Shanghai, skip dates without runs, do not skip incomplete running days, and reset on related failure/cancellation. Controller SHA changes alone do not reset the evidence.
 
 ## Plans and environment
 
@@ -43,16 +45,16 @@ A strict JSON object contains nonempty `steps`, optional `continueOnFailure` (de
 
 Selectors must identify a single element for actions and `waitFor`. `expectVisible` and `expectText` check the first matching element; a hidden first match fails even if a later match is visible. `clickRole` accepts the roles enumerated in `plan.ts`. Actions/assertions default to 15 seconds; startup has a separate 120-second budget in both branch and tag modes. Branch preparation builds the application once; startup uses `electron-vite preview --skipBuild` to load that build. Default execution stops at the first failure and marks remaining steps `not_run`. `continueOnFailure: true` collects more assertion failures, but never turns a failed/incomplete run into a pass; lost application connections still stop execution.
 
-The controller enforces zh-CN through Electron and Preference, reloads, and verifies a visible Chinese UI marker: an onboarding combobox named `语言` or the shell button named `启动台`. These accessible names depend on the application's `common.language` and `title.launchpad` translations; changes to those translations require updating the controller's markers. The language control works across all onboarding steps. A structural `data-ui` selector alone cannot establish that Chinese translations are displayed. Environment inspection is fixed controller code; plans cannot supply JavaScript, shell commands, or IPC routes. A release lacking the required interfaces fails explicitly.
+The controller sets the language to zh-CN, reloads the window and checks for a visible Chinese marker. It accepts the 登录 button on the sign-in page and 新建任务 or 启动台 in the workspace. The smoke plan accepts either screen. The example plan requires a signed-out profile and never clicks 登录. Environment inspection is fixed controller code; plans cannot supply JavaScript, shell commands, or IPC routes. A release lacking the required interfaces fails explicitly.
 
 Hosted jobs set `TZ=Asia/Shanghai` for the controller and inherited application environment without changing the runner's operating-system settings. The controller defaults an unset `TZ` to `Asia/Shanghai` before creating its report or launching the application, including when Git Bash drops it on Windows. An explicitly supplied timezone is preserved. Actual main-process and renderer timezones are still recorded. Ordinary plans do not fail because of timezone differences. `requiredTimezone` makes matching application main-process and renderer timezones mandatory; it verifies a dependency rather than selecting a timezone.
 
-The `profile` input defaults to `clean`, preserves fresh onboarding, and requires no provider credentials. `authenticated` uses a separate isolated profile and configures repository-owned test providers through the application's DataApi before completing onboarding. It sets global defaults for chat and translation. Existing assistants keep their own model choices, so scenarios using a built-in assistant must select the configured test model. The profile does not log in to CherryIN or create knowledge-base content.
+The default `clean` profile starts at the sign-in screen and requires no provider credentials. The separate `authenticated` profile requires an existing signed-in workspace. It does not sign in automatically. If the sign-in screen is visible, setup fails before writing provider or preference data. Otherwise the controller configures the test providers through the application’s DataApi. It sets global defaults for chat and translation. Existing assistants keep their own model choices, so scenarios using a built-in assistant must select the configured test model. The profile does not create knowledge-base content.
 
 ## Results
 
 ```sh
-gh run download <run-id> --repo CherryHQ/cherry-studio \
+gh run download <run-id> --repo "${GITHUB_REPOSITORY:-${MEACOWORK_REPOSITORY:?Set MEACOWORK_REPOSITORY}}" \
   -n qa-ondemand-<spec>-<platform>-<sha7> -D ./evidence
 ```
 

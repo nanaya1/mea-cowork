@@ -4,10 +4,24 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { net, shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
-vi.mock('@shared/utils/constants', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/utils/constants')>()),
-  ENABLE_CHERRY_OFFICIAL_SERVICES: true
-}))
+import type * as GatewayConfig from '../../CherryInOAuthConfig'
+
+// Exercise the shared loopback transport with test-only hosts. Production has no CherryIN hosts.
+vi.mock('../../CherryInOAuthConfig', async (importOriginal) => {
+  const actual = await importOriginal<typeof GatewayConfig>()
+  const hosts = ['https://gateway.example', 'https://secondary.example']
+  return {
+    ...actual,
+    GATEWAY_OAUTH_CONFIGS: {
+      ...actual.GATEWAY_OAUTH_CONFIGS,
+      cherryin: { ...actual.CHERRYIN_CONFIG, ALLOWED_HOSTS: hosts }
+    },
+    validateGatewayApiHost(providerId: GatewayConfig.GatewayProviderId, host: string) {
+      if (providerId === 'cherryin' && hosts.includes(host)) return
+      actual.validateGatewayApiHost(providerId, host)
+    }
+  }
+})
 
 import '@data/services/ProviderRegistryService'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -215,12 +229,12 @@ describe('OAuth login with a real callback server and token store', () => {
   })
 
   it('rejects a second CherryIN login to a different server without interrupting the first', async () => {
-    const login = service.signIn('window-a', 'cherryin', 'owner', { apiHost: 'https://open.cherryin.ai' })
+    const login = service.signIn('window-a', 'cherryin', 'owner', { apiHost: 'https://gateway.example' })
     void login.catch(() => {})
     await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
 
     await expect(
-      service.signIn('window-a', 'cherryin', 'other', { apiHost: 'https://open.cherryin.dev' })
+      service.signIn('window-a', 'cherryin', 'other', { apiHost: 'https://secondary.example' })
     ).rejects.toThrow(/another server/)
 
     await authorize()

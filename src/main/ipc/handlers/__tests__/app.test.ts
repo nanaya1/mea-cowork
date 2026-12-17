@@ -38,7 +38,7 @@ vi.mock('@main/services/cacheCleanup', () => ({
   cacheCleanupService: { inspect: cacheCleanupInspectMock, run: cacheCleanupRunMock }
 }))
 vi.mock('electron', () => ({
-  app: { getVersion: () => '1.0.0', isPackaged: true },
+  app: { getVersion: () => '1.0.0', getPath: (name: string) => '/mock/' + name, isPackaged: true },
   BrowserWindow: { getAllWindows: () => [] },
   webContents: { getAllWebContents: () => [] }
 }))

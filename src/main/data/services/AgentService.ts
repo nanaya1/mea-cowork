@@ -27,7 +27,7 @@ import { clearSingleFileRefTx, insertSingleFileRefTx } from '@data/services/util
 import { loggerService } from '@logger'
 import { Emitter, type Event } from '@main/core/lifecycle'
 import { t } from '@main/i18n'
-import { BUILTIN_AGENT_ROLE, type BuiltinAgentRole, CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { BUILTIN_AGENT_ROLE, type BuiltinAgentRole, SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { resolveReasoningEffortForModel } from '@shared/ai/reasoning'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
@@ -98,7 +98,7 @@ function getAgentDescription(id: string, description: string, configuration: unk
     if (builtinRole === BUILTIN_AGENT_ROLE.ASSISTANT) {
       return t('agent.builtin.cherry_assistant.description')
     }
-    if (id === CHERRY_SUPPORT_AGENT_ID && builtinRole === BUILTIN_AGENT_ROLE.SUPPORT) {
+    if (id === SUPPORT_AGENT_ID && builtinRole === BUILTIN_AGENT_ROLE.SUPPORT) {
       return t('agent.builtin.cherry_support.description')
     }
     if (builtinRole === BUILTIN_AGENT_ROLE.DOCTOR) {
@@ -114,9 +114,7 @@ const notDoctorAgent: SQL = sql`coalesce(json_extract(${agentsTable.configuratio
 /** Support also requires its reserved ID, so a legacy marker on another Agent never matches. */
 function builtinRolePredicate(builtinRole: string): SQL {
   const roleMatch = sql`json_extract(${agentsTable.configuration}, '$.builtin_role') = ${builtinRole}`
-  return builtinRole === BUILTIN_AGENT_ROLE.SUPPORT
-    ? and(eq(agentsTable.id, CHERRY_SUPPORT_AGENT_ID), roleMatch)!
-    : roleMatch
+  return builtinRole === BUILTIN_AGENT_ROLE.SUPPORT ? and(eq(agentsTable.id, SUPPORT_AGENT_ID), roleMatch)! : roleMatch
 }
 
 // Keep legacy feedback conversations addressable by ID without exposing the retired Agent in the library.
@@ -129,7 +127,7 @@ function buildAgentSearchPredicate(search: string): SQL {
   // The builtin description is an i18n-owned fallback when the database value is blank, so include
   // its localized main-process fallback in SQL rather than limiting search to a renderer page.
   const assistantDescriptionMatch = sql`${agentsTable.description} = '' AND json_extract(${agentsTable.configuration}, '$.builtin_role') = ${BUILTIN_AGENT_ROLE.ASSISTANT} AND ${t('agent.builtin.cherry_assistant.description')} LIKE ${pattern} ESCAPE '\\'`
-  const supportDescriptionMatch = sql`${agentsTable.id} = ${CHERRY_SUPPORT_AGENT_ID} AND ${agentsTable.description} = '' AND json_extract(${agentsTable.configuration}, '$.builtin_role') = ${BUILTIN_AGENT_ROLE.SUPPORT} AND ${t('agent.builtin.cherry_support.description')} LIKE ${pattern} ESCAPE '\\'`
+  const supportDescriptionMatch = sql`${agentsTable.id} = ${SUPPORT_AGENT_ID} AND ${agentsTable.description} = '' AND json_extract(${agentsTable.configuration}, '$.builtin_role') = ${BUILTIN_AGENT_ROLE.SUPPORT} AND ${t('agent.builtin.cherry_support.description')} LIKE ${pattern} ESCAPE '\\'`
   const doctorDescriptionMatch = sql`${agentsTable.description} = '' AND json_extract(${agentsTable.configuration}, '$.builtin_role') = ${BUILTIN_AGENT_ROLE.DOCTOR} AND ${t('agent.builtin.cherry_doctor.description')} LIKE ${pattern} ESCAPE '\\'`
   return or(nameMatch, descriptionMatch, assistantDescriptionMatch, supportDescriptionMatch, doctorDescriptionMatch)!
 }
@@ -156,7 +154,7 @@ function removeUntrustedSupportRole(id: string, configuration: unknown): Record<
     configuration && typeof configuration === 'object' && !Array.isArray(configuration)
       ? { ...(configuration as Record<string, unknown>) }
       : {}
-  if (id === CHERRY_SUPPORT_AGENT_ID || getBuiltinRole(configuration) !== BUILTIN_AGENT_ROLE.SUPPORT) {
+  if (id === SUPPORT_AGENT_ID || getBuiltinRole(configuration) !== BUILTIN_AGENT_ROLE.SUPPORT) {
     return next
   }
   delete next.builtin_role
@@ -211,7 +209,7 @@ function parseConfiguration(raw: unknown, agentId: string): AgentConfiguration |
   if (invalidKeys.length > 0) {
     logger.warn('Agent configuration drift detected; dropping invalid keys', { invalidKeys })
   }
-  if (agentId !== CHERRY_SUPPORT_AGENT_ID && data?.builtin_role === BUILTIN_AGENT_ROLE.SUPPORT) {
+  if (agentId !== SUPPORT_AGENT_ID && data?.builtin_role === BUILTIN_AGENT_ROLE.SUPPORT) {
     delete data.builtin_role
   }
   return data
@@ -507,10 +505,10 @@ export class AgentService {
     insertData: Omit<InsertAgentRow, 'orderKey'>,
     position: 'first' | 'last' = 'last'
   ): { agent: AgentRow; modelName: string | null } | null {
-    if (getBuiltinRole(insertData.configuration) === BUILTIN_AGENT_ROLE.SUPPORT && id !== CHERRY_SUPPORT_AGENT_ID) {
+    if (getBuiltinRole(insertData.configuration) === BUILTIN_AGENT_ROLE.SUPPORT && id !== SUPPORT_AGENT_ID) {
       throw DataApiErrorFactory.invalidOperation(
         'create built-in Agent',
-        'Cherry Support must use its reserved system identity'
+        'The built-in feedback assistant must use its reserved system identity'
       )
     }
     insertWithOrderKey(tx, agentsTable, insertData, { pkColumn: agentsTable.id, position })
@@ -550,7 +548,7 @@ export class AgentService {
       .from(agentsTable)
       .where(
         and(
-          ne(agentsTable.id, CHERRY_SUPPORT_AGENT_ID),
+          ne(agentsTable.id, SUPPORT_AGENT_ID),
           sql`json_extract(${agentsTable.configuration}, '$.builtin_role') = ${BUILTIN_AGENT_ROLE.SUPPORT}`
         )
       )
@@ -565,7 +563,7 @@ export class AgentService {
 
   /** Claim the reserved Support ID without replacing user-owned fields or relations. */
   claimBuiltinSupportIdentityTx(tx: DbOrTx, options: { restoreDeleted?: boolean } = {}): AgentRow | null {
-    const [existing] = tx.select().from(agentsTable).where(eq(agentsTable.id, CHERRY_SUPPORT_AGENT_ID)).limit(1).all()
+    const [existing] = tx.select().from(agentsTable).where(eq(agentsTable.id, SUPPORT_AGENT_ID)).limit(1).all()
     if (!existing) return null
 
     const shouldRestore = options.restoreDeleted === true && existing.deletedAt !== null
@@ -581,10 +579,10 @@ export class AgentService {
         configuration,
         ...(shouldRestore ? { deletedAt: null } : {})
       })
-      .where(eq(agentsTable.id, CHERRY_SUPPORT_AGENT_ID))
+      .where(eq(agentsTable.id, SUPPORT_AGENT_ID))
       .run()
 
-    const [claimed] = tx.select().from(agentsTable).where(eq(agentsTable.id, CHERRY_SUPPORT_AGENT_ID)).limit(1).all()
+    const [claimed] = tx.select().from(agentsTable).where(eq(agentsTable.id, SUPPORT_AGENT_ID)).limit(1).all()
     return claimed ?? null
   }
 
@@ -605,7 +603,7 @@ export class AgentService {
       const [preClaim] = tx
         .select({ deletedAt: agentsTable.deletedAt })
         .from(agentsTable)
-        .where(eq(agentsTable.id, CHERRY_SUPPORT_AGENT_ID))
+        .where(eq(agentsTable.id, SUPPORT_AGENT_ID))
         .limit(1)
         .all()
       this.claimBuiltinSupportIdentityTx(tx, { restoreDeleted: true })
@@ -634,7 +632,7 @@ export class AgentService {
 
     const preferredModel = input.preferredModelId ? modelService.findByIdTx(tx, input.preferredModelId) : null
     const model = preferredModel && isGatewayRoutableModel(preferredModel) ? input.preferredModelId : null
-    const agentId = input.builtinRole === BUILTIN_AGENT_ROLE.SUPPORT ? CHERRY_SUPPORT_AGENT_ID : uuidv4()
+    const agentId = input.builtinRole === BUILTIN_AGENT_ROLE.SUPPORT ? SUPPORT_AGENT_ID : uuidv4()
     const created = this.createAgentTx(tx, agentId, {
       id: agentId,
       type: input.type,

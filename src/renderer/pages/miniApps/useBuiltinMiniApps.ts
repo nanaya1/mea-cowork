@@ -11,7 +11,7 @@ import { toFileUrl } from '@shared/utils/file'
 export interface BuiltinMiniAppEntry {
   appId: string
   name: string
-  /** `file://` — an uninstalled builtin has no `cherry-miniapp://` origin yet (§10.4). */
+  /** `file://` — an uninstalled builtin has no `meacowork-miniapp://` origin yet (§10.4). */
   iconUrl: string
 }
 

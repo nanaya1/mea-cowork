@@ -1,10 +1,10 @@
 ---
-description: Install and use custom mini apps that can call the AI models configured in Cherry Studio
+description: Install and use custom mini apps that can call the AI models configured in MEA Cowork
 icon: wand-magic-sparkles
 ---
 # Generative Mini Apps
 
-Generative Mini Apps are local web apps that run inside Cherry Studio's [Mini Apps](README.md). Unlike website mini apps, which simply open a URL, a generative mini app is installed from a `.miniapp` package and — with your permission — can call the AI models you have configured in Cherry Studio, turning a general model into a dedicated writing, extraction or learning tool.
+Generative Mini Apps are local web apps that run inside MEA Cowork's [Mini Apps](README.md). Unlike website mini apps, which simply open a URL, a generative mini app is installed from a `.miniapp` package and — with your permission — can call the AI models you have configured in MEA Cowork, turning a general model into a dedicated writing, extraction or learning tool.
 
 ## Install a Generative Mini App
 
@@ -21,6 +21,12 @@ To manage an installed mini app — permissions, AI models, storage or updates �
 {% endhint %}
 
 ***
+
+When packaging your own mini app, use an ID under a domain you control. Both `com.meacowork.*` and `com.cherrystudio.*` are reserved.
+
+Use `window.meacowork` for host capabilities. Existing apps can keep using `window.cherry` with the same permissions and quotas.
+
+Link to `/__meacowork/theme.css` to follow the host theme. Older mini apps can continue using `/__cherry/theme.css`.
 
 ### Get Help and Submit Feedback
 

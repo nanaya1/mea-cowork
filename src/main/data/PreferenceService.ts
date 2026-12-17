@@ -201,6 +201,7 @@ type ResolvedPreferenceKey =
 @DependsOn(['DbService'])
 export class PreferenceService extends BaseService {
   private windowSubscriptions = new Map<number, Set<string>>() // windowId -> Set<keys>
+  // oxlint-disable-next-line no-restricted-globals -- One startup copy isolates nested mutable preferences from shared defaults.
   private cache: PreferenceDefaultScopeType = structuredClone(DefaultPreferences.default)
 
   // Custom notifier for main process change notifications

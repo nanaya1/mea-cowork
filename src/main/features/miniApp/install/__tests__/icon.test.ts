@@ -71,7 +71,7 @@ function seedInstalledApp() {
       kind: 'app',
       presetMiniAppId: null,
       name: 'My Game',
-      url: `cherry-miniapp://${APP_ID}/index.html`,
+      url: `meacowork-miniapp://${APP_ID}/index.html`,
       status: 'enabled',
       orderKey: 'a0'
     })

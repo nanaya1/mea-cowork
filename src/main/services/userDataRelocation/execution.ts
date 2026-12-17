@@ -19,6 +19,7 @@ import {
   assertEmptyDirectory,
   assertRelocationPaths,
   assertUserDataRelocationRequest,
+  findRelocationArtifacts,
   invalid,
   isErrno,
   normalizeForCompare,
@@ -47,7 +48,8 @@ const logger = loggerService.withContext('UserDataRelocation')
 // and rollback delete a tree recursively only when the marker matches the
 // task ID, so user data that happens to sit at an artifact path is never
 // removed.
-const RELOCATION_OWNER_MARKER = '.cherry-relocation-owner.json'
+const RELOCATION_OWNER_MARKER = '.meacowork-relocation-owner.json'
+const OWNER_MARKERS = [RELOCATION_OWNER_MARKER, '.cherry-relocation-owner.json']
 // The copy lands in workPath/payload/, not in workPath itself: fsp.cp must be
 // the one to create its destination (see the cp call below), while the
 // recovery invariant needs the owner marker inside workPath before the first
@@ -58,8 +60,10 @@ const RELOCATION_PAYLOAD_DIRNAME = 'payload'
 // volume to the last byte would break the app that boots from it.
 const FREE_SPACE_SAFETY_FACTOR = 1.2
 
+const RELOCATION_OWNER_KIND = 'meacowork-user-data-relocation'
+// Interrupted migrations may still carry the previous owner's marker.
 const relocationOwnerSchema = z.object({
-  kind: z.literal('cherry-studio-user-data-relocation'),
+  kind: z.enum([RELOCATION_OWNER_KIND, 'cherry-studio-user-data-relocation']),
   taskId: z.string()
 })
 
@@ -291,7 +295,7 @@ async function executeRelocation(
         // The reset marker is bound to the source profile.
         if (
           isSourceRootEntry &&
-          (name.startsWith('Singleton') || name === RELOCATION_OWNER_MARKER || name === dataResetMarkerBasename)
+          (name.startsWith('Singleton') || OWNER_MARKERS.includes(name) || name === dataResetMarkerBasename)
         ) {
           return false
         }
@@ -427,7 +431,8 @@ function commitUserDataRelocation(targetPath: string): void {
  */
 async function recoverInterruptedCopy(pending: PendingRelocation | FailedRelocation): Promise<void> {
   const target = pending.to
-  const { workPath, asidePath } = relocationArtifactPaths(target, pending.taskId)
+  const { workPath, asidePath } =
+    findRelocationArtifacts(target, pending.taskId) ?? relocationArtifactPaths(target, pending.taskId)
   const hasWork = pathEntryExists(workPath)
   const hasAside = pathEntryExists(asidePath)
   const targetOwned = isOwnedByRelocation(target, pending.taskId)
@@ -604,13 +609,15 @@ function makeProgress(
 async function writeRelocationOwner(directory: string, taskId: string): Promise<void> {
   await fsp.writeFile(
     path.join(directory, RELOCATION_OWNER_MARKER),
-    JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId })
+    JSON.stringify({ kind: RELOCATION_OWNER_KIND, taskId })
   )
 }
 
 function isOwnedByRelocation(directory: string, taskId?: string): boolean {
   if (!taskId || !pathEntryExists(directory)) return false
-  const marker = relocationOwnerSchema.safeParse(readJsonFile(path.join(directory, RELOCATION_OWNER_MARKER)))
+  const markers = OWNER_MARKERS.filter((name) => pathEntryExists(path.join(directory, name)))
+  if (markers.length !== 1) return false
+  const marker = relocationOwnerSchema.safeParse(readJsonFile(path.join(directory, markers[0])))
   return marker.success && marker.data.taskId === taskId
 }
 

@@ -165,6 +165,7 @@ import { markdownToPlainText } from '@renderer/utils/markdown'
 import { withPriorCitationParts } from '@renderer/utils/message/exportView'
 
 import {
+  exportMarkdownToJoplin,
   exportMarkdownToObsidian,
   exportMessagesToNotion,
   exportMessageToNotion,
@@ -957,6 +958,26 @@ describe('ExportService', () => {
 
       loggerErrorSpy.mockRestore()
     })
+  })
+
+  it('sends the product name as the Joplin note source', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id: 'note-id' }))
+    const url = await preferenceService.get('data.integration.joplin.url')
+    const token = await preferenceService.get('data.integration.joplin.token')
+    try {
+      await preferenceService.set('data.integration.joplin.url', 'https://joplin.example')
+      await preferenceService.set('data.integration.joplin.token', 'test-token')
+      await expect(exportMarkdownToJoplin('Title', 'Body')).resolves.toEqual({ id: 'note-id' })
+      expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+        title: 'Title',
+        body: 'Body',
+        source: '雪浪工匠'
+      })
+    } finally {
+      fetchMock.mockRestore()
+      await preferenceService.set('data.integration.joplin.url', url)
+      await preferenceService.set('data.integration.joplin.token', token)
+    }
   })
 
   describe('exportMarkdownToObsidian', () => {

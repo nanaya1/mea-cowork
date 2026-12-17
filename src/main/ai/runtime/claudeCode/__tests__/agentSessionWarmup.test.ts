@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REASONING_FORMAT_PROFILES } from '@cherrystudio/provider-registry'
-import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { ENDPOINT_TYPE, type EndpointType, type Model, MODEL_CAPABILITY } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { computeLanguageCost } from '@shared/utils/usagePricing'
@@ -99,9 +99,8 @@ vi.mock('@main/i18n', () => ({
   getAppLanguage: mocks.getAppLanguage
 }))
 
-vi.mock('@main/services/proxy/proxyEnv', () => ({
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV: 'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES',
-  CHERRY_NODE_PROXY_RULES_ENV: 'CHERRY_STUDIO_NODE_PROXY_RULES',
+vi.mock('@main/services/proxy/proxyEnv', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   getProxyEnvironment: mocks.getProxyEnvironment
 }))
 
@@ -170,7 +169,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
     mocks.internalGateway = { baseUrl: 'http://127.0.0.1:23333', apiKey: 'gateway-key' }
     mocks.apiGatewayEnsureInternal.mockImplementation(async () => ({ ...mocks.internalGateway }))
     mocks.apiGatewayStart.mockResolvedValue(undefined)
-    mocks.apiGatewayGetAgentSessionUsageHeaders.mockReturnValue({ 'x-cherry-agent-session-id': 'session-1' })
+    mocks.apiGatewayGetAgentSessionUsageHeaders.mockReturnValue({ 'x-meacowork-agent-session-id': 'session-1' })
     mocks.getProxyEnvironment.mockReturnValue({})
     mocks.getClaudeCodeLoginShellEnvironment.mockResolvedValue({})
     // settingsBuilder receives `lastAgentSessionId` and reflects it as `resume`;
@@ -768,7 +767,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
     const request = await buildClaudeCodeQueryRequestForAgentSession('session-1')
 
     expect(request?.settings.env?.ANTHROPIC_CUSTOM_HEADERS).toBe(
-      'X-Agent: agent-value\nx-cherry-agent-session-id: session-1\nX-Cherry-Fast-Mode: false\nX-Cherry-Reasoning-Effort: default\nX-Cherry-Service-Tier: standard\nX-Shared: agent-value'
+      'X-Agent: agent-value\nx-meacowork-agent-session-id: session-1\nX-MEACowork-Fast-Mode: false\nX-MEACowork-Reasoning-Effort: default\nX-MEACowork-Service-Tier: standard\nX-Shared: agent-value'
     )
   })
 
@@ -865,7 +864,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
     mocks.getModelByKey.mockReturnValue({
       id: 'deepseek-free',
       apiModelId: 'deepseek-free',
-      group: CHERRY_CLOUD_MODEL_GROUP,
+      group: 'Cherry Cloud',
       endpointTypes: [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]
     })
     mocks.getLastRuntimeResumeToken.mockReturnValue(null)
@@ -1165,7 +1164,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'other:small-api'
     })
     expect(request?.settings.env?.ANTHROPIC_CUSTOM_HEADERS).toBe(
-      'x-cherry-agent-session-id: session-1\nX-Cherry-Fast-Mode: false\nX-Cherry-Reasoning-Effort: default\nX-Cherry-Service-Tier: standard'
+      'x-meacowork-agent-session-id: session-1\nX-MEACowork-Fast-Mode: false\nX-MEACowork-Reasoning-Effort: default\nX-MEACowork-Service-Tier: standard'
     )
     expect(request?.options.env?.API_TIMEOUT_MS).toBe('1800000')
     for (const env of [request?.settings.env, request?.options.env]) {
@@ -1279,7 +1278,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
 
   it('freezes the selected gateway service tier in request headers and connection identity', async () => {
     mocks.buildSessionSettings.mockResolvedValueOnce({
-      env: { ANTHROPIC_CUSTOM_HEADERS: 'x-cherry-service-tier: fast' }
+      env: { ANTHROPIC_CUSTOM_HEADERS: 'x-meacowork-service-tier: fast' }
     })
     const request = await buildClaudeCodeQueryRequestForAgentSession(
       'session-1',
@@ -1290,7 +1289,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
       [],
       'flex'
     )
-    expect(request?.settings.env?.ANTHROPIC_CUSTOM_HEADERS).toContain('X-Cherry-Service-Tier: flex')
+    expect(request?.settings.env?.ANTHROPIC_CUSTOM_HEADERS).toContain('X-MEACowork-Service-Tier: flex')
     const current = await deriveConnectionConfig('session-1', undefined, 'default', false, [], 'flex')
     const changed = await deriveConnectionConfig('session-1')
     if (!current.ok || !changed.ok) throw new Error('expected routable gateway configuration')
@@ -1307,7 +1306,9 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
         undefined,
         reasoningEffort
       )
-      expect(request?.options.env?.ANTHROPIC_CUSTOM_HEADERS).toContain(`X-Cherry-Reasoning-Effort: ${reasoningEffort}`)
+      expect(request?.options.env?.ANTHROPIC_CUSTOM_HEADERS).toContain(
+        `X-MEACowork-Reasoning-Effort: ${reasoningEffort}`
+      )
       expect(request?.options.thinking).toBeUndefined()
       expect(request?.options.effort).toBeUndefined()
     }
@@ -1349,7 +1350,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
     // `mergeAnthropicCustomHeaders` canonicalizes to a case-insensitively sorted, deduplicated list.
     expect(request?.settings.env).toMatchObject({
       ANTHROPIC_CUSTOM_HEADERS:
-        'x-cherry-agent-session-id: session-1\nX-Cherry-Fast-Mode: true\nX-Cherry-Reasoning-Effort: default\nX-Cherry-Service-Tier: standard'
+        'x-meacowork-agent-session-id: session-1\nX-MEACowork-Fast-Mode: true\nX-MEACowork-Reasoning-Effort: default\nX-MEACowork-Service-Tier: standard'
     })
   })
 
@@ -1358,7 +1359,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
     async (fastMode) => {
       mocks.getModelByKey.mockReturnValue({ id: 'model-1', apiModelId: 'claude-sonnet', supportsFastMode: false })
       mocks.buildSessionSettings.mockResolvedValue({
-        env: { ANTHROPIC_CUSTOM_HEADERS: `x-cherry-fast-mode: ${!fastMode}\nX-Custom: retained` }
+        env: { ANTHROPIC_CUSTOM_HEADERS: `x-meacowork-fast-mode: ${!fastMode}\nX-Custom: retained` }
       })
 
       const request = await buildClaudeCodeQueryRequestForAgentSession(
@@ -1369,7 +1370,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
         fastMode
       )
 
-      expect(request?.options.env?.ANTHROPIC_CUSTOM_HEADERS).toContain(`X-Cherry-Fast-Mode: ${fastMode}`)
+      expect(request?.options.env?.ANTHROPIC_CUSTOM_HEADERS).toContain(`X-MEACowork-Fast-Mode: ${fastMode}`)
       expect(request?.options.env?.ANTHROPIC_CUSTOM_HEADERS).toContain('X-Custom: retained')
     }
   )
@@ -1431,7 +1432,7 @@ describe('buildClaudeCodeQueryRequestForAgentSession resume-token precedence', (
 
     // Sorted canonical order — the retained custom header survives the merge.
     expect(request?.settings.env?.ANTHROPIC_CUSTOM_HEADERS).toBe(
-      'x-cherry-agent-session-id: session-1\nX-Cherry-Fast-Mode: true\nX-Cherry-Reasoning-Effort: default\nX-Cherry-Service-Tier: standard\nX-Custom-Header: retained'
+      'X-Custom-Header: retained\nx-meacowork-agent-session-id: session-1\nX-MEACowork-Fast-Mode: true\nX-MEACowork-Reasoning-Effort: default\nX-MEACowork-Service-Tier: standard'
     )
   })
 
@@ -1662,7 +1663,7 @@ describe('deriveConnectionConfig', () => {
     mocks.getModelByKey.mockReturnValue({
       id: 'deepseek-free',
       apiModelId: 'deepseek-free',
-      group: CHERRY_CLOUD_MODEL_GROUP
+      group: 'Cherry Cloud'
     })
     mocks.internalGateway = { baseUrl: 'http://127.0.0.1:23333', apiKey: 'gateway-key-1' }
     const first = await deriveSignature()
@@ -2229,8 +2230,7 @@ describe('deriveConnectionConfig', () => {
       apiKeySelection: { attribution: 'explicit', id: 'key-a', masked: 'api-****-key' }
     })
     mocks.apiGatewayGetAgentSessionUsageHeaders.mockReturnValue({
-      'x-cherry-agent-session-id': 'session-1',
-      'x-cherry-internal-usage-token': 'internal-token'
+      'x-meacowork-agent-session-id': 'session-1'
     })
     mocks.buildSessionSettings.mockResolvedValue({ env: {} })
 

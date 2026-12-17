@@ -103,7 +103,7 @@ describe('regression report gate', () => {
     )
 
     const markdown = renderMarkdown(run)
-    expect(markdown).toContain('# Cherry Studio End-to-End Regression Report')
+    expect(markdown).toContain('# End-to-End Regression Report')
     expect(markdown).toContain('> **Overall verdict: ⛔ Mock tests blocked**')
     expect(markdown).toContain(
       '| N-01 | Create and save a note | ⛔ Blocked | Task did not finish before the final report | 0 |'
@@ -113,7 +113,7 @@ describe('regression report gate', () => {
     expect(renderJUnit(run)).not.toMatch(/[\u3400-\u9fff]/)
     expect(renderAggregateMarkdown(aggregateRuns([run]))).not.toMatch(/[\u3400-\u9fff]/)
     expect(renderJUnit(run)).toContain('<skipped message="Task did not finish before the final report"')
-    expect(renderJUnit(run)).toContain('classname="cherry-regression.executor" name="startup"><skipped')
+    expect(renderJUnit(run)).toContain('classname="meacowork-regression.executor" name="startup"><skipped')
   })
 
   it('blocks missing platform reports with a mock verdict', () => {
@@ -145,6 +145,7 @@ describe('regression report gate', () => {
       'Save failed | File is read-only'
     )
     const markdown = renderAggregateMarkdown(aggregateRuns([windows, macos]))
+    expect(markdown).toContain('# End-to-End Regression Summary')
     expect(markdown).toContain('| N-01 | Create and save a note | ✅ Passed | ❌ Failed |')
     expect(markdown).not.toContain('Note saved successfully')
     expect(markdown).not.toContain('Full results')

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { loadTestConfig, mockTestConfig } from '../config'
 
 it('loads both protocol endpoints from the run-owned mock port without repository configuration', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-mock-config-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-mock-config-'))
   try {
     writeFileSync(join(directory, 'mock.json'), JSON.stringify({ port: 43210 }))
     const { customProvider } = loadTestConfig(directory)

@@ -14,13 +14,13 @@ import type { Model, UniqueModelId } from '@shared/data/types/model'
 
 import { ModelListSyncDrawer } from '../ModelList'
 import { modelListClasses } from '../primitives/ProviderSettingsPrimitives'
-import CherryInOauth from './CherryInOauth'
+import XuelangOauth from './XuelangOauth'
 
 export default function XuelangAccountSettings({ providerId }: { providerId: string }) {
   const { data: status } = useSWR('enterprise.personal.status', () => ipcApi.request('enterprise.personal.status'), {
     shouldRetryOnError: false
   })
-  return status?.signedIn === false ? <CherryInOauth providerId={providerId} /> : null
+  return status?.signedIn === false ? <XuelangOauth providerId={providerId} /> : null
 }
 
 const EMPTY_MODELS: Model[] = []

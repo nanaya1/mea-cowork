@@ -89,7 +89,7 @@ const DeviceConnectionsSettings: FC = () => {
 
   const onboardingComplete = step === 'complete' || devices.length > 0
   const showDownloadStep = ENABLE_CHERRY_OFFICIAL_SERVICES && !onboardingComplete && step === 'download'
-  const pairingActive = !showDownloadStep
+  const pairingActive = ENABLE_CHERRY_OFFICIAL_SERVICES && !showDownloadStep
 
   useEffect(() => {
     if (devices.length > 0 && step !== 'complete') setStep('complete')
@@ -237,7 +237,7 @@ const DeviceConnectionsSettings: FC = () => {
                 port: invitation.port,
                 ips: selectedAddress === 'auto' ? invitation.addresses : [selectedAddress]
               }),
-          t: 'cherry-studio-pair',
+          t: 'meacowork-pair',
           name: invitation.hostname,
           invitationId: invitation.invitationId,
           invitationSecret: invitation.invitationSecret,
@@ -295,7 +295,7 @@ const DeviceConnectionsSettings: FC = () => {
             {t('deviceConnections.title')}
           </>
         }
-        help={t('deviceConnections.description')}
+        help={pairingActive ? t('deviceConnections.description') : undefined}
       />
       <Dialog open={endpointDialogOpen} onOpenChange={setEndpointDialogOpen}>
         <DialogContent closeLabel={t('common.close')}>
@@ -348,199 +348,201 @@ const DeviceConnectionsSettings: FC = () => {
               {connectionAction}
             </StatusCard>
             <Sections>
-              <SettingGroup theme={theme} className="mt-0 overflow-hidden p-0">
-                <SectionFields>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <SettingRowTitle>{t('deviceConnections.pairing.title')}</SettingRowTitle>
-                      <div className="mt-1 text-foreground-tertiary text-xs leading-5">
-                        {t('deviceConnections.pairing.hint')}{' '}
-                        {ENABLE_CHERRY_OFFICIAL_SERVICES && onboardingComplete && (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button variant="link" className="h-auto p-0 text-xs">
-                                {t('deviceConnections.downloadMobile')}
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent size="sm" closeLabel={t('common.close')} className="gap-6">
-                              <DialogHeader className="pe-6 text-start">
-                                <DialogTitle>{t('deviceConnections.downloadMobile')}</DialogTitle>
-                                <DialogDescription className="sr-only">
-                                  {t('deviceConnections.downloadMobileHint')}
-                                </DialogDescription>
-                              </DialogHeader>
-                              <MobileAppDownload />
-                            </DialogContent>
-                          </Dialog>
+              {pairingActive && (
+                <SettingGroup theme={theme} className="mt-0 overflow-hidden p-0">
+                  <SectionFields>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <SettingRowTitle>{t('deviceConnections.pairing.title')}</SettingRowTitle>
+                        <div className="mt-1 text-foreground-tertiary text-xs leading-5">
+                          {t('deviceConnections.pairing.hint')}{' '}
+                          {ENABLE_CHERRY_OFFICIAL_SERVICES && onboardingComplete && (
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button variant="link" className="h-auto p-0 text-xs">
+                                  {t('deviceConnections.downloadMobile')}
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent size="sm" closeLabel={t('common.close')} className="gap-6">
+                                <DialogHeader className="pe-6 text-start">
+                                  <DialogTitle>{t('deviceConnections.downloadMobile')}</DialogTitle>
+                                  <DialogDescription className="sr-only">
+                                    {t('deviceConnections.downloadMobileHint')}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                <MobileAppDownload />
+                              </DialogContent>
+                            </Dialog>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {(invitation || claims.length > 0) && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-warning-subtle-foreground text-xs leading-5">
+                        <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                        <span>{t('deviceConnections.toggle.risk')}</span>
+                      </div>
+                    )}
+
+                    {!connectionReady ? (
+                      <div className="text-foreground-tertiary text-xs">
+                        {t(
+                          gatewayAvailable
+                            ? 'deviceConnections.pairing.requiresRunning'
+                            : 'deviceConnections.gateway.required'
                         )}
                       </div>
-                    </div>
-                  </div>
-                  {(invitation || claims.length > 0) && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-warning-subtle-foreground text-xs leading-5">
-                      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                      <span>{t('deviceConnections.toggle.risk')}</span>
-                    </div>
-                  )}
-
-                  {!connectionReady ? (
-                    <div className="text-foreground-tertiary text-xs">
-                      {t(
-                        gatewayAvailable
-                          ? 'deviceConnections.pairing.requiresRunning'
-                          : 'deviceConnections.gateway.required'
-                      )}
-                    </div>
-                  ) : claims.length > 0 ? (
-                    claims.map((claim) => {
-                      const selected = selectedCapabilities[claim.claimId] ?? claim.capabilities
-                      return (
-                        <div
-                          key={claim.claimId}
-                          role="group"
-                          aria-label={t('deviceConnections.claims.title')}
-                          className="flex flex-col gap-3 rounded-lg border border-border p-3">
-                          <div className="min-w-0">
-                            <div className="truncate font-medium text-sm">{claim.deviceName}</div>
-                            <div className="text-muted-foreground text-xs">{claim.platform}</div>
-                          </div>
-                          <div className="font-mono text-2xl tracking-[0.3em]">{claim.verificationCode}</div>
-                          <div className="text-foreground-tertiary text-xs leading-5">
-                            {t('deviceConnections.claims.codeHint')}
-                          </div>
-                          <div className="flex flex-col gap-2">
-                            {claim.capabilities.map((capability) => (
-                              <label key={capability} className="flex items-center gap-2 text-sm">
-                                <Checkbox
-                                  checked={selected.includes(capability)}
-                                  onCheckedChange={(checked) =>
-                                    setSelectedCapabilities((current) => ({
-                                      ...current,
-                                      [claim.claimId]: claim.capabilities.filter((value) =>
-                                        value === capability ? checked === true : selected.includes(value)
-                                      )
-                                    }))
-                                  }
-                                />
-                                {t(CAPABILITY_LABEL[capability])}
-                              </label>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              loading={decidingClaimId === claim.claimId}
-                              disabled={selected.length === 0}
-                              onClick={() => void decideClaim(claim, selected)}>
-                              {t('deviceConnections.claims.approve')}
-                            </Button>
-                            <Button
-                              variant="outline"
-                              disabled={decidingClaimId !== undefined}
-                              onClick={() => void decideClaim(claim, null)}>
-                              {t('deviceConnections.claims.reject')}
-                            </Button>
-                          </div>
-                        </div>
-                      )
-                    })
-                  ) : invitation ? (
-                    <div className="flex flex-col items-start gap-3">
-                      <label htmlFor="pairing-address" className="text-sm font-medium">
-                        {t('deviceConnections.pairing.address')}
-                      </label>
-                      <div className="flex w-full max-w-lg items-start gap-2">
-                        <Select
-                          value={invitation.advertisedEndpoint ? 'configured' : selectedAddress}
-                          onValueChange={(value) => {
-                            if (value === 'custom') {
-                              setEndpointDialogOpen(true)
-                            } else if (value !== 'configured') {
-                              void (async () => {
-                                try {
-                                  if (advertisedEndpoint) await setAdvertisedEndpoint(null)
-                                  setSelectedAddress(value)
-                                } catch {
-                                  toast.error(t('common.save_failed'))
-                                }
-                              })()
-                            }
-                          }}
-                          disabled={isCreatingInvitation}>
-                          <SelectTrigger
-                            id="pairing-address"
-                            className="h-auto min-h-9 w-full min-w-0 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:whitespace-normal [&_[data-slot=select-value]]:break-all">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="max-h-80 max-w-[calc(100vw-2rem)]">
-                            <SelectGroup>
-                              <SelectItem value="auto">{t('deviceConnections.pairing.automatic')}</SelectItem>
-                              {invitation.advertisedEndpoint && (
-                                <SelectItem value="configured" className="whitespace-normal break-all">
-                                  {advertisedEndpoint?.inputUrl ?? directEndpointUrl(invitation.advertisedEndpoint)}
-                                </SelectItem>
-                              )}
-                              {!selectedAddressAvailable && (
-                                <SelectItem value={selectedAddress} disabled>
-                                  {selectedAddress}
-                                </SelectItem>
-                              )}
-                              {invitation.addressOptions.map(({ address, interfaceName }) => (
-                                <SelectItem key={address} value={address} className="whitespace-normal break-all">
-                                  {address} ({interfaceName})
-                                </SelectItem>
+                    ) : claims.length > 0 ? (
+                      claims.map((claim) => {
+                        const selected = selectedCapabilities[claim.claimId] ?? claim.capabilities
+                        return (
+                          <div
+                            key={claim.claimId}
+                            role="group"
+                            aria-label={t('deviceConnections.claims.title')}
+                            className="flex flex-col gap-3 rounded-lg border border-border p-3">
+                            <div className="min-w-0">
+                              <div className="truncate font-medium text-sm">{claim.deviceName}</div>
+                              <div className="text-muted-foreground text-xs">{claim.platform}</div>
+                            </div>
+                            <div className="font-mono text-2xl tracking-[0.3em]">{claim.verificationCode}</div>
+                            <div className="text-foreground-tertiary text-xs leading-5">
+                              {t('deviceConnections.claims.codeHint')}
+                            </div>
+                            <div className="flex flex-col gap-2">
+                              {claim.capabilities.map((capability) => (
+                                <label key={capability} className="flex items-center gap-2 text-sm">
+                                  <Checkbox
+                                    checked={selected.includes(capability)}
+                                    onCheckedChange={(checked) =>
+                                      setSelectedCapabilities((current) => ({
+                                        ...current,
+                                        [claim.claimId]: claim.capabilities.filter((value) =>
+                                          value === capability ? checked === true : selected.includes(value)
+                                        )
+                                      }))
+                                    }
+                                  />
+                                  {t(CAPABILITY_LABEL[capability])}
+                                </label>
                               ))}
-                            </SelectGroup>
-                            <SelectGroup className="sticky -bottom-1 z-10 border-t border-border bg-popover py-1">
-                              <SelectItem value="custom">{t('deviceConnections.endpoint.title')}</SelectItem>
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          loading={isCreatingInvitation}
-                          aria-label={t('deviceConnections.pairing.refreshAddresses')}
-                          onClick={() => void showPairingQr()}>
-                          <RefreshCw size={16} />
-                        </Button>
-                      </div>
-                      {!selectedAddressAvailable && (
-                        <p role="alert" className="text-destructive text-sm">
-                          {t('deviceConnections.pairing.addressUnavailable')}
-                        </p>
-                      )}
-                      {qrPayload && (
-                        <div className="rounded-lg border border-border bg-white p-3">
-                          <QRCodeSVG
-                            value={qrPayload}
-                            size={180}
-                            level="M"
-                            title={t('deviceConnections.pairing.title')}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-start gap-2">
-                      {isCreatingInvitation ? (
-                        <span className="text-muted-foreground text-sm">{t('common.loading')}</span>
-                      ) : (
-                        <>
-                          {invitationExpired && (
-                            <p className="text-muted-foreground text-sm">{t('deviceConnections.pairing.expired')}</p>
-                          )}
-                          <Button disabled={isUpdatingLan} onClick={showPairingQr}>
-                            <RefreshCw size={14} />
-                            {t('common.refresh')}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                loading={decidingClaimId === claim.claimId}
+                                disabled={selected.length === 0}
+                                onClick={() => void decideClaim(claim, selected)}>
+                                {t('deviceConnections.claims.approve')}
+                              </Button>
+                              <Button
+                                variant="outline"
+                                disabled={decidingClaimId !== undefined}
+                                onClick={() => void decideClaim(claim, null)}>
+                                {t('deviceConnections.claims.reject')}
+                              </Button>
+                            </div>
+                          </div>
+                        )
+                      })
+                    ) : invitation ? (
+                      <div className="flex flex-col items-start gap-3">
+                        <label htmlFor="pairing-address" className="text-sm font-medium">
+                          {t('deviceConnections.pairing.address')}
+                        </label>
+                        <div className="flex w-full max-w-lg items-start gap-2">
+                          <Select
+                            value={invitation.advertisedEndpoint ? 'configured' : selectedAddress}
+                            onValueChange={(value) => {
+                              if (value === 'custom') {
+                                setEndpointDialogOpen(true)
+                              } else if (value !== 'configured') {
+                                void (async () => {
+                                  try {
+                                    if (advertisedEndpoint) await setAdvertisedEndpoint(null)
+                                    setSelectedAddress(value)
+                                  } catch {
+                                    toast.error(t('common.save_failed'))
+                                  }
+                                })()
+                              }
+                            }}
+                            disabled={isCreatingInvitation}>
+                            <SelectTrigger
+                              id="pairing-address"
+                              className="h-auto min-h-9 w-full min-w-0 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:whitespace-normal [&_[data-slot=select-value]]:break-all">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-80 max-w-[calc(100vw-2rem)]">
+                              <SelectGroup>
+                                <SelectItem value="auto">{t('deviceConnections.pairing.automatic')}</SelectItem>
+                                {invitation.advertisedEndpoint && (
+                                  <SelectItem value="configured" className="whitespace-normal break-all">
+                                    {advertisedEndpoint?.inputUrl ?? directEndpointUrl(invitation.advertisedEndpoint)}
+                                  </SelectItem>
+                                )}
+                                {!selectedAddressAvailable && (
+                                  <SelectItem value={selectedAddress} disabled>
+                                    {selectedAddress}
+                                  </SelectItem>
+                                )}
+                                {invitation.addressOptions.map(({ address, interfaceName }) => (
+                                  <SelectItem key={address} value={address} className="whitespace-normal break-all">
+                                    {address} ({interfaceName})
+                                  </SelectItem>
+                                ))}
+                              </SelectGroup>
+                              <SelectGroup className="sticky -bottom-1 z-10 border-t border-border bg-popover py-1">
+                                <SelectItem value="custom">{t('deviceConnections.endpoint.title')}</SelectItem>
+                              </SelectGroup>
+                            </SelectContent>
+                          </Select>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            loading={isCreatingInvitation}
+                            aria-label={t('deviceConnections.pairing.refreshAddresses')}
+                            onClick={() => void showPairingQr()}>
+                            <RefreshCw size={16} />
                           </Button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </SectionFields>
-              </SettingGroup>
+                        </div>
+                        {!selectedAddressAvailable && (
+                          <p role="alert" className="text-destructive text-sm">
+                            {t('deviceConnections.pairing.addressUnavailable')}
+                          </p>
+                        )}
+                        {qrPayload && (
+                          <div className="rounded-lg border border-border bg-white p-3">
+                            <QRCodeSVG
+                              value={qrPayload}
+                              size={180}
+                              level="M"
+                              title={t('deviceConnections.pairing.title')}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-start gap-2">
+                        {isCreatingInvitation ? (
+                          <span className="text-muted-foreground text-sm">{t('common.loading')}</span>
+                        ) : (
+                          <>
+                            {invitationExpired && (
+                              <p className="text-muted-foreground text-sm">{t('deviceConnections.pairing.expired')}</p>
+                            )}
+                            <Button disabled={isUpdatingLan} onClick={showPairingQr}>
+                              <RefreshCw size={14} />
+                              {t('common.refresh')}
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </SectionFields>
+                </SettingGroup>
+              )}{' '}
               <SettingGroup theme={theme} className="mt-0 overflow-hidden p-0">
                 <SectionFields>
                   <SettingRowTitle>{t('deviceConnections.devices.title')}</SettingRowTitle>

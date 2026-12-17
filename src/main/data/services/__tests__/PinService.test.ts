@@ -8,7 +8,7 @@ import { pinService } from '@data/services/PinService'
 const { notifyDataApiDataChangeMock } = vi.hoisted(() => ({ notifyDataApiDataChangeMock: vi.fn() }))
 vi.mock('@data/dataApiDataChange', () => ({ notifyDataApiDataChange: notifyDataApiDataChangeMock }))
 
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 
 const PIN_ID_MISSING = '11111111-1111-4111-8111-111111111111'
@@ -103,10 +103,10 @@ describe('PinService', () => {
     })
 
     it('should persist and remove a pin for the built-in Support Agent', () => {
-      const result = pinService.pin({ entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID })
+      const result = pinService.pin({ entityType: 'agent', entityId: SUPPORT_AGENT_ID })
 
       expect(pinService.listByEntityType('agent')).toContainEqual(
-        expect.objectContaining({ id: result.id, entityType: 'agent', entityId: CHERRY_SUPPORT_AGENT_ID })
+        expect.objectContaining({ id: result.id, entityType: 'agent', entityId: SUPPORT_AGENT_ID })
       )
 
       pinService.unpin(result.id)

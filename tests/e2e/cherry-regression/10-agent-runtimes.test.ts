@@ -1,4 +1,6 @@
 import { caseDefinition } from '../../../scripts/cherry-regression-test/cases'
+import { REGRESSION_CLAUDE_AGENT_NAME } from '../../../scripts/e2e/fixtureMarkers'
+import { DEFAULT_ASSISTANT_NAME } from '../../../src/shared/data/presets/defaultAssistant'
 import { createAgent, runAgentFileTask, selectAgentWorkspace, startNewAgentTask } from './agents'
 import { expect, test } from './fixture'
 import { ensureCustomChatProvider, selectVisibleModel } from './models'
@@ -17,7 +19,7 @@ async function ensureAgentModel(
 test(...caseDefinition('A-03'), async ({ app, mainWindow: page }) => {
   test.setTimeout(15 * 60_000)
   const model = await ensureAgentModel(app, page)
-  const name = 'Cherry Regression Claude Agent 31415'
+  const name = REGRESSION_CLAUDE_AGENT_NAME
   await createAgent(page, { name, permission: 'Full Access', runtime: 'Claude Agent', model })
   await selectAgentWorkspace(app, page)
   const marker = 'CLAUDE_AGENT_RUNTIME_PASS'
@@ -58,7 +60,7 @@ test(...caseDefinition('A-05'), async ({ app, mainWindow: page }) => {
 test(...caseDefinition('A-01'), async ({ app, mainWindow: page }) => {
   test.setTimeout(10 * 60_000)
   const modelName = await ensureAgentModel(app, page)
-  await startNewAgentTask(page, 'Cherry Assistant')
+  await startNewAgentTask(page, DEFAULT_ASSISTANT_NAME)
 
   const agentView = page.locator('[data-ui="agent.view"]:visible').first()
   const model = agentView

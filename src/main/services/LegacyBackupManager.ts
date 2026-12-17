@@ -805,7 +805,7 @@ class BackupManager {
 
       if (!(await fs.pathExists(path.join(extractionDir, 'metadata.json')))) {
         throw new BackupInputError(
-          `Unsupported v1 backup. MEA Cowork can only restore backup version ${DIRECT_BACKUP_VERSION}.`
+          `Unsupported v1 backup. 雪浪工匠 can only restore backup version ${DIRECT_BACKUP_VERSION}.`
         )
       }
 
@@ -848,13 +848,13 @@ class BackupManager {
 
     const existingJournal = readRestoreJournal()
     if (existingJournal.kind === 'corrupt') {
-      throw new Error('A corrupt restore journal already exists. Restart MEA Cowork before trying again.')
+      throw new Error('A corrupt restore journal already exists. Restart 雪浪工匠 before trying again.')
     }
     if (
       existingJournal.kind === 'ok' &&
       (existingJournal.journal.state === 'staged' || existingJournal.journal.state === 'promoting')
     ) {
-      throw new Error('Another restore is already pending. Restart MEA Cowork before trying again.')
+      throw new Error('Another restore is already pending. Restart 雪浪工匠 before trying again.')
     }
 
     // No restore is pending: terminal journals have already released their
@@ -944,7 +944,7 @@ class BackupManager {
       const chain = this.validateStagedDatabase(workDatabase)
       if (!this.isChainBundledPrefix(chain)) {
         throw new Error(
-          `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of MEA Cowork (database is ahead of this version) and cannot be restored here. Please update MEA Cowork and try again. Backup appVersion: ${metadata.appVersion ?? 'unknown'}, current: ${app.getVersion()}.`
+          `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of 雪浪工匠 (database is ahead of this version) and cannot be restored here. Please update 雪浪工匠 and try again. Backup appVersion: ${metadata.appVersion ?? 'unknown'}, current: ${app.getVersion()}.`
         )
       }
       onProgress({ stage: 'restoring_database', progress: 95, total: 100 })
@@ -1070,16 +1070,16 @@ class BackupManager {
     const raw = (await fs.readJson(path.join(extractionDir, 'metadata.json'))) as Record<string, unknown>
 
     if (!raw || typeof raw !== 'object' || raw.appName !== 'MEA Cowork') {
-      throw new BackupInputError('This backup file is not from MEA Cowork and cannot be restored')
+      throw new BackupInputError('This backup file is not from 雪浪工匠 and cannot be restored')
     }
     if (typeof raw.version === 'number' && raw.version > DIRECT_BACKUP_VERSION) {
       throw new BackupInputError(
-        `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of MEA Cowork (backup version ${String(raw.version)}) and cannot be restored on this version (supports ${DIRECT_BACKUP_VERSION}). Please update MEA Cowork and try again.`
+        `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of 雪浪工匠 (backup version ${String(raw.version)}) and cannot be restored on this version (supports ${DIRECT_BACKUP_VERSION}). Please update 雪浪工匠 and try again.`
       )
     }
     if (raw.version !== DIRECT_BACKUP_VERSION) {
       throw new BackupInputError(
-        `Unsupported backup version ${String(raw.version)}. MEA Cowork can only restore backup version ${DIRECT_BACKUP_VERSION}.`
+        `Unsupported backup version ${String(raw.version)}. 雪浪工匠 can only restore backup version ${DIRECT_BACKUP_VERSION}.`
       )
     }
 

@@ -45418,6 +45418,9 @@
     },
     {
       "apiModelId": "MEM-27B",
+      "capabilities": {
+        "force": ["function-call", "reasoning", "image-recognition"]
+      },
       "limits": {
         "maxInputTokens": 1000000
       },
@@ -45430,7 +45433,13 @@
       "modelId": "qwen3-8-27b",
       "name": "Qwen3.8 27B",
       "providerId": "xuelang"
+    },
+    {
+      "apiModelId": "chemindustry",
+      "modelId": "chemindustry",
+      "name": "化工大模型",
+      "providerId": "xuelang"
     }
   ],
-  "version": "12962a3a6e97b70a"
+  "version": "5815bf7b566e9eec"
 }

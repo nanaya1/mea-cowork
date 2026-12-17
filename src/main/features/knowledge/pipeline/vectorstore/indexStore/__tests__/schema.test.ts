@@ -101,6 +101,20 @@ describe('knowledge index schema', () => {
       expect(() => insertMaterial('m1', '.cherry/index.sqlite')).toThrow()
     })
 
+    it('adds reserved-path guards to existing indexes without dropping materials', () => {
+      driver.execute('DROP TRIGGER material_reserved_insert')
+      driver.execute('DROP TRIGGER material_reserved_update')
+      insertMaterial('kept', 'docs/kept.md')
+      createKnowledgeIndexSchema(driver)
+      for (const reserved of ['.meacowork', '.meacowork/index.sqlite']) {
+        expect(() => insertMaterial('blocked', reserved)).toThrow('Reserved knowledge material path')
+        expect(() => driver.execute('UPDATE material SET relative_path = ?', [reserved])).toThrow(
+          'Reserved knowledge material path'
+        )
+      }
+      expect(driver.execute('SELECT relative_path FROM material').rows).toEqual([{ relative_path: 'docs/kept.md' }])
+    })
+
     it('enforces unique relative_path', () => {
       insertMaterial('m1', 'a.md')
       expect(() => insertMaterial('m2', 'a.md')).toThrow()

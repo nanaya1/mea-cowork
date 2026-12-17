@@ -11,7 +11,7 @@ import { openLaunchpadApp } from '../helpers/navigation'
 import type { RegressionApp } from '../RegressionApp'
 
 export async function installLocalMiniApp(app: RegressionApp, page: Page, testInfo: TestInfo): Promise<void> {
-  const appId = `com.cherrystudio.qa.mp100-${Date.now()}`
+  const appId = `com.meacowork.qa.mp100-${Date.now()}`
   const name = app.resourceName('Local permission probe')
   const archives = join(app.paths.fixtures, 'archives')
   await mkdir(archives, { recursive: true })
@@ -107,7 +107,7 @@ export async function installLocalMiniApp(app: RegressionApp, page: Page, testIn
       .toEqual([expect.objectContaining({ appId, name, kind: 'app' })])
     await screenshot('MP-100 installed app in list')
     await tile.click()
-    const guest = page.locator(`webview[src^="cherry-miniapp://${appId}/"]`)
+    const guest = page.locator(`webview[src^="meacowork-miniapp://${appId}/"]`)
     await expect(guest).toBeVisible()
     await expect
       .poll(async () =>

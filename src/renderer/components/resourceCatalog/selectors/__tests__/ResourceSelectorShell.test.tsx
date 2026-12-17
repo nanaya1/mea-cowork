@@ -67,7 +67,7 @@ function openPopover() {
   fireEvent.click(screen.getByRole('button', { name: /open/i }))
 }
 
-it('shows assistant images and falls back to emoji when absent or broken', async () => {
+it('shows assistant images and keeps names visible without emoji for missing or broken images', async () => {
   render(
     <ResourceSelectorShell
       trigger={<button type="button">Open</button>}
@@ -85,9 +85,11 @@ it('shows assistant images and falls back to emoji when absent or broken', async
   openPopover()
   const image = await screen.findByRole('img', { name: 'Photo assistant' })
   expect(image).toHaveAttribute('src', 'file:///avatar.webp')
-  expect(within(getRow('Emoji assistant')).getByText('🤖')).toBeVisible()
+  expect(getRow('Emoji assistant')).toBeVisible()
+  expect(within(getRow('Emoji assistant')).queryByText('🤖')).not.toBeInTheDocument()
   fireEvent.error(image)
-  expect(within(getRow('Photo assistant')).getByText('🎓')).toBeVisible()
+  expect(getRow('Photo assistant')).toBeVisible()
+  expect(within(getRow('Photo assistant')).queryByText('🎓')).not.toBeInTheDocument()
   expect(screen.queryByRole('img')).not.toBeInTheDocument()
 })
 

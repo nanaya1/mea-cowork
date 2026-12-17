@@ -70,7 +70,14 @@ describe('initCrashTelemetry', () => {
     initCrashTelemetry()
 
     expect(crashReporterStartMock).toHaveBeenCalledTimes(1)
-    expect(crashReporterStartMock).toHaveBeenCalledWith(expect.objectContaining({ uploadToServer: false }))
+    expect(crashReporterStartMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        companyName: 'MEA Cowork',
+        productName: 'MEA Cowork',
+        submitURL: '',
+        uploadToServer: false
+      })
+    )
   })
 
   it('leaves a session alone when its owner installs its own header policy', async () => {

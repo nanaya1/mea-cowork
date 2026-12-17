@@ -145,16 +145,17 @@ describe('installFlow', () => {
     const png = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#0f0' } })
       .png()
       .toBuffer()
-    const root = path.join(work, 'builtin', MANIFEST.id)
+    const id = 'com.meacowork.miniapp.mygame'
+    const root = path.join(work, 'builtin', id)
     fs.mkdirSync(root, { recursive: true })
     fs.writeFileSync(
       path.join(root, 'manifest.json'),
-      JSON.stringify({ ...MANIFEST, icon: { path: 'icon.png', sha256: 'a'.repeat(64) } })
+      JSON.stringify({ ...MANIFEST, id, icon: { path: 'icon.png', sha256: 'a'.repeat(64) } })
     )
     fs.writeFileSync(path.join(root, 'index.html'), '<h1>hi</h1>')
     fs.writeFileSync(path.join(root, 'icon.png'), png)
 
-    const preview = asInstall(await previewBuiltinForInstall(MANIFEST.id, 'win-builtin'))
+    const preview = asInstall(await previewBuiltinForInstall(id, 'win-builtin'))
 
     const bytes = Buffer.from(preview.iconDataUrl!.split(',')[1], 'base64')
     expect(await sharp(bytes).metadata()).toMatchObject({ format: 'webp' })

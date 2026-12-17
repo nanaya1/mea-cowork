@@ -146,8 +146,8 @@ describe('CacheCleanupService', () => {
         'feature.backup.restore.file': path.join(userDataPath, 'restore-journal.json'),
         'feature.files.data': path.join(userDataPath, 'Data', 'Files'),
         'feature.knowledgebase.data': path.join(userDataPath, 'Data', 'KnowledgeBase'),
-        'cherry.home': rootPath('Home'),
-        'cherry.config': rootPath('HomeConfig')
+        'meacowork.home': rootPath('Home'),
+        'meacowork.config': rootPath('HomeConfig')
       }
       const base = paths[key]
       if (!base) throw new Error(`Unexpected path key: ${key}`)

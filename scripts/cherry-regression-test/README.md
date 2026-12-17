@@ -12,7 +12,7 @@ It controls only the application recorded in its isolated run directory; it neve
 | `installation.ts`, `artifacts.ts` | Release installation, asset selection, and hashing |
 | `lifecycle.ts` | Start, reuse, restart, and stop the owned application |
 | `process.ts` | OS process identity, ancestry, ports, and termination |
-| `debugBridge.ts`, `cdpClient.ts` | Explicit main-process debug operations and protocol callback delivery |
+| `debugBridge.ts`, `cdpClient.ts` | Windows CDP connection preparation and main-process inspector access |
 | `systemAutomation.ts` | Native dialogs, external text selection, and keyboard input |
 | `CherryRegressionReporter.ts` | Playwright result adapter and run-state updates |
 | `state.ts`, `report.ts` | Run state, platform/aggregate verdicts, and human-readable reports |
@@ -67,7 +67,7 @@ aggregate verdict remains authoritative, including missing or interrupted phases
 
 - `pnpm exec vitest run --project scripts scripts/cherry-regression-test`
 - `pnpm typecheck:e2e`
-- `CHERRY_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list`
+- `MEACOWORK_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list`
 - `pnpm lint` and `pnpm docs:check`
 
 Enumeration does not launch Electron or require an initialized run. Full desktop acceptance still requires both hosted platforms and the aggregate gate.

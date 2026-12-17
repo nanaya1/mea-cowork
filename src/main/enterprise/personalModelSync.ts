@@ -43,7 +43,7 @@ const snapshotSchema = z.object({
 function modelBaseUrl(raw: string | undefined): string {
   const url = URL.parse(raw ?? '')
   if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-    throw new Error('Cowork returned an invalid model API address')
+    throw new Error('雪浪工匠 returned an invalid model API address')
   }
   return url.href.replace(/\/+$/, '')
 }
@@ -54,14 +54,14 @@ export async function applyPersonalModelSnapshot(
 ): Promise<number> {
   /*
   const parsed = snapshotSchema.safeParse(value)
-  if (!parsed.success) throw new Error('Invalid Cowork model configuration')
+  if (!parsed.success) throw new Error('Invalid 雪浪工匠 model configuration')
   const snapshot = parsed.data
   if (snapshot.serverInstanceId !== identity.serverInstanceId || snapshot.userId !== identity.userId) {
-    throw new Error('Cowork model configuration belongs to another account')
+    throw new Error('雪浪工匠 model configuration belongs to another account')
   }
   */
   const snapshot = parsePersonalModelSnapshot(value, identity)
-  if (snapshot.status === 'PREPARING') throw new Error('Cowork model configuration is still preparing')
+  if (snapshot.status === 'PREPARING') throw new Error('雪浪工匠 model configuration is still preparing')
 
   const providerId = XUELANG_PROVIDER_ID
   const provider = providerService.getByProviderId(providerId)
@@ -71,13 +71,13 @@ export async function applyPersonalModelSnapshot(
   const modelIds = new Set(first?.models.map(({ id }) => id))
   if (endpoint && baseUrl) {
     if (new Set(snapshot.providers.map(({ id }) => id)).size !== snapshot.providers.length) {
-      throw new Error('Cowork returned duplicate key assignments')
+      throw new Error('雪浪工匠 returned duplicate key assignments')
     }
     if (snapshot.providers.some((entry) => entry.defaultChatEndpoint !== endpoint)) {
-      throw new Error('Cowork key assignments use different model protocols')
+      throw new Error('雪浪工匠 key assignments use different model protocols')
     }
     if (snapshot.providers.some((entry) => modelBaseUrl(entry.endpointConfigs[endpoint]?.baseUrl) !== baseUrl)) {
-      throw new Error('Cowork key assignments use different API addresses')
+      throw new Error('雪浪工匠 key assignments use different API addresses')
     }
     if (
       snapshot.providers.some(
@@ -87,7 +87,7 @@ export async function applyPersonalModelSnapshot(
           entry.models.some(({ id, endpointTypes }) => !modelIds.has(id) || !endpointTypes.includes(endpoint))
       )
     ) {
-      throw new Error('Cowork key assignments have different model permissions')
+      throw new Error('雪浪工匠 key assignments have different model permissions')
     }
   }
 

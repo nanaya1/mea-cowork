@@ -34,7 +34,7 @@ describe('chat window content security policies', () => {
     const mediaSources = directives?.find(([directive]) => directive === 'media-src')
     const defaultSources = directives?.find(([directive]) => directive === 'default-src')
 
-    expect(mediaSources).toContain('cherry-media:')
-    expect(defaultSources).not.toContain('cherry-media:')
+    expect(mediaSources).toContain('meacowork-media:')
+    expect(defaultSources).not.toContain('meacowork-media:')
   })
 })

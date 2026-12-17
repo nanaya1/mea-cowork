@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as MockedModule from '@cherrystudio/ui'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import { type MenuPresentationMode, ThemeMode } from '@shared/data/preference/preferenceTypes'
@@ -25,8 +26,7 @@ const i18nMock = vi.hoisted(() => ({
 vi.mock('@renderer/i18n/resolver', () => ({ default: i18nMock }))
 
 vi.mock('@cherrystudio/ui', async (importOriginal) => {
-  const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } =
-    await importOriginal<typeof import('@cherrystudio/ui')>()
+  const { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } = await importOriginal<typeof MockedModule>()
   const React = await import('react')
   const passthrough =
     (tag: string) =>

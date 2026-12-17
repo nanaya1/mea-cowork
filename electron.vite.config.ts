@@ -45,7 +45,7 @@ const bundledReleaseHistory = parseReleaseHistory(
   readFileSync(resolve(__dirname, 'resources/meacowork/release-history.json'), 'utf8')
 )
 
-if (typeof bundledReleaseNotes !== 'string' || !bundledReleaseNotes.trim()) {
+if (typeof bundledReleaseNotes !== 'string' || (bundledReleaseHistory.length > 0 && !bundledReleaseNotes.trim())) {
   throw new Error('electron-builder.yml must define non-empty releaseInfo.releaseNotes')
 }
 validateCurrentReleaseHistory({ releaseNotes: bundledReleaseNotes, version: pkg.version }, bundledReleaseHistory)
@@ -83,8 +83,7 @@ const DEFAULT_XUELANG_API_ORIGIN = 'https://api.xuelanglm.com'
  * Set `XUELANG_API_ORIGIN` in the shell/CI environment (like `CHERRY_EDITION`);
  * invalid values fail the build instead of silently pointing at the wrong server.
  *
- * 雪浪工匠网关地址（区别于企业服务 MAIN_VITE_ORG_SERVER_BASE_URL / Cherry Cloud
- * MAIN_VITE_CHERRY_CLOUD_API_ORIGIN）。覆盖：CherryIN/雪浪 OAuth 授权、令牌与余额
+ * 雪浪工匠网关地址（区别于企业服务 MAIN_VITE_ORG_SERVER_BASE_URL）。覆盖：CherryIN/雪浪 OAuth 授权、令牌与余额
  * API、设置页的授权服务器/充值入口（主进程 + 渲染进程共用，故走 define 注入）。
  */
 export function resolveXuelangApiOrigin(value: string | undefined): string {

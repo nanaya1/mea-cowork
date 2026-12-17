@@ -1,4 +1,7 @@
-import { readRequest, parsePlan, scenarioPath } from '../plan'
+import { readFileSync } from 'node:fs'
+
+import { APP_READY_SELECTOR } from '../../appReady'
+import { readRepository, readRequest, parsePlan, scenarioPath } from '../plan'
 
 // Catch dispatch typos and executable inputs before allocating a desktop runner.
 it.each([
@@ -45,4 +48,19 @@ it('accepts the branch minimum and the distinct tag minimum', () => {
   expect(readRequest({ QA_TIMEOUT_MINUTES: '15' }).timeoutMinutes).toBe(15)
   expect(readRequest({ QA_MODE: 'tag', QA_TIMEOUT_MINUTES: '1' }).timeoutMinutes).toBe(1)
   expect(readRequest({}).plan?.steps.some((step) => step.verb === 'expectVisible')).toBe(true)
+})
+
+it('prefers the current Actions repository and falls back to the configured local repository', () => {
+  const local = { MEACOWORK_REPOSITORY: 'team/desktop' }
+  expect(readRepository({ ...local, GITHUB_REPOSITORY: 'team/fork' })).toBe('team/fork')
+  expect(readRepository(local)).toBe('team/desktop')
+  expect(readRepository({ ...local, GITHUB_REPOSITORY: '  ' })).toBe('team/desktop')
+  expect(() => readRepository({})).toThrow('GITHUB_REPOSITORY or MEACOWORK_REPOSITORY')
+})
+
+it('keeps smoke readiness aligned with the controller and the sign-in example read-only', () => {
+  expect(readRequest({}).plan?.steps).toContainEqual({ verb: 'expectVisible', selector: APP_READY_SELECTOR })
+  const example = parsePlan(readFileSync('tests/e2e/ondemand/plans/example.json', 'utf8'))
+  expect(example.steps).toContainEqual({ verb: 'expectVisible', selector: '#personal-login-title' })
+  expect(example.steps.every(({ verb }) => ['expectVisible', 'expectText', 'screenshot'].includes(verb))).toBe(true)
 })

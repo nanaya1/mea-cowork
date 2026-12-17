@@ -30,8 +30,8 @@ const hostPlatform = process.platform
 beforeEach(() => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
   vi.stubEnv('CSC_LINK', '')
-  vi.stubEnv('CHERRY_E2E_MAC_SIGN_IDENTITY', identity)
-  directory = mkdtempSync(join(tmpdir(), 'cherry-mac-runtime-'))
+  vi.stubEnv('MEACOWORK_E2E_MAC_SIGN_IDENTITY', identity)
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-mac-runtime-'))
   target = join(directory, 'target')
   const packageRoot = join(target, 'node_modules', 'electron')
   source = join(packageRoot, 'dist', 'Electron.app')
@@ -109,8 +109,8 @@ describe('isolated signed macOS runtime', () => {
         const main = join(app, 'Contents', 'Info.plist')
         const id = read(main, 'CFBundleIdentifier')
         const name = read(main, 'CFBundleDisplayName')
-        expect(id).toMatch(/^com\.cherrystudio\.e2e\.[a-f0-9]{12}$/)
-        expect(name).toMatch(/^Cherry Studio E2E [a-f0-9]{12}$/)
+        expect(id).toMatch(/^com\.meacowork\.e2e\.[a-f0-9]{12}$/)
+        expect(name).toMatch(/^雪浪工匠 E2E [a-f0-9]{12}$/)
         for (const suffix of helperSuffixes) {
           const helper = join(app, 'Contents', 'Frameworks', `Electron Helper${suffix}.app`, 'Contents')
           const plist = join(helper, 'Info.plist')

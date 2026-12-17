@@ -76,11 +76,6 @@ export function classifyUpdateFailure(error: unknown): FailureFacts {
 
 type ReleaseRegion = 'cn' | 'global'
 
-// Cherry 官方 release-history 源已停用，保留常量注释便于恢复历史实现。
-// export const RELEASE_HISTORY_URL = 'https://releases.cherry-ai.com/release-history.json'
-// const RELEASE_HISTORY_TIMEOUT_MS = 10_000
-// const RELEASE_HISTORY_MAX_BYTES = 1024 * 1024
-
 function getEditionUpdateChannel(channel: UpgradeChannel, edition: AppEdition): string {
   return edition === 'cn' ? `${channel}-cn` : channel
 }
@@ -280,11 +275,6 @@ export class AppUpdaterService extends BaseService {
     // autoUpdater.disableDifferentialDownload = false
     autoUpdater.disableDifferentialDownload = true
   }
-
-  // Cherry 官方 release-history 不再参与更新流程；自动更新仍使用 MEA 的 update feed。
-  // private async fetchReleaseHistory(): Promise<ReleaseNotesEntry[] | null> {
-  //   return null
-  // }
 
   public async queryUpdateAvailability(): Promise<
     | { status: 'unsupported' }

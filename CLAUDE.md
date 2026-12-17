@@ -244,7 +244,7 @@ The rebranding follows one principle: **swap everything user-visible; keep exter
 
 | Rebranded (user-visible) | Compatibility (do NOT change) |
 | --- | --- |
-| `appId: com.meacowork.desktop`, `productName: MEA Cowork`, deep-link scheme `meacowork://` | Data dir `~/.cherrystudio`, database file `cherrystudio.sqlite`, `cherry.*` path namespaces, `cherry-media` scheme |
+| `appId: com.meacowork.desktop`, `productName: MEA Cowork`, deep-link scheme `meacowork://`, in-memory media scheme `meacowork-media://` | Data dir `~/.cherrystudio`, database file `cherrystudio.sqlite`, `cherry.*` path namespaces |
 | OAuth DCR `client_name: "MEA Cowork"`, `client_uri: https://github.com/nanaya1/mea-cowork` (original value kept as a comment in `src/main/ai/mcp/oauth/provider.ts`) | Updater/analytics request headers, NSIS GUID, Windows/Linux executable names |
 
 Note: no `meacowork` organization exists on GitHub; the public repo URL is `https://github.com/nanaya1/mea-cowork` — never write `github.com/meacowork`.

@@ -9,6 +9,20 @@ import Sidebar from '../Sidebar'
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useCache')
 
+vi.mock('@renderer/hooks/tab', () => ({
+  useTabCommandRuntime: () => ({ registerHandler: () => () => {} }),
+  useIsActiveTab: () => true,
+  useCloseConversationTabs: () => vi.fn(),
+  useOptionalTabsContext: () => null,
+  useTabs: () => ({
+    activeTab: { id: 'home', type: 'route', url: '/' },
+    tabs: [],
+    updateTab: vi.fn(),
+    openTab: vi.fn(),
+    setActiveTab: vi.fn()
+  })
+}))
+
 vi.mock('@renderer/hooks/useSidebarShortcuts', () => ({
   useSidebarShortcuts: () => ({ shortcuts: [], remove: vi.fn(), reorder: vi.fn() })
 }))
@@ -20,6 +34,7 @@ vi.mock('../sidebarShortcuts', () => ({
 }))
 vi.mock('../../UserAccountPanel', () => ({ UserAccountPanel: () => null }))
 vi.mock('../../layout/ShellTabBarActions', () => ({
+  SidebarShellActions: () => null,
   AppUpdateButton: () => null
 }))
 
@@ -59,3 +74,8 @@ describe('app Sidebar continuous resize', () => {
     expect(cacheService.getPersist('ui.sidebar.width')).toBe(170)
   })
 })
+
+vi.mock('@renderer/hooks/resourceViewSources', () => ({
+  useAssistantTopicsSource: () => ({ topics: [], rendererTopics: [] }),
+  useAgentSessionsSource: () => ({ sessions: [] })
+}))

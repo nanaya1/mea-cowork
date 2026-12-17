@@ -1,3 +1,4 @@
+import { REGRESSION_CLAUDE_AGENT_NAME } from '../../../../scripts/e2e/fixtureMarkers'
 import { caseDefinition } from '../../../../scripts/e2e/regression/cases'
 import { expect, test } from '../fixture'
 import {
@@ -57,7 +58,7 @@ test(...caseDefinition('A-01'), async ({ app, mainWindow: page }) => {
 test(...caseDefinition('A-03'), async ({ app, mainWindow: page }) => {
   test.setTimeout(15 * 60_000)
   const { model, providerId } = await ensureAgentModel(app, page)
-  const name = 'Cherry Regression Claude Agent 31415'
+  const name = REGRESSION_CLAUDE_AGENT_NAME
   await createAgent(page, { name, permission: 'Full Access', runtime: 'Claude Agent', model, providerId })
   await selectAgentWorkspace(app, page)
   const marker = 'CLAUDE_AGENT_RUNTIME_PASS'

@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { Check, ExternalLink, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
+import { Check, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +18,6 @@ import {
 import { WebdavBackupManager } from '@renderer/components/WebdavBackupManager'
 import { useWebdavBackupModal, WebdavBackupModal } from '@renderer/components/WebdavModals'
 import { useBackupSyncState } from '@renderer/hooks/useBackupSyncState'
-import { useNutstoreSso } from '@renderer/hooks/useNutstoreSso'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { useTimer } from '@renderer/hooks/useTimer'
 import { settingsControlClasses } from '@renderer/pages/settings/settingsStyles'
@@ -30,7 +29,6 @@ import {
 } from '@renderer/services/NutstoreService'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
-import { openExternalWebsite } from '@renderer/services/website'
 import { NUTSTORE_HOST } from '@shared/utils/nutstore'
 
 import NutstorePathPopup from './NutstorePathPopup'
@@ -58,21 +56,7 @@ const NutstoreSettings: FC = () => {
   // const [syncInterval, setSyncInterval] = useState<number>(nutstoreSyncInterval)
   const [backupManagerVisible, setBackupManagerVisible] = useState(false)
 
-  const nutstoreSsoHandler = useNutstoreSso()
   const { setTimeoutTimer } = useTimer()
-
-  const handleClickNutstoreSSO = useCallback(async () => {
-    const ssoUrl = await window.api.nutstore.getSSOUrl()
-    void openExternalWebsite(ssoUrl)
-    const nutstoreToken = await nutstoreSsoHandler()
-
-    if (!nutstoreToken) {
-      toast.error(t('settings.data.nutstore.login.failed'))
-      return
-    }
-
-    void setNutstoreToken(nutstoreToken)
-  }, [nutstoreSsoHandler, setNutstoreToken, t])
 
   useEffect(() => {
     async function decryptTokenEffect() {
@@ -222,7 +206,7 @@ const NutstoreSettings: FC = () => {
         <SettingRowTitle>
           {isLogin ? t('settings.data.nutstore.isLogin') : t('settings.data.nutstore.notLogin')}
         </SettingRowTitle>
-        {isLogin ? (
+        {isLogin && (
           <RowFlex className="items-center justify-between gap-1.25">
             <Button
               variant={nsConnected ? 'ghost' : 'outline'}
@@ -240,11 +224,6 @@ const NutstoreSettings: FC = () => {
               {t('settings.data.nutstore.logout.button')}
             </Button>
           </RowFlex>
-        ) : (
-          <Button onClick={handleClickNutstoreSSO} variant="outline">
-            {t('settings.data.nutstore.login.button')}
-            <ExternalLink size={13} />
-          </Button>
         )}
       </SettingRow>
       <SettingDivider />

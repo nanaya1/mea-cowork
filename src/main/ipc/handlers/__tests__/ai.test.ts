@@ -20,7 +20,6 @@ const {
   createAgent,
   createBuiltinAssistantSession,
   createBuiltinSkillSession,
-  createBuiltinSupportSession,
   openRequestPath
 } = vi.hoisted(() => ({
   appGetMock: vi.fn(),
@@ -31,7 +30,6 @@ const {
   createAgent: vi.fn(),
   createBuiltinAssistantSession: vi.fn(),
   createBuiltinSkillSession: vi.fn(),
-  createBuiltinSupportSession: vi.fn(),
   openRequestPath: vi.fn()
 }))
 vi.mock('@application', () => ({ application: { get: appGetMock } }))
@@ -43,7 +41,6 @@ vi.mock('@main/services/file', () => ({ openRequestPath }))
 vi.mock('@main/ai/agents/createAgent', () => ({ createAgent }))
 vi.mock('@main/ai/agents/createBuiltinAssistantSession', () => ({ createBuiltinAssistantSession }))
 vi.mock('@main/ai/agents/createBuiltinSkillSession', () => ({ createBuiltinSkillSession }))
-vi.mock('@main/ai/agents/createBuiltinSupportSession', () => ({ createBuiltinSupportSession }))
 vi.mock('@main/ai/agents/AgentLifecycleService', () => ({
   AgentSessionArchiveBusyError: class AgentSessionArchiveBusyError extends Error {
     constructor(readonly sessionIds: string[]) {
@@ -114,7 +111,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   createAgent.mockImplementation(async (request: object) => ({ id: 'agent-1', ...request }))
   createBuiltinSkillSession.mockReturnValue({ id: 'skill-session', agentId: 'cherry-assistant' })
-  createBuiltinSupportSession.mockReturnValue({ id: 'feedback-session', agentId: 'cherry-support' })
   // The ownership gate's happy path: entries with the tool-output store's fixed attributes.
   fileEntryService.findById.mockReturnValue({
     origin: 'internal',
@@ -153,6 +149,14 @@ beforeEach(() => {
 const ctx = { senderId: 'w1' }
 
 describe('aiHandlers', () => {
+  it('rejects legacy support launches without creating a replacement session', async () => {
+    await expect(aiHandlers['ai.agent.support_session.create'](undefined, ctx)).rejects.toThrow(
+      '雪浪工匠已停用反馈助手'
+    )
+    expect(createBuiltinAssistantSession).not.toHaveBeenCalled()
+    expect(createBuiltinSkillSession).not.toHaveBeenCalled()
+  })
+
   it('forwards a native fork request with only the source session and checkpoint message', async () => {
     agentSessionRuntimeService.forkSession.mockResolvedValue('child')
     await expect(

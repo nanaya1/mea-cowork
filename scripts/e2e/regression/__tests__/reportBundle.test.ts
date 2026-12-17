@@ -63,7 +63,7 @@ describe('single regression artifact bundle', () => {
       expect(upload.with['include-hidden-files']).not.toBe(true)
       expect(upload.with.path.trim().split('\n')).toEqual(
         ['report', 'evidence', 'agent-workspace', 'fixtures', 'release/installation.json'].map(
-          (path) => `\${{ runner.temp }}/cherry-regression/${path}`
+          (path) => `\${{ runner.temp }}/meacowork-regression/${path}`
         )
       )
     }
@@ -110,7 +110,7 @@ describe('single regression artifact bundle', () => {
     })
 
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'cherry-report-bundle-'))
+    directory = mkdtempSync(join(tmpdir(), 'meacowork-report-bundle-'))
   })
   afterEach(() => rmSync(directory, { recursive: true, force: true }))
 

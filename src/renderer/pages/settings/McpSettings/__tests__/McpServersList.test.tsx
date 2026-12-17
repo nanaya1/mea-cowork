@@ -6,6 +6,7 @@ import { CatalogHeaderContext } from '@renderer/components/resourceCatalog/Catal
 import { toast } from '@renderer/services/toast'
 import type { ProtocolMcpInstallRequest, ProtocolMcpServerInstall } from '@shared/data/types/mcpProtocolInstall'
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import McpCatalog from '../McpCatalog'
 import McpServersList from '../McpServersList'
@@ -398,10 +399,30 @@ describe('MCP JSON export', () => {
     expect(search).toHaveValue('forecast')
   })
 
+  it.each(['雪浪工匠', 'MEA Cowork'])('finds installed built-ins by provider %s', async (query) => {
+    const user = userEvent.setup()
+    mocks.servers = [
+      {
+        id: 'builtin',
+        name: 'Calendar',
+        type: 'stdio',
+        isActive: true,
+        installSource: 'builtin',
+        provider: 'MEA Cowork'
+      },
+      { id: 'user', name: 'Other', type: 'stdio', isActive: false }
+    ]
+    render(<McpServersList />)
+    await user.click(screen.getByRole('button', { name: 'Search MCP servers' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search MCP servers' }), query)
+    await waitFor(() => expect(screen.queryByText('Other')).not.toBeInTheDocument())
+    expect(screen.getByText('Calendar')).toBeVisible()
+  })
+
   it('disables export for builtins only and exports the complete list when search hides every row', async () => {
     const user = userEvent.setup()
     const save = vi.spyOn(window.api.file, 'save').mockResolvedValue(null)
-    mocks.servers = [{ id: 'builtin', name: '@cherry/filesystem', type: 'stdio', isActive: true }]
+    mocks.servers = [{ id: 'builtin', name: BuiltinMcpServerNames.filesystem, type: 'stdio', isActive: true }]
     const view = render(<McpServersList />)
     await user.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByRole('button', { name: 'Export as JSON' })).toBeDisabled()

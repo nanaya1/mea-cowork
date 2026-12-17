@@ -258,7 +258,7 @@ const CreateAgentInputSchema = z.object({
     .string()
     .optional()
     .describe(
-      'Optional model id in the form "providerId::modelId" (e.g. "cherryin::agent/glm-5.1", "anthropic::claude-sonnet"). When omitted, the new agent uses MEA Cowork\'s current model.'
+      'Optional model id in the form "providerId::modelId" (e.g. "anthropic::claude-sonnet"). When omitted, the new agent uses the current model in 雪浪工匠.'
     )
 })
 
@@ -289,7 +289,7 @@ async function createAgent(
     modelService.getByKey(providerId, modelId)
   } catch (error) {
     if (isDataApiError(error) && error.code === DataApiErrorCode.NOT_FOUND) {
-      throw new Error(`Model is not configured in MEA Cowork: ${parsedModel.data}`)
+      throw new Error(`Model is not configured in 雪浪工匠: ${parsedModel.data}`)
     }
     throw error
   }
@@ -698,8 +698,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
     server.registerTool(
       'navigate',
       {
-        description:
-          'Create a clickable link to a MEA Cowork route from product_info. Prefer it over written UI steps.',
+        description: 'Create a clickable link to a 雪浪工匠 route from product_info. Prefer it over written UI steps.',
         inputSchema: NavigateInputSchema
       },
       async (args) => navigate(args)
@@ -709,7 +708,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
       'diagnose',
       {
         description:
-          'Read MEA Cowork runtime state for troubleshooting: app info, providers, connectivity, logs, MCP status.',
+          'Read 雪浪工匠 runtime state for troubleshooting: app info, providers, connectivity, logs, MCP status.',
         inputSchema: DiagnoseInputSchema
       },
       async (args, ctx) => diagnose(args, ctx.mcpReq.signal)
@@ -718,7 +717,7 @@ const ASSISTANT_TOOLS: Record<AssistantToolName, (server: McpServer, defaultMode
     server.registerTool(
       'product_info',
       {
-        description: 'Read MEA Cowork product facts from the installed manifest. Request only the section you need.',
+        description: 'Read 雪浪工匠 product facts from the installed manifest. Request only the section you need.',
         inputSchema: ProductInfoInputSchema
       },
       async (args) => productInfo(args)
@@ -741,7 +740,7 @@ ${Object.values(APPLY_SETTING_REGISTRY)
     server.registerTool(
       'create_agent',
       {
-        description: `Create a MEA Cowork Agent only after the user asks for one and confirms the proposed config. type is fixed to claude-code.`,
+        description: `Create a 雪浪工匠 Agent only after the user asks for one and confirms the proposed config. type is fixed to claude-code.`,
         inputSchema: CreateAgentInputSchema,
         outputSchema: CreateAgentOutputSchema
       },

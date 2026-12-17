@@ -112,8 +112,11 @@ function sanitizeOpenClawDiagnostic(diagnostic: string): string {
   return redactSecretText(diagnostic).slice(0, OPENCLAW_DIAGNOSTIC_LIMIT)
 }
 
-function isCherryManagedConfigPath(configPath: string): boolean {
-  return configPath.startsWith('models.providers.cherry-')
+const PROVIDER_PREFIX = 'meacowork-'
+const LEGACY_PROVIDER_PREFIX = 'cherry-'
+
+function isManagedConfigPath(configPath: string): boolean {
+  return [PROVIDER_PREFIX, LEGACY_PROVIDER_PREFIX].some((prefix) => configPath.startsWith(`models.providers.${prefix}`))
 }
 
 const PERMISSIVE_CONFIG_SCHEMA: OpenClawConfigSchemaNode = {}
@@ -295,6 +298,15 @@ export interface HealthInfo {
 
 type GatewayHealthProbeResult = { status: 'healthy' } | { status: 'unhealthy'; error: string }
 
+type ModelSelection = string | { primary?: string; fallbacks?: string[] }
+
+interface AgentModels {
+  model?: ModelSelection
+  imageModel?: ModelSelection
+  pdfModel?: ModelSelection
+  models?: Record<string, unknown>
+}
+
 export interface OpenClawConfig {
   gateway?: {
     mode?: 'local' | 'remote'
@@ -304,11 +316,8 @@ export interface OpenClawConfig {
     }
   }
   agents?: {
-    defaults?: {
-      model?: {
-        primary?: string
-      }
-    }
+    defaults?: AgentModels
+    list?: AgentModels[]
   }
   models?: {
     mode?: string
@@ -316,6 +325,61 @@ export interface OpenClawConfig {
   }
   update?: {
     checkOnStart?: boolean
+  }
+}
+
+// Only rewrite model references. Arbitrary user strings (including secrets and prompts)
+// may contain the same prefix and must survive synchronization verbatim.
+function syncAgentModels(config: OpenClawConfig, providerKey: string, modelId: string) {
+  const providers = config.models?.providers ?? {}
+  const agents = (config.agents ??= {})
+  const defaults = (agents.defaults ??= {})
+  const previous = defaults.model
+  const previousKey = (typeof previous === 'string' ? previous : previous?.primary)?.split('/')[0]
+  defaults.model = { ...(typeof previous === 'object' ? previous : {}), primary: `${providerKey}/${modelId}` }
+
+  const referenced = new Set<string>()
+  function migrate(ref: string): string {
+    const slash = ref.indexOf('/')
+    if (slash < 1) return ref
+    const key = ref.slice(0, slash)
+    referenced.add(key)
+    if (!key.startsWith(LEGACY_PROVIDER_PREFIX)) return ref
+    const next = PROVIDER_PREFIX + key.slice(LEGACY_PROVIDER_PREFIX.length)
+    if (next !== providerKey && !Object.hasOwn(providers, key) && !Object.hasOwn(providers, next)) return ref
+    referenced.add(next)
+    return next + ref.slice(slash)
+  }
+
+  for (const agent of [defaults, ...(agents.list ?? [])]) {
+    for (const field of ['model', 'imageModel', 'pdfModel'] as const) {
+      const selection = agent[field]
+      if (typeof selection === 'string') agent[field] = migrate(selection)
+      else if (selection) {
+        if (selection.primary) selection.primary = migrate(selection.primary)
+        if (selection.fallbacks) selection.fallbacks = selection.fallbacks.map(migrate)
+      }
+    }
+    if (agent.models) {
+      for (const [key, value] of Object.entries(agent.models)) {
+        const next = migrate(key)
+        if (key === next) continue
+        if (!Object.hasOwn(agent.models, next)) agent.models[next] = value
+        delete agent.models[key]
+      }
+    }
+  }
+
+  // Keep providers needed by fallbacks and other agents. Only retire a current
+  // namespace entry when it was the previous default, not just by prefix.
+  for (const [key, value] of Object.entries(providers)) {
+    if (key.startsWith(LEGACY_PROVIDER_PREFIX)) {
+      const next = PROVIDER_PREFIX + key.slice(LEGACY_PROVIDER_PREFIX.length)
+      if (referenced.has(next) && !Object.hasOwn(providers, next)) providers[next] = value
+      delete providers[key]
+    } else if (key === previousKey && key.startsWith(PROVIDER_PREFIX) && !referenced.has(key)) {
+      delete providers[key]
+    }
   }
 }
 
@@ -718,7 +782,7 @@ export class OpenClawService extends BaseService {
       return
     }
 
-    const kind = report.issues.some((issue) => isCherryManagedConfigPath(issue.path))
+    const kind = report.issues.some((issue) => isManagedConfigPath(issue.path))
       ? 'binary_incompatible'
       : 'external_config_invalid'
     const details = this.formatValidationDetails(report.issues)
@@ -1248,7 +1312,7 @@ export class OpenClawService extends BaseService {
   }
 
   /**
-   * Sync Cherry Studio Provider configuration to OpenClaw
+   * Sync MEA Cowork provider configuration to OpenClaw
    */
   public async syncConfig(uniqueModelId: UniqueModelId, port?: number): Promise<OperationResult> {
     try {
@@ -1486,7 +1550,7 @@ export class OpenClawService extends BaseService {
       }
 
       // Build provider key
-      const providerKey = `cherry-${provider.id}`
+      const providerKey = `${PROVIDER_PREFIX}${provider.id}`
 
       // Determine the API type based on model, not provider type
       // Mixed providers (cherryin, aihubmix, etc.) can have both OpenAI and Anthropic endpoints
@@ -1518,15 +1582,11 @@ export class OpenClawService extends BaseService {
         apiKey = this.getNoKeyPlaceholder(provider) ?? 'no-key-required'
       }
 
-      // Remove inactive Cherry-generated providers. On the selected provider, retain only
-      // hand-edited fields supported by the live OpenClaw schema; Cherry-owned identity,
-      // endpoint, credential, and model-name fields are always regenerated below.
+      // Keep schema-supported overrides, regenerating identity, endpoints and credentials.
       const providerSchemaPath = ['models', 'providers', '*']
       const modelSchemaPath = [...providerSchemaPath, 'models', '[]']
+      syncAgentModels(config, providerKey, primaryModel.id)
       const providers = config.models?.providers ?? {}
-      const externalProviders = Object.fromEntries(
-        Object.entries(providers).filter(([key]) => !key.startsWith('cherry-'))
-      )
       const existingProvider = providers[providerKey]
       const existingModelMap = new Map((existingProvider?.models ?? []).map((model) => [model.id, model]))
       config.models = config.models || { mode: 'merge', providers: {} }
@@ -1594,21 +1654,11 @@ export class OpenClawService extends BaseService {
         config.update = { ...config.update, checkOnStart: false }
       }
 
-      config.models.providers = {
-        ...externalProviders,
-        [providerKey]: openclawProvider
-      }
-
-      // Set primary model
-      config.agents = config.agents || { defaults: {} }
-      config.agents.defaults = config.agents.defaults || {}
-      config.agents.defaults.model = {
-        primary: `${providerKey}/${primaryModel.id}`
-      }
+      config.models.providers = { ...providers, [providerKey]: openclawProvider }
 
       const serialized = JSON.stringify(config, null, 2)
       const candidatePath = AbsoluteFilePathSchema.parse(
-        path.join(openclawConfigDir(), `openclaw.json.cherry-candidate-${crypto.randomUUID()}`)
+        path.join(openclawConfigDir(), `openclaw.json.meacowork-candidate-${crypto.randomUUID()}`)
       )
       try {
         await atomicWriteFile(candidatePath, serialized, { mode: OPENCLAW_CONFIG_FILE_MODE })

@@ -213,7 +213,7 @@ case-owned names instead of depending on a runner-installed media encoder.
 
 - `pnpm exec vitest run --project scripts scripts/e2e/regression`
 - `pnpm typecheck:e2e`
-- `CHERRY_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list`
+- `MEACOWORK_TEST_RUN_DIR=/tmp/cherry-regression-list pnpm test:e2e:regression --list`
 - `pnpm lint` and `pnpm docs:check`
 
 Enumeration does not launch Electron or require an initialized run. Full desktop acceptance still requires both hosted platforms and the aggregate gate.
@@ -224,7 +224,7 @@ Electron's native notification API requires a Developer ID signed runtime. Befor
 launching a development run that includes `MP-110`, prepare a run-owned copy:
 
 ```sh
-CHERRY_E2E_MAC_SIGN_IDENTITY="Developer ID Application: Your Identity (TEAMID)" \
+MEACOWORK_E2E_MAC_SIGN_IDENTITY="Developer ID Application: Your Identity (TEAMID)" \
   pnpm exec tsx scripts/e2e/regression/cli.ts prepare-mac-runtime \
   --run-dir /absolute/run-directory --target-root /absolute/checkout
 ```

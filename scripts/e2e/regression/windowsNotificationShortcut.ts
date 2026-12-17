@@ -7,7 +7,7 @@ import { type RunPaths, resolveAllowedPath } from './paths'
 const checksum = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const leasePath = (paths: RunPaths) => join(paths.private, 'windows-notification-shortcut.json')
 const shortcutName = (paths: RunPaths) =>
-  `Cherry Studio E2E ${createHash('sha256').update(paths.root).digest('hex').slice(0, 12)}.lnk`
+  `雪浪工匠 E2E ${createHash('sha256').update(paths.root).digest('hex').slice(0, 12)}.lnk`
 
 export function registerWindowsNotificationShortcut(paths: RunPaths, source: string, programs: string): void {
   resolveAllowedPath(source, [paths.root])

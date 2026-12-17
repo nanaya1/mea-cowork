@@ -1,10 +1,11 @@
-import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
 /**
  * [enterprise] T0 企业扩展 - 技能目录：企业下发 → hash 校验 → 复用 SkillService 安装
  * 生命周期事件上报（install/exec）走 OrgApiClient。
  * C1/C2/C4 扩展：启动扫描自动更新、停用拦截（TTL 缓存）、删除上报、状态记录（OrgStateStore）。
  */
+
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

@@ -8,9 +8,10 @@ import JSZip from 'jszip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { listSkillHub, withSkillHubPackages } from '../skillHub'
+import type * as MockedModule from '../skillPaths'
 
 vi.mock('../skillPaths', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../skillPaths')>()),
+  ...(await importOriginal<typeof MockedModule>()),
   createTempDir: () => mkdtemp(path.join(tmpdir(), 'skillhub-test-'))
 }))
 

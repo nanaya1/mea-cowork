@@ -51,7 +51,7 @@ async function pathHasSymlinkedOwnedSegment(targetPath: string): Promise<boolean
   // app.logs lives outside userData on macOS, but is Cherry-owned all the same.
   const trustedRoots = [
     application.getPath('app.userdata'),
-    application.getPath('cherry.home'),
+    application.getPath('meacowork.home'),
     application.getPath('app.logs')
   ]
     .filter((rootPath) => !isOutsidePath(path.relative(rootPath, targetPath)))

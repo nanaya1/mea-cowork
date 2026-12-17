@@ -132,7 +132,7 @@ describe('API gateway routes (integration)', () => {
     it('GET / → 200 API info', async () => {
       const { status, body } = await read(await get(app, '/', {}))
       expect(status).toBe(200)
-      expect(body.name).toBe('MEA Cowork API')
+      expect(body.name).toBe('雪浪工匠 API')
       expect(body.endpoints).toBeDefined()
     })
 
@@ -154,10 +154,11 @@ describe('API gateway routes (integration)', () => {
     it('GET /openapi/json (no ?lang=) translates against the app language', async () => {
       const { status, body } = await read(await get(app, '/openapi/json', {}))
       expect(status).toBe(200)
-      expect(body.info.title).toBe('MEA Cowork API')
+      expect(body.info.title).toBe('雪浪工匠 API')
       expect(body.info.description).toBe('apiGateway.docs.description::en-US')
       const health = body.paths['/health'].get
 
+      expect(health.tags).toContain('雪浪工匠')
       expect(health.description).toBe('apiGateway.docs.operations.health::en-US')
     })
 
@@ -190,6 +191,7 @@ describe('API gateway routes (integration)', () => {
       const html = await res.text()
       // The mocked `t()` embeds `::lang` on every call — the plain (untranslated) key never
       // appears without it, so this proves the <meta description> went through translation.
+      expect(html).toContain('<title>雪浪工匠 API</title>')
       expect(html).toContain('apiGateway.docs.description::en-US')
       expect(html).not.toContain('apiGateway.docs.description"')
 
@@ -490,7 +492,7 @@ describe('API gateway routes (integration)', () => {
           app,
           '/v1/messages',
           { model: 'anthropic:claude', messages: [{ role: 'user', content: 'hi' }] },
-          { ...AUTH, 'x-cherry-fast-mode': 'true' }
+          { ...AUTH, 'x-meacowork-fast-mode': 'true' }
         )
       )
 
@@ -506,7 +508,7 @@ describe('API gateway routes (integration)', () => {
           {
             ...AUTH,
             'x-api-key': 'internal-agent-key',
-            'x-cherry-fast-mode': 'true'
+            'x-meacowork-fast-mode': 'true'
           }
         )
       )

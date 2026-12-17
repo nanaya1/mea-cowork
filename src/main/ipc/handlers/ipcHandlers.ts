@@ -11,7 +11,6 @@ import { binaryHandlers } from './binary'
 import { browserHandlers } from './browser'
 import { channelHandlers } from './channel'
 import { cherryCloudHandlers } from './cherryCloud'
-import { cherryinHandlers } from './cherryin'
 import { citationHandlers } from './citation'
 import { codeCliHandlers } from './codeCli'
 import { computerUseHandlers } from './computerUse'
@@ -55,6 +54,7 @@ import { voiceHandlers } from './voice'
 import { webSearchHandlers } from './webSearch'
 import { webviewHandlers } from './webview'
 import { windowHandlers } from './window'
+import { xuelangHandlers } from './xuelang'
 
 /**
  * Global request handler map — exactly one handler per declared route, exhaustive
@@ -75,7 +75,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...binaryHandlers,
   ...browserHandlers,
   ...channelHandlers,
-  ...cherryinHandlers,
+  ...xuelangHandlers,
   ...cherryCloudHandlers,
   ...enterpriseHandlers, // [enterprise]
   ...citationHandlers,

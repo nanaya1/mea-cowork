@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { LLMock } from '@copilotkit/aimock'
 import { escapeRegExp } from 'es-toolkit'
 
-import { AIMOCK_VERSION } from './mockProvider'
+import { PDF_TRANSLATION_MARKER, PDF_TRANSLATION_TEXT, TRANSLATION_MARKER } from '../fixtureMarkers'
+import { AIMOCK_VERSION, MOCK_CONTROL_PATH } from './mockProvider'
 import { addModelFixtures } from './modelFixtures'
 import { getRunPaths } from './paths'
 
@@ -17,12 +18,10 @@ async function main() {
   const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('./mock-fixtures/chat.json', import.meta.url)), 'utf8'))
   for (const fixture of catalog.fixtures) {
     const prompt = escapeRegExp(fixture.match.userMessage)
-    const translation = ['CherryStudio Neptune 27182 TRANSLATION_MARKER', 'PDF_TRANSLATION_MARKER_314159'].includes(
-      fixture.match.userMessage
-    )
+    const translation = [TRANSLATION_MARKER, PDF_TRANSLATION_MARKER].includes(fixture.match.userMessage)
     const source =
-      fixture.match.userMessage === 'PDF_TRANSLATION_MARKER_314159'
-        ? `(?:${prompt}|Cherry regression PDF: ${prompt})`
+      fixture.match.userMessage === PDF_TRANSLATION_MARKER
+        ? `(?:${prompt}|${escapeRegExp(PDF_TRANSLATION_TEXT)})`
         : prompt
     const userMessage = translation
       ? new RegExp(String.raw`^(?:${prompt}|[\s\S]*<translate_input>\s*${source}\s*</translate_input>[\s\S]*)$`)
@@ -45,7 +44,7 @@ async function main() {
       )
       await mock.stop()
     })())
-  mock.mount('/__cherry_mock', {
+  mock.mount(MOCK_CONTROL_PATH, {
     async handleRequest(req, res) {
       if (req.headers.authorization !== `Bearer ${token}`) {
         res.writeHead(403).end()

@@ -1,9 +1,12 @@
 {
   "continueOnFailure": false,
   "steps": [
-    { "verb": "expectText", "text": "欢迎使用 Cherry Studio" },
-    { "verb": "clickRole", "role": "button", "name": "配置其他服务商" },
-    { "verb": "expectText", "text": "服务商" },
-    { "verb": "screenshot", "name": "provider-setup" }
+    { "verb": "expectVisible", "selector": "#personal-login-title" },
+    { "verb": "expectText", "text": "你的制造业 AI 工作搭档" },
+    {
+      "verb": "expectVisible",
+      "selector": "section[aria-labelledby=\"personal-login-title\"] button:text-is(\"登录\")"
+    },
+    { "verb": "screenshot", "name": "personal-login" }
   ]
 }

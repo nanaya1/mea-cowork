@@ -4,7 +4,7 @@ import type { InstalledSkill } from './skill'
 
 const localizedTextSchema = z.object({ en: z.string(), zh: z.string().nullable() })
 
-export const CherrySkillSchema = z.object({
+const marketplaceSkillSchema = z.object({
   id: z.string().min(1),
   name: localizedTextSchema,
   description: localizedTextSchema,
@@ -23,30 +23,19 @@ export const CherrySkillSchema = z.object({
   releaseDate: z.string()
 })
 
-export const CherrySkillDetailSchema = CherrySkillSchema.extend({ longDescription: localizedTextSchema })
-export const CherrySkillPageSchema = z.object({
-  items: z.array(CherrySkillSchema),
-  pagination: z.object({
-    total: z.number().int().nonnegative(),
-    limit: z.number().int().min(1).max(100),
-    offset: z.number().int().nonnegative(),
-    hasMore: z.boolean()
-  })
-})
-
-export type CherrySkill = z.infer<typeof CherrySkillSchema>
+type SkillSummary = z.infer<typeof marketplaceSkillSchema>
 export type MarketplaceSkillMember = { path: string; name: string }
-export type MarketplaceSkill = Omit<CherrySkill, 'downloads'> & {
+export type MarketplaceSkill = Omit<SkillSummary, 'downloads'> & {
   downloads: number | null
   subscription?: { sourceId: string; kind: 'github' | 'zip'; url: string }
   members: MarketplaceSkillMember[]
   membersKnown: boolean
   isCollection: boolean
 }
-export type MarketplaceSkillDetail = MarketplaceSkill & Pick<z.infer<typeof CherrySkillDetailSchema>, 'longDescription'>
+export type MarketplaceSkillDetail = MarketplaceSkill & { longDescription: z.infer<typeof localizedTextSchema> }
 export type MarketplaceSkillPage = {
   items: MarketplaceSkill[]
-  pagination: z.infer<typeof CherrySkillPageSchema>['pagination']
+  pagination: { total: number; limit: number; offset: number; hasMore: boolean }
 }
 export type MarketplaceInstallResult = {
   members: MarketplaceSkillMember[]

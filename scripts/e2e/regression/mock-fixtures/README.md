@@ -13,7 +13,7 @@ instead of silently passing it.
 | --- | --- | --- |
 | `custom-provider-chat`, `custom-assistant`, `provider-model-scroll` | `Reply with exactly CUSTOM_PROVIDER_CHAT_PASS and nothing else.` `In one sentence, what is two plus two?` `Hello` `markdown table please` | the marker the assertion waits for |
 | `chat-stream-failure` | the scenario drives its own in-process server; these fixtures only cover the recovery turn | marker text |
-| `translation-smoke` | `CherryStudio Neptune 27182 TRANSLATION_MARKER`, `PDF_TRANSLATION_MARKER_314159` | input markers echoed so the output assertion sees them |
+| `translation-smoke` | `MEACOWORK Neptune 27182 TRANSLATION_MARKER`, `PDF_TRANSLATION_MARKER_314159` | input markers echoed so the output assertion sees them |
 | `translation-settings` | MP-86 starts a case-owned aiMock instance in `tests/e2e/regression/fixtures/translationSettingsServer.ts` | Separate language-detection and streaming translation responses, with explicit token usage |
 | `quick-assistant` | `Reply with exactly QUICK_ASSISTANT_PASS and nothing else.` | `QUICK_ASSISTANT_PASS` |
 | `startup-smoke`, `mini-app-smoke`, `notes-smoke` | no provider prompt | — |

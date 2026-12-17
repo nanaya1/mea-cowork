@@ -1,4 +1,4 @@
-name: Cherry End-to-End Regression Test
+name: End-to-End Regression Test (Legacy)
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cherry-regression-test-${{ github.event_name }}-${{ github.ref }}
+  group: meacowork-regression-test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -130,19 +130,19 @@ jobs:
       - name: Define isolated test directory
         shell: bash
         run: |
-          echo "RUN_DIR=$RUNNER_TEMP/cherry-regression" >> "$GITHUB_ENV"
-          echo "CHERRY_TEST_RUN_DIR=$RUNNER_TEMP/cherry-regression" >> "$GITHUB_ENV"
+          echo "RUN_DIR=$RUNNER_TEMP/meacowork-regression" >> "$GITHUB_ENV"
+          echo "MEACOWORK_TEST_RUN_DIR=$RUNNER_TEMP/meacowork-regression" >> "$GITHUB_ENV"
 
       - name: Cache code tool downloads
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/cherry-code-tools-npm/_cacache
-          key: cherry-code-tools-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('.github/workflows/cherry-regression-test.yml') }}
+          path: ${{ runner.temp }}/meacowork-code-tools-npm/_cacache
+          key: meacowork-code-tools-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('.github/workflows/cherry-regression-test.yml') }}
 
       - name: Install code tools under test
         shell: bash
         env:
-          npm_config_cache: ${{ runner.temp }}/cherry-code-tools-npm
+          npm_config_cache: ${{ runner.temp }}/meacowork-code-tools-npm
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.239 @openai/codex@0.149.0 openclaw@2026.6.11
           claude --version
@@ -170,17 +170,13 @@ jobs:
       - name: Validate test configuration
         shell: bash
         env:
-          CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
-          CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL }}
-          CHERRY_TEST_CHERRYIN_CHAT_MODEL: ${{ vars.CHERRY_TEST_CHERRYIN_CHAT_MODEL }}
-          CHERRY_TEST_CHERRYIN_IMAGE_MODEL: ${{ vars.CHERRY_TEST_CHERRYIN_IMAGE_MODEL }}
-          CHERRY_TEST_CHERRYIN_ACCOUNT: ${{ secrets.CHERRY_TEST_CHERRYIN_ACCOUNT }}
-          CHERRY_TEST_CHERRYIN_PASSWORD: ${{ secrets.CHERRY_TEST_CHERRYIN_PASSWORD }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL || vars.CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL || vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL }}
         run: pnpm exec tsx scripts/cherry-regression-test/cli.ts preflight
 
       - name: Install application dependencies
@@ -209,7 +205,7 @@ jobs:
           --repository "${{ github.repository }}"
           --arch "${{ runner.arch }}"
 
-      - name: Launch controlled Cherry Studio once
+      - name: Launch the controlled application once
         id: launch
         shell: bash
         run: >-
@@ -221,30 +217,22 @@ jobs:
       - name: Prepare end-to-end test configuration
         shell: bash
         env:
-          CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
-          CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL: ${{ vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL }}
-          CHERRY_TEST_CHERRYIN_CHAT_MODEL: ${{ vars.CHERRY_TEST_CHERRYIN_CHAT_MODEL }}
-          CHERRY_TEST_CHERRYIN_IMAGE_MODEL: ${{ vars.CHERRY_TEST_CHERRYIN_IMAGE_MODEL }}
-          CHERRY_TEST_CHERRYIN_ACCOUNT: ${{ secrets.CHERRY_TEST_CHERRYIN_ACCOUNT }}
-          CHERRY_TEST_CHERRYIN_PASSWORD: ${{ secrets.CHERRY_TEST_CHERRYIN_PASSWORD }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL || vars.CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL || vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL: ${{ vars.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL || vars.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL }}
         run: |
           names=(
-            CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_API_KEY
-            CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL
-            CHERRY_TEST_CHERRYIN_CHAT_MODEL
-            CHERRY_TEST_CHERRYIN_IMAGE_MODEL
-            CHERRY_TEST_CHERRYIN_ACCOUNT
-            CHERRY_TEST_CHERRYIN_PASSWORD
+            MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY
+            MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL
           )
           for name in "${names[@]}"; do
             printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
@@ -330,16 +318,6 @@ jobs:
           --run-dir "$RUN_DIR"
           --phase 08-code-tools
 
-      - name: Phase 09 - CherryIN and Image Generation
-        if: "!cancelled() && steps.launch.outcome == 'success'"
-        continue-on-error: true
-        timeout-minutes: 45
-        shell: bash
-        run: >-
-          pnpm exec tsx scripts/cherry-regression-test/cli.ts run-phase
-          --run-dir "$RUN_DIR"
-          --phase 09-cherryin-and-images
-
       - name: Phase 10 - Agent Runtimes
         if: "!cancelled() && steps.launch.outcome == 'success'"
         continue-on-error: true
@@ -355,17 +333,13 @@ jobs:
         shell: bash
         run: |
           names=(
-            CHERRY_TEST_CUSTOM_PROVIDER_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_API_KEY
-            CHERRY_TEST_CUSTOM_PROVIDER_CHAT_MODEL
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY
-            CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL
-            CHERRY_TEST_CHERRYIN_CHAT_MODEL
-            CHERRY_TEST_CHERRYIN_IMAGE_MODEL
-            CHERRY_TEST_CHERRYIN_ACCOUNT
-            CHERRY_TEST_CHERRYIN_PASSWORD
+            MEACOWORK_TEST_CUSTOM_PROVIDER_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_ANTHROPIC_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY
+            MEACOWORK_TEST_CUSTOM_PROVIDER_CHAT_MODEL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_BASE_URL
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY
+            MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_MODEL
           )
           for name in "${names[@]}"; do
             echo "$name=" >> "$GITHUB_ENV"
@@ -380,10 +354,8 @@ jobs:
         if: always() && steps.controller-dependencies.outcome == 'success'
         shell: bash
         env:
-          CHERRY_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
-          CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
-          CHERRY_TEST_CHERRYIN_ACCOUNT: ${{ secrets.CHERRY_TEST_CHERRYIN_ACCOUNT }}
-          CHERRY_TEST_CHERRYIN_PASSWORD: ${{ secrets.CHERRY_TEST_CHERRYIN_PASSWORD }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_API_KEY }}
+          MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY: ${{ secrets.MEACOWORK_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY || secrets.CHERRY_TEST_CUSTOM_PROVIDER_EMBEDDING_API_KEY }}
         run: pnpm exec tsx scripts/cherry-regression-test/cli.ts finalize --run-dir "$RUN_DIR"
 
       - name: Upload platform report and evidence
@@ -395,12 +367,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: |
-            ${{ runner.temp }}/cherry-regression/report
-            ${{ runner.temp }}/cherry-regression/evidence
-            ${{ runner.temp }}/cherry-regression/agent-workspace
-            ${{ runner.temp }}/cherry-regression/fixtures
-            !${{ runner.temp }}/cherry-regression/fixtures/windows-selection-browser-profile/**
-            ${{ runner.temp }}/cherry-regression/release/installation.json
+            ${{ runner.temp }}/meacowork-regression/report
+            ${{ runner.temp }}/meacowork-regression/evidence
+            ${{ runner.temp }}/meacowork-regression/agent-workspace
+            ${{ runner.temp }}/meacowork-regression/fixtures
+            !${{ runner.temp }}/meacowork-regression/fixtures/windows-selection-browser-profile/**
+            ${{ runner.temp }}/meacowork-regression/release/installation.json
 
       - name: Validate platform result
         if: always() && steps.controller-dependencies.outcome == 'success'
@@ -473,7 +445,7 @@ jobs:
 
       - name: Merge detailed Playwright reports
         env:
-          CHERRY_TEST_RUN_DIR: ${{ github.workspace }}/combined-report
+          MEACOWORK_TEST_RUN_DIR: ${{ github.workspace }}/combined-report
           PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/merged-html
           PLAYWRIGHT_HTML_OPEN: never
         run: |

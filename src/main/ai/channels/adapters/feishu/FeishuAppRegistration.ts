@@ -1,6 +1,3 @@
-import { delay } from 'es-toolkit'
-
-import { loggerService } from '@logger'
 /**
  * Feishu App Registration via Device Flow.
  *
@@ -9,6 +6,10 @@ import { loggerService } from '@logger'
  *
  * Flow: init -> begin (returns QR URL) -> poll (returns client_id + client_secret)
  */
+
+import { delay } from 'es-toolkit'
+
+import { loggerService } from '@logger'
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import type { FeishuDomain } from '@shared/data/types/channel'
 

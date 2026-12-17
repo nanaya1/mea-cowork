@@ -134,9 +134,14 @@ describe('provider attribution headers on the chat request boundary', () => {
     expect(headers.get('x-title')).toBe('MEA Cowork')
   })
 
-  it('keeps default attribution for a managed provider outside the registry', async () => {
+  it('rejects a retired provider before adding attribution headers', async () => {
+    const provider = makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
+    await expect(captureRequestHeaders(provider)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  })
+
+  it('keeps default attribution for a provider outside the registry', async () => {
     const headers = await captureRequestHeaders(
-      makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
+      makeOpenAICompatibleProvider({ id: 'external', presetProviderId: 'external' })
     )
 
     expect(headers.get('http-referer')).toBe('https://www.meacowork.com')

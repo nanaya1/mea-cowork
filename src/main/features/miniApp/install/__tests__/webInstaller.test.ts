@@ -226,16 +226,17 @@ describe('web install and update', () => {
       source?: 'file' | 'url'
       /** What v1 declared. Defaults to the two leaves every case's grants are seeded from. */
       permissions?: string[]
-    } = {}
+    } = {},
+    appId = APP_ID
   ) => {
     dbh.db
       .insert(miniAppTable)
       .values({
-        appId: APP_ID,
+        appId,
         kind: 'app',
         presetMiniAppId: null,
         name: 'My Game',
-        url: `cherry-miniapp://${APP_ID}/index.html`,
+        url: `meacowork-miniapp://${appId}/index.html`,
         status: 'enabled',
         orderKey: 'a0'
       })
@@ -243,14 +244,14 @@ describe('web install and update', () => {
     dbh.db
       .insert(miniAppInstallationTable)
       .values({
-        appId: APP_ID,
+        appId,
         version: '1.0.0',
         contentHash: 'sha256:old',
         ...(over.source === 'file'
           ? { source: 'file' as const, sourceUrl: null, sourceOrigin: null }
           : { source: 'url' as const, sourceUrl: MANIFEST_URL, sourceOrigin: ORIGIN, sourceOriginCn: ORIGIN_CN }),
         manifestJson: {
-          id: APP_ID,
+          id: appId,
           name: 'My Game',
           description: 'A tiny sample game.',
           version: '1.0.0',
@@ -269,17 +270,17 @@ describe('web install and update', () => {
     // As a real install leaves it: the required leaves are GRANTED. Fixed at the two v1
     // leaves so a `storage.*` case can model a host that only had those two at consent time.
     for (const permission of ['storage.get', 'storage.set']) {
-      dbh.db.insert(miniAppGrantTable).values({ appId: APP_ID, permission, grantedVersion: '1.0.0' }).run()
+      dbh.db.insert(miniAppGrantTable).values({ appId, permission, grantedVersion: '1.0.0' }).run()
     }
     // An installed app has FILES as well as rows — an update renames the tree away,
     // and `rename` on a missing source fails before any of the logic under test runs.
-    fs.mkdirSync(path.join(packages, APP_ID), { recursive: true })
-    fs.writeFileSync(path.join(packages, APP_ID, 'index.html'), '<h1>old</h1>')
+    fs.mkdirSync(path.join(packages, appId), { recursive: true })
+    fs.writeFileSync(path.join(packages, appId, 'index.html'), '<h1>old</h1>')
     // A real install records the hash of the tree it published, and rollback checks the
     // retained tree against it. A placeholder here would make every rollback case pass
     // against a snapshot nobody verified.
-    const contentHash = await realInstaller.hashTree(path.join(packages, APP_ID))
-    dbh.db.update(miniAppInstallationTable).set({ contentHash }).where(eq(miniAppInstallationTable.appId, APP_ID)).run()
+    const contentHash = await realInstaller.hashTree(path.join(packages, appId))
+    dbh.db.update(miniAppInstallationTable).set({ contentHash }).where(eq(miniAppInstallationTable.appId, appId)).run()
     return contentHash
   }
 
@@ -291,6 +292,15 @@ describe('web install and update', () => {
       .all()
       .map((g) => g.permission)
       .sort()
+
+  it.each(['com.meacowork.miniapp.notes', 'com.cherrystudio.miniapp.notes'])(
+    'rejects saved remote pins for %s before fetching updates',
+    async (appId) => {
+      await seedInstalled({}, appId)
+      await expect(checkForUpdate(appId)).rejects.toThrow(/reserved/i)
+      expect(fetchManifest).not.toHaveBeenCalled()
+    }
+  )
 
   it('reports current when the remote version matches', async () => {
     await seedInstalled()

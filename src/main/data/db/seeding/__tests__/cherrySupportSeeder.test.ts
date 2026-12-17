@@ -7,7 +7,7 @@ import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { seeders } from '@data/db/seeding/seederRegistry'
 import { agentService } from '@data/services/AgentService'
 import { agentSessionService } from '@data/services/AgentSessionService'
-import { CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 
 describe('legacy feedback history', () => {
   const dbh = setupTestDatabase()
@@ -16,7 +16,7 @@ describe('legacy feedback history', () => {
     dbh.db
       .insert(agentTable)
       .values({
-        id: CHERRY_SUPPORT_AGENT_ID,
+        id: SUPPORT_AGENT_ID,
         type: 'claude-code',
         name: '产品反馈',
         instructions: '',
@@ -36,7 +36,7 @@ describe('legacy feedback history', () => {
       .insert(agentSessionTable)
       .values({
         id: sessionId,
-        agentId: CHERRY_SUPPORT_AGENT_ID,
+        agentId: SUPPORT_AGENT_ID,
         name: 'Feedback session',
         workspaceId: `ws-${sessionId}`,
         orderKey: 'a0'
@@ -44,6 +44,27 @@ describe('legacy feedback history', () => {
       .run()
   }
 
+  it('blocks new sessions, placeholder reuse and reassignment to the retired support identity', () => {
+    insertSupportAgent()
+    insertSupportSession('legacy')
+    const target = { agentId: SUPPORT_AGENT_ID, workspace: { type: 'system' as const } }
+    expect(() => agentSessionService.create({ ...target, name: '' })).toThrow('雪浪工匠已停用反馈助手')
+    expect(() => agentSessionService.reuseOrCreatePlaceholderWithImpact(target)).toThrow('雪浪工匠已停用反馈助手')
+    dbh.db
+      .insert(agentTable)
+      .values({ id: 'regular', type: 'claude-code', name: 'Regular', instructions: '', model: null, orderKey: 'a2' })
+      .run()
+    dbh.db
+      .insert(agentSessionTable)
+      .values({ id: 'regular-session', agentId: 'regular', name: 'Regular', workspaceId: 'ws-legacy', orderKey: 'a2' })
+      .run()
+    expect(() => agentSessionService.update('regular-session', { agentId: SUPPORT_AGENT_ID })).toThrow(
+      '雪浪工匠已停用反馈助手'
+    )
+    expect(agentSessionService.getConversationById('regular-session').agentId).toBe('regular')
+    expect(agentSessionService.getConversationById('legacy').agentId).toBe(SUPPORT_AGENT_ID)
+    expect(dbh.db.select().from(agentWorkspaceTable).all()).toHaveLength(1)
+  })
   it('keeps legacy feedback data addressable while hiding its Agent from discovery', () => {
     insertSupportAgent()
     insertSupportSession('support-session-1')
@@ -52,9 +73,9 @@ describe('legacy feedback history', () => {
     expect(agentService.listAgents().agents).toEqual([])
     expect(agentService.search({ q: '产品反馈', limit: 5 })).toEqual([])
     expect(agentSessionService.getConversationById('support-session-1')).toMatchObject({
-      agentId: CHERRY_SUPPORT_AGENT_ID,
+      agentId: SUPPORT_AGENT_ID,
       name: 'Feedback session'
     })
-    expect(agentService.getAgent(CHERRY_SUPPORT_AGENT_ID)?.name).toBe('产品反馈')
+    expect(agentService.getAgent(SUPPORT_AGENT_ID)?.name).toBe('产品反馈')
   })
 })

@@ -25,9 +25,10 @@ describe('the site webview preload', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     BaseService.resetInstances()
+    Object.assign(app, { getName: () => 'MEA Cowork' })
     Object.assign(session, {
       fromPartition: vi.fn(() => ({
-        getUserAgent: () => 'Mozilla/5.0 CherryStudio/1.0 Electron/30.0 Safari/537',
+        getUserAgent: () => 'Mozilla/5.0 MEACowork/1.0 Electron/30.0 Safari/537',
         setUserAgent: vi.fn(),
         webRequest: { onBeforeSendHeaders: vi.fn() }
       }))

@@ -9,12 +9,12 @@ import { isAppRendererUrl } from '@main/core/security/validateSender'
 import { getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
 import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
-import { CHERRY_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
+import { MEACOWORK_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
 
 const logger = loggerService.withContext('MediaProtocolService')
 
 /**
- * Serves in-memory binary media to renderer processes over `cherry-media://`.
+ * Serves in-memory binary media to renderer processes over `meacowork-media://`.
  *
  * Callers pair every `store()` with a `remove()` — nothing reclaims entries
  * automatically, by design. A single full-screen capture is tens of MB, so one
@@ -41,17 +41,17 @@ export class MediaProtocolService extends BaseService {
       this.registerMediaSession(scopedSession.protocol, scopedSession)
     }
     this.registerDisposable(() => this.stores.clear())
-    logger.info('Media protocol handler registered', { scheme: CHERRY_MEDIA_SCHEME })
+    logger.info('Media protocol handler registered', { scheme: MEACOWORK_MEDIA_SCHEME })
   }
 
   private registerMediaSession(mediaProtocol: Electron.Protocol, browserSession: Electron.Session): void {
-    mediaProtocol.handle(CHERRY_MEDIA_SCHEME, (request) => this.handleRequest(request))
-    this.registerDisposable(() => mediaProtocol.unhandle(CHERRY_MEDIA_SCHEME))
+    mediaProtocol.handle(MEACOWORK_MEDIA_SCHEME, (request) => this.handleRequest(request))
+    this.registerDisposable(() => mediaProtocol.unhandle(MEACOWORK_MEDIA_SCHEME))
     browserSession.webRequest.onBeforeRequest(
-      { urls: [`${CHERRY_MEDIA_SCHEME}://*/*`, 'http://*/*', 'https://*/*'] },
+      { urls: [`${MEACOWORK_MEDIA_SCHEME}://*/*`, 'http://*/*', 'https://*/*'] },
       (details, callback) => {
         const url = new URL(details.url)
-        if (url.protocol !== `${CHERRY_MEDIA_SCHEME}:`) {
+        if (url.protocol !== `${MEACOWORK_MEDIA_SCHEME}:`) {
           callback({ cancel: isBlockedCherryServiceUrl(details.url) })
           return
         }
@@ -93,7 +93,7 @@ export class MediaProtocolService extends BaseService {
 
   /** Build the URL a renderer loads to read a stored entry. */
   getUrl(kind: MediaKind, id: string): string {
-    return `${CHERRY_MEDIA_SCHEME}://${kind}/${id}`
+    return `${MEACOWORK_MEDIA_SCHEME}://${kind}/${id}`
   }
 
   private handleRequest(request: Request): Response {

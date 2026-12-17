@@ -2,7 +2,6 @@ import { shell } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { getMarketplaceSkill, listMarketplaceSkills } from '@main/ai/skills/cherrySkillMarketplace'
 import { getSkillHubDetail, getSkillHubFilters, listSkillHub } from '@main/ai/skills/skillHub'
 import { SkillImportError } from '@main/ai/skills/SkillImportError'
 import { SkillRemoteUpdateError, skillService } from '@main/ai/skills/SkillService'
@@ -104,9 +103,17 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
   'skill.subscription.install': ({ sourceId, itemId }) =>
     application.get('SkillSubscriptionService').install(sourceId, itemId),
   'skill.export': ({ skillId }) => skillService.exportArchive(skillId),
-  'skill.marketplace.list': (input) => listMarketplaceSkills(input),
-  'skill.marketplace.detail': ({ id }) => getMarketplaceSkill(id, true),
-  'skill.marketplace.install': ({ id }) => skillService.installMarketplace(id),
+  // Legacy clients can still query the retired catalog without initiating any network requests.
+  'skill.marketplace.list': async ({ offset, limit }) => ({
+    items: [],
+    pagination: { offset, limit, total: 0, hasMore: false }
+  }),
+  'skill.marketplace.detail': async () => {
+    throw new Error('雪浪工匠已停用该技能源')
+  },
+  'skill.marketplace.install': async () => {
+    throw new Error('雪浪工匠已停用该技能源')
+  },
   'skill.install': ({ installSource }) =>
     toSkillResult(() => skillService.install({ installSource }), 'Failed to install skill'),
   // [enterprise] copy 模式：组织安装后等同本地技能，卸载不再进入组织生命周期。

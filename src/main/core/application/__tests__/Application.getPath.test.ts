@@ -36,7 +36,7 @@ vi.mock('@main/core/paths/pathRegistry', async () => {
         'feature.files.data': resolvePath('/mock/userData/Data/Files'),
         'feature.notes.data': resolvePath('/mock/userData/Data/Notes'),
         'feature.agents.system_workspaces': resolvePath('/mock/userData/Data/Agents/system'),
-        'cherry.bin': resolvePath('/mock/home/.cherrystudio/bin'),
+        'meacowork.bin': resolvePath('/mock/home/.cherrystudio/bin'),
         // Cherry-owned files (auto-ensure dirname only)
         'feature.copilot.token_file': resolvePath('/mock/home/.cherrystudio/config/.copilot_token'),
         'app.database.file': resolvePath('/mock/userData/Data/cherrystudio.sqlite'),
@@ -174,7 +174,7 @@ describe('Application.getPath', () => {
     })
 
     it('mkdirs cherry-owned keys not in the NO_ENSURE list', () => {
-      app.getPath('cherry.bin')
+      app.getPath('meacowork.bin')
       expect(fs.mkdirSync).toHaveBeenCalledTimes(1)
       expect(fs.mkdirSync).toHaveBeenCalledWith(resolvePath('/mock/home/.cherrystudio/bin'), { recursive: true })
     })

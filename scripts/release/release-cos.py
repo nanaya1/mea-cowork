@@ -8,7 +8,18 @@ from pathlib import Path, PurePosixPath
 from qcloud_cos import CosConfig, CosS3Client
 from qcloud_cos.cos_exception import CosServiceError
 
-BUCKET = "cherry-studio-1366585212"
+
+def required_cos_setting(name, pattern):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise ValueError(f"{name} is required for release storage")
+    if not re.fullmatch(pattern, value):
+        raise ValueError(f"Invalid {name} for release storage")
+    return value
+
+
+BUCKET = required_cos_setting("TENCENT_COS_BUCKET", r"[a-z0-9][a-z0-9-]*-[0-9]+")
+REGION = required_cos_setting("TENCENT_COS_REGION", r"[a-z]+(?:-[a-z0-9]+)+")
 PLATFORMS = ("windows", "mac", "linux")
 EDITIONS = ("global", "cn")
 
@@ -124,7 +135,7 @@ def download_assets(client, files, directory, editions):
 def summarize(client, prefix, tag):
     version = tag[1:]
     installer = re.compile(
-        rf"Cherry-Studio-CN-{re.escape(version)}-(win|mac|linux)-(x64|arm64)"
+        rf"MEA-Cowork-CN-{re.escape(version)}-(win|mac|linux)-(x64|arm64)"
         r"(?:-setup\.exe|\.dmg|\.AppImage)"
     )
     labels = {"win": "Windows", "mac": "macOS", "linux": "Linux"}
@@ -159,12 +170,12 @@ def main():
     base = f"releases-sync/{tag}"
     prefix = f"{base}/{run_id}"
     domain = (
-        f"{BUCKET}.cos.ap-shanghai.myqcloud.com"
+        f"{BUCKET}.cos.{REGION}.myqcloud.com"
         if command == "upload" and args[1] == "windows"
         else f"{BUCKET}.cos.accelerate.myqcloud.com"
     )
     client = CosS3Client(CosConfig(
-        Region="ap-shanghai", Domain=domain,
+        Region=REGION, Domain=domain,
         SecretId=os.environ["TENCENT_CLOUD_SECRET_ID"], SecretKey=os.environ["TENCENT_CLOUD_SECRET_KEY"],
     ))
     if command == "upload":

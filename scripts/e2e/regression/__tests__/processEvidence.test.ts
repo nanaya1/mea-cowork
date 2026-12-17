@@ -10,7 +10,7 @@ const record = { platform: 'windows', electronPid: 100 } as AppRecord
 const electron = {
   ProcessId: 100,
   ParentProcessId: 1,
-  CommandLine: 'electron cherry-studio',
+  CommandLine: 'electron meacowork',
   ExecutablePath: 'C:\\app\\electron.exe'
 }
 const terminal = {

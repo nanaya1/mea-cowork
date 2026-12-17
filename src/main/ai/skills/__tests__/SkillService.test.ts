@@ -27,12 +27,10 @@ import type * as MarkdownParserModule from '@main/utils/markdownParser'
 import { findAllSkillDirectories, findSkillMdPath, parseSkillMetadata, PluginError } from '@main/utils/markdownParser'
 import type * as ProcessRunnerModule from '@main/utils/processRunner'
 import { CommandOutputLimitError } from '@main/utils/processRunner'
-import * as remoteFetch from '@main/utils/remoteFetch'
 import type * as ShellEnvModule from '@main/utils/shellEnv'
 import { SKILL_LIST_MEMBERSHIP_DIMENSIONS } from '@shared/data/api/schemas/skills'
 import type { DataApiDataChangeEffect } from '@shared/data/api/types'
 import { BINARY_INSTALL_PREFERENCE_KEY } from '@shared/data/presets/binaryTools'
-import * as cherryServiceUrl from '@shared/utils/cherryServiceUrl'
 
 const notifyDataApiDataChangeMock = vi.hoisted(() => vi.fn())
 
@@ -81,12 +79,14 @@ vi.mock('../skillArchive', async (importOriginal) => {
   }
 })
 
-import { getMarketplaceSkill, listMarketplaceSkills } from '../cherrySkillMarketplace'
 // Namespaced so the local `createTempDir` test helper cannot shadow the module export.
+import * as remoteFetch from '@main/utils/remoteFetch'
+
 import * as skillArchive from '../skillArchive'
 import * as skillExportPolicy from '../skillExportPolicy'
 import { SkillImportError } from '../SkillImportError'
 import { SkillInstaller } from '../SkillInstaller'
+import { downloadSkillPackage } from '../skillPackage'
 import * as skillPaths from '../skillPaths'
 import { resolveGithubSkillSourceUrl } from '../skillRemoteSource'
 import { SkillService } from '../SkillService'
@@ -2824,29 +2824,13 @@ describe('SkillService', () => {
     })
   })
 
-  it('blocks the upstream marketplace before sending requests in MEA Cowork', async () => {
-    const calls = vi.mocked(net.fetch).mock.calls.length
-    await expect(listMarketplaceSkills({ offset: 0, limit: 100 })).rejects.toThrow(
-      'CherryIN skill marketplace is disabled'
-    )
-    expect(net.fetch).toHaveBeenCalledTimes(calls)
-  })
-
-  describe('CherryIN marketplace packages', () => {
-    beforeEach(() => {
-      // Exercise the upstream protocol against mocked responses only.
-      const guard = vi.spyOn(cherryServiceUrl, 'isBlockedCherryServiceUrl').mockReturnValue(false)
-      return () => guard.mockRestore()
-    })
-
+  describe('subscription skill packages', () => {
+    const url = 'https://example.com/skills.zip'
     let root: string
     let restorePaths: () => void
     let restoreDownload: () => void
-    const itemId = 'sample skill/collection'
-
     beforeEach(async () => {
-      application.get('CacheService').setPersist('skill.marketplace.members', {})
-      root = await createTempDir('cherryin-install-')
+      root = await createTempDir('subscription-install-')
       const actual = await vi.importActual<typeof MarkdownParserModule>('@main/utils/markdownParser')
       vi.mocked(findSkillMdPath).mockImplementation(actual.findSkillMdPath)
       vi.mocked(findAllSkillDirectories).mockImplementation(actual.findAllSkillDirectories)
@@ -2867,100 +2851,13 @@ describe('SkillService', () => {
       vi.mocked(parseSkillMetadata).mockReset()
     })
 
-    function servePackage(files: Record<string, string>, collection = true) {
+    function servePackage(files: Record<string, string>) {
       const zip = new JSZip()
       for (const [name, content] of Object.entries(files)) zip.file(name, Buffer.from(content))
-      const item = {
-        id: itemId,
-        name: { en: 'one', zh: null },
-        description: { en: '', zh: null },
-        longDescription: { en: '', zh: null },
-        domain: 'Other',
-        author: 'Cherry',
-        version: '1.0',
-        tags: collection ? ['collection'] : [],
-        githubRepoUrl: null,
-        sourceUrl: null,
-        icon: null,
-        packageSize: null,
-        packageName: 'skills.zip',
-        downloadUrl: `https://skills.cherryin.ai/api/skills/${encodeURIComponent(itemId)}/download`,
-        hasPackage: true,
-        downloads: 1,
-        releaseDate: '2026-09-22'
-      }
-      vi.mocked(net.fetch).mockImplementation(async () => Response.json(item))
-      vi.mocked(remoteFetch.fetchRemoteFile).mockImplementation(async (url, destination) => {
-        expect(url).toBe(item.downloadUrl)
+      vi.mocked(remoteFetch.fetchRemoteFile).mockImplementation(async (_url, destination) => {
         await fs.promises.writeFile(destination, await zip.generateAsync({ type: 'nodebuffer' }), { flag: 'wx' })
       })
-      return item
     }
-
-    it('reads public REST pagination and nullable localized text without private fields', async () => {
-      const item = { ...servePackage({}), longDescription: undefined }
-      vi.mocked(net.fetch).mockResolvedValueOnce(
-        Response.json({
-          items: [item],
-          pagination: { offset: 100, limit: 100, total: 101, hasMore: false }
-        })
-      )
-      const page = await listMarketplaceSkills({ offset: 100, limit: 100 })
-      expect(String(vi.mocked(net.fetch).mock.calls.at(-1)?.[0])).toBe(
-        'https://skills.cherryin.ai/api/skills?limit=100&offset=100&sort=popular'
-      )
-      expect(page.pagination).toEqual({ offset: 100, limit: 100, total: 101, hasMore: false })
-      expect(page.items[0]).toMatchObject({
-        id: itemId,
-        name: { en: 'one', zh: null },
-        membersKnown: false,
-        members: []
-      })
-      expect(page.items[0]).not.toHaveProperty('longDescription')
-      const detail = await getMarketplaceSkill(itemId)
-      expect(String(vi.mocked(net.fetch).mock.calls.at(-1)?.[0])).toBe(
-        `https://skills.cherryin.ai/api/skills/${encodeURIComponent(itemId)}`
-      )
-      expect(detail.longDescription).toEqual({ en: '', zh: null })
-    })
-
-    it('reads and caches the member list on detail open without installing skills', async () => {
-      servePackage({ 'one/SKILL.md': '---\nname: one\n---\n# One', 'two/SKILL.md': '---\nname: two\n---\n# Two' })
-      const detail = await getMarketplaceSkill(itemId, true)
-      expect(detail.membersKnown).toBe(true)
-      expect(detail.members).toEqual([
-        { path: 'one', name: 'one' },
-        { path: 'two', name: 'two' }
-      ])
-      expect(dbh.db.select().from(agentGlobalSkillTable).all()).toEqual([])
-      expect(await fs.promises.readdir(path.join(root, 'feature.agents.skills.install.temp'))).toEqual([])
-      expect((await getMarketplaceSkill(itemId, true)).members).toEqual(detail.members)
-      expect(remoteFetch.fetchRemoteFile).toHaveBeenCalledOnce()
-    })
-
-    it.each([404, 429])('surfaces HTTP %s instead of treating an unavailable resource as empty', async (status) => {
-      vi.mocked(net.fetch).mockResolvedValueOnce(Response.json({ error: 'Unavailable' }, { status }))
-      await expect(getMarketplaceSkill(itemId)).rejects.toThrow(`CherryIN HTTP ${status}`)
-    })
-
-    it('installs a root descriptor under its skill name without enabling it for every agent', async () => {
-      await seedAgent()
-      servePackage({ 'SKILL.md': '---\nname: one\ndescription: First skill\n---\n# One' }, false)
-      const result = await new SkillService().installMarketplace(itemId)
-      expect(result.failed).toEqual([])
-      expect(result.members).toEqual([{ path: '', name: 'one' }])
-      expect(remoteFetch.fetchRemoteFile).toHaveBeenCalledWith(
-        `https://skills.cherryin.ai/api/skills/${encodeURIComponent(itemId)}/download`,
-        expect.any(String),
-        { timeoutMs: 60_000, maxBytes: skillArchive.MAX_ARCHIVE_SIZE, maxRedirects: 5 }
-      )
-      expect(result.installed).toMatchObject([{ folderName: 'one', namespace: `cherryin:${itemId}`, isEnabled: false }])
-      expect(dbh.db.select().from(agentSkillTable).all()).toHaveLength(0)
-      expect(await fs.promises.readFile(path.join(root, 'feature.agents.skills', 'one', 'SKILL.md'), 'utf8')).toContain(
-        '# One'
-      )
-    })
-
     it('rejects an oversized marketplace member within the larger archive limit and cleans up', async () => {
       servePackage({ 'one/SKILL.md': '---\nname: one\n---\n# One' })
       const actual = await vi.importActual<typeof skillArchive>('../skillArchive')
@@ -2974,49 +2871,18 @@ describe('SkillService', () => {
         }
       })
 
-      await expect(new SkillService().installMarketplace(itemId)).rejects.toThrow(
+      await expect(downloadSkillPackage(url, true)).rejects.toThrow(
         `over the ${skillArchive.MAX_SKILL_SIZE}-byte limit`
       )
       expect(dbh.db.select().from(agentGlobalSkillTable).all()).toEqual([])
       expect(await fs.promises.readdir(path.join(root, 'feature.agents.skills.install.temp'))).toEqual([])
     })
-
-    it('preserves successful members and user files on conflict, then retries only missing members', async () => {
-      servePackage({ 'one/SKILL.md': '---\nname: one\n---\n# One', 'two/SKILL.md': '---\nname: two\n---\n# Two' })
-      const userDir = path.join(root, 'feature.agents.skills', 'two')
-      await fs.promises.mkdir(userDir, { recursive: true })
-      await fs.promises.writeFile(path.join(userDir, 'SKILL.md'), '# User file')
-      dbh.db
-        .insert(agentGlobalSkillTable)
-        .values({ id: SKILL_ID_2, name: 'two', folderName: 'two', source: 'local', contentHash: 'user' })
-        .run()
-      const service = new SkillService()
-      const first = service.installMarketplace(itemId)
-      expect(service.installMarketplace(itemId)).toBe(first)
-      const partial = await first
-      expect(partial.installed.map((skill) => skill.folderName)).toEqual(['one'])
-      expect((await getMarketplaceSkill(itemId)).members).toEqual([
-        { path: 'one', name: 'one' },
-        { path: 'two', name: 'two' }
-      ])
-      expect(partial.failed).toMatchObject([{ path: 'two', error: expect.stringContaining('refusing to overwrite') }])
-      expect(await fs.promises.readFile(path.join(userDir, 'SKILL.md'), 'utf8')).toBe('# User file')
-      await service.uninstall(SKILL_ID_2)
-      const firstDir = path.join(root, 'feature.agents.skills', 'one')
-      await fs.promises.writeFile(path.join(firstDir, 'user-note.txt'), 'keep')
-      const retried = await new SkillService().installMarketplace(itemId)
-      expect(retried.failed).toEqual([])
-      expect(retried.installed.map((skill) => skill.folderName)).toEqual(['two'])
-      expect(retried.alreadyInstalled.map((skill) => skill.id)).toEqual([partial.installed[0].id])
-      expect(await fs.promises.readFile(path.join(firstDir, 'user-note.txt'), 'utf8')).toBe('keep')
-    })
-
     it.each<Record<string, string>>([
       { 'one/SKILL.md': '# One', 'ONE/extra.md': '# Conflict', 'two/SKILL.md': '# Two' },
       { 'README.md': '# No skills' }
     ])('rejects ambiguous or empty packages before changing the library', async (files) => {
       servePackage(files)
-      await expect(new SkillService().installMarketplace(itemId)).rejects.toThrow(/Conflicting|contains no skills/)
+      await expect(downloadSkillPackage(url, true)).rejects.toThrow(/Conflicting|contains no skills/)
       expect(dbh.db.select().from(agentGlobalSkillTable).all()).toEqual([])
       expect(await fs.promises.readdir(path.join(root, 'feature.agents.skills.install.temp'))).toEqual([])
     })

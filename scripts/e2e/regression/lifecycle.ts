@@ -115,7 +115,7 @@ async function waitForCdp(
     }
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 1_000))
   }
-  throw new Error(`Timed out waiting for Cherry Studio CDP: ${lastError}`)
+  throw new Error(`Timed out waiting for the application CDP endpoint: ${lastError}`)
 }
 
 /**
@@ -191,7 +191,7 @@ function getLaunchSpec(
       'preview',
       '--skipBuild',
       '--',
-      // Honours CHERRY_INSPECTOR_PORT so parallel checkouts do not share a port.
+      // Honours MEACOWORK_INSPECTOR_PORT so parallel checkouts do not share a port.
       `--inspect=${MAIN_INSPECTOR_PORT}`,
       '--sourcemap',
       `--remote-debugging-port=${CDP_PORT}`,
@@ -258,7 +258,7 @@ export async function launchApp(
   if (inspectorOwner)
     throw new Error(
       `Inspector port ${MAIN_INSPECTOR_PORT} is already owned by process ${inspectorOwner}; ` +
-        'stop it or set CHERRY_INSPECTOR_PORT to a free port'
+        'stop it or set MEACOWORK_INSPECTOR_PORT to a free port'
     )
   const targetRoot = resolve(options.targetRoot)
   const spec = getLaunchSpec(paths, options.mode, targetRoot, options.profile, options.runKey, options.locale)
@@ -558,7 +558,7 @@ async function stopOwnedRecord(record: LaunchRecord): Promise<void> {
   }
   const remaining = [...verifiedPids].filter((pid) => !processExited(pid))
   if (remaining.length > 0) {
-    throw new Error(`Owned Cherry Studio processes did not exit after SIGTERM: ${remaining.join(', ')}`)
+    throw new Error(`Controlled application processes did not exit after SIGTERM: ${remaining.join(', ')}`)
   }
   if (!(await waitForPortRelease(record.platform, record.cdpPort))) {
     throw new Error(`CDP port ${record.cdpPort} was not released after stopping the owned application`)
@@ -630,7 +630,7 @@ export async function stopApp(paths: RunPaths): Promise<void> {
     const app = readAppRecord(paths)
     await requestOwnedAppQuit(app)
     if (!(await waitForExit(app.electronPid, 30_000))) {
-      throw new Error('Owned Cherry Studio did not exit after a normal shutdown request')
+      throw new Error('Controlled application did not exit after a normal shutdown request')
     }
   }
   await stopOwnedApp(paths)

@@ -34,7 +34,7 @@ vi.mock('@main/services/RegionService', () => ({
 const { regionService } = await import('@main/services/RegionService')
 const { provideManagedPython } = await import('../pythonRuntime')
 
-const UV_BIN = '/mock/cherry.bin/uv'
+const UV_BIN = '/mock/meacowork.bin/uv'
 const INSTALL_DIR = '/mock/feature.binary.data.uv_python'
 const APP_TEMP = '/mock/app.temp'
 const MANAGED_PYTHON = `${INSTALL_DIR}/cpython-3.12.13/bin/python`

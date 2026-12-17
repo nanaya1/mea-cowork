@@ -76,9 +76,9 @@ or requires the receiving device to have the model installed.
 
 ### Pairing addresses
 
-`pairingQrSchema` accepts legacy v2 IP/port invitations and v3 invitations with complete
-`endpoints` (`host`, `port`, `security`). `fixtures/pairing-qr.json` is also exercised by
-Mobile's lightweight startup schema. Keep the fixture copy aligned when changing the wire contract.
+`pairingQrSchema` requires `t: "meacowork-pair"` for both v2 IP/port invitations and v3
+invitations with complete `endpoints` (`host`, `port`, `security`). Before enabling mobile
+pairing, update the mobile scanner and validate it against `fixtures/pairing-qr.json`.
 `parseDirectEndpoint` accepts HTTP(S) input as an alias for WS(S), preserving TLS and explicit ports.
 The fixed route remains `/v1/remote/connect`; advertised endpoints use `advertisedEndpointSchema`
 to reject loopback and wildcard destinations.

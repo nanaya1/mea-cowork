@@ -854,7 +854,7 @@ describe('OpenClawService gateway status state machine', () => {
         exitCode: 1,
         stdout: JSON.stringify({
           valid: false,
-          path: resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id'),
+          path: resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id'),
           issues: [{ path: 'tools.web.fetch.ssrfPolicy', message: 'Unsupported field' }]
         }),
         stderr: 'ignored diagnostic',
@@ -868,10 +868,10 @@ describe('OpenClawService gateway status state machine', () => {
       }
 
       await expect(
-        (service as any).validateConfig(runtime, resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id'))
+        (service as any).validateConfig(runtime, resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id'))
       ).resolves.toEqual({
         valid: false,
-        path: resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id'),
+        path: resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id'),
         issues: [{ path: 'tools.web.fetch.ssrfPolicy', message: 'Unsupported field' }],
         warnings: []
       })
@@ -881,13 +881,13 @@ describe('OpenClawService gateway status state machine', () => {
         {
           PATH: resolvePath('/mock/bin'),
           MISE_DATA_DIR: resolvePath('/mock/mise'),
-          OPENCLAW_CONFIG_PATH: resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+          OPENCLAW_CONFIG_PATH: resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
         }
       )
     })
 
     it('accepts a successful OpenClaw validation report without an issues field', () => {
-      const path = resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+      const path = resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
 
       expect(
         (service as any).parseValidationResult({
@@ -904,7 +904,7 @@ describe('OpenClawService gateway status state machine', () => {
       { name: 'different', reportPath: resolvePath('/mock/openclaw/openclaw.json') }
     ])('rejects a successful validation report with a $name config path', async ({ reportPath }) => {
       validateConfigSpy.mockRestore()
-      const candidatePath = resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+      const candidatePath = resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
       runOpenClawCommandSpy.mockResolvedValueOnce({
         exitCode: 0,
         stdout: JSON.stringify({
@@ -926,12 +926,12 @@ describe('OpenClawService gateway status state machine', () => {
 
     it('accepts a validation report whose config path resolves to the requested path', async () => {
       validateConfigSpy.mockRestore()
-      const candidatePath = resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+      const candidatePath = resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
       runOpenClawCommandSpy.mockResolvedValueOnce({
         exitCode: 0,
         stdout: JSON.stringify({
           valid: true,
-          path: resolvePath('/mock/openclaw/nested/../openclaw.json.cherry-candidate-id'),
+          path: resolvePath('/mock/openclaw/nested/../openclaw.json.meacowork-candidate-id'),
           warnings: []
         }),
         stderr: '',
@@ -945,7 +945,7 @@ describe('OpenClawService gateway status state machine', () => {
         )
       ).resolves.toMatchObject({
         valid: true,
-        path: resolvePath('/mock/openclaw/nested/../openclaw.json.cherry-candidate-id')
+        path: resolvePath('/mock/openclaw/nested/../openclaw.json.meacowork-candidate-id')
       })
     })
 
@@ -964,7 +964,7 @@ describe('OpenClawService gateway status state machine', () => {
       await expect(
         (service as any).validateConfig(
           { path: resolvePath('/mock/bin/openclaw'), env: { PATH: resolvePath('/mock/bin') } },
-          resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+          resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
         )
       ).rejects.toMatchObject({ kind: 'binary_incompatible' })
     })
@@ -1045,7 +1045,7 @@ describe('OpenClawService gateway status state machine', () => {
       await expect(
         (service as any).assertConfigValid(
           { source: 'mise', path: resolvePath('/mock/bin/openclaw'), env: { PATH: resolvePath('/mock/bin') } },
-          resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+          resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
         )
       ).rejects.toMatchObject({
         kind: 'binary_incompatible',
@@ -1065,11 +1065,11 @@ describe('OpenClawService gateway status state machine', () => {
         await expect(
           (service as any).assertConfigValid(
             { source: 'mise', path: resolvePath('/mock/bin/openclaw'), env: { PATH: resolvePath('/mock/bin') } },
-            resolvePath('/mock/openclaw/openclaw.json.cherry-candidate-id')
+            resolvePath('/mock/openclaw/openclaw.json.meacowork-candidate-id')
           )
         ).rejects.toMatchObject({
           kind: 'external_config_invalid',
-          message: expect.stringContaining("outside MEA Cowork's managed provider section")
+          message: expect.stringContaining("outside 雪浪工匠's managed provider section")
         })
       }
     )
@@ -2529,8 +2529,8 @@ describe('OpenClawService gateway status state machine', () => {
 
       expect(result).toEqual({ success: true })
       const written = JSON.parse(fs.readFileSync(path.join(configDir, 'openclaw.json'), 'utf-8'))
-      expect(written.models.providers['cherry-openai']).toMatchObject({ apiKey: 'sk-test' })
-      expect(written.agents.defaults.model.primary).toBe('cherry-openai/gpt-4o')
+      expect(written.models.providers['meacowork-openai']).toMatchObject({ apiKey: 'sk-test' })
+      expect(written.agents.defaults.model.primary).toBe('meacowork-openai/gpt-4o')
     })
 
     it('disables the OpenClaw update hint so its banner cannot swap the managed binary', async () => {
@@ -2547,6 +2547,71 @@ describe('OpenClawService gateway status state machine', () => {
 
       const written = JSON.parse(fs.readFileSync(path.join(configDir, 'openclaw.json'), 'utf-8'))
       expect(written.update.checkOnStart).toBe(true)
+    })
+
+    it('migrates model references and preserves unrelated settings across repeated syncs', async () => {
+      const file = path.join(configDir, 'openclaw.json')
+      const external = { baseUrl: 'https://custom.example', apiKey: 'cherry-openai/key', models: [] }
+      const backup = { baseUrl: 'https://backup.example', models: [{ id: 'backup' }] }
+      const config = {
+        models: {
+          providers: {
+            'cherry-openai': { headers: { 'X-Source': 'old' }, models: [] },
+            'meacowork-openai': { headers: { 'X-Source': 'new' }, models: [] },
+            'cherry-alt': backup,
+            'meacowork-custom': external,
+            external
+          }
+        },
+        agents: {
+          defaults: {
+            model: { primary: 'cherry-openai/old', fallbacks: ['cherry-alt/backup', 'external/custom'] },
+            imageModel: 'cherry-openai/gpt-4o',
+            models: {
+              'cherry-openai/gpt-4o': { alias: 'old' },
+              'meacowork-openai/gpt-4o': { alias: 'new' },
+              'cherry-alt/backup': { alias: 'secondary' }
+            }
+          },
+          list: [{ id: 'agent', model: 'cherry-openai/gpt-4o', name: 'cherry-openai/keep' }]
+        }
+      }
+      fs.writeFileSync(file, JSON.stringify(config))
+      for (let i = 0; i < 2; i++) {
+        expect(await service.syncProviderConfig(legacyProvider, legacyModel)).toEqual({ success: true })
+        const written = JSON.parse(fs.readFileSync(file, 'utf8'))
+        expect(written.models.providers).toEqual({
+          'meacowork-openai': expect.objectContaining({ headers: { 'X-Source': 'new' } }),
+          'meacowork-alt': backup,
+          'meacowork-custom': external,
+          external
+        })
+        expect(written.agents.defaults).toEqual({
+          model: { primary: 'meacowork-openai/gpt-4o', fallbacks: ['meacowork-alt/backup', 'external/custom'] },
+          imageModel: 'meacowork-openai/gpt-4o',
+          models: { 'meacowork-openai/gpt-4o': { alias: 'new' }, 'meacowork-alt/backup': { alias: 'secondary' } }
+        })
+        expect(written.agents.list[0]).toEqual({
+          id: 'agent',
+          model: 'meacowork-openai/gpt-4o',
+          name: 'cherry-openai/keep'
+        })
+      }
+    })
+
+    it('retires the previous managed default when switching providers', async () => {
+      const file = path.join(configDir, 'openclaw.json')
+      fs.writeFileSync(
+        file,
+        JSON.stringify({
+          models: { providers: { 'meacowork-other': { models: [] } } },
+          agents: { defaults: { model: 'meacowork-other/old' } }
+        })
+      )
+      expect(await service.syncProviderConfig(legacyProvider, legacyModel)).toEqual({ success: true })
+      const written = JSON.parse(fs.readFileSync(file, 'utf8'))
+      expect(Object.keys(written.models.providers)).toEqual(['meacowork-openai'])
+      expect(written.agents.defaults.model).toEqual({ primary: 'meacowork-openai/gpt-4o' })
     })
 
     it('removes stale Cherry providers while preserving supported hand edits on the selected provider', async () => {
@@ -2609,14 +2674,14 @@ describe('OpenClawService gateway status state machine', () => {
       await service.syncProviderConfig(provider, legacyModel)
 
       const written = JSON.parse(fs.readFileSync(path.join(configDir, 'openclaw.json'), 'utf-8'))
-      expect(Object.keys(written.models.providers)).toEqual(['external', 'cherry-openai'])
+      expect(Object.keys(written.models.providers)).toEqual(['external', 'meacowork-openai'])
       expect(written.models.providers.external).toEqual({
         baseUrl: 'https://external.example.com',
         apiKey: 'external-key',
         api: 'openai-completions',
         models: [{ id: 'external-model', name: 'External Model' }]
       })
-      expect(written.models.providers['cherry-openai']).toEqual({
+      expect(written.models.providers['meacowork-openai']).toEqual({
         baseUrl: 'https://api.openai.com/v1',
         apiKey: 'sk-test',
         api: 'openai-completions',
@@ -2790,7 +2855,7 @@ describe('OpenClawService gateway status state machine', () => {
 
       expect(result).toEqual({ success: true })
       const written = JSON.parse(fs.readFileSync(path.join(configDir, 'openclaw.json'), 'utf-8'))
-      const managedProvider = written.models.providers['cherry-openai']
+      const managedProvider = written.models.providers['meacowork-openai']
       expect(managedProvider.headers).toBeUndefined()
       expect(managedProvider.request).toEqual({
         allowPrivateNetwork: true,
@@ -2835,7 +2900,7 @@ describe('OpenClawService gateway status state machine', () => {
 
       expect(result).toEqual({ success: true })
       const written = JSON.parse(fs.readFileSync(path.join(configDir, 'openclaw.json'), 'utf-8'))
-      expect(written.models.providers['cherry-openai']).toEqual({
+      expect(written.models.providers['meacowork-openai']).toEqual({
         baseUrl: 'https://api.openai.com/v1',
         apiKey: 'sk-test',
         api: 'openai-completions',
@@ -2871,7 +2936,7 @@ describe('OpenClawService gateway status state machine', () => {
       expect(result.success).toBe(false)
       expect('message' in result && result.message).toContain('incompatible with the generated configuration')
       expect(fs.readFileSync(configPath, 'utf-8')).toBe(original)
-      expect(fs.readdirSync(configDir).some((entry) => entry.includes('cherry-candidate'))).toBe(false)
+      expect(fs.readdirSync(configDir).some((entry) => entry.includes('meacowork-candidate'))).toBe(false)
     })
 
     it.each([
@@ -2895,7 +2960,7 @@ describe('OpenClawService gateway status state machine', () => {
         const result = await service.syncProviderConfig(legacyProvider, legacyModel)
 
         expect(result.success).toBe(false)
-        expect('message' in result && result.message).toContain("outside MEA Cowork's managed provider section")
+        expect('message' in result && result.message).toContain("outside 雪浪工匠's managed provider section")
         expect((service as any).gatewayAuthToken).toBe(initialToken)
         expect(fs.readFileSync(configPath, 'utf-8')).toBe(original)
         const candidatePath = validateConfigSpy.mock.calls[0][1] as string
@@ -2950,23 +3015,26 @@ describe('OpenClawService gateway status state machine', () => {
       expect(message).toContain('tools.web.search.authorization')
     })
 
-    it('classifies rejected Cherry-generated fields as binary incompatibility without changing the formal file', async () => {
-      const configPath = path.join(configDir, 'openclaw.json')
-      const original = '{"tools":{"web":{"search":{"enabled":true}}}}'
-      fs.writeFileSync(configPath, original, 'utf-8')
-      validateConfigSpy.mockResolvedValueOnce({
-        valid: false,
-        issues: [{ path: 'models.providers.cherry-openai.models.0.contextWindow', message: 'Unknown field' }],
-        warnings: []
-      })
+    it.each(['cherry-openai', 'meacowork-openai'])(
+      'classifies rejected %s fields as binary incompatibility without changing the formal file',
+      async (key) => {
+        const configPath = path.join(configDir, 'openclaw.json')
+        const original = '{"tools":{"web":{"search":{"enabled":true}}}}'
+        fs.writeFileSync(configPath, original, 'utf-8')
+        validateConfigSpy.mockResolvedValueOnce({
+          valid: false,
+          issues: [{ path: `models.providers.${key}.models.0.contextWindow`, message: 'Unknown field' }],
+          warnings: []
+        })
 
-      const result = await service.syncProviderConfig(legacyProvider, legacyModel)
+        const result = await service.syncProviderConfig(legacyProvider, legacyModel)
 
-      expect(result.success).toBe(false)
-      expect('message' in result && result.message).toContain('incompatible with the generated configuration')
-      expect(fs.readFileSync(configPath, 'utf-8')).toBe(original)
-      expect(fs.readdirSync(configDir).some((entry) => entry.includes('cherry-candidate'))).toBe(false)
-    })
+        expect(result.success).toBe(false)
+        expect('message' in result && result.message).toContain('incompatible with the generated configuration')
+        expect(fs.readFileSync(configPath, 'utf-8')).toBe(original)
+        expect(fs.readdirSync(configDir).some((entry) => entry.includes('meacowork-candidate'))).toBe(false)
+      }
+    )
 
     it('validates a same-directory candidate, removes it, and atomically writes the formal config as 0600', async () => {
       const result = await service.syncProviderConfig(legacyProvider, legacyModel)
@@ -2975,6 +3043,7 @@ describe('OpenClawService gateway status state machine', () => {
       const configPath = path.join(configDir, 'openclaw.json')
       const candidatePath = validateConfigSpy.mock.calls[0][1] as string
       expect(path.dirname(candidatePath)).toBe(path.dirname(configPath))
+      expect(path.basename(candidatePath)).toMatch(/^openclaw\.json\.meacowork-candidate-[\da-f-]{36}$/i)
 
       expect(fs.existsSync(candidatePath)).toBe(false)
       if (process.platform !== 'win32') expect(fs.statSync(configPath).mode & 0o777).toBe(0o600)

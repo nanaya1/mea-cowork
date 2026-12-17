@@ -8,9 +8,13 @@ import {
   installProviderUserAgentInterceptor
 } from '../customFetch'
 
-const SENTINEL_HEADER = 'x-cherry-studio-user-agent'
+const SENTINEL_HEADER = 'x-meacowork-user-agent'
 
 describe('customFetch', () => {
+  it('reports the 雪浪工匠 restriction for blocked services', async () => {
+    await expect(customFetch('https://api.cherry-ai.com')).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  })
+
   beforeEach(() => {
     vi.mocked(net.fetch).mockReset()
   })
@@ -155,7 +159,7 @@ describe('customFetch', () => {
     expect(redirectHeaders.get('X-Custom')).toBe('custom')
   })
 
-  it.each(['file:///etc/passwd', 'cherry-media://files/private'])(
+  it.each(['file:///etc/passwd', 'meacowork-media://files/private'])(
     'rejects redirects to non-HTTP(S) protocol %s',
     async (location) => {
       vi.mocked(net.fetch).mockResolvedValueOnce(
@@ -251,7 +255,7 @@ describe('installProviderUserAgentInterceptor', () => {
       {
         requestHeaders: {
           'User-Agent': 'Chrome/Electron-default',
-          'X-Cherry-Studio-User-Agent': 'MyAgent/1.0',
+          'X-MeaCowork-User-Agent': 'MyAgent/1.0',
           Authorization: 'Bearer k'
         }
       },

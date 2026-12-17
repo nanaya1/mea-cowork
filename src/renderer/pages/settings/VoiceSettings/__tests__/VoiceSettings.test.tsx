@@ -1393,7 +1393,7 @@ describe('VoiceSettings', () => {
           output: {
             kind: 'audio',
             id: crypto.randomUUID(),
-            url: 'cherry-media://audio/preview',
+            url: 'meacowork-media://audio/preview',
             mimeType: 'audio/wav'
           },
           playback: playbackState

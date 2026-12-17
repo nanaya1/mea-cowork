@@ -45,14 +45,14 @@ function requireId(id: string): number {
 }
 
 function verifyResponse(response: Response) {
-  if (response.status === 403) throw new Error('当前 OAuth 授权无法访问此资源，请重新登录 Cowork 后重试')
-  if (!response.ok) throw new Error('Cowork 资源请求失败（HTTP ' + response.status + '）')
+  if (response.status === 403) throw new Error('当前 OAuth 授权无法访问此资源，请重新登录雪浪工匠后重试')
+  if (!response.ok) throw new Error('雪浪工匠资源请求失败（HTTP ' + response.status + '）')
 }
 
 function unpack(value: unknown): unknown {
   const result = envelope.safeParse(value)
-  if (!result.success) throw new Error('Cowork 资源响应格式无效')
-  if (result.data.code !== 200) throw new Error('Cowork 资源请求失败（' + result.data.code + '）')
+  if (!result.success) throw new Error('雪浪工匠资源响应格式无效')
+  if (result.data.code !== 200) throw new Error('雪浪工匠资源请求失败（' + result.data.code + '）')
   return result.data.data
 }
 
@@ -71,7 +71,7 @@ export class PersonalResourceClient {
     verifyResponse(response)
     const result = unpack(
       await response.json().catch(() => {
-        throw new Error('Cowork 资源响应格式无效')
+        throw new Error('雪浪工匠资源响应格式无效')
       })
     )
     this.session.assertCurrent()
@@ -120,7 +120,7 @@ export class PersonalResourceClient {
     verifyResponse(response)
     const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? ''
     const reader = response.body?.getReader()
-    if (!reader) throw new Error('Cowork 资源文件为空')
+    if (!reader) throw new Error('雪浪工匠资源文件为空')
 
     const chunks: Uint8Array[] = []
     let size = 0
@@ -131,7 +131,7 @@ export class PersonalResourceClient {
         size += value.byteLength
         if (size > maxBytes) {
           await reader.cancel()
-          throw new Error('Cowork 资源文件超出大小限制')
+          throw new Error('雪浪工匠资源文件超出大小限制')
         }
         chunks.push(value)
       }
@@ -145,10 +145,10 @@ export class PersonalResourceClient {
       try {
         value = JSON.parse(bytes.toString('utf8'))
       } catch {
-        throw new Error('Cowork 文件响应格式无效')
+        throw new Error('雪浪工匠文件响应格式无效')
       }
       unpack(value)
-      throw new Error('Cowork 未返回文件内容')
+      throw new Error('雪浪工匠未返回文件内容')
     }
     return { bytes, contentType }
   }

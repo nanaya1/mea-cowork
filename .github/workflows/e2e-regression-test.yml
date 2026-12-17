@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cherry-regression-test-${{ github.event_name }}-${{ github.ref }}
+  group: meacowork-regression-test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -92,7 +92,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CHERRY_TEST_GITHUB_REPORTER: "true"
+      MEACOWORK_TEST_GITHUB_REPORTER: "true"
       TARGET_DIR: ${{ github.workspace }}/target-app
       MCP_TIMEOUT: "30000"
       MCP_TOOL_TIMEOUT: "240000"
@@ -138,8 +138,8 @@ jobs:
       - name: Define isolated test directory
         shell: bash
         run: |
-          echo "RUN_DIR=$RUNNER_TEMP/cherry-regression" >> "$GITHUB_ENV"
-          echo "CHERRY_TEST_RUN_DIR=$RUNNER_TEMP/cherry-regression" >> "$GITHUB_ENV"
+          echo "RUN_DIR=$RUNNER_TEMP/meacowork-regression" >> "$GITHUB_ENV"
+          echo "MEACOWORK_TEST_RUN_DIR=$RUNNER_TEMP/meacowork-regression" >> "$GITHUB_ENV"
 
       - name: Initialize isolated test directory
         shell: bash
@@ -200,13 +200,13 @@ jobs:
       - name: Cache code tool downloads
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/cherry-code-tools-npm/_cacache
-          key: cherry-code-tools-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('.github/workflows/e2e-regression-test.yml') }}
+          path: ${{ runner.temp }}/meacowork-code-tools-npm/_cacache
+          key: meacowork-code-tools-v1-${{ runner.os }}-${{ runner.arch }}-node-${{ env.NODE_VERSION }}-${{ hashFiles('.github/workflows/e2e-regression-test.yml') }}
 
       - name: Install code tools under test
         shell: bash
         env:
-          npm_config_cache: ${{ runner.temp }}/cherry-code-tools-npm
+          npm_config_cache: ${{ runner.temp }}/meacowork-code-tools-npm
         run: |
           npm install --global @anthropic-ai/claude-code@2.1.325 @openai/codex@0.169.0 openclaw@2026.11.3
           claude --version
@@ -293,7 +293,7 @@ jobs:
           --repository "${{ github.repository }}"
           --arch "${{ runner.arch }}"
 
-      - name: Launch controlled Cherry Studio once
+      - name: Launch the controlled application once
         id: launch
         shell: bash
         run: >-
@@ -515,7 +515,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $programs = [Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)
-          $remaining = @(Get-ChildItem -LiteralPath $programs -Filter 'Cherry Studio E2E *.lnk')
+          $remaining = @(Get-ChildItem -LiteralPath $programs -Filter '雪浪工匠 E2E *.lnk')
           if ($remaining.Count) { throw 'Run-owned notification shortcuts remain after cleanup' }
           Write-Output 'Owned notification shortcuts remaining: 0'
 
@@ -543,11 +543,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: |
-            ${{ runner.temp }}/cherry-regression/report
-            ${{ runner.temp }}/cherry-regression/evidence
-            ${{ runner.temp }}/cherry-regression/agent-workspace
-            ${{ runner.temp }}/cherry-regression/fixtures
-            ${{ runner.temp }}/cherry-regression/release/installation.json
+            ${{ runner.temp }}/meacowork-regression/report
+            ${{ runner.temp }}/meacowork-regression/evidence
+            ${{ runner.temp }}/meacowork-regression/agent-workspace
+            ${{ runner.temp }}/meacowork-regression/fixtures
+            ${{ runner.temp }}/meacowork-regression/release/installation.json
 
       - name: Run standalone smoke suite
         if: always() && steps.smoke-build.outcome == 'success'
@@ -555,8 +555,8 @@ jobs:
         shell: bash
         working-directory: target-app
         env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/cherry-regression/report/smoke
-          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/cherry-regression/report/smoke-results.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ runner.temp }}/meacowork-regression/report/smoke
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/meacowork-regression/report/smoke-results.json
           PLAYWRIGHT_HTML_OPEN: never
           SMOKE_SCOPE: ${{ needs.resolve.outputs.smoke }}
         run: |
@@ -583,11 +583,11 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: |
-            ${{ runner.temp }}/cherry-regression/report
-            ${{ runner.temp }}/cherry-regression/evidence
-            ${{ runner.temp }}/cherry-regression/agent-workspace
-            ${{ runner.temp }}/cherry-regression/fixtures
-            ${{ runner.temp }}/cherry-regression/release/installation.json
+            ${{ runner.temp }}/meacowork-regression/report
+            ${{ runner.temp }}/meacowork-regression/evidence
+            ${{ runner.temp }}/meacowork-regression/agent-workspace
+            ${{ runner.temp }}/meacowork-regression/fixtures
+            ${{ runner.temp }}/meacowork-regression/release/installation.json
 
       - name: Validate platform result
         if: always() && steps.controller-dependencies.outcome == 'success'
@@ -676,7 +676,7 @@ jobs:
 
       - name: Merge detailed Playwright reports
         env:
-          CHERRY_TEST_RUN_DIR: ${{ github.workspace }}/combined-report
+          MEACOWORK_TEST_RUN_DIR: ${{ github.workspace }}/combined-report
           PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/merged-html
           PLAYWRIGHT_HTML_OPEN: never
         run: |

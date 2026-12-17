@@ -20,7 +20,7 @@ it.each([1_000, 20_000, null])(
   'waits for a quitting app without signaling an unidentified orphan (exit delay: %s)',
   async (exitDelay) => {
     vi.useFakeTimers()
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-mac-shutdown-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-mac-shutdown-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const record: AppRecord = {

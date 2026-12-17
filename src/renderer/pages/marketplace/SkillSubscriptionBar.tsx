@@ -59,15 +59,6 @@ export function SkillSubscriptionBar({
         className="min-w-0 flex-1"
         contentProps={{ className: 'flex! items-center gap-2' }}
         aria-label={t('marketplace.subscription.sources')}>
-        <Button
-          size="sm"
-          variant={sourceId === null ? 'default' : 'ghost'}
-          className="shrink-0 rounded-full focus-visible:underline"
-          style={sourceId === null ? { backgroundColor: 'var(--primary)' } : undefined}
-          aria-pressed={sourceId === null}
-          onClick={() => onSelect(null)}>
-          {t('marketplace.curated')}
-        </Button>
         {SKILL_REGISTRY_SOURCES.map((source) => (
           <Button
             key={source}

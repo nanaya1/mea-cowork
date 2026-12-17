@@ -17,7 +17,7 @@ Use the URL from the tracked instance, not the example value. A packaged main wi
 The renderer function uses the real preload `window.api.ipcApi.request` routes to:
 
 1. List installed voices and select an exact voice ID matching the chosen language; inspect Apple ASR and FunASR readiness without installing anything.
-2. Generate a synthetic phrase with Apple TTS and fetch its session-owned `cherry-media://audio/…` URL.
+2. Generate a synthetic phrase with Apple TTS and fetch its session-owned `meacowork-media://audio/…` URL.
 3. Decode that WAV with `AudioContext` and discard the speech session before admitting any recording. Route the decoded audio to `MediaStreamDestination` and produce actual WebM/Opus with `MediaRecorder`. The source is not connected to speakers.
 4. Admit a fresh session through `ai.voice.recording.start`, upload the recording, and explicitly run Apple ASR; require a nonempty transcript without exporting its contents, then discard the session.
 5. Admit another recording session before uploading the same WebM, explicitly choose FunASR Nano without a language hint, and require a nonempty transcript with at least one timed segment. Only `transcriptNonEmpty`, segment count, and duration metadata enter the evidence.

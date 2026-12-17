@@ -110,20 +110,31 @@ describe('resolveMessageCitations', () => {
     expect(mc.byId.get('kzz-1')).toMatchObject({ number: 3, title: 'One.md', url: '', type: 'knowledge' })
   })
 
-  it.each(['mcp__cherry-tools__kb_search', 'mcp__cherry_tools__kb_search'])(
-    'resolves MCP-wrapped citations from %s',
-    (toolName) => {
-      const mc = resolveMessageCitations([dynamicMcpPart(toolName, kbResults('qqq'))])
-      expect(mc.byId.get('qqq-1')).toMatchObject({ type: 'knowledge', content: 'kb chunk' })
-    }
-  )
+  it.each([
+    'mcp__meacowork-tools__kb_search',
+    'mcp__meacowork_tools__kb_search',
+    'mcp__cherry-tools__kb_search',
+    'mcp__cherry_tools__kb_search'
+  ])('resolves MCP-wrapped citations from %s', (toolName) => {
+    const mc = resolveMessageCitations([dynamicMcpPart(toolName, kbResults('qqq'))])
+    expect(mc.byId.get('qqq-1')).toMatchObject({ type: 'knowledge', content: 'kb chunk' })
+  })
 
   it('ignores third-party MCP tools sharing the builtin name', () => {
     const mc = resolveMessageCitations([dynamicMcpPart('mcp__other-server__web_search', webResults('abc'))])
     expect(mc.all).toHaveLength(0)
   })
 
-  it('requires cherry-tools metadata for raw same-named dynamic tools', () => {
+  it.each(['cherry_tools', 'meacowork_tools'])('resolves %s in metadata and Pi tool calls', (serverName) => {
+    const mc = resolveMessageCitations([
+      dynamicMcpPart('web_search', webResults('abc'), serverName),
+      piToolCallPart(`mcp__${serverName}__kb_search`, kbResults('qqq'))
+    ])
+    expect(mc.byId.get('abc-1')).toMatchObject({ type: 'websearch' })
+    expect(mc.byId.get('qqq-1')).toMatchObject({ type: 'knowledge' })
+  })
+
+  it('requires built-in server metadata for raw same-named dynamic tools', () => {
     const thirdParty = resolveMessageCitations([dynamicMcpPart('web_search', webResults('abc'), 'other-server')])
     const cherry = resolveMessageCitations([dynamicMcpPart('web_search', webResults('abc'))])
 

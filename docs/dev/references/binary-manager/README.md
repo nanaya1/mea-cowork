@@ -31,7 +31,7 @@ Only the main process writes `feature.binary.tools`, through `BinaryManager.addC
 
 mise is an availability backend, not a definition store. An executable visible to mise can have no custom definition; conversely, a defined custom tool can be unavailable after external deletion. Custom Add writes the definition first: if that write fails, no backend work starts; if backend application fails afterward, the definition remains and the snapshot carries a retryable failed operation.
 
-Bundled copies are a separate availability source. The app extracts its shipped binaries to `cherry.bin`. The runtime lookup order is mise shim, bundled binary, then the user's login-shell PATH.
+Bundled copies are a separate availability source. The app extracts its shipped binaries to `meacowork.bin`. The runtime lookup order is mise shim, bundled binary, then the user's login-shell PATH.
 
 ### Portable definitions and machine-local state
 
@@ -101,7 +101,7 @@ Removing a runtime is guarded symmetrically. Under the mutation lock, removal of
 
 ### Python for the pipx backend
 
-On macOS, isolated install/management subprocesses set `UV_CACHE_DIR` to the registered `feature.binary.data.uv_cache` only when `XDG_CACHE_HOME` contains whitespace and the registered candidate does not. The candidate is `CHERRY_HOME/cache/uv/<sha256(resolve(userData))>`, separating profiles without copying spaced profile names into the cache leaf. This install-only exception keeps uv's sdist build directories out of a spaced cache path; installed-tool execution receives no injected override. If the candidate also contains whitespace, the existing environment stays unchanged without a fallback, so space-containing homes or development roots remain a limitation.
+On macOS, isolated install/management subprocesses set `UV_CACHE_DIR` to the registered `feature.binary.data.uv_cache` only when `XDG_CACHE_HOME` contains whitespace and the registered candidate does not. The candidate is `MEACOWORK_HOME/cache/uv/<sha256(resolve(userData))>`, separating profiles without copying spaced profile names into the cache leaf. This install-only exception keeps uv's sdist build directories out of a spaced cache path; installed-tool execution receives no injected override. If the candidate also contains whitespace, the existing environment stays unchanged without a fallback, so space-containing homes or development roots remain a limitation.
 
 Python is the one runtime BinaryManager does not ask mise for. mise installs Python from GitHub releases, which is unreachable from mainland China, and naming a Python runtime in `mise use` is what triggers that download — so `pythonRuntime.ts` provisions the interpreter with the bundled `uv` into `feature.binary.data.uv_python`, and `mise use` is given the `pipx:` tool alone. `UV_PYTHON` carries the interpreter into mise's pipx backend, which shells out to uv. In China the archive comes from npmmirror's `python-build-standalone` mirror first, the official source second; uv verifies both against its built-in catalog's checksums. Provisioning first asks `uv python find` for an interpreter and spawns it with `--version` — a half-written download is otherwise indistinguishable from a working one. Every install then passes `--reinstall` unconditionally: a plain `uv python install` treats any version uv still lists as already satisfied, and `uv python find` reports an interpreter it cannot inspect exactly as it reports an absent one, so there is no state in which the flag can be skipped safely. On an empty install directory it simply downloads.
 

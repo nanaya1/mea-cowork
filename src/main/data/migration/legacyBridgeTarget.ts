@@ -2,7 +2,7 @@ import semver from 'semver'
 
 import type { AppEdition } from '@shared/types/appEdition'
 
-import targets from './legacyBridgeTargets.json'
+import configuredTargets from './legacyBridgeTargets.json'
 
 export const LEGACY_PREREQUISITE_VERSION = '1.9.12'
 export const LEGACY_UPGRADE_VERSION = '2.2.2'
@@ -10,18 +10,19 @@ export type LegacyBridgeVersion = typeof LEGACY_PREREQUISITE_VERSION | typeof LE
 
 export type LegacyLinuxPackageType = 'AppImage' | 'deb' | 'rpm'
 
-export type LegacyBridgeTarget = (typeof targets)[number] & { version: LegacyBridgeVersion }
-
-const prerequisiteTarget: LegacyBridgeTarget = {
-  version: LEGACY_PREREQUISITE_VERSION,
-  edition: 'global',
-  platform: 'win32',
-  arch: 'x64',
-  url: 'https://gitcode.com/CherryHQ/cherry-studio/releases/download/v1.9.12/Cherry-Studio-1.9.12-x64-portable.exe',
-  sha512: 'KxUIh8bapKKiCeXX0r97OMFe2o1SvZ1lUV7bw/Gc6YwaQecKKi9x1/L0EkyQuombtANNkUnmIRCy4ixNUDAiKA==',
-  size: 138986608,
-  releaseDate: '2026-07-05T09:35:42Z'
+export interface LegacyBridgeTarget {
+  version: LegacyBridgeVersion
+  edition: AppEdition
+  platform: string
+  arch: string
+  url: string
+  sha512: string
+  size?: number
+  releaseDate: string
 }
+
+// MEA:legacy-migration MEA Cowork ships no legacy installation packages.
+const targets: readonly LegacyBridgeTarget[] = configuredTargets
 
 export function findLegacyBridgeTarget(
   edition: AppEdition,
@@ -31,23 +32,15 @@ export function findLegacyBridgeTarget(
   portable = false,
   version: LegacyBridgeVersion = LEGACY_UPGRADE_VERSION
 ): LegacyBridgeTarget | undefined {
-  if (version === LEGACY_PREREQUISITE_VERSION) {
-    return portable &&
-      edition === prerequisiteTarget.edition &&
-      platform === prerequisiteTarget.platform &&
-      arch === prerequisiteTarget.arch
-      ? prerequisiteTarget
-      : undefined
-  }
-  const target = targets.find(
+  return targets.find(
     (target) =>
+      target.version === version &&
       target.edition === edition &&
       target.platform === platform &&
       target.arch === arch &&
       (platform !== 'linux' || target.url.endsWith(`.${linuxPackageType}`)) &&
       (platform !== 'win32' || target.url.endsWith(portable ? '-portable.exe' : '-setup.exe'))
   )
-  return target && { ...target, version }
 }
 
 export function getLegacyBridgeVersion(history: string, platform: string): LegacyBridgeVersion | undefined {

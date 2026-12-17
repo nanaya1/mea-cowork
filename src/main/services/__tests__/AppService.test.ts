@@ -256,6 +256,9 @@ describe('AppService', () => {
       expect(atomicWriteFileMock).toHaveBeenCalledWith(desktopFile, expect.any(String))
       const desktopContent = atomicWriteFileMock.mock.calls[0][1]
       expect(desktopContent).toContain('Type=Application')
+      expect(desktopContent).toContain('Name=雪浪工匠')
+      expect(desktopContent).toContain('Comment=雪浪工匠 AI 助手')
+      expect(desktopContent).toContain('Icon=MEACowork')
       expect(desktopContent).toContain(`Exec=${resolvePath('/mock/app.exe_file')}`)
       expect(desktopContent).toContain('X-GNOME-Autostart-enabled=true')
       expect(desktopContent).toContain('Hidden=false')

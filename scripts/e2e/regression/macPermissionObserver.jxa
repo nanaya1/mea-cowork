@@ -1,6 +1,6 @@
 ObjC.import('Foundation')
 function classifyPermissionDialog(message) {
-  const requester = /[“"](?:hosted-compute-[^”"\n]*|osascript|Cherry Studio E2E [a-f0-9]+)[”"]/i.test(message)
+  const requester = /[“"](?:hosted-compute-[^”"\n]*|osascript|雪浪工匠 E2E [a-f0-9]+)[”"]/i.test(message)
   const localNetwork = /find (?:devices|and communicate with devices) on (?:your )?local networks/i.test(
     message
   )

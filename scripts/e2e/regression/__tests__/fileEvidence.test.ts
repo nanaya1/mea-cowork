@@ -11,7 +11,7 @@ describe('generated artifact evidence', () => {
   let directory: string
 
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'cherry-regression-evidence-'))
+    directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-evidence-'))
   })
 
   afterEach(() => {

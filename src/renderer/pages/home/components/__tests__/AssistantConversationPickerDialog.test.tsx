@@ -108,7 +108,7 @@ afterEach(() => {
 })
 
 describe('AssistantConversationPickerDialog', () => {
-  it('renders the selected assistant image with emoji fallback', () => {
+  it('shows assistant names without resource icons', () => {
     mocks.realPicker = true
     render(
       <AssistantConversationPickerDialog
@@ -123,11 +123,9 @@ describe('AssistantConversationPickerDialog', () => {
         onSelect={vi.fn()}
       />
     )
-    const image = screen.getByRole('img', { name: 'Photo' })
-    expect(image).toHaveAttribute('src', 'file:///avatar.webp')
-    expect(screen.getAllByText('🤖')[0]).toBeVisible()
-    fireEvent.error(image)
-    expect(screen.getAllByText('🎓')[0]).toBeVisible()
+    expect(screen.getByRole('option', { name: 'Photo' })).toBeVisible()
+    expect(screen.getByRole('option', { name: 'Emoji' })).toBeVisible()
+    expect(screen.queryByText('🤖')).not.toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 

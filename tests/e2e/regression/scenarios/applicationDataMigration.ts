@@ -16,6 +16,7 @@ import { adoptRelaunchedApp, stopOwnedApp } from '../../../../scripts/e2e/regres
 import { findCdpPid } from '../../../../scripts/e2e/regression/process'
 import { captureMaskedScreenshot } from '../../../../scripts/e2e/regression/screenshotEvidence'
 import { chooseNativeFile } from '../../../../scripts/e2e/regression/systemAutomation'
+import { DATABASE_FILENAME } from '../../../../src/main/core/paths/databaseNames'
 import { startMockChatServer } from '../../../helpers/http/mockChatServer'
 import { sendChatMarker } from '../helpers/chat'
 import { selectSidebarApp } from '../helpers/navigation'
@@ -39,8 +40,8 @@ export async function applicationDataMigration(app: RegressionApp, page: Page, t
   const packaged = app.record.mode === 'tag'
   const initialElectronPid = app.record.electronPid
   const bootConfigPath = packaged
-    ? join(app.paths.profiles, app.record.profile, 'home', '.cherrystudio', 'boot-config.json')
-    : join(app.paths.profiles, app.record.profile, '.cherrystudio', 'boot-config.json')
+    ? join(app.paths.profiles, app.record.profile, 'home', '.meacowork', 'boot-config.json')
+    : join(app.paths.profiles, app.record.profile, '.meacowork', 'boot-config.json')
   const bootConfigBackup = existsSync(bootConfigPath) ? await readFile(bootConfigPath) : undefined
   let restoreBootConfig = false
   for (const directory of [destination, nonempty, readonly, backup]) await mkdir(directory, { recursive: true })
@@ -139,7 +140,7 @@ export async function applicationDataMigration(app: RegressionApp, page: Page, t
     await backupDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(backupDialog).toBeHidden({ timeout: 90_000 })
     const archive = await JSZip.loadAsync(await readFile(join(backup, archiveName)))
-    expect(archive.file('Data/cherrystudio.sqlite')).not.toBeNull()
+    expect(archive.file(`Data/${DATABASE_FILENAME}`)).not.toBeNull()
     await page.getByRole('button', { name: 'Data Directory', exact: true }).click()
     await screenshot('MP-119 application data before migration')
     const selectDirectory = async (path: string) => {
@@ -211,12 +212,12 @@ export async function applicationDataMigration(app: RegressionApp, page: Page, t
     })
     const migrationImage = await captureMaskedScreenshot(relocation, getSensitiveConfigValues())
     await testInfo.attach('MP-119 migration completed', { body: migrationImage, contentType: 'image/png' })
-    await relocation.getByRole('button', { name: 'Restart Cherry Studio', exact: true }).click({ noWaitAfter: true })
+    await relocation.getByRole('button', { name: 'Restart 雪浪工匠', exact: true }).click({ noWaitAfter: true })
     page = await app.adoptRelaunch()
     expect((await readAppInfo()).appDataPath).toBe(destination)
-    const migratedDb = await readFile(join(destination, 'Data/cherrystudio.sqlite'))
+    const migratedDb = await readFile(join(destination, 'Data', DATABASE_FILENAME))
     expect(migratedDb.subarray(0, 16).toString()).toBe('SQLite format 3\0')
-    expect((await readFile(join(original.appDataPath, 'Data/cherrystudio.sqlite'))).length).toBeGreaterThan(0)
+    expect((await readFile(join(original.appDataPath, 'Data', DATABASE_FILENAME))).length).toBeGreaterThan(0)
     expect(await page.evaluate(() => window.api.preference.get('app.logs.retention_days'))).toBe(14)
     await selectSidebarApp(page, 'Chat')
     const restoredGroup = page.locator('[data-ui~="chat.group-header"]').filter({ hasText: assistantName }).first()

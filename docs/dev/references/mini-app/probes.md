@@ -24,15 +24,15 @@ All figures below: **Electron 41.8.0 / Chrome 146.0.7680.216 / macOS 26.5**. App
 
 ## Shared scaffolding
 
-Every probe is a plain CommonJS file run with `node_modules/.bin/electron probe.js`, no build step, and reproduces the production delivery path: a privileged `cherry-miniapp://` scheme, a `persist:miniapp:<appId>` partition, and the CSP attached to every `protocol.handle` response (`protocol.ts` does the same; `network.ts` adds it a second time through `webRequest.onHeadersReceived`).
+Every probe is a plain CommonJS file run with `node_modules/.bin/electron probe.js`, no build step, and reproduces the production delivery path: a privileged `meacowork-miniapp://` scheme, a `persist:miniapp:<appId>` partition, and the CSP attached to every `protocol.handle` response (`protocol.ts` does the same; `network.ts` adds it a second time through `webRequest.onHeadersReceived`).
 
 ```js
 const { app, BrowserWindow, protocol, session } = require('electron')
-protocol.registerSchemesAsPrivileged([{ scheme: 'cherry-miniapp', privileges: {
+protocol.registerSchemesAsPrivileged([{ scheme: 'meacowork-miniapp', privileges: {
   standard: true, secure: true, supportFetchAPI: true, bypassCSP: false, allowServiceWorkers: false, corsEnabled: true } }])
 // after app.whenReady():
 const sess = session.fromPartition('persist:miniapp:com.example.probe')
-sess.protocol.handle('cherry-miniapp', (req) => new Response(html, { headers: {
+sess.protocol.handle('meacowork-miniapp', (req) => new Response(html, { headers: {
   'content-type': 'text/html', 'access-control-allow-origin': '*',
   'content-security-policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'" } }))
 ```
@@ -41,7 +41,7 @@ Gotchas that each cost real time — read before rebuilding:
 
 | Gotcha | Symptom | Rule |
 |---|---|---|
-| `protocol.handle('cherry-miniapp:')` | Load fails `ERR_FAILED (-2)`, handler never called | The scheme goes **without** the trailing colon |
+| `protocol.handle('meacowork-miniapp:')` | Load fails `ERR_FAILED (-2)`, handler never called | The scheme goes **without** the trailing colon |
 | `protocol.handle` twice on one session | Throws, surfacing as `ERR_FAILED` on the **next** window's load | Register once per partition and remember it |
 | Result via `window.__result` + `executeJavaScript` | Hangs under `contextIsolation` — isolated worlds do not share `window` | Report through the DOM (`document.getElementById('r').textContent`) or `console-message` |
 | `console.log(result)` then `app.exit()` | A completed run prints nothing — stdout to a pipe is async and the buffer is dropped | `fs.writeFileSync` the result, or print early and delay the exit |
@@ -69,7 +69,7 @@ await pc.setLocalDescription(await pc.createOffer())
 // wait for iceGatheringState === 'complete' or 8 s
 ```
 
-3. Host: hidden `BrowserWindow` with `webviewTag: true`; append a `<webview partition="persist:miniapp:…" src="cherry-miniapp://com.example.probe/index.html">`. In `did-attach-webview`: apply the group's WebRTC policy, wait for load, run the regression `fetch` where the group calls for it, start the guest script, wait 9 s, read the guest result and the listener's hits, print `PROBE_RESULT {…}`, exit. A 30 s timeout prints what it has and exits 1.
+3. Host: hidden `BrowserWindow` with `webviewTag: true`; append a `<webview partition="persist:miniapp:…" src="meacowork-miniapp://com.example.probe/index.html">`. In `did-attach-webview`: apply the group's WebRTC policy, wait for load, run the regression `fetch` where the group calls for it, start the guest script, wait 9 s, read the guest result and the listener's hits, print `PROBE_RESULT {…}`, exit. A 30 s timeout prints what it has and exits 1.
 4. Pass `--lan=<this machine's LAN IP>`; loopback makes the proxy result meaningless.
 
 **Groups.** The allowlist PAC used by the `pac-*` groups:
@@ -119,7 +119,7 @@ Payloads began `0003 0008 2112a442` — a STUN **Allocate** request (method `0x0
 |---|---|
 | `disable_non_proxied_udp` + `{ mode: 'direct' }` **leaks**: the policy forbids non-proxied UDP only; TCP on the public interface is explicitly allowed, and `setWebRTCIPHandlingPolicy` + `setWebRTCUDPPortRange` are Electron's whole WebRTC surface | `installWebRtcPolicy` is kept as **half** of the story, never alone (`network.ts`) |
 | A host-only PAC turns "HTTPS on 443 to one declared host" into "any port on that host" — a bidirectional channel `webRequest` never sees | No allowlist PAC in production |
-| A port-aware PAC closes it and allowlisted traffic still works | Not shipped either: guest traffic goes through `cherry.network.fetch` in the main process, so the session gets `DENY_ALL_PAC` — every URL to `127.0.0.1:1`, the strictly stronger form of the same conclusion. The allowlist groups stay in the probe as the **evidence that killed the allowlist design**, not as a blueprint |
+| A port-aware PAC closes it and allowlisted traffic still works | Not shipped either: guest traffic goes through `meacowork.network.fetch` in the main process, so the session gets `DENY_ALL_PAC` — every URL to `127.0.0.1:1`, the strictly stronger form of the same conclusion. The allowlist groups stay in the probe as the **evidence that killed the allowlist design**, not as a blueprint |
 | Neither CSP nor `webRequest` observes a TURN connection; CSP `webrtc 'block'` has no effect; `setPermissionRequestHandler` is never invoked for WebRTC | The proxy is the only layer that can refuse WebRTC, and the only one whose regression this probe detects |
 
 **Controls.** `baseline` is the positive control — without it, "0 hits" everywhere reads as a fix rather than a broken listener. `pac-regression` / `pac-port-strict-regression` are the negative controls — a PAC that blocks everything satisfies every "0 hits" row while breaking the product. `fetch-control` checks the self-signed certificate path on its own. Rebuilding without all three produces numbers that mean nothing.
@@ -160,7 +160,7 @@ A fifth path — the producer throwing before it returns a stream — creates no
 
 ## Probe 3 — Web Storage ceiling
 
-**Question.** How much native Web Storage does a mini app partition get, and is it a per-partition budget or one pool an app can drain out from under the others? This decided whether `cherry.storage` could be dropped in favour of `localStorage` / IndexedDB.
+**Question.** How much native Web Storage does a mini app partition get, and is it a per-partition budget or one pool an app can drain out from under the others? This decided whether `meacowork.storage` could be dropped in favour of `localStorage` / IndexedDB.
 
 **Setup.** A hidden `BrowserWindow` per partition (`sandbox: true, contextIsolation: true`) served over the scheme above, with or without the production CSP (`sandbox allow-scripts` forces an opaque origin). The guest writes 64 KB chunks into `localStorage` until it throws, **re-reads the last chunk** (a silently dropped write would otherwise read as "the limit is huge"), optionally writes N × 1 MB into IndexedDB, and reports `navigator.storage.estimate()` before and after plus `navigator.storage.persisted()`. Results travel over `console-message` (`RESULT {…}`), which arrived every run where `executeJavaScript` polling across partitions did not. Main also records `fs.statfsSync(userData)` free space.
 
@@ -185,11 +185,11 @@ Two unrelated fresh partitions were each promised ~33.9 GiB while the disk held 
 
 **The half that did not complete.** The fill-then-remeasure experiment (`fill`, `shared-pool`) never ran cleanly: the second window in one process failed with `ERR_FAILED` (the double-`protocol.handle` gotcha above) and a separate two-partition orchestration died with `SIGTRAP`. The shared-pool conclusion is inferred from the two promises, not measured directly. A rebuild that wants it must run the hog and the observer as **separate Electron processes** on the same `userData`, and must include a **positive control** — an implementation that drops every write also leaves the observer's quota unchanged.
 
-**Consequence in code.** `cherry.storage` and `cherry.file` stay as the only persistence, with quotas the host chooses (`quota.ts`); the CSP `sandbox` directive is the one measured mechanism that denies Web Storage, and its flags propagate into nested contexts (`protocol.ts`).
+**Consequence in code.** `meacowork.storage` and `meacowork.file` stay as the only persistence, with quotas the host chooses (`quota.ts`); the CSP `sandbox` directive is the one measured mechanism that denies Web Storage, and its flags propagate into nested contexts (`protocol.ts`).
 
 ## Probe 4 — Host-cache reuse for `net.resolveHost`
 
-**Question.** Can the private-address check in `cherry.network.fetch` share its DNS answer with the connection Chromium makes, closing the resolve-then-connect window (DNS rebinding)? `dns.promises.lookup` and Chromium resolve independently. `net.resolveHost` goes through Chromium's own host cache, which floors positive TTLs at 60 s (`net/dns/host_resolver_manager_job.cc`, `kMinimumTTLSeconds`), so a shared entry would pin the connection to the checked answer.
+**Question.** Can the private-address check in `meacowork.network.fetch` share its DNS answer with the connection Chromium makes, closing the resolve-then-connect window (DNS rebinding)? `dns.promises.lookup` and Chromium resolve independently. `net.resolveHost` goes through Chromium's own host cache, which floors positive TTLs at 60 s (`net/dns/host_resolver_manager_job.cc`, `kMinimumTTLSeconds`), so a shared entry would pin the connection to the checked answer.
 
 **Setup.** A main-process-only Electron program started with `--log-net-log`: `net.fetch` a control host (a miss is expected), then `net.resolveHost(H)` immediately followed by `net.fetch('https://H/')`. Per request source, the net-log's `HOST_RESOLVER_MANAGER_*` events end in `CREATE_JOB` (a fresh resolution) or `CACHE_HIT`.
 
@@ -215,6 +215,6 @@ Established the same way — a throwaway page under the production scheme and CS
 | Deleting `window.localStorage` / `indexedDB` in the top document is undone inside an `<iframe srcdoc>` or `about:blank` — the child gets a fresh global | Strip the API in the parent, create a child frame, read `window.localStorage` there | Web Storage is denied by CSP `sandbox`, which propagates, not by stripping (`protocol.ts`) |
 | `frame-src` does not cover `srcdoc` / `about:blank` children | `frame-src 'none'`, then `<iframe srcdoc="…">` — it renders | Same: the containment must be inherited, not addressed by URL |
 | Under CSP `sandbox`, `fetch()` of the app's **own** files fails as cross-origin unless the scheme is `corsEnabled` and answers `access-control-allow-origin` | Serve a page with `sandbox allow-scripts`, `fetch('./a.txt')` | `MINI_APP_PRIVILEGES.corsEnabled: true` and the ACAO header on every response |
-| A scheme registered without `standard: true` yields an opaque origin and loses relative URL resolution | Register without it, load `cherry-miniapp://id/index.html` with a relative `<script src>` | `standard: true` in `MINI_APP_PRIVILEGES` |
+| A scheme registered without `standard: true` yields an opaque origin and loses relative URL resolution | Register without it, load `meacowork-miniapp://id/index.html` with a relative `<script src>` | `standard: true` in `MINI_APP_PRIVILEGES` |
 | `did-attach-webview` fires with the guest's URL still empty | Log `contents.getURL()` in the handler | The host resolves the app from the guest's **session/partition**, never from its URL (`webviewHost.ts`) |
 | `setPermissionRequestHandler` is never consulted for WebRTC, and CSP `webrtc 'block'` has no effect on Electron 41 | Probe 1, group `baseline`, with both installed | Both handlers stay for media/geolocation; WebRTC is refused by the proxy layer alone (`network.ts`) |

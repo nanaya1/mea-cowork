@@ -26,6 +26,6 @@ OAuth token requests may be sent over unencrypted HTTP, including to private-net
 
 ## Verification
 
-- The user confirmed successful client validation against the HTTP MCP OAuth deployment.
+- Regression — The user confirmed successful client validation against the HTTP MCP OAuth deployment.
 - The patch was applied to the installed SDK by `pnpm install`; the lockfile records the patch hash.
 - Automated regression tests were attempted but did not complete in the agent execution environment.

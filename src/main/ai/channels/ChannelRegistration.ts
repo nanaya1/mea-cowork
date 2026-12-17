@@ -106,7 +106,7 @@ export class ChannelRegistration {
         const plat = process.platform === 'darwin' ? 1 : process.platform === 'win32' ? 2 : 3
         const result = wecomBegin.parse(
           await this.request(
-            `https://work.weixin.qq.com/ai/qc/generate?source=cherry-studio&plat=${plat}`,
+            `https://work.weixin.qq.com/ai/qc/generate?source=mea-cowork&plat=${plat}`,
             controller.signal
           )
         ).data

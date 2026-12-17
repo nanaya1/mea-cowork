@@ -13,7 +13,7 @@ vi.mock('@application', () => ({
         return {
           ensureInternalGateway: mocks.ensureInternalGateway,
           getInternalGatewayOrigin: mocks.getInternalGatewayOrigin,
-          getAgentSessionUsageHeaders: (sessionId: string) => ({ 'x-cherry-agent-session-id': sessionId }),
+          getAgentSessionUsageHeaders: (sessionId: string) => ({ 'x-meacowork-agent-session-id': sessionId }),
           getCurrentConfig: mocks.getCurrentConfig
         }
       }
@@ -49,7 +49,7 @@ describe('resolveApiGatewayRuntime', () => {
     await expect(resolveApiGatewayRuntime('session-1')).resolves.toEqual({
       baseUrl: 'http://127.0.0.1:40001',
       apiKey: 'agent-key',
-      usageHeaders: { 'x-cherry-agent-session-id': 'session-1' }
+      usageHeaders: { 'x-meacowork-agent-session-id': 'session-1' }
     })
     expect(mocks.ensureInternalGateway).toHaveBeenCalledOnce()
     expect(mocks.getCurrentConfig).not.toHaveBeenCalled()

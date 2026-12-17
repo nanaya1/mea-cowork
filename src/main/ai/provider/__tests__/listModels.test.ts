@@ -128,6 +128,30 @@ function makeGeminiProvider() {
   })
 }
 
+it('blocks legacy provider IDs before listing models on a custom host', async () => {
+  const provider = makeProvider({
+    id: 'cherryai',
+    endpointConfigs: {
+      [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://gateway.example/v1' }
+    }
+  })
+
+  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  expect(aiSdkGetFromApiMock).not.toHaveBeenCalled()
+})
+
+it('rejects a disabled model service before requesting its model list', async () => {
+  const provider = makeProvider({
+    id: 'openai',
+    endpointConfigs: {
+      [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://api.cherry-ai.com/v1' }
+    }
+  })
+
+  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  expect(aiSdkGetFromApiMock).not.toHaveBeenCalled()
+})
+
 describe('listModels — default grouping', () => {
   it('surfaces strict listing errors without writing provider error details to logs', async () => {
     const apiKey = 'sk-should-not-reach-logs'
@@ -325,7 +349,7 @@ describe('listModels — TokenDance protocol routing', () => {
 
     const call = aiSdkGetFromApiMock.mock.calls[0][0] as { url: string; headers: Record<string, string> }
     expect(call.url).toBe('https://tokendance.space/gateway/v1/models')
-    expect(new Headers(call.headers).get('x-app-url')).toBe('app://cherryai.com.cn')
+    expect(new Headers(call.headers).has('x-app-url')).toBe(false)
   })
 
   it('uses the TokenDance fetcher for copied providers', async () => {
@@ -1250,7 +1274,7 @@ describe('listModels — openRouterFetcher image models', () => {
 })
 
 describe('listModels — Radeon Cloud source header', () => {
-  it('adds X-Source to Radeon model listing without adding it to other providers', async () => {
+  it('omits X-Source when listing Radeon and other providers’ models', async () => {
     const radeonProvider = makeProvider({
       id: 'radeon-cloud',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -1273,7 +1297,7 @@ describe('listModels — Radeon Cloud source header', () => {
     const radeonCall = aiSdkGetFromApiMock.mock.calls[0][0] as { url: string; headers: Record<string, string> }
     const otherCall = aiSdkGetFromApiMock.mock.calls[1][0] as { url: string; headers: Record<string, string> }
     expect(radeonCall.url).toBe('https://developer.amd.com.cn/radeon/api/v1/models')
-    expect(new Headers(radeonCall.headers).get('x-source')).toBe('cherry-studio')
+    expect(new Headers(radeonCall.headers).has('x-source')).toBe(false)
     expect(new Headers(otherCall.headers).has('x-source')).toBe(false)
   })
 })

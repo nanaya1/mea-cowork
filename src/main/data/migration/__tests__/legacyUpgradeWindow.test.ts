@@ -8,7 +8,6 @@ import { validateSender } from '@main/core/security/validateSender'
 import { LegacyUpgradeChannels, type LegacyUpgradeScreen } from '@shared/types/legacyUpgrade'
 
 import * as bridge from '../legacyBridgeInstaller'
-import { findLegacyBridgeTarget } from '../legacyBridgeTarget'
 import { showLegacyUpgradeWindow } from '../legacyUpgradeWindow'
 
 vi.mock('@main/core/security/validateSender', () => ({ validateSender: vi.fn(() => true) }))
@@ -126,7 +125,15 @@ describe('preboot upgrade window boundary', () => {
     const closed = showLegacyUpgradeWindow(
       screen,
       downloads,
-      findLegacyBridgeTarget('global', 'darwin', 'arm64'),
+      {
+        edition: 'global',
+        platform: 'darwin',
+        arch: 'arm64',
+        version: '2.2.2',
+        url: downloads.bridge,
+        sha512: 'test',
+        releaseDate: '2026-01-01'
+      },
       '/custom/profile'
     )
     handlers.get(LegacyUpgradeChannels.GetScreen)!(event())

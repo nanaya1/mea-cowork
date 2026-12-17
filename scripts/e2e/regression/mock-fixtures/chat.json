@@ -35,8 +35,8 @@
       "opts": { "chunkSize": 6, "latency": 0 }
     },
     {
-      "match": { "userMessage": "CherryStudio Neptune 27182 TRANSLATION_MARKER" },
-      "response": { "content": "CherryStudio Neptune 27182 TRANSLATION_MARKER" }
+      "match": { "userMessage": "MEACOWORK Neptune 27182 TRANSLATION_MARKER" },
+      "response": { "content": "MEACOWORK Neptune 27182 TRANSLATION_MARKER" }
     },
     {
       "match": { "userMessage": "PDF_TRANSLATION_MARKER_314159" },

@@ -22,7 +22,7 @@ export function mockTestConfig(port: number): RegressionTestConfig {
   }
 }
 
-export function loadTestConfig(runDirectory = process.env.CHERRY_TEST_RUN_DIR): RegressionTestConfig {
+export function loadTestConfig(runDirectory = process.env.MEACOWORK_TEST_RUN_DIR): RegressionTestConfig {
   if (!runDirectory) throw new Error('An initialized mock run directory is required')
   const record = JSON.parse(readFileSync(join(runDirectory, 'mock.json'), 'utf8'))
   return mockTestConfig(record.port)

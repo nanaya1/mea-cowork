@@ -21,7 +21,7 @@ export async function runPhase(paths: RunPaths, phase: PhaseId): Promise<void> {
   const code = await new Promise<number>((resolve) => {
     const child = spawn(process.execPath, [require.resolve('@playwright/test/cli'), ...args], {
       stdio: 'inherit',
-      env: { ...process.env, CHERRY_TEST_RUN_DIR: paths.root, CHERRY_TEST_PHASE: phase }
+      env: { ...process.env, MEACOWORK_TEST_RUN_DIR: paths.root, MEACOWORK_TEST_PHASE: phase }
     })
     child.once('error', () => resolve(1))
     child.once('exit', (exitCode) => resolve(exitCode ?? 1))

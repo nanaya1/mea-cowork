@@ -42,7 +42,7 @@ export function SkillLauncherProvider({ children }: PropsWithChildren) {
       try {
         await createSessionAndOpen(skill)
       } catch (error) {
-        logger.error('Failed to launch Skill in MEA Cowork', error as Error, { skillId: skill.id })
+        logger.error('Failed to launch Skill in 雪浪工匠', error as Error, { skillId: skill.id })
         toast.error(t('settings.skills.launchFailed', { name: skill.name }))
       }
     },

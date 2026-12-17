@@ -25,7 +25,7 @@ let directory: string
 beforeEach(async () => {
   vi.resetModules()
   automation = await import('../systemAutomation')
-  directory = mkdtempSync(join(tmpdir(), 'cherry-text-fixture-'))
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-text-fixture-'))
   execFileSync.mockReset()
   execFile.mockReset()
   externalAppRequest.mockReset().mockReturnValue({ processes: [], windows: [] })
@@ -448,6 +448,9 @@ it('dismisses the private permission guide only when its protocol owner belongs 
       ].join('\n')
     if (file === 'ps' && args.includes('ppid=')) return args.includes('42002') && ownedProtocolAlive ? '42001' : '0'
     if (file === 'swift') {
+      expect(args.at(-1)).toContain(
+        '["雪浪工匠电脑操作", "MEA Cowork Computer Use", "Cherry Computer Use"].contains(appTitle)'
+      )
       const pid = Number(args.at(-1)?.match(/closeGuide\((\d+)\)/)?.[1])
       guides.delete(pid)
       return 'true'

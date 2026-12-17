@@ -24,7 +24,7 @@ const { findToolEnvironment, installToolDependencies } = await import('../pipDep
 
 const INSTALL_PATH = '/mock/mise/installs/pipx-babeldoc-stream/0.6.4.post4'
 const ENVIRONMENT = `${INSTALL_PATH}/babeldoc-stream`
-const UV_BIN = '/mock/cherry.bin/uv'
+const UV_BIN = '/mock/meacowork.bin/uv'
 
 describe('managed pipx dependencies', () => {
   beforeEach(() => {

@@ -1,10 +1,10 @@
 ---
 name: meacowork-browser
-description: Interact with the user's visible Agent browser in MEA Cowork. Use for page navigation, authenticated websites, screenshots, forms, clicks, and browser debugging. Check live browser tools first; browser control requires the Browser setting and an available Agent pane.
+description: Interact with the user's visible Agent browser in 雪浪工匠. Use for page navigation, authenticated websites, screenshots, forms, clicks, and browser debugging. Check live browser tools first; browser control requires the Browser setting and an available Agent pane.
 version: 1.0.0
 ---
 
-# MEA Cowork Browser
+# 雪浪工匠 Browser
 
 Use the live Automation REPL (`automation_repl` in chat, `automation` server's `js`
 in Agent sessions; runtime names may differ). It works without Code Mode and controls

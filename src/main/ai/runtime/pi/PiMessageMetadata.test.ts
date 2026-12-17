@@ -108,19 +108,28 @@ describe('Pi message display metadata', () => {
   })
 })
 
-it.each([false, true])('recovers successful nested declarations even if the outer script failed (%s)', (failed) => {
+it.each([
+  ['cherry_tools', false],
+  ['cherry_tools', true],
+  ['meacowork_tools', false],
+  ['meacowork_tools', true],
+  ['meacowork-tools', false],
+  ['cherry-tools', false],
+  ['meacoworkTools', false],
+  ['cherryTools', false]
+] as const)('recovers nested declarations from %s (outer failure: %s)', (server, failed) => {
   const input = { artifacts: [{ path: '/workspace/report.html', description: 'Report' }] }
   const result = {
     content: [{ type: 'text', text: 'Script output' }],
     nestedCalls: {
       complete: false,
       calls: [
-        { id: 'script/1', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', arguments: input },
-        { id: 'script/2', name: 'mcp__cherry_tools__report_artifacts', status: 'error', arguments: input },
-        { id: 'script/3', name: 'mcp__cherry_tools__report_artifacts', status: 'unfinished', arguments: input },
-        { id: 'script/4', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', argumentsBytes: 90000 },
+        { id: 'script/1', name: `mcp__${server}__report_artifacts`, status: 'ok', arguments: input },
+        { id: 'script/2', name: `mcp__${server}__report_artifacts`, status: 'error', arguments: input },
+        { id: 'script/3', name: `mcp__${server}__report_artifacts`, status: 'unfinished', arguments: input },
+        { id: 'script/4', name: `mcp__${server}__report_artifacts`, status: 'ok', argumentsBytes: 90000 },
         { id: 'script/5', name: 'mcp__other__report_artifacts', status: 'ok', arguments: input },
-        { id: 'script/6', name: 'mcp__cherry_tools__report_artifacts', status: 'ok', arguments: { artifacts: [] } }
+        { id: 'script/6', name: `mcp__${server}__report_artifacts`, status: 'ok', arguments: { artifacts: [] } }
       ]
     }
   }
@@ -144,11 +153,11 @@ it.each([false, true])('recovers successful nested declarations even if the oute
   expect(decorated.parts).toHaveLength(2)
   expect(decorated.parts[1]).toMatchObject({
     type: 'dynamic-tool',
-    toolName: 'mcp__cherry_tools__report_artifacts',
+    toolName: `mcp__${server}__report_artifacts`,
     toolCallId: 'script/1',
     state: 'output-available',
     input,
-    callProviderMetadata: { cherry: { tool: { type: 'mcp', name: 'report_artifacts', serverName: 'cherry-tools' } } }
+    callProviderMetadata: { cherry: { tool: { type: 'mcp', name: 'report_artifacts', serverName: 'meacowork-tools' } } }
   })
   expect(metadata.decorate(decorated).parts).toHaveLength(2)
 })
@@ -190,7 +199,7 @@ it('preserves native nested metadata without duplicating an already projected ar
     input,
     callProviderMetadata: {
       pi: { parentToolCallId: 'script', nested: true, resultOmitted: false },
-      cherry: { tool: { type: 'mcp', serverName: 'cherry-tools', name: 'report_artifacts' } }
+      cherry: { tool: { type: 'mcp', serverName: 'meacowork-tools', name: 'report_artifacts' } }
     }
   })
 })

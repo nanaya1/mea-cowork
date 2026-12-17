@@ -213,7 +213,7 @@ describe('atomic run-state writes', () => {
 
   beforeEach(() => {
     vi.mocked(renameSync).mockReset()
-    directory = mkdtempSync(join(tmpdir(), 'cherry-regression-state-'))
+    directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-state-'))
     filePath = join(directory, 'run.json')
     const run = createRun({
       appVersion: 'development',

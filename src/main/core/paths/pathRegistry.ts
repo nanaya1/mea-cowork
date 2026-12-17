@@ -20,7 +20,7 @@ import { loggerService } from '@logger'
 import { isMac, isWin } from '@main/core/platform'
 
 import { isPersonalAccountSpace } from '../preboot/userDataLocation'
-import { CHERRY_HOME } from './constants'
+import { MEACOWORK_HOME } from './constants'
 import { DATABASE_FILENAME } from './databaseNames'
 
 const logger = loggerService.withContext('PathRegistry')
@@ -54,7 +54,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
   const accountSpace = dataSpace ? dataSpace.kind === 'account' : isPersonalAccountSpace()
   const integrationConfig = accountSpace
     ? path.join(appUserData, 'SpaceIntegrations')
-    : path.join(CHERRY_HOME, 'config')
+    : path.join(MEACOWORK_HOME, 'config')
   const logs = dataSpace ? path.join(dataSpace.root, 'SpaceLogs') : app.getPath('logs')
   const appUserDataData = path.join(appUserData, 'Data')
   const appUserDataRuntime = path.join(appUserData, 'Runtime')
@@ -71,12 +71,12 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
   const voiceHelperFilename = process.platform === 'win32' ? 'meacowork-system-speech.exe' : 'meacowork-system-speech'
 
   return Object.freeze({
-    // -- A. cherry.* — CHERRY_HOME infrastructure --
-    'cherry.home': CHERRY_HOME,
-    'cherry.bin': path.join(CHERRY_HOME, 'bin'),
-    'cherry.config': path.join(CHERRY_HOME, 'config'),
+    // -- A. meacowork.* — MEACOWORK_HOME infrastructure --
+    'meacowork.home': MEACOWORK_HOME,
+    'meacowork.bin': path.join(MEACOWORK_HOME, 'bin'),
+    'meacowork.config': path.join(MEACOWORK_HOME, 'config'),
 
-    // -- B. sys.* — OS directories (prefer app.* or cherry.* for Cherry-owned paths) --
+    // -- B. sys.* — OS directories (prefer app.* or meacowork.* for app-owned paths) --
     'sys.home': sysHome,
     'sys.temp': sysTemp, // OS-wide; prefer app.temp for Cherry-specific temp
     'sys.downloads': getUserSystemPath('downloads', path.join(sysHome, 'Downloads')),
@@ -196,7 +196,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'feature.binary.data.uv_python': path.join(appUserDataToolchainMise, 'uv-python'),
     // Outside feature.binary.data: install XDG_CACHE_HOME inherits macOS userData's space, as do uv's sdist build dirs.
     'feature.binary.data.uv_cache': path.join(
-      CHERRY_HOME,
+      MEACOWORK_HOME,
       'cache',
       'uv',
       createHash('sha256').update(path.resolve(appUserData)).digest('hex')
@@ -227,15 +227,15 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     ),
 
     // MCP
-    'feature.mcp': path.join(CHERRY_HOME, 'mcp'),
+    'feature.mcp': path.join(MEACOWORK_HOME, 'mcp'),
     'feature.mcp.oauth': path.join(integrationConfig, 'mcp', 'oauth'),
     'feature.mcp.workspace': path.join(appUserDataData, 'Workspace'),
     // MCP memory server's knowledge-graph JSON for the built-in MCP server
     'feature.mcp.memory_file': path.join(integrationConfig, 'memory.json'),
     // `@cherry/mcp-auto-install` owns both: its Registry API cache, and the config file it
     // writes to instead of probing the user's other MCP clients
-    'feature.mcp.registry_file': path.join(CHERRY_HOME, 'config', 'mcp-registry.json'),
-    'feature.mcp.auto_install_settings_file': path.join(CHERRY_HOME, 'config', 'mcp-auto-install-settings.json'),
+    'feature.mcp.registry_file': path.join(MEACOWORK_HOME, 'config', 'mcp-registry.json'),
+    'feature.mcp.auto_install_settings_file': path.join(MEACOWORK_HOME, 'config', 'mcp-auto-install-settings.json'),
 
     // Copilot token
     'feature.copilot.token_file': path.join(integrationConfig, '.copilot_token'),
@@ -247,10 +247,10 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'feature.trace': path.join(appUserDataRuntime, 'trace'),
 
     // OVMS (OpenVINO Model Server)
-    'feature.ovms': path.join(CHERRY_HOME, 'ovms'),
-    'feature.ovms.ovms': path.join(CHERRY_HOME, 'ovms', 'ovms'),
-    'feature.ovms.patch': path.join(CHERRY_HOME, 'ovms', 'patch'),
-    'feature.ovms.ovocr': path.join(CHERRY_HOME, 'ovms', 'ovocr'),
+    'feature.ovms': path.join(MEACOWORK_HOME, 'ovms'),
+    'feature.ovms.ovms': path.join(MEACOWORK_HOME, 'ovms', 'ovms'),
+    'feature.ovms.patch': path.join(MEACOWORK_HOME, 'ovms', 'patch'),
+    'feature.ovms.ovocr': path.join(MEACOWORK_HOME, 'ovms', 'ovocr'),
 
     // Agents
     'feature.agents.command_parser_assets': path.join(app.getAppPath(), 'out', 'main', 'assets', 'command-parsers'),
@@ -309,7 +309,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'feature.ocr.paddleocr': path.join(appUserDataRuntime, 'models', 'pp-ocrv6'),
 
     // Version log
-    'feature.legacy_upgrade.cache': path.join(CHERRY_HOME, 'cache', 'legacy-upgrade'),
+    'feature.legacy_upgrade.cache': path.join(MEACOWORK_HOME, 'cache', 'legacy-upgrade'),
     'feature.version_log.file': path.join(appUserData, 'version.log'),
 
     // Backup restore promotion — the journal sidecar is owned by
@@ -362,10 +362,10 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'feature.files.tempcopy.temp': path.join(appTemp, 'files-tempcopy'),
 
     // -- E. v1.* — old-version data, cleanup-only and never auto-created --
-    'v1.trace': path.join(CHERRY_HOME, 'trace'),
-    'v1.cli.install': path.join(CHERRY_HOME, 'install'),
+    'v1.trace': path.join(MEACOWORK_HOME, 'trace'),
+    'v1.cli.install': path.join(MEACOWORK_HOME, 'install'),
     'v1.database.file': path.join(appUserData, 'cherrystudio.sqlite'),
-    'v1.home_config_file': path.join(CHERRY_HOME, 'config', 'config.json'),
+    'v1.home_config_file': path.join(MEACOWORK_HOME, 'config', 'config.json'),
     'v1.agents.claude': path.join(appUserData, '.claude'),
 
     // -- F. external.* — third-party tool paths (Cherry reads/writes, does NOT own) --

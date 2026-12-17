@@ -47,8 +47,8 @@ describe('Sentry context', () => {
     ['2.1.0-beta.3', 'beta'],
     ['2.1.0-nightly.20260911', 'nightly']
   ])('labels build %s with channel %s', (version, channel) => {
-    expect(getSentryBuildContext('CherryStudio', version, 'cn')).toEqual({
-      release: `CherryStudio@${version}`,
+    expect(getSentryBuildContext('MEACowork', version, 'cn')).toEqual({
+      release: `MEACowork@${version}`,
       tags: { 'app.version': version, 'app.channel': channel, 'app.edition': 'cn' }
     })
   })

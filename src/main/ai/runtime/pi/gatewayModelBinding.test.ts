@@ -40,7 +40,7 @@ vi.mock('@application', async () => {
               const headers = new Headers()
               for (const [name, value] of Object.entries(input.headers ?? {}))
                 if (value !== null) headers.set(name, value)
-              headers.set('x-cherry-reasoning-effort', input.reasoningEffort ?? 'default')
+              headers.set('x-meacowork-reasoning-effort', input.reasoningEffort ?? 'default')
               const response = await fetch(gateway.baseUrl + path, {
                 method: 'POST',
                 headers,
@@ -63,7 +63,7 @@ vi.mock('@application', async () => {
             }
           ])
         ),
-      getAgentSessionUsageHeaders: (id: string) => ({ 'x-cherry-agent-session-id': id })
+      getAgentSessionUsageHeaders: (id: string) => ({ 'x-meacowork-agent-session-id': id })
     }
   }
   return mockApplicationFactory(overrides)
@@ -264,7 +264,7 @@ it('preserves a per-call output cap when native reasoning disagrees with the gat
     requests.push({
       maxTokens: body.max_tokens,
       thinkingBudget: body.thinking?.budget_tokens,
-      reasoning: req.headers['x-cherry-reasoning-effort']?.toString()
+      reasoning: req.headers['x-meacowork-reasoning-effort']?.toString()
     })
     res.writeHead(401, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ error: { message: 'fixture captures the request without running a model' } }))

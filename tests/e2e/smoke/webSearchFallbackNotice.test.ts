@@ -9,7 +9,7 @@ import { expect, test } from './fixtures/electron.fixture'
 
 test('shows the provider fallback notice after a real search dispatch', async ({ mainWindow: page }, testInfo) => {
   test.setTimeout(180_000)
-  const query = 'Cherry Studio deterministic fallback query'
+  const query = '雪浪工匠 deterministic fallback query'
   const chatRequests: Array<{ messages: Array<{ role?: string }> }> = []
   const deepSeekRequests: Array<{ query?: string }> = []
   const exaRequests: Array<{ method?: string; params?: { name?: string } }> = []
@@ -102,7 +102,7 @@ test('shows the provider fallback notice after a real search dispatch', async ({
           content: [
             {
               type: 'text',
-              text: 'Title: Cherry Studio fallback result\nURL: https://example.com/issue-23341\nText: Deterministic result served by the local ExaMCP fixture.'
+              text: 'Title: 雪浪工匠 fallback result\nURL: https://example.com/issue-23341\nText: Deterministic result served by the local ExaMCP fixture.'
             }
           ]
         }
@@ -213,7 +213,7 @@ test('shows the provider fallback notice after a real search dispatch', async ({
     await assistantRow.getByRole('button', { name: 'New Chat', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Selected models', exact: true })).toContainText('mock-chat')
     const composer = page.locator('[data-ui~="chat.composer"]:visible').first()
-    await composer.locator('[contenteditable="true"]').first().fill('Search the web for Cherry Studio.')
+    await composer.locator('[contenteditable="true"]').first().fill('Search the web for 雪浪工匠.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const notifications = page.locator('[aria-label="notifications"]')
     const noticeText = 'Web lookup: DeepSeek could not complete a request. Trying ExaMCP instead.'

@@ -6,6 +6,7 @@ function syncReleaseHistory({ builderPath, historyPath, version }) {
   if (version.includes('-')) return null
 
   const { releaseNotes } = readBuilderReleaseNotes(fs.readFileSync(builderPath, 'utf8'))
+  if (!releaseNotes.trim()) return null
   const history = JSON.parse(fs.readFileSync(historyPath, 'utf8')).filter((entry) => entry.version !== version)
   history.unshift({ version, releaseNotes })
   fs.writeFileSync(historyPath, `${JSON.stringify(history, null, 2)}\n`)
@@ -23,7 +24,7 @@ function main() {
     historyPath: 'resources/meacowork/release-history.json',
     version
   })
-  console.log(synced ? `Synced release history for ${version}` : `Skipped release history for prerelease ${version}`)
+  console.log(synced ? `Synced release history for ${version}` : `Skipped release history for ${version}`)
 }
 
 if (require.main === module) {

@@ -565,6 +565,20 @@ describe('MiniAppService', () => {
 
     afterEach(() => MockMainPreferenceServiceUtils.resetMocks())
 
+    it('opens legacy installations on the current scheme without rewriting the row', () => {
+      const appId = 'com.example.legacy'
+      seedInstalledApp(appId, '1.0.0')
+      const url = `meacowork-miniapp://${appId}/index.html`
+      expect(miniAppService.getByAppId(appId).url).toBe(url)
+      expect(miniAppService.list().find((app) => app.appId === appId)?.url).toBe(url)
+      const stored = dbh.db
+        .select()
+        .from(miniAppTable)
+        .all()
+        .find((app) => app.appId === appId)
+      expect(stored?.url).toBe(`cherry-miniapp://${appId}/index.html`)
+    })
+
     it('reports the installed version for a local app', () => {
       seedInstalledApp('com.example.a', '1.2.0')
       expect(miniAppService.list().find((a) => a.appId === 'com.example.a')).toMatchObject({

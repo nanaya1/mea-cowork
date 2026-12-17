@@ -19,7 +19,7 @@ jobs:
   classify:
     name: Classify release hotfix
     if: |
-      github.repository == 'CherryHQ/cherry-studio' &&
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.state == 'open' &&
       github.event.action != 'closed'
@@ -71,7 +71,7 @@ jobs:
       issues: write
       pull-requests: write
     if: |
-      github.repository == 'CherryHQ/cherry-studio' &&
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
       github.event.pull_request.base.ref == 'main' &&
       github.event.action == 'closed' &&
       github.event.pull_request.merged == true &&
@@ -665,7 +665,7 @@ jobs:
   track-backport-pr:
     name: Track backport pull request
     if: |
-      github.repository == 'CherryHQ/cherry-studio' &&
+      vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY &&
       startsWith(github.event.pull_request.base.ref, 'release/v') &&
       startsWith(github.event.pull_request.head.ref, 'backport/')
     runs-on: ubuntu-latest

@@ -9,7 +9,7 @@ import { skillErrorCodes } from '@shared/ipc/errors/skill'
 import type { MarketplaceSkillMember, SkillSubscriptionSnapshot } from '@shared/types/skillMarketplace'
 import { normalizeSubscriptionUrl, skillInstallIdentity } from '@shared/utils/skillSubscription'
 
-import { downloadSkillPackage } from './cherrySkillMarketplace'
+import { downloadSkillPackage } from './skillPackage'
 import { safeRemoveDirectory } from './skillPaths'
 import { skillService } from './SkillService'
 import { readSkillSubscription } from './skillSubscriptionCatalog'

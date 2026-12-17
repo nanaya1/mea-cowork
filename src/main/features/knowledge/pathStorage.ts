@@ -1,3 +1,4 @@
+import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -33,19 +34,14 @@ const logger = loggerService.withContext('Knowledge:PathStorage')
 // import could collide with the artifact a later processing job writes.
 const KNOWLEDGE_FILE_PROCESSING_EXT_SET = new Set<string>(knowledgeFileProcessingExts)
 
-/**
- * The control dir (`{baseDir}/.cherry`) holding the derived index, sibling to `raw/`.
- * Exported because it is also a reserved *material* name: `assertSafeKnowledgeRelativePath`
- * rejects a `relativePath` of `.cherry` (or under it), so anything choosing a top-level
- * material name must treat it as already taken rather than emit a path that throws on
- * every read.
- */
-export const CHERRY_META_DIR = '.cherry'
+// MEA:knowledge-index-directory Both names remain reserved for material paths.
+export const KNOWLEDGE_META_DIR = '.meacowork'
+const LEGACY_META_DIR = '.cherry'
 const VECTOR_STORE_FILE = 'index.sqlite'
 
 /**
  * The single material root inside a base dir. All material bytes live flat under
- * `{baseDir}/raw/`, a sibling of the `.cherry/` control dir (which holds the
+ * `{baseDir}/raw/`, a sibling of the `.meacowork/` control dir (which holds the
  * derived index). A `relativePath` is always relative to this root; byte
  * resolution is `{baseDir}/raw/{relativePath}` (knowledge-technical-design.md §2).
  * Materials are not sub-partitioned by import-action type — the directory layout
@@ -62,19 +58,46 @@ export function getKnowledgeMaterialDir(baseId: string): AbsoluteFilePath {
   return AbsoluteFilePathSchema.parse(path.join(getKnowledgeBaseDir(baseId), MATERIAL_ROOT_DIR))
 }
 
-function getKnowledgeBaseMetaDir(baseId: string): AbsoluteFilePath {
-  return AbsoluteFilePathSchema.parse(path.join(getKnowledgeBaseDir(baseId), CHERRY_META_DIR))
+function inspectIndexDirectory(dir: string) {
+  const file = AbsoluteFilePathSchema.parse(path.join(dir, VECTOR_STORE_FILE))
+  const directory = fsSync.lstatSync(dir, { throwIfNoEntry: false })
+  if (directory && !directory.isDirectory()) throw new Error(`Invalid knowledge index directory: ${dir}`)
+  const index = directory && fsSync.lstatSync(file, { throwIfNoEntry: false })
+  if (index && !index.isFile()) throw new Error(`Invalid knowledge index file: ${file}`)
+  return { dir, file, exists: !!directory, hasIndex: !!index }
 }
 
-/**
- * The base's index.sqlite path. No `ensureDir` here — `openBetterSqlite3IndexDriver`
- * (BetterSqlite3Driver.ts) already `mkdirSync`s the parent `.cherry/` dir itself before
- * opening, so a caller that only needs the path (not a guaranteed-existing directory)
- * does not need to duplicate that work.
- */
-export function getKnowledgeVectorStoreFilePathSync(baseId: string): AbsoluteFilePath {
-  const metaDir = getKnowledgeBaseMetaDir(baseId)
-  return AbsoluteFilePathSchema.parse(path.join(metaDir, VECTOR_STORE_FILE))
+/** Probes stay read-only. Only the synchronous cache-miss opener may move a closed index. */
+export function getKnowledgeVectorStoreFilePathSync(
+  baseId: string,
+  mode: 'probe' | 'open' = 'probe'
+): AbsoluteFilePath {
+  const root = getKnowledgeBaseDir(baseId)
+  const base = fsSync.lstatSync(root, { throwIfNoEntry: false })
+  if (base && !base.isDirectory()) throw new Error(`Invalid knowledge base directory: ${root}`)
+  const current = inspectIndexDirectory(path.join(root, KNOWLEDGE_META_DIR))
+  const legacy = inspectIndexDirectory(path.join(root, LEGACY_META_DIR))
+  if (!legacy.exists) return current.file
+  if (current.exists) {
+    logger.warn('Both knowledge index directories exist; skipping migration', { baseId })
+    if (current.hasIndex && legacy.hasIndex) {
+      throw new Error(`Conflicting knowledge indexes for base ${baseId}`)
+    }
+    return legacy.hasIndex ? legacy.file : current.file
+  }
+  if (mode === 'probe') return legacy.file
+
+  // Move the whole directory so SQLite journals and WAL files stay with the database.
+  try {
+    fsSync.renameSync(legacy.dir, current.dir)
+    return current.file
+  } catch (error) {
+    logger.warn('Knowledge index rename failed; checking the original location', { baseId, error })
+    // Recheck both paths before falling back. Never silently create an empty replacement.
+    const file = getKnowledgeVectorStoreFilePathSync(baseId)
+    if (legacy.hasIndex && !fsSync.lstatSync(file, { throwIfNoEntry: false })?.isFile()) throw error
+    return file
+  }
 }
 
 export function getKnowledgeBaseFilePath(baseId: string, relativePath: string): AbsoluteFilePath {
@@ -403,7 +426,7 @@ export function assertSafeKnowledgeRelativePath(relativePath: string): asserts r
 
   // Non-null: the schema above already proved it resolves.
   const segments = resolvePosixRelativeSegments(relativePath) ?? []
-  if (segments[0] === CHERRY_META_DIR) {
+  if (segments[0] === KNOWLEDGE_META_DIR || segments[0] === LEGACY_META_DIR) {
     throw new Error(`Knowledge relative path is reserved: ${relativePath}`)
   }
 }

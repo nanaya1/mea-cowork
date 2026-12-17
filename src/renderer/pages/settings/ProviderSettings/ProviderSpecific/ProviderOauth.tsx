@@ -4,10 +4,7 @@ import { Trans, useTranslation } from 'react-i18next'
 
 import { Button, RowFlex } from '@cherrystudio/ui'
 import { resolveProviderIconRef, useIcon } from '@cherrystudio/ui/icons'
-import OauthButton from '@renderer/components/Oauth/OauthButton'
 import { useProvider } from '@renderer/hooks/useProvider'
-import { getProviderLabelKey } from '@renderer/i18n/label'
-import { oauthCardClasses } from '@renderer/pages/settings/ProviderSettings/primitives/ProviderSettingsPrimitives'
 import { getVisibleProviderWebsite } from '@renderer/pages/settings/ProviderSettings/utils/providerDisplay'
 import { providerBills, providerCharge } from '@renderer/services/oauth'
 import { hasApiKeys } from '@shared/utils/provider'
@@ -18,18 +15,12 @@ interface Props {
 
 const ProviderOauth: FC<Props> = ({ providerId }) => {
   const { t } = useTranslation()
-  const { provider, updateProvider, addApiKey } = useProvider(providerId)
+  const { provider } = useProvider(providerId)
   // Resolved before the early return below — hooks must run unconditionally.
   const Icon = useIcon(resolveProviderIconRef(providerId))
 
-  const setApiKey = async (newKey: string) => {
-    await addApiKey(newKey, 'OAuth')
-    await updateProvider({ isEnabled: true })
-  }
+  if (!provider || !hasApiKeys(provider)) return null
 
-  if (!provider) return null
-
-  // const officialWebsite = provider.websites?.official
   const officialWebsite = getVisibleProviderWebsite(provider.websites?.official)
   const providerWebsite = officialWebsite?.replace(/^https?:\/\//, '').replace(/\/.*$/, '') || provider.name
 
@@ -43,35 +34,6 @@ const ProviderOauth: FC<Props> = ({ providerId }) => {
     />
   )
 
-  // Logged-out: align with the CherryIN account card (bordered shell + one row:
-  // avatar/name/description on the left, login button on the right).
-  if (!hasApiKeys(provider)) {
-    return (
-      <div className={oauthCardClasses.container}>
-        <div className={oauthCardClasses.shell}>
-          <div className={oauthCardClasses.loggedInRow}>
-            <div className={oauthCardClasses.profileMeta}>
-              {Icon ? (
-                <Icon.Avatar size={40} />
-              ) : (
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-[18px] font-bold">
-                  {provider.name[0]}
-                </div>
-              )}
-              <div className={oauthCardClasses.nameBlock}>
-                <div className={oauthCardClasses.loggedInName}>{t(getProviderLabelKey(provider.id))}</div>
-                <div className={oauthCardClasses.loggedInEmail}>{serviceDescription}</div>
-              </div>
-            </div>
-            {/* className="" clears OauthButton's hard-coded `rounded-full` so the emphasis variant's own radius/size matches the CherryIN login button */}
-            <OauthButton provider={{ id: provider.id }} onSuccess={setApiKey} variant="emphasis" className="" />
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Logged-in: charge / bills actions (original centered layout).
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-3 pb-2">
       {Icon ? (

@@ -14,8 +14,6 @@ vi.mock('@data/migration/legacyUpgrade', async (importOriginal) => ({
   findLegacyUpgradeProfile: vi.fn()
 }))
 
-vi.mock('@main/utils/appEdition', () => ({ getAppEdition: () => 'global' }))
-
 vi.mock('@data/migration/legacyUpgradeWindow', () => ({ showLegacyUpgradeWindow: vi.fn() }))
 vi.mock('@main/data/bootConfig', () => ({ bootConfigService: { get: vi.fn(), set: vi.fn(), persist: vi.fn() } }))
 
@@ -35,16 +33,13 @@ describe('legacy upgrade gate', () => {
     expect(application.quit).not.toHaveBeenCalled()
   })
 
-  it('offers fixed installers and prerequisites before quitting without bootstrap', async () => {
+  it('blocks unmigrated data with a quit-only prompt and no installer', async () => {
     expect(await runLegacyUpgradeGate()).toBe('handled')
-    const [screen, downloads] = vi.mocked(showLegacyUpgradeWindow).mock.calls[0]
-    expect(screen.detail).toContain('2.2.2')
-    expect(screen.detail).not.toContain('/legacy/profile')
-    expect(screen.prerequisite).toContain('1.9.12')
-    expect(screen.prerequisite).toContain('2.2.2')
-    expect(screen.installation?.detail).toContain('2.2.2')
-    expect(downloads.bridge).toContain('/releases/download/v2.2.2/Cherry-Studio-2.2.2-')
-    expect(downloads.prerequisite).toContain('/releases/download/v1.9.12/Cherry-Studio-1.9.12-')
+    expect(dialog.showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'warning', buttons: [expect.any(String)] })
+    )
+    expect(showLegacyUpgradeWindow).not.toHaveBeenCalled()
+    expect(bootConfigService.set).not.toHaveBeenCalled()
     expect(application.quit).toHaveBeenCalledOnce()
   })
 
@@ -88,8 +83,8 @@ describe('legacy upgrade gate', () => {
     expect(application.quit).toHaveBeenCalledOnce()
   })
 
-  it('reports download launch failure and still prevents bootstrap', async () => {
-    vi.mocked(showLegacyUpgradeWindow).mockRejectedValueOnce(new Error('Browser unavailable'))
+  it('reports prompt failure and still prevents bootstrap', async () => {
+    vi.mocked(dialog.showMessageBox).mockRejectedValueOnce(new Error('Browser unavailable'))
     expect(await runLegacyUpgradeGate()).toBe('handled')
     expect(dialog.showErrorBox).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Browser unavailable'))
     expect(application.quit).toHaveBeenCalledOnce()

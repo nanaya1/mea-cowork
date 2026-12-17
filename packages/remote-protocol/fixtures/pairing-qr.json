@@ -2,7 +2,7 @@
   {
     "name": "legacy LAN",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -17,7 +17,7 @@
   {
     "name": "TLS proxy",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -37,7 +37,7 @@
   {
     "name": "IPv6 VPN",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -57,7 +57,7 @@
   {
     "name": "DNS must not masquerade as IP",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -72,7 +72,7 @@
   {
     "name": "credentials in host",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -92,7 +92,7 @@
   {
     "name": "missing port",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",
@@ -111,7 +111,7 @@
   {
     "name": "no endpoints",
     "input": {
-      "t": "cherry-studio-pair",
+      "t": "meacowork-pair",
       "name": "Desktop",
       "desktopIdentity": "12D3KooWDesktop",
       "invitationId": "invitation",

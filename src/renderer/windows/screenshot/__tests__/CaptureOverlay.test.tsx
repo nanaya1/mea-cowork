@@ -18,7 +18,7 @@ vi.mock('@cherrystudio/ui', async () => ({
 
 const capture = (mediaId: string): ScreenshotInitData => ({
   mediaId,
-  imageUrl: `cherry-media://image/${mediaId}`,
+  imageUrl: `meacowork-media://image/${mediaId}`,
   display: { id: 1, x: 0, y: 0, width: 240, height: 160, scaleFactor: 1 },
   autoOcr: false,
   ocrAvailable: false

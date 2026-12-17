@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type * as SwrModule from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CommandContextMenuExtraItem } from '@renderer/components/command'
@@ -157,7 +158,7 @@ vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
   usePersonalAccountDetails: mocks.personalAccount
 }))
 vi.mock('swr', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('swr')>()
+  const actual = await importOriginal<typeof SwrModule>()
   return {
     ...actual,
     default: (key: unknown, ...args: unknown[]) =>
@@ -592,7 +593,7 @@ describe('app Sidebar', () => {
     const props = getSidebarProps()
 
     expect(container.querySelector('#app-sidebar')).toHaveAttribute('data-ui', 'app.sidebar')
-    expect(props.title).toBe('MEA Cowork')
+    expect(props.title).toBe('雪浪工匠')
     expect(props.logo).toBeDefined()
     expect(props.showHeader).toBe(showHeader)
     expect(props.user).toMatchObject({ name: 'JD', description: 'Local user' })

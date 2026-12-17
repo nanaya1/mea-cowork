@@ -186,9 +186,8 @@ vi.mock('@main/core/platform', () => ({
   }
 }))
 
-vi.mock('@main/services/proxy/proxyEnv', () => ({
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV: 'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES',
-  CHERRY_NODE_PROXY_RULES_ENV: 'CHERRY_STUDIO_NODE_PROXY_RULES',
+vi.mock('@main/services/proxy/proxyEnv', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   getProxyEnvironment: mocks.getProxyEnvironment
 }))
 
@@ -3022,7 +3021,7 @@ describe('buildClaudeCodeSessionSettings', () => {
       // Non-mac (platform mock has no isMac): reuse the user's real config dir from the login shell.
       expect(settings.env!.CLAUDE_CONFIG_DIR).toBe('/home/me/.claude')
       // The managed library is injected unconditionally, so it survives external-CLI stripping.
-      expect(settings.env!.CHERRY_STUDIO_SKILLS_DIR).toBe('/app/feature.agents.skills')
+      expect(settings.env!.MEACOWORK_SKILLS_DIR).toBe('/app/feature.agents.skills')
     })
 
     it('falls back CLAUDE_CONFIG_DIR to ~/.claude when the shell does not set it', async () => {
@@ -3062,7 +3061,7 @@ describe('buildClaudeCodeSessionSettings', () => {
 
       expect(settings.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
       // CLAUDE_CONFIG_DIR is dropped on macOS login, but the Cherry managed library stays injected.
-      expect(settings.env!.CHERRY_STUDIO_SKILLS_DIR).toBe('/app/feature.agents.skills')
+      expect(settings.env!.MEACOWORK_SKILLS_DIR).toBe('/app/feature.agents.skills')
     })
 
     it('blocks a reserved agent env_var override but passes through non-reserved keys', async () => {

@@ -150,7 +150,6 @@ export async function registerIpc() {
   handleGuarded(IpcChannel.Copilot_GetUser, copilotService.getUser.bind(copilotService))
 
   // nutstore
-  handleGuarded(IpcChannel.Nutstore_GetSsoUrl, NutstoreService.getNutstoreSSOUrl.bind(NutstoreService))
   handleGuarded(IpcChannel.Nutstore_DecryptToken, (_, token: string) => NutstoreService.decryptToken(token))
   handleGuarded(IpcChannel.Nutstore_GetDirectoryContents, (_, token: string, path: string) =>
     NutstoreService.getDirectoryContents(token, path)

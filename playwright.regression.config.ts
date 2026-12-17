@@ -2,10 +2,10 @@ import { join } from 'node:path'
 
 import { defineConfig } from '@playwright/test'
 
-const runDirectory = process.env.CHERRY_TEST_RUN_DIR
-if (!runDirectory) throw new Error('CHERRY_TEST_RUN_DIR is required')
+const runDirectory = process.env.MEACOWORK_TEST_RUN_DIR
+if (!runDirectory) throw new Error('MEACOWORK_TEST_RUN_DIR is required')
 
-const phase = process.env.CHERRY_TEST_PHASE ?? 'all'
+const phase = process.env.MEACOWORK_TEST_PHASE ?? 'all'
 
 export default defineConfig({
   testDir: './tests/e2e/regression',
@@ -19,7 +19,7 @@ export default defineConfig({
   projects: [{ name: process.platform === 'win32' ? 'Windows' : 'macOS' }],
   reporter: [
     ['./scripts/e2e/regression/RedactionReporter.ts'],
-    ...(process.env.CHERRY_TEST_GITHUB_REPORTER === 'true' ? [['github'] as ['github']] : []),
+    ...(process.env.MEACOWORK_TEST_GITHUB_REPORTER === 'true' ? [['github'] as ['github']] : []),
     ['./scripts/e2e/regression/RegressionReporter.ts'],
     ['list'],
     ['html', { open: 'never', outputFolder: join(runDirectory, 'report', `playwright-${phase}`) }],

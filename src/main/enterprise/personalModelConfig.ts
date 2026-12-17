@@ -30,23 +30,23 @@ export type PersonalModelSnapshot = z.infer<typeof snapshotSchema>
 
 export function parsePersonalModelSnapshot(value: unknown, identity: PersonalModelIdentity): PersonalModelSnapshot {
   const parsed = snapshotSchema.safeParse(value)
-  if (!parsed.success) throw new Error('Invalid Cowork model configuration')
+  if (!parsed.success) throw new Error('Invalid 雪浪工匠 model configuration')
   const snapshot = parsed.data
   if (snapshot.serverInstanceId !== identity.serverInstanceId || snapshot.userId !== identity.userId) {
-    throw new Error('Cowork model configuration belongs to another account')
+    throw new Error('雪浪工匠 model configuration belongs to another account')
   }
   if (
     (snapshot.status === 'UNCONFIGURED' && snapshot.providers.length !== 0) ||
     (snapshot.status === 'READY' && snapshot.providers.length === 0)
   ) {
-    throw new Error('Inconsistent Cowork model configuration status')
+    throw new Error('Inconsistent 雪浪工匠 model configuration status')
   }
   return snapshot
 }
 
 export class PersonalModelPreparationTimeoutError extends Error {
   constructor() {
-    super('Cowork model preparation timed out')
+    super('雪浪工匠 model preparation timed out')
     this.name = 'PersonalModelPreparationTimeoutError'
   }
 }

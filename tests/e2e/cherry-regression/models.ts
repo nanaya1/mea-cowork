@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
+import { CUSTOM_CHAT_PROVIDER } from '../../../scripts/e2e/fixtureMarkers'
 import type { RegressionApp } from './RegressionApp'
 import { closeOpenSettingsDrawer, openSettingsSection } from './settings'
 
-export const CUSTOM_CHAT_PROVIDER = 'Cherry Regression Provider'
+export { CUSTOM_CHAT_PROVIDER }
 
 export async function selectVisibleModel(page: Page, model: string): Promise<void> {
   const selector = page.locator('[data-testid="model-selector-content"]:visible').last()
