@@ -137,6 +137,7 @@ win:
     - .node
   verifyUpdateCodeSignature: false
 nsis:
+  runAfterFinish: true
   # Stable MEA Cowork installer identity; keep this GUID unchanged for future upgrades.
   guid: 845e0f97-161d-4a9e-919b-aa4d3665880d
   artifactName: ${productName}-${version}-${arch}-setup.${ext}

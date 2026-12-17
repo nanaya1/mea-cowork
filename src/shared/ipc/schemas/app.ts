@@ -7,6 +7,7 @@ import {
   CACHE_CLEANUP_SIZE_ACCURACIES,
   CACHE_CLEANUP_SIZE_COMPLETENESS
 } from '../../types/cacheCleanup'
+import { updateCommand, updateState, type UpdateState } from '../../types/clientUpdate'
 import { USER_DATA_RELOCATION_VALIDATION_REASONS } from '../../types/userDataRelocation'
 import { isStableReleaseVersion } from '../../utils/releaseNotes'
 import { defineRoute } from '../define'
@@ -32,6 +33,7 @@ const cacheCleanupGroupsInputSchema = z
   })
 
 export const appRequestSchemas = {
+  'app.client_update': defineRoute({ input: updateCommand, output: updateState }),
   'app.mobile.get_android_download_url': defineRoute({ input: z.void(), output: z.url() }),
   'app.get_info': defineRoute({
     input: z.void(),
@@ -121,6 +123,7 @@ export type AppUpdaterNotAvailablePayload = {
 }
 
 export type AppEventSchemas = {
+  'app.client_update.changed': UpdateState
   'app.updater.error': Error
   'app.updater.available': UpdateInfo
   'app.updater.not_available': AppUpdaterNotAvailablePayload

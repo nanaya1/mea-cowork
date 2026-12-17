@@ -34,7 +34,7 @@ import { useOpenReleaseNotes } from '@renderer/hooks/useOpenReleaseNotes'
 import { useTheme } from '@renderer/hooks/useTheme'
 // import i18n from '@renderer/i18n/resolver'
 import { ipcApi } from '@renderer/ipc'
-import { popup } from '@renderer/services/popup'
+// import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 // import { openExternalWebsite } from '@renderer/services/website'
 import { cn } from '@renderer/utils/style'
@@ -88,7 +88,9 @@ const AboutSettings: FC = () => {
 
   const onCheckUpdate = debounce(
     () => {
-      void popup.info({ title: '敬请期待', icon: null })
+      // MEA:manual-update-download 企业安装包仅允许手动安装。
+      // void popup.info({ title: '敬请期待', icon: null })
+      window.dispatchEvent(new Event('mea-check-update'))
     },
     2000,
     { leading: true, trailing: false }

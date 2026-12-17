@@ -43,6 +43,7 @@ import {
 import { cn } from '@renderer/utils/style'
 import { APP_NAME } from '@shared/utils/constants'
 
+import { ClientUpdateButton } from '../ClientUpdateButton'
 import { GlobalSearchButton, SidebarCollapseButton, SidebarShellActions } from '../layout/ShellTabBarActions'
 import { NotificationCenterButton } from '../NotificationCenter'
 import type { ResolvedSidebarEntry } from '../Sidebar'
@@ -177,20 +178,25 @@ export default function Sidebar({
   }, [closeUserMenu, userMenuOpen])
 
   const renderUserTrigger = (trigger: ReactElement) => <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+  const layout = getSidebarLayout(activeSidebarWidth)
   const sidebarUser = useMemo<SidebarUser>(
     () => ({
       name: sidebarDisplayName,
       description: sidebarDescription,
       avatar: avatar || undefined,
-      action: <NotificationCenterButton />
+      action: (
+        <>
+          {layout === 'full' && <ClientUpdateButton placement="top" />}
+          <NotificationCenterButton />
+        </>
+      )
     }),
-    [avatar, sidebarDescription, sidebarDisplayName]
+    [avatar, layout, sidebarDescription, sidebarDisplayName]
   )
   const sidebarLogo = useMemo(() => <img src={AppLogo} alt="" className="h-full w-full object-cover" />, [])
 
   // Floating sidebar (hover reveal when hidden)
   const [hoverVisible, setHoverVisible] = useState(false)
-  const layout = getSidebarLayout(activeSidebarWidth)
 
   // Menu items
   const pathname = activeTab?.url || '/'

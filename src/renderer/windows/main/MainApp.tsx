@@ -7,6 +7,7 @@ import {
   SidebarShortcutRegistry,
   SidebarShortcutRegistryProvider
 } from '@renderer/components/app/sidebarShortcuts'
+import { ClientUpdateDialog } from '@renderer/components/ClientUpdateDialog'
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
@@ -210,6 +211,7 @@ function MainApp(): React.ReactElement {
           <FileEditSessionProvider>
             <CommandContextKeyProvider>
               <CommandProvider>
+                <ClientUpdateDialog />
                 <MainWindowContent />
               </CommandProvider>
             </CommandContextKeyProvider>
