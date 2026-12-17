@@ -484,12 +484,32 @@ customizations:
   - id: manual-update-download
     title: MEA Cowork unpublished update guidance
     owner: renderer
-    behavior: A manual check with an unpublished update shows the update status without redirecting to Cherry Studio releases.
+    behavior: Enterprise updates read versionCode from the installed package.json, use the stable client distribution API and verify SHA-256 and publisher identity before user-confirmed installer launch. Unsigned builds warn before opening an unsigned package. The expanded sidebar shows updates alongside notifications. Other layouts show updates in the title bar. The shared Dialog and ReleaseNotes render enterprise updates without querying Cherry history. Verified downloads open the install dialog. Optional availability and installation reminders are dismissed independently per target until app exit. No Cherry update requests or unattended installation.
     markers:
       - MEA:manual-update-download
     touchpoints:
       - src/renderer/windows/main/hooks/useAppUpdateHandler.ts
+      - src/main/services/ClientUpdateService.ts
+      - src/main/services/clientDistribution.ts
+      - src/main/services/clientInstaller.ts
+      - src/main/core/application/Application.ts
+      - electron-builder.yml
+      - src/main/ipc/handlers/app.ts
+      - src/shared/types/clientUpdate.ts
+      - src/shared/ipc/schemas/app.ts
+      - src/renderer/components/ClientUpdateButton.tsx
+      - src/renderer/components/ClientUpdateProgress.tsx
+      - src/renderer/components/app/Sidebar.tsx
+      - src/renderer/components/layout/ShellTabBarActions.tsx
+      - src/renderer/components/ClientUpdateDialog.tsx
+      - src/renderer/assets/styles/index.css
+      - src/renderer/windows/main/MainApp.tsx
+      - src/renderer/pages/settings/AboutSettings/AboutSettings.tsx
     tests:
+      - src/renderer/components/__tests__/ClientUpdateDialog.test.tsx
+      - src/main/services/__tests__/ClientUpdateService.test.ts
+      - src/main/services/__tests__/clientDistribution.test.ts
+      - src/renderer/pages/settings/AboutSettings/__tests__/AboutSettings.test.tsx
       - src/renderer/windows/main/hooks/__tests__/useAppUpdateHandler.test.ts
 
   - id: architecture-warning

@@ -46,6 +46,13 @@ describe('Application quit guards', () => {
     resetApplication()
   })
 
+  it('does not schedule an update restart when a quit guard vetoes it', async () => {
+    application.registerQuitGuard(async () => false)
+    await application.quitForInstalledUpdate()
+    expect(acceptedExits).toBe(0)
+    expect(application.isQuitting).toBe(false)
+  })
+
   it('exits synchronously without guards or domain services', () => {
     requestNativeQuit()
     expect(acceptedExits).toBe(1)

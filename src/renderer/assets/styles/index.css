@@ -129,6 +129,11 @@
     -webkit-app-region: drag;
   }
 
+  /* MEA:manual-update-download The login window drag region overlaps the update dialog. */
+  body:has([data-client-update][data-state='open']) .drag {
+    -webkit-app-region: no-drag;
+  }
+
   .nodrag {
     -webkit-app-region: no-drag;
   }
