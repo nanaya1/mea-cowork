@@ -941,3 +941,20 @@ customizations:
     tests:
       - packages/provider-registry/src/__tests__/xuelang-catalog.test.ts
       - packages/provider-registry/src/__tests__/catalog-invariants.test.ts
+
+  - id: mcp-transport-inference
+    title: 识别自定义连接器的传输类型
+    owner: renderer
+    behavior: 导入时按服务地址推断协议，切换类型时清理旧字段，读取历史配置时兼容误标为 stdio 的无命令远程服务。
+    markers:
+      - MEA:mcp-transport-inference
+    touchpoints:
+      - src/main/data/services/McpServerService.ts
+      - src/renderer/types/mcp.ts
+      - src/renderer/pages/settings/McpSettings/AddMcpServerModal.tsx
+      - src/renderer/pages/settings/McpSettings/McpServerFields.tsx
+      - src/shared/utils/mcp.ts
+    tests:
+      - src/main/data/services/__tests__/McpServerService.test.ts
+      - src/renderer/utils/__tests__/mcpTransfer.test.ts
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServerFields.test.tsx

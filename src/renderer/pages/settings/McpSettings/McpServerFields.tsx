@@ -254,9 +254,13 @@ export function toMcpServerFields(values: McpFormValues): Partial<McpServer> {
   }
 
   if (values.serverType === 'sse' || values.serverType === 'streamableHttp') {
+    fields.command = ''
+    fields.args = []
     fields.baseUrl = values.baseUrl
     fields.headers = parseKeyValueString(values.headers ?? '')
   } else {
+    fields.baseUrl = ''
+    fields.headers = {}
     fields.command = values.command
     fields.args = values.args ? values.args.split('\n').filter((arg) => arg.trim() !== '') : []
   }

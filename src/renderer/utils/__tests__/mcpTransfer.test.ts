@@ -9,6 +9,23 @@ function server(name: string, overrides: Partial<McpServer> = {}): McpServer {
   return { id: 'synthetic-id', name, isActive: false, ...overrides }
 }
 
+describe('MCP import transport', () => {
+  it.each([
+    [{ url: 'https://example.com/mcp/?key=test' }, 'streamableHttp'],
+    [{ baseUrl: 'https://example.com/sse' }, 'sse'],
+    [{ command: 'npx' }, 'stdio'],
+    [{ type: 'sse', url: 'https://example.com/mcp' }, 'sse']
+  ] as const)('resolves %o as %s', (config, type) => {
+    const result = safeValidateMcpConfig({ mcpServers: { demo: config } })
+    expect(result.data?.mcpServers.demo.type).toBe(type)
+  })
+
+  it('rejects explicit stdio with a URL', () => {
+    const demo = { type: 'stdio', url: 'https://example.com/mcp' }
+    expect(safeValidateMcpConfig({ mcpServers: { demo } }).success).toBe(false)
+  })
+})
+
 describe('MCP export transfer', () => {
   it('preserves importable configuration and credentials without leaking database or trust fields', () => {
     const content = serializeMcpServersForExport([

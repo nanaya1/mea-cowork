@@ -17,7 +17,7 @@ import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { CreateMcpServerDto, ListMcpServersQuery, UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
-import { BuiltinMcpServerNames, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
+import { BuiltinMcpServerNames, getMcpServerType, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
 
 import { nullsToUndefined, timestampToISO } from './utils/rowMappers'
 
@@ -38,7 +38,11 @@ function rowToMcpServer(row: typeof mcpServerTable.$inferSelect): McpServer {
   const clean = nullsToUndefined(row)
   return {
     ...clean,
-    type: clean.type as McpServer['type'],
+    // MEA:mcp-transport-inference Older JSON imports defaulted URL-only servers to stdio.
+    type:
+      clean.type === 'stdio' && clean.baseUrl && !clean.command?.trim()
+        ? getMcpServerType(clean.baseUrl)
+        : (clean.type as McpServer['type']),
     installSource: clean.installSource as McpServer['installSource'],
     createdAt: timestampToISO(row.createdAt),
     updatedAt: timestampToISO(row.updatedAt)

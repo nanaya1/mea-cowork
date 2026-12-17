@@ -34,6 +34,12 @@ const stdioFormValues = (overrides: Partial<McpFormValues> = {}): McpFormValues 
 })
 
 describe('toMcpServerFields', () => {
+  it('clears hidden transport fields when switching types', () => {
+    const values = stdioFormValues({ baseUrl: 'https://example.com/mcp', headers: 'X=1', args: 'old' })
+    expect(toMcpServerFields(values)).toMatchObject({ baseUrl: '', headers: {} })
+    expect(toMcpServerFields({ ...values, serverType: 'sse' })).toMatchObject({ command: '', args: [] })
+  })
+
   it('clears environment variables when the stdio env input is empty', () => {
     expect(toMcpServerFields(stdioFormValues()).env).toEqual({})
   })

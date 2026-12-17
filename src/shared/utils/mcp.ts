@@ -5,6 +5,10 @@ import type { McpServer } from '@shared/data/types/mcpServer'
 
 type ContentBlock = z.infer<typeof ContentBlockSchema>
 
+export function getMcpServerType(url: string): 'streamableHttp' | 'sse' {
+  return /\/mcp\/?$/.test(url.split(/[?#]/, 1)[0]) ? 'streamableHttp' : 'sse'
+}
+
 export const BuiltinMcpServerNames = {
   flomo: 'flomo',
   qveris: 'qveris',

@@ -328,7 +328,7 @@ const AddMcpServerModal: FC<AddMcpServerModalProps> = ({
           toCreateMcpServerDto({
             ...serverToAdd,
             name: serverToAdd.name || t('settings.mcp.newServer'),
-            baseUrl: serverToAdd.baseUrl ?? serverToAdd.url ?? '',
+            baseUrl: serverToAdd.baseUrl || serverToAdd.url || '',
             isActive: false, // 初始狀態為非啟用
             installSource: 'manual' as const,
             isTrusted: true,

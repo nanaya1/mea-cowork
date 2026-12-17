@@ -12,6 +12,11 @@ import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 describe('McpServerService', () => {
   const dbh = setupTestDatabase()
 
+  it('recovers legacy URL-only stdio imports on read', async () => {
+    await seedServer({ command: null, baseUrl: 'https://example.com/mcp' })
+    expect(mcpServerService.getById('srv-1').type).toBe('streamableHttp')
+  })
+
   async function seedBuiltinAgent(configuration: Record<string, unknown> = { builtin_role: 'assistant' }) {
     await dbh.db.insert(agentTable).values({
       id: 'builtin-assistant',
