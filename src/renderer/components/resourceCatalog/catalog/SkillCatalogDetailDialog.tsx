@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button, Dialog, DialogContent, DialogTitle, ScrollArea } from '@cherrystudio/ui'
 import { AppMarkdown } from '@renderer/components/markdown'
+import type { OrgSkillItem } from '@renderer/hooks/useOrgSkills'
 
 import { CatalogAvatar, type CatalogAvatarProps } from '../CatalogCard'
 
@@ -11,7 +12,7 @@ interface SkillCatalogDetailProps {
   name: string
   avatar: CatalogAvatarProps
   description?: string | null
-  version: string
+  version: string | null
   fields: [string, string | null | undefined][]
   guide?: string | null
   loading?: boolean
@@ -20,7 +21,7 @@ interface SkillCatalogDetailProps {
   installing: boolean
   disabled?: boolean
   status?: string
-  onInstall: () => void
+  onInstall?: () => void
   onClose: () => void
 }
 
@@ -80,7 +81,8 @@ export function SkillCatalogDetailDialog({
 }: SkillCatalogDetailProps) {
   const { t } = useTranslation()
   const [original, setOriginal] = useState(false)
-  const info = [[t('workspace.skill_catalog.version'), /^v/i.test(version) ? version : `v${version}`], ...fields]
+  const versionLabel = version ? version.replace(/^(?!v)/i, 'v') : t('settings.skills.remote.unknownVersion')
+  const info = [[t('workspace.skill_catalog.version'), versionLabel], ...fields]
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -101,7 +103,7 @@ export function SkillCatalogDetailDialog({
               <Button
                 size="sm"
                 className="mt-2 h-8 min-w-24 gap-2 rounded-lg"
-                disabled={disabled || installed || installing}
+                disabled={disabled || installed || installing || !onInstall}
                 onClick={onInstall}>
                 {installing ? (
                   <LoaderCircle className="size-4 animate-spin" />
@@ -167,5 +169,28 @@ export function SkillCatalogDetailDialog({
         </ScrollArea>
       </DialogContent>
     </Dialog>
+  )
+}
+
+export function OrgSkillDetailDialog({
+  skill,
+  ...actions
+}: { skill: OrgSkillItem } & Pick<
+  SkillCatalogDetailProps,
+  'installed' | 'installing' | 'status' | 'onInstall' | 'onClose'
+>) {
+  const { t } = useTranslation()
+  return (
+    <SkillCatalogDetailDialog
+      name={skill.name}
+      avatar={{ colorKey: skill.resourceId ?? skill.slug, name: skill.name, iconUrl: skill.iconUrl }}
+      description={skill.description}
+      version={skill.version}
+      fields={[
+        [t('marketplace.categories'), skill.categories?.map((item) => item.name).join(' · ')],
+        [t('library.config.basic.tags'), skill.tags?.map((item) => item.name).join(' · ')]
+      ]}
+      {...actions}
+    />
   )
 }

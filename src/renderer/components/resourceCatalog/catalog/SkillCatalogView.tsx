@@ -28,7 +28,10 @@ import {
   type InstalledResourceFilter,
   matchesInstalledFilter
 } from '../InstalledResourceFilters'
+import type { OrgSkillCatalogData } from './OrgSkillCatalogView'
 import { SkillGlobalToggle } from './ResourceCards'
+import { OrgSkillDetailDialog, SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
+import { useSkillHubDetail } from './useSkillHubDetail'
 
 const ResourceCatalogDialogs = lazy(() =>
   import('./ResourceCatalogDialogs').then((module) => ({ default: module.ResourceCatalogDialogs }))
@@ -124,17 +127,42 @@ export function SkillCatalogDialogs({ controller }: { controller: SkillControlle
   )
 }
 
+function parseSkillHubSource(url?: string | null) {
+  const match = /^skillhub:([a-z0-9-]+)@(.+)$/.exec(url ?? '')
+  if (!match) return
+  try {
+    return { id: match[1], version: decodeURIComponent(match[2]) }
+  } catch {
+    return
+  }
+}
+
 export function SkillCatalogView({
   controller,
+  catalog,
   secondary = false,
   showDialogs = true
 }: {
   controller: SkillController
+  catalog?: Pick<OrgSkillCatalogData, 'skills' | 'installedSlugs'>
   secondary?: boolean
   showDialogs?: boolean
 }) {
   const { t } = useTranslation()
   const { resourceError, refetch, gridProps } = controller
+  const [selected, setSelected] = useState<SkillResource | null>(null)
+  const sourceUrl = selected?.raw.sourceUrl
+  const source = parseSkillHubSource(sourceUrl)
+  const orgSkill =
+    selected &&
+    catalog?.skills.find(({ resourceId, slug }) =>
+      resourceId
+        ? catalog.installedSlugs.has(resourceId) &&
+          sourceUrl?.startsWith('cowork-resource:skill:') &&
+          sourceUrl.endsWith(`:${resourceId}`)
+        : sourceUrl === `org-skill:${slug}`
+    )
+  const detail = useSkillHubDetail(source?.id, source?.version)
   const [installedFilter, setInstalledFilter] = useState<InstalledResourceFilter>('all')
   const [sourceFilter, setSourceFilter] = useState<SkillSourceFilter>('all')
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({})
@@ -274,7 +302,7 @@ export function SkillCatalogView({
                     key={resource.id}
                     resource={resource}
                     iconUrl={iconUrls[resource.id]}
-                    onOpen={() => gridProps.onEdit(resource)}
+                    onOpen={() => setSelected(resource)}
                     onDelete={() => gridProps.onDelete(resource)}
                   />
                 ))}
@@ -284,6 +312,26 @@ export function SkillCatalogView({
         </>
       )}
 
+      {orgSkill ? (
+        <OrgSkillDetailDialog skill={orgSkill} installed installing={false} onClose={() => setSelected(null)} />
+      ) : (
+        selected && (
+          <SkillCatalogDetailDialog
+            name={detail.item?.name ?? selected.name}
+            avatar={{
+              name: detail.item?.name ?? selected.name,
+              colorKey: source?.id ?? selected.id,
+              iconUrl: detail.item?.iconUrl ?? iconUrls[selected.id]
+            }}
+            description={detail.item?.description ?? selected.description}
+            version={source?.version ?? selected.raw.version}
+            {...detail.dialogProps({ author: selected.raw.author })}
+            installed
+            installing={false}
+            onClose={() => setSelected(null)}
+          />
+        )
+      )}
       {showDialogs ? <SkillCatalogDialogs controller={controller} /> : null}
     </div>
   )

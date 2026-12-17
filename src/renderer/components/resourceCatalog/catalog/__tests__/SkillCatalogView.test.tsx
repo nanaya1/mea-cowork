@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   updateGlobalEnabled: vi.fn()
 }))
 
+vi.mock('@renderer/components/markdown', () => ({ AppMarkdown: ({ children }: { children: string }) => children }))
+
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: mocks.ipcRequest }
 }))
@@ -233,6 +235,92 @@ describe('SkillCatalogView', () => {
     expect(screen.queryByLabelText('Marketplace skill')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['cowork-resource:skill:server:42', '42'],
+    ['org-skill:report', undefined]
+  ])('shows Picks metadata for %s', async (sourceUrl, resourceId) => {
+    const data = controller()
+    data.gridProps.resources = [skill('copy', 'Local', 'local', undefined, sourceUrl)]
+    const catalog = {
+      skills: [
+        {
+          resourceId,
+          slug: 'report',
+          name: 'Report',
+          description: 'Catalog text',
+          version: '3.0',
+          contentHash: '',
+          downloadUrl: '',
+          categories: [{ code: 'work', name: 'Work' }],
+          tags: [{ code: 'pdf', name: 'PDF' }]
+        }
+      ],
+      installedSlugs: new Set([resourceId ?? 'report'])
+    }
+    render(<SkillCatalogView controller={data as never} secondary showDialogs={false} catalog={catalog} />)
+    await userEvent.click(screen.getByRole('listitem', { name: 'Local' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Report' }))
+    for (const value of ['Catalog text', 'v3.0', 'Work', 'PDF']) expect(dialog.getByText(value)).toBeVisible()
+    expect(mocks.ipcRequest).not.toHaveBeenCalled()
+  })
+
+  it('loads the matching SkillHub overview and metadata for an installed package', async () => {
+    const user = userEvent.setup()
+    const data = controller()
+    data.gridProps.resources = [skill('local-id', 'Mission', 'marketplace', undefined, 'skillhub:mission@2.0')]
+    mocks.ipcRequest.mockResolvedValueOnce({
+      id: 'mission',
+      name: 'Mission',
+      version: '2.0',
+      author: 'Team',
+      industry: 'Space',
+      domain: 'Design',
+      dependencies: ['orbit'],
+      guide: 'Mission guide'
+    })
+    render(<SkillCatalogView controller={data as never} secondary showDialogs={false} />)
+    await user.click(screen.getByRole('listitem', { name: 'Mission' }))
+    expect(mocks.ipcRequest).toHaveBeenCalledWith('skill.skillhub.detail', { id: 'mission' })
+    const dialog = within(screen.getByRole('dialog'))
+    expect(await dialog.findByText('Mission guide')).toBeVisible()
+    for (const value of ['v2.0', 'Team', 'Space', 'Design', 'orbit']) expect(dialog.getByText(value)).toBeVisible()
+  })
+
+  it('keeps the installed version offline and ignores a newer guide after retry', async () => {
+    const user = userEvent.setup()
+    const data = controller()
+    data.gridProps.resources = [skill('local-id', 'Local', 'marketplace', undefined, 'skillhub:legacy@1.2%2Bbuild')]
+    mocks.ipcRequest.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
+      id: 'legacy',
+      name: 'New',
+      version: '2.0',
+      guide: 'New guide',
+      dependencies: []
+    })
+    render(<SkillCatalogView controller={data as never} secondary showDialogs={false} />)
+    await user.click(screen.getByRole('listitem', { name: 'Local' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const retry = await dialog.findByRole('button', { name: 'common.retry' })
+    expect(dialog.getByText('v1.2+build')).toBeVisible()
+    await user.click(retry)
+    await waitFor(() => expect(retry).not.toBeInTheDocument())
+    expect(dialog.getByText('v1.2+build')).toBeVisible()
+    expect(dialog.queryByText('New guide')).not.toBeInTheDocument()
+  })
+
+  it('opens installed skill details even when the page hosts the management dialogs', async () => {
+    const user = userEvent.setup()
+    render(<SkillCatalogView controller={controller() as never} secondary showDialogs={false} />)
+
+    const card = screen.getByRole('listitem', { name: 'Local skill' })
+    await user.click(card)
+    const dialog = screen.getByRole('dialog', { name: 'Local skill' })
+    expect(within(dialog).getByText('v1.0.0')).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'workspace.skill_catalog.installed' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('filters system-imported skills in My installed and shows their system tag', async () => {
     const user = userEvent.setup()
     render(<SkillCatalogView controller={controller() as never} secondary />)
@@ -302,7 +390,7 @@ describe('SkillCatalogView', () => {
     try {
       await user.click(card.getByRole('button', { name: 'library.skill_detail.try' }))
       expect(path).toBe('/app/new-task?mode=agent&skillId=local')
-      expect(testController.gridProps.onEdit).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     } finally {
       window.removeEventListener(OPEN_MAIN_ROUTE_EVENT, onRoute)
     }
@@ -319,7 +407,7 @@ describe('SkillCatalogView', () => {
     await user.click(toggles[0])
 
     expect(mocks.updateGlobalEnabled).toHaveBeenCalledWith(false)
-    expect(testController.gridProps.onEdit).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('resolves only skills carrying icon metadata', async () => {

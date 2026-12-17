@@ -43,7 +43,9 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const [catalogSearch, setCatalogSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
   const activeSkillTab = !account && skillTab === 'org' ? 'skillhub' : skillTab
-  const skillsCatalog = useOrgSkills(activeTab === 'skill' && activeSkillTab === 'org')
+  const skillsCatalog = useOrgSkills(
+    Boolean(account) && activeTab === 'skill' && (activeSkillTab === 'org' || activeSkillTab === 'installed')
+  )
   const skillController = useResourceCatalogController('skill', {
     clientSideSkillSearch: true,
     onCreateSkillWithAgent: (skill) => openRoute('/app/new-task', { mode: 'agent', skillId: skill.id })
@@ -102,7 +104,7 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
             <SkillHubCatalogView search={catalogSearch} />
           </TabsContent>
           <TabsContent value="installed" className="flex min-h-0 flex-1 flex-col">
-            <SkillCatalogView controller={skillController} secondary showDialogs={false} />
+            <SkillCatalogView controller={skillController} catalog={skillsCatalog} secondary showDialogs={false} />
           </TabsContent>
         </Tabs>
       </TabsContent>

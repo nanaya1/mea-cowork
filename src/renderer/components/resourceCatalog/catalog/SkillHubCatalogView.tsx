@@ -14,6 +14,7 @@ import { type skillHubItem, type skillHubPage, skillHubSource } from '@shared/ty
 import { catalogGridClass } from '../CatalogCard'
 import { SkillCatalogCard } from './SkillCatalogCard'
 import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
+import { useSkillHubDetail } from './useSkillHubDetail'
 
 const requestOptions = { shouldRetryOnError: false, revalidateOnFocus: false }
 
@@ -65,17 +66,13 @@ export function SkillHubCatalogView({ search }: { search: string }) {
     return () => observer.disconnect()
   }, [error, hasMore, isValidating, pageCount, setSize])
 
-  const detail = useSWR(
-    selected ? (['skill.skillhub.detail', selected.id] as const) : null,
-    ([, id]) => ipcApi.request('skill.skillhub.detail', { id }),
-    requestOptions
-  )
+  const detail = useSkillHubDetail(selected?.id)
   const installed = useInstalledSkills()
   const invalidate = useInvalidateSkills()
   const installedSkill = (id: string) =>
     installed.skills.find((skill) => skill.sourceUrl?.startsWith(`skillhub:${id}@`))
   const installDisabled = Boolean(installing) || installed.loading || Boolean(installed.error)
-  const current = detail.data ?? selected
+  const current = detail.item ?? selected
 
   const currentDescription =
     current?.description ?? (current?.version === selected?.version ? selected?.description : undefined)
@@ -209,15 +206,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           avatar={{ colorKey: selected.id, name: selected.name, iconUrl: selected.iconUrl }}
           description={currentDescription}
           version={current.version}
-          fields={[
-            [t('marketplace.author'), current.author ?? selected.author],
-            [t('workspace.skillhub.industry'), current.industry || selected.industry],
-            [t('workspace.skillhub.domain'), current.domain || selected.domain],
-            [t('message.tools.activity.projectDependencies'), current.dependencies.join(' · ')]
-          ]}
-          guide={current.guide ?? selected.guide}
-          loading={detail.isLoading}
-          onRetry={detail.error ? () => void detail.mutate().catch(() => {}) : undefined}
+          {...detail.dialogProps(selected)}
           installed={Boolean(installedSkill(current.id))}
           installing={installing === current.id}
           disabled={installDisabled}

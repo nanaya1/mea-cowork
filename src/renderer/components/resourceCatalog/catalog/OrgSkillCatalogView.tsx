@@ -8,7 +8,7 @@ import { toast } from '@renderer/services/toast'
 
 import { catalogGridClass } from '../CatalogCard'
 import { SkillCatalogCard } from './SkillCatalogCard'
-import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
+import { OrgSkillDetailDialog } from './SkillCatalogDetailDialog'
 
 // [enterprise] 组织技能卡片视图（技能首页「组织」二级 tab）
 // 卡片形态对齐 RecommendedSkillCatalogView：网格 + 右上角操作按钮 + 已装 ✓ 状态。
@@ -223,15 +223,8 @@ export function OrgSkillCatalogViewContent({
         </div>
       )}
       {selected && selectedId && (
-        <SkillCatalogDetailDialog
-          name={selected.name}
-          avatar={{ colorKey: selectedId, name: selected.name, iconUrl: selected.iconUrl }}
-          description={selected.description}
-          version={selected.version}
-          fields={[
-            [t('marketplace.categories'), selected.categories?.map((item) => item.name).join(' · ')],
-            [t('library.config.basic.tags'), selected.tags?.map((item) => item.name).join(' · ')]
-          ]}
+        <OrgSkillDetailDialog
+          skill={selected}
           installed={installedSlugs.has(selectedId)}
           installing={installing.has(selectedId)}
           status={disabledSlugs.includes(selectedId) ? t('library.org_skill.disabled_badge') : undefined}
