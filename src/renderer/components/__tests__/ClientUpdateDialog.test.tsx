@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, act } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { it, expect, vi, beforeEach } from 'vitest'
+import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { useIpcOn } from '@renderer/ipc'
 
@@ -23,6 +23,12 @@ const initial = {
   automatic: true,
   required: false
 }
+afterEach(async () => {
+  cleanup()
+  // Radix FocusScope restores focus on the next timer tick, before jsdom is torn down.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+})
+
 beforeEach(() => {
   request.mockReset()
 })
