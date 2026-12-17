@@ -15,9 +15,9 @@ Read this before anything else. A mini app is a web page, but it does not run wh
 
 | Property | Value |
 |---|---|
-| URL | `cherry-miniapp://<appId>/<path>`; `/` serves `index.html`, otherwise the path is a file in your package |
+| URL | `meacowork-miniapp://<appId>/<path>`; `/` serves `index.html`, otherwise the path is a file in your package |
 | Origin | **Opaque** — CSP `sandbox allow-scripts` is applied to every response. `location.origin` is `"null"` |
-| Node / Electron | Absent. `require`, `process`, `ipcRenderer` do not exist; the only host surface is `window.cherry` |
+| Node / Electron | Absent. `require`, `process`, `ipcRenderer` do not exist; the host API is `window.meacowork` (legacy alias `window.cherry`) |
 | Content Security Policy | `sandbox allow-scripts; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'` |
 | Network from the page | Every request that is not your own package is cancelled before it leaves the process, regardless of the manifest |
 | Chromium permissions | Every permission request (`Notification`, geolocation, camera, microphone, clipboard, MIDI, USB, Bluetooth, screen capture) is denied |
@@ -26,23 +26,23 @@ Read this before anything else. A mini app is a web page, but it does not run wh
 
 | You wrote | What happens | Use instead |
 |---|---|---|
-| `localStorage`, `sessionStorage` | Throws `SecurityError` — opaque origins have no storage | `cherry.storage` |
-| `indexedDB.open(...)` | Rejects — same reason | `cherry.file` for blobs, `cherry.storage` for state |
-| `document.cookie`, Cache API, `caches.open` | No-op / rejects | `cherry.storage` |
-| `fetch('https://api.example.com')`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon` | Blocked by `connect-src 'none'` and by the host's request filter — even for hosts in `manifest.network` | `cherry.network.fetch` (https, declared hosts, request/response ≤ 1 MB / 5 MB) |
+| `localStorage`, `sessionStorage` | Throws `SecurityError` — opaque origins have no storage | `meacowork.storage` |
+| `indexedDB.open(...)` | Rejects — same reason | `meacowork.file` for blobs, `meacowork.storage` for state |
+| `document.cookie`, Cache API, `caches.open` | No-op / rejects | `meacowork.storage` |
+| `fetch('https://api.example.com')`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon` | Blocked by `connect-src 'none'` and by the host's request filter — even for hosts in `manifest.network` | `meacowork.network.fetch` (https, declared hosts, request/response ≤ 1 MB / 5 MB) |
 | `<script src="https://cdn...">`, `<link href="https://...">`, `<img src="https://...">` | Blocked | Bundle the asset into the package |
 | `new Worker(...)`, `SharedWorker`, `navigator.serviceWorker.register` | Blocked | Run on the main thread, or inline the work |
 | `<iframe>`, `<embed>`, `<object>` | Blocked (`frame-src 'none'`, `object-src 'none'`) | Render in the page |
 | `<webview>` | Denied by the main process, and `webviewTag` is off for your page whatever the host window enables. Not a CSP matter — an Electron `<webview>` is not a browsing context `frame-src` governs, so it would carry neither this page's CSP nor its request filter | Nothing |
 | `window.open`, `<a target="_blank">` | Denied — no popup is created | Nothing. There is no "open in browser" in this release |
-| `<a download>`, `URL.createObjectURL(blob)` + click, navigating to a download | Cancelled — no save dialog appears | `cherry.file.export` |
-| `showOpenFilePicker`, `showSaveFilePicker`, `showDirectoryPicker` | Reject — the File System Access permission is denied | `<input type="file">` to read, `cherry.file.export` to write |
-| `location.href = 'https://...'`, `<form action>` | Navigation outside `cherry-miniapp://<appId>/` is cancelled | Navigate within your package only |
+| `<a download>`, `URL.createObjectURL(blob)` + click, navigating to a download | Cancelled — no save dialog appears | `meacowork.file.export` |
+| `showOpenFilePicker`, `showSaveFilePicker`, `showDirectoryPicker` | Reject — the File System Access permission is denied | `<input type="file">` to read, `meacowork.file.export` to write |
+| `location.href = 'https://...'`, `<form action>` | Navigation outside `meacowork-miniapp://<appId>/` is cancelled | Navigate within your package only |
 | WebRTC (`RTCPeerConnection`) | UDP is blocked and TURN/TCP is routed to a dead proxy — connections never establish | Nothing |
-| `Notification.requestPermission()` | Always `denied` | `cherry.notification.show` |
-| `navigator.clipboard.*` | Rejects — the clipboard permission is denied | `cherry.clipboard`, while the app has keyboard focus |
-| `navigator.language`, `languagechange` | Frozen at load; never updates | `cherry.app.getInfo().locale` and `cherry.on('app.localeChange', ...)` |
-| `document.visibilityState`, `visibilitychange` | Never changes while the app sits hidden in the keep-alive pool | `cherry.on('app.visibilityChange', ...)` |
+| `Notification.requestPermission()` | Always `denied` | `meacowork.notification.show` |
+| `navigator.clipboard.*` | Rejects — the clipboard permission is denied | `meacowork.clipboard`, while the app has keyboard focus |
+| `navigator.language`, `languagechange` | Frozen at load; never updates | `meacowork.app.getInfo().locale` and `meacowork.on('app.localeChange', ...)` |
+| `document.visibilityState`, `visibilitychange` | Never changes while the app sits hidden in the keep-alive pool | `meacowork.on('app.visibilityChange', ...)` |
 | `beforeunload`, `pagehide`, `unload` | May never fire — the app can be destroyed without notice | Save on every change; see [Lifecycle](./lifecycle.md) |
 
 ## What works
@@ -57,7 +57,7 @@ Read this before anything else. A mini app is a web page, but it does not run wh
 | `history.pushState`, hash routing | Same-origin navigation within the package is allowed |
 | `matchMedia('(prefers-color-scheme: dark)')` | Follows the user's Cherry theme, including changes |
 | `<input type="file">`, dropping a file onto the page | You get the `File` — contents and name, never a path. Handle `dragover` / `drop` with `preventDefault()` as on any page |
-| Pasting into your inputs | The keystroke works; reading the clipboard programmatically is `cherry.clipboard.read` |
+| Pasting into your inputs | The keystroke works; reading the clipboard programmatically is `meacowork.clipboard.read` |
 
 ## Fetching your own package files
 
@@ -68,11 +68,11 @@ Because the document's origin is opaque, even a request to your own package is c
 
 Files are served with a content type derived from the extension (`.html`, `.js`, `.css`, `.json`, `.svg`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`, `.woff2`, `.wasm`); anything else is `application/octet-stream`. Paths are resolved inside the package after following symlinks; anything that escapes is a 403. The host bounds concurrent package reads per app (8 active, 64 queued; the 73rd concurrent request fails), so do not issue hundreds of parallel `fetch` calls for large assets.
 
-`/__cherry/*` is reserved for host assets — today only `/__cherry/theme.css` ([Theming](./theming.md)). A package containing a top-level `__cherry` directory is refused at install.
+The host serves [theme styles](./theming.md) at `/__meacowork/theme.css` and the legacy alias `/__cherry/theme.css`. Packages cannot supply either top-level directory. All other requests under those directories return 404.
 
 ## Multiple instances
 
-The same app can run in more than one window at once (the user can detach a tab). Each instance is a separate page with its own JavaScript state, but `cherry.storage` and `cherry.file` are shared per app — the last write wins. `callId`s for `cherry.ai` are scoped per instance.
+The same app can run in more than one window at once (the user can detach a tab). Each instance is a separate page with its own JavaScript state, but `meacowork.storage` and `meacowork.file` are shared per app — the last write wins. `callId`s for `meacowork.ai` are scoped per instance.
 
 ## Keyboard
 

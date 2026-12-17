@@ -122,12 +122,13 @@ requests (`AiChatRequest`) carry a conversation; embedding, rerank and image
 requests have no such field, so nothing below the caller has to derive or
 default one.
 
-The builder table (`config.ts`, first match wins):
+Both SDK configuration and model listing reject retired provider IDs and blocked service URLs before selecting credentials.
+
+The builder table in `config.ts` uses the first matching row.
 
 | Match | Builder | Notes |
 |---|---|---|
 | `id === copilot` | `buildCopilotConfig` | async — fetches a Copilot token |
-| `id === 'cherryai'` | `buildCherryAIConfig` | |
 | `isOllamaProvider` | `buildOllamaConfig` | |
 | `isAzureOpenAIProvider` | `buildAzureConfig` | returns `azure` / `azure-responses` / `azure-anthropic` (Claude on Azure) |
 | `id === 'bedrock'` | `buildBedrockConfig` | |

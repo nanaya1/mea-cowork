@@ -230,7 +230,7 @@ v2 重构已经完成。v1 数据只能通过 `src/main/data/migration/v2/` 中�
 
 | 已换牌（用户可见） | 兼容保留（不要改） |
 | --- | --- |
-| `appId: com.meacowork.desktop`、`productName: MEA Cowork`、深链协议 `meacowork://` | 数据目录 `~/.cherrystudio`、数据库文件 `cherrystudio.sqlite`、`cherry.*` 路径命名空间、`cherry-media` scheme |
+| `appId: com.meacowork.desktop`、`productName: MEA Cowork`、深链协议 `meacowork://`、内存媒体协议 `meacowork-media://` | 数据目录 `~/.cherrystudio`、数据库文件 `cherrystudio.sqlite`、`cherry.*` 路径命名空间 |
 | OAuth DCR `client_name: "MEA Cowork"`、`client_uri: https://github.com/nanaya1/mea-cowork`（原值以注释保留在 `src/main/ai/mcp/oauth/provider.ts`） | 更新/analytics 请求头、NSIS GUID、Windows/Linux 可执行文件名 |
 
 注意：GitHub 上不存在 `meacowork` 组织，对外仓库地址是 `https://github.com/nanaya1/mea-cowork`，不要写成 `github.com/meacowork`。

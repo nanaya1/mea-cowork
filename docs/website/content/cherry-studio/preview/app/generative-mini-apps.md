@@ -1,16 +1,16 @@
 ---
-description: 制作、安装和使用可调用 Cherry Studio AI 能力的自定义小程序
+description: 制作、安装和使用可调用 MEA Cowork AI 能力的自定义小程序
 icon: wand-magic-sparkles
 ---
 
 # 生成式小程序
 
-生成式小程序是运行在 Cherry Studio【小程序】中的本地 Web 应用。它的界面和业务流程由你自定义，并可通过 `window.cherry` 调用 Cherry Studio 已配置的 AI 模型，把一个通用模型变成写作助手、信息提取器、学习工具或专用业务应用。
+生成式小程序是运行在 MEA Cowork【小程序】中的本地 Web 应用。它的界面和业务流程由你自定义，并可通过 `window.meacowork` 调用 MEA Cowork 已配置的 AI 模型，把一个通用模型变成写作助手、信息提取器、学习工具或专用业务应用。
 
-它与普通网站型小程序的区别不在外观，而在能力来源：网站型小程序只是打开一个 URL；生成式小程序需要打包为 `.miniapp`，安装并获得授权后，才能调用 Cherry 的 AI、沙盒数据、文件、通知、网络和剪贴板能力。
+它与普通网站型小程序的区别不在外观，而在能力来源：网站型小程序只是打开一个 URL；生成式小程序需要打包为 `.miniapp`，安装并获得授权后，才能调用 MEA Cowork 的 AI、沙盒数据、文件、通知、网络和剪贴板能力。
 
 {% hint style="info" %}
-Cherry Studio 提供运行环境、授权机制和 AI 接口。你可以自己编写小程序，也可以让 AI 编程工具先生成 HTML、CSS 和 JavaScript，再按本页说明打包安装。
+MEA Cowork 提供运行环境、授权机制和 AI 接口。你可以自己编写小程序，也可以让 AI 编程工具先生成 HTML、CSS 和 JavaScript，再按本页说明打包安装。
 {% endhint %}
 
 ## 目标与前置条件
@@ -19,18 +19,18 @@ Cherry Studio 提供运行环境、授权机制和 AI 接口。你可以自己�
 
 * 安装并使用别人提供的生成式小程序；
 * 从一个简单需求制作自己的 `.miniapp` 包；
-* 让小程序调用 Cherry Studio 的【默认模型】或【快速模型】；
+* 让小程序调用 MEA Cowork 的【默认模型】或【快速模型】；
 * 检查权限、活动日志、存储、更新和卸载状态。
 
-使用现成小程序只需准备可信的 `.miniapp` 文件或安装网址。自己制作时，还需要能编辑网页文件和创建 ZIP 压缩包；如果要测试 AI 功能，请先在 Cherry Studio 中配置一个可用的对话模型。
+使用现成小程序只需准备可信的 `.miniapp` 文件或安装网址。自己制作时，还需要能编辑网页文件和创建 ZIP 压缩包；如果要测试 AI 功能，请先在 MEA Cowork 中配置一个可用的对话模型。
 
 ## 术语
 
 | 术语 | 界面名称 | 本页含义 |
 | ------ | ------------- | ----------------------------------------- |
-| 生成式小程序 | 【生成式小程序】 | 可自定义界面与流程，并调用 Cherry Studio AI 能力的小程序 |
+| 生成式小程序 | 【生成式小程序】 | 可自定义界面与流程，并调用 MEA Cowork AI 能力的小程序 |
 | 本地小程序 | 【本地小程序】 | 以 `.miniapp` 包安装、在独立沙盒中运行的小程序类型 |
-| 网站型小程序 | 【网站】 | 通过 URL 打开的网页，不具备 `window.cherry` 能力 |
+| 网站型小程序 | 【网站】 | 通过 URL 打开的网页，不具备 `window.meacowork` 能力 |
 | 权限 | 【权限】 | 小程序安装时申请、由用户审阅的能力范围 |
 | 模型槽位 | 【默认模型】、【快速模型】 | 由用户为该小程序选择的两个模型位置，小程序看不到服务商、模型名称和 API Key |
 
@@ -78,7 +78,7 @@ Cherry Studio 提供运行环境、授权机制和 AI 接口。你可以自己�
 
 1. 在【小程序】网格中右键目标小程序，选择【查看详情】。
 2. 切换到【设置】，找到【AI 模型】。
-3. 根据小程序用途设置【默认模型】和【快速模型】。留空时分别跟随 Cherry Studio 的全局默认模型和全局快速模型。
+3. 根据小程序用途设置【默认模型】和【快速模型】。留空时分别跟随 MEA Cowork 的全局默认模型和全局快速模型。
 4. 重新打开小程序并触发一次 AI 操作。如果没有可用模型，小程序应提示 AI 暂不可用。
 
 【默认模型】适合长文生成、复杂分析等主要任务；【快速模型】适合标题建议、短句改写、标签提取等低延迟任务。最终使用哪个槽位由小程序设计决定。
@@ -99,16 +99,16 @@ my-writer/
 {
   "id": "com.example.my-writer",
   "name": { "zh": "灵感改写", "en": "Rewrite Helper" },
-  "description": "输入一段文字，调用 Cherry Studio 的 AI 模型进行改写。",
+  "description": "输入一段文字，调用 MEA Cowork 的 AI 模型进行改写。",
   "version": "1.0.0",
   "entry": "index.html",
   "permissions": ["ai.chat"]
 }
 ```
 
-`id` 建议使用自己控制的反向域名格式，只能包含小写字母、数字、点和连字符。`com.cherrystudio.*` 是官方保留范围，不要使用。
+`id` 建议使用自己控制的反向域名格式，只能包含小写字母、数字、点和连字符。`com.meacowork.*` 和 `com.cherrystudio.*` 均为保留范围，请勿使用。
 
-再在 `index.html` 中通过全局对象 `cherry` 调用 AI。下面的例子会先确认【默认模型】可用，再把流式文本逐段显示出来：
+再在 `index.html` 中通过全局对象 `meacowork` 调用 AI。下面的例子会先确认【默认模型】可用，再把流式文本逐段显示出来：
 
 ```html
 <!doctype html>
@@ -116,7 +116,7 @@ my-writer/
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="/__cherry/theme.css" />
+    <link rel="stylesheet" href="/__meacowork/theme.css" />
     <title>灵感改写</title>
   </head>
   <body>
@@ -130,14 +130,14 @@ my-writer/
       const result = document.querySelector('#result')
 
       button.addEventListener('click', async () => {
-        const capability = await cherry.ai.getCapabilities({ model: 'default' })
+        const capability = await meacowork.ai.getCapabilities({ model: 'default' })
         if (!capability.available) {
           result.textContent = '请先在小程序详情中配置可用模型。'
           return
         }
 
         result.textContent = ''
-        await cherry.ai.chat(
+        await meacowork.ai.chat(
           {
             model: 'default',
             reasoning: 'off',
@@ -159,7 +159,7 @@ my-writer/
 </html>
 ```
 
-`window.cherry` 和 `cherry` 指向同一套宿主接口，不需要引入 SDK。小程序只能发送文本消息，目前不支持图片输入或工具调用。它只指定使用 `default` 或 `quick` 槽位，不会拿到模型名称、服务商信息或 API Key。
+`window.meacowork` 和 `meacowork` 指向同一套宿主接口，不需要引入 SDK。旧版小程序可继续使用 `window.cherry`，两个入口共用权限和配额。小程序只能发送文本消息，目前不支持图片输入或工具调用。它只指定使用 `default` 或 `quick` 槽位，不会拿到模型名称、服务商信息或 API Key。
 
 ### 打包并测试
 
@@ -177,12 +177,12 @@ Compress-Archive -Path .\* -DestinationPath ..\my-writer.zip
 Rename-Item ..\my-writer.zip my-writer.miniapp
 ```
 
-3. 在 Cherry Studio 的【本地小程序】安装区选择生成的 `my-writer.miniapp`。
+3. 在 MEA Cowork 的【本地小程序】安装区选择生成的 `my-writer.miniapp`。
 4. 确认安装页只申请预期权限，安装后打开并测试输入、AI 输出、异常提示和重新进入后的状态。
 5. 需要调试时，打开小程序工具栏中的【开发者工具】，查看页面错误和被沙盒阻止的请求。
 
 {% hint style="warning" %}
-不要从外层目录压缩整个项目文件夹，确保压缩包根目录能直接看到 `manifest.json`。Cherry Studio 也能识别只有一层目录包裹的压缩包，但清晰的根目录结构更容易排错。
+不要从外层目录压缩整个项目文件夹，确保压缩包根目录能直接看到 `manifest.json`。MEA Cowork 也能识别只有一层目录包裹的压缩包，但清晰的根目录结构更容易排错。
 {% endhint %}
 
 ## 预期结果
@@ -220,24 +220,24 @@ Rename-Item ..\my-writer.zip my-writer.miniapp
 | 配置项 | 产品默认值 | 建议起点 | 作用 | 适用场景 | 注意事项 |
 | ----- | --------------------- | ------------------------ | ----------------------- | -------------- | ----------------------- |
 | 安装来源 | — | 首次测试使用本地 `.miniapp` 文件 | 决定从本地包还是 HTTPS 网址安装 | 自用测试、团队分发 | 第三方小程序先核对发布者、源码和权限 |
-| AI 权限 | 由小程序声明；可选权限安装时默认勾选 | 只授予完成功能必需的权限 | 允许调用 `cherry.ai.chat()` | 所有 AI 功能 | 必需权限不能单独撤销；不再信任时应卸载 |
+| AI 权限 | 由小程序声明；可选权限安装时默认勾选 | 只授予完成功能必需的权限 | 允许调用 `meacowork.ai.chat()` | 所有 AI 功能 | 必需权限不能单独撤销；不再信任时应卸载 |
 | 默认模型 | 跟随全局默认模型 | 使用你已验证可用的对话模型 | 处理主要生成与分析任务 | 长文、复杂指令、结构化输出 | 调用会计入对应模型服务的用量 |
 | 快速模型 | 跟随全局快速模型 | 为短任务选择响应更快的模型 | 处理低延迟任务 | 改标题、补全、分类、提取标签 | 小程序必须明确选择 `quick` 才会使用 |
 | 推理模式 | 小程序不传时为关闭 | 普通改写先关闭 | 允许支持推理的模型先进行推理 | 复杂分析、规划 | 不支持切换的模型会忽略此项 |
-| 主题样式 | 跟随 Cherry Studio 明暗主题 | 引用 `/__cherry/theme.css` | 使用宿主提供的颜色变量 | 所有自定义界面 | 外部 CDN 资源会被沙盒阻止，应打包到应用内 |
+| 主题样式 | 跟随 MEA Cowork 明暗主题 | 引用 `/__meacowork/theme.css` | 使用宿主提供的颜色变量 | 所有自定义界面 | 外部 CDN 资源会被沙盒阻止，应打包到应用内 |
 
 ### 还能调用哪些能力
 
 | 能力 | 用途 | 声明方式 |
 | --------------------- | ----------------------- | ---------------------------------- |
-| `cherry.storage` | 保存字符串形式的设置和状态 | `storage.*` 或具体方法 |
-| `cherry.file` | 在小程序自己的沙盒中保存、读取和导出文件 | `file.*` 或具体方法 |
-| `cherry.notification` | 通过 Cherry Studio 发送系统通知 | `notification.show` |
-| `cherry.network` | 访问清单中声明的 HTTPS 域名 | `network.fetch`，并填写 `network` 域名列表 |
-| `cherry.clipboard` | 在小程序可见且获得键盘焦点时读写纯文本 | `clipboard.read`、`clipboard.write` |
-| `cherry.app` | 读取应用版本、语言和当前权限 | 无需声明 |
+| `meacowork.storage` | 保存字符串形式的设置和状态 | `storage.*` 或具体方法 |
+| `meacowork.file` | 在小程序自己的沙盒中保存、读取和导出文件 | `file.*` 或具体方法 |
+| `meacowork.notification` | 通过 MEA Cowork 发送系统通知 | `notification.show` |
+| `meacowork.network` | 访问清单中声明的 HTTPS 域名 | `network.fetch`，并填写 `network` 域名列表 |
+| `meacowork.clipboard` | 在小程序可见且获得键盘焦点时读写纯文本 | `clipboard.read`、`clipboard.write` |
+| `meacowork.app` | 读取应用版本、语言和当前权限 | 无需声明 |
 
-本地小程序不能直接使用 `localStorage`、浏览器 `fetch`、Cookie、弹窗或外部 CDN。需要保存状态时使用 `cherry.storage`，需要联网时使用 `cherry.network.fetch` 并在清单中声明允许的域名。
+本地小程序不能直接使用 `localStorage`、浏览器 `fetch`、Cookie、弹窗或外部 CDN。需要保存状态时使用 `meacowork.storage`，需要联网时使用 `meacowork.network.fetch` 并在清单中声明允许的域名。
 
 ## 用户案例
 
@@ -258,9 +258,9 @@ Rename-Item ..\my-writer.zip my-writer.miniapp
 
 <details>
 
-<summary>为什么我填写了一个网页 URL，却不能调用 Cherry AI？</summary>
+<summary>为什么我填写了一个网页 URL，却不能调用 MEA Cowork 的 AI 模型？</summary>
 
-【网站】只负责打开网页，不会向网页注入 `window.cherry`。请把应用制作成 `.miniapp` 包，并从【本地小程序】安装。
+【网站】只负责打开网页，不会向网页注入 `window.meacowork`。请把应用制作成 `.miniapp` 包，并从【本地小程序】安装。
 
 </details>
 
@@ -268,7 +268,7 @@ Rename-Item ..\my-writer.zip my-writer.miniapp
 
 <summary>小程序能看到我的 API Key 或模型服务商吗？</summary>
 
-不能。小程序只请求【默认模型】或【快速模型】槽位。Cherry Studio 代为执行调用，不会把模型名称、服务商信息或 API Key 暴露给小程序。
+不能。小程序只请求【默认模型】或【快速模型】槽位。MEA Cowork 代为执行调用，不会把模型名称、服务商信息或 API Key 暴露给小程序。
 
 </details>
 
@@ -295,11 +295,3 @@ Rename-Item ..\my-writer.zip my-writer.miniapp
 更新会保留沙盒数据，并在新增权限时再次请求确认；更新后可回滚到上一个版本。清除数据会删除该小程序保存的数据和文件，但保留应用；卸载会同时删除应用、授权和数据。
 
 </details>
-
-## 参考资料
-
-* [Cherry Studio MiniApps 开发文档与社区列表](https://github.com/CherryHQ/cherry-studio-miniapps/blob/main/README.zh-CN.md)
-* [MiniApp 官方参考文档](https://github.com/CherryHQ/cherry-studio/tree/main/docs/references/mini-app)
-* [清单格式](https://github.com/CherryHQ/cherry-studio/blob/main/docs/references/mini-app/manifest.md)
-* [能力接口](https://github.com/CherryHQ/cherry-studio/blob/main/docs/references/mini-app/capabilities.md)
-* [打包、更新与卸载](https://github.com/CherryHQ/cherry-studio/blob/main/docs/references/mini-app/packaging.md)

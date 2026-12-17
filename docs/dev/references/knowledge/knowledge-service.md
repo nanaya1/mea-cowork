@@ -80,11 +80,16 @@ Each base also owns a directory under
 ```text
 {baseId}/
   raw/                   # copied files and captured URL/note snapshots
-  .cherry/index.sqlite   # derived retrieval index
+  .meacowork/index.sqlite # derived retrieval index
 ```
 
+The first open moves a legacy `.cherry/` directory to `.meacowork/` with its SQLite sidecars.
+If renaming fails, the existing index remains usable at its original path. When both directories
+exist, the host logs a warning and uses the sole index if there is one. Two index files block
+opening that base until the conflict is resolved. Existence checks never move files.
+
 Item `relativePath` values are POSIX-style paths relative to `raw/`; main-process
-path guards reject absolute, escaping, and `.cherry/**` paths. Directory imports
+path guards reject absolute, escaping, `.meacowork/**`, and legacy `.cherry/**` paths. Directory imports
 retain their subtree below one reserved top-level prefix. URL and note snapshots
 are Markdown with OKF frontmatter, which readers strip before indexing.
 

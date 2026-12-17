@@ -8,8 +8,7 @@ sources:
   - src/main/data/services/AgentSessionMessageService.ts
   - src/main/data/db/schemas/agentSessionMessage.ts
   - src/main/data/db/seeding/seeders/AgentSessionMessageTreeSeeder.ts
-  - migrations/sqlite-drizzle/0039_agent_session_tree_backfill.sql
-  - migrations/sqlite-drizzle/0040_agent_session_tree_constraints.sql
+  - migrations/sqlite-drizzle/0034_upstream_v2_2_3.sql
   - src/main/ai/runtime/fork
   - src/main/ai/runtime/claudeCode
   - src/main/ai/runtime/pi

@@ -1,5 +1,5 @@
 ---
-description: Matching Cherry's look from a mini app — the served /__cherry/theme.css, the stable CSS variable contract, dark mode, fonts and Tailwind mapping
+description: Matching MEA Cowork from a mini app — the served /__meacowork/theme.css, the stable CSS variable contract, dark mode, fonts and Tailwind mapping
 sources:
   - src/main/features/miniApp/runtime/protocol.ts
   - packages/ui/scripts/theme-contract.ts
@@ -8,17 +8,17 @@ sources:
 
 # Theming
 
-A mini app looks like Cherry by using Cherry's design tokens, not by sharing components. The host serves one stylesheet with every token as a CSS custom property; you reference the variables.
+A mini app can use the same design tokens as MEA Cowork. The host serves one stylesheet with every token as a CSS custom property; you reference the variables.
 
 ## Include the stylesheet
 
 ```html
-<link rel="stylesheet" href="/__cherry/theme.css" />
+<link rel="stylesheet" href="/__meacowork/theme.css" />
 ```
 
 | Property | Value |
 |---|---|
-| Path | `/__cherry/theme.css`, virtual — not a file in your package; `__cherry` is reserved |
+| Path | `/__meacowork/theme.css`, served by the host. Existing packages may still link to `/__cherry/theme.css`. Both directories are reserved. |
 | Contents | Every `--cs-*` foundation token plus the semantic variables below, for light and dark |
 | Caching | `no-cache`; the file tracks the host version, so a Cherry update can change primitive values |
 | Versioning | None. Semantic variable names are kept stable by convention; the file carries no alias block, so a rename is a breaking host change and is announced as one |
@@ -75,7 +75,7 @@ button {
 
 Automatic, zero code. The host applies the user's Cherry theme to the webview, so `prefers-color-scheme` is correct and updates live, and the stylesheet ships its dark values under `@media (prefers-color-scheme: dark)`. Every variable above switches with the user's theme; you write `var(--background)` once.
 
-When your script needs the value or the change, use the browser channel — there is no `theme` field on `cherry.app.getInfo()` and no theme event:
+When your script needs the value or the change, use the browser channel — there is no `theme` field on `meacowork.app.getInfo()` and no theme event:
 
 ```js
 const dark = matchMedia('(prefers-color-scheme: dark)')

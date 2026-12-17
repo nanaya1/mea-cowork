@@ -1,5 +1,5 @@
 # Bilingual-pair consistency record (docs/dev/i18n/README.md).
 # After editing either side, update its counterpart and re-record with:
 #   pnpm docs:check-pairing --write .agents/notes/implemented/bug-fix/2026-12-15-mcp-oauth-http-token-endpoints.md
-2026-12-15-mcp-oauth-http-token-endpoints.md: 19e8411dccd97b2e44d8946c23c0812d6b5202d5
-2026-12-15-mcp-oauth-http-token-endpoints.zh.md: 259a4f105118423636585c0eadb59d73ff87ac6d
+2026-12-15-mcp-oauth-http-token-endpoints.md: d754dedf6ef205cc0018b47df00d23272c39897b
+2026-12-15-mcp-oauth-http-token-endpoints.zh.md: ef9750f622d7560dab79862859c94331a206b348

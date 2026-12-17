@@ -37,7 +37,7 @@ KnowledgeBase/{baseId}/
     paper.md
     captured-page.md
     imported-directory/subtree/file.txt
-  .cherry/
+  .meacowork/
     index.sqlite
 ```
 
@@ -46,9 +46,9 @@ POSIX-style path relative to this root. File type and origin come from the item,
 not from path segments. A directory import reserves one top-level prefix and
 retains that source's nested structure below it.
 
-`.cherry` is reserved control storage. `assertSafeKnowledgeRelativePath` plus a
+`.meacowork` and the legacy `.cherry` name are reserved for index storage. `assertSafeKnowledgeRelativePath` plus a
 host-side `path.relative` check reject absolute paths, traversal, the material
-root itself, and `.cherry/**` before a path reaches filesystem operations.
+root itself, and both reserved prefixes before a path reaches filesystem operations.
 
 Imports copy bytes into the base. File names and prospective processed-Markdown
 siblings share one reservation set; collisions are resolved with `_N` suffixes.

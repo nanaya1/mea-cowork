@@ -40,10 +40,10 @@ zip -r ../mygame.miniapp . -x '.*' -x '__MACOSX/*'
 | Icon | > 5 MB, missing, or bytes not matching `icon.sha256` |
 | `entry` / `icon.path` | Missing, or not a regular file (a directory named `index.html` is refused) |
 | Symbolic links, devices, FIFOs, sockets | Any |
-| A top-level `__cherry` directory | Reserved for host assets |
+| A top-level `__meacowork` or `__cherry` directory | Reserved for host assets |
 | Paths that resolve outside the package | Any |
 
-Every check above runs before extraction, against the zip's entry table. Three of them run again on the extracted tree — containment, the reserved `__cherry` directory, and `entry` / `icon.path` being regular files — and the byte budget is enforced during extraction, on real bytes rather than declared ones. A refused package leaves nothing behind.
+Every check above runs before extraction, against the zip's entry table. Three of them run again on the extracted tree — containment, both reserved directories, and `entry` / `icon.path` being regular files — and the byte budget is enforced during extraction, on real bytes rather than declared ones. A refused package leaves nothing behind.
 
 ## Installing from a file
 
@@ -108,7 +108,7 @@ An available update lights a dot on the app's tile; hovering the icon says which
 | Permission growth | Newly required leaves — including an optional leaf promoted to required — and newly declared hosts are shown and need consent. Newly optional leaves are shown ticked, may be unticked, and never block |
 | `releaseNotes` | Plain text, rendered below the permission diff |
 | During the update | The download runs with the app still usable — the tile dims its icon behind a progress wedge, the menu and the detail panel read "Updating…", and a second update of the same app is refused until this one finishes. The swap itself quiesces the app: instances are closed and calls reject `Unavailable` ([Lifecycle](./lifecycle.md#quiesce)); the review dialog says so before you confirm |
-| Data | `cherry.storage` and `cherry.file` are untouched by an update |
+| Data | `meacowork.storage` and `meacowork.file` are untouched by an update |
 
 ## Rollback
 
@@ -118,11 +118,11 @@ After an update the host keeps one snapshot of the previous version. The user ca
 
 | Action | Removes |
 |---|---|
-| Clear data | `cherry.storage`, `cherry.file`, cookies and caches of the app's session; the package and the grants stay |
+| Clear data | `meacowork.storage`, `meacowork.file`, cookies and caches of the app's session; the package and the grants stay |
 | Uninstall | All of the above plus the package, grants and installation record |
 
 Both quiesce the app first.
 
 ## Official apps
 
-`com.cherrystudio.*` is reserved. Packages using it are only accepted from Cherry's own origins or as builtins bundled with the host, and official apps live under `com.cherrystudio.miniapp.*`. Builtins update with the host, through the same update flow.
+The host reserves `com.meacowork.*` and `com.cherrystudio.*`. New bundled apps use `com.meacowork.miniapp.*`. Legacy bundled apps keep their `com.cherrystudio.miniapp.*` IDs and update with the host. No official distribution origin is configured. The host rejects file and URL installs in both namespaces and skips remote requests when checking saved installations in either namespace.

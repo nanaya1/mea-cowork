@@ -146,6 +146,12 @@
 |----------|-------------|
 | [Performance Diagnostics](./references/diagnostics/README.md) | Opt-in main-process performance instrumentation gated by CS_DIAGNOSTICS, with signals and CPU profile capture |
 
+### Enterprise
+
+| Document | Description |
+|----------|-------------|
+| [Enterprise resources](./references/enterprise/README.md) | Enterprise account and organization catalog integration |
+
 ### File
 
 | Document | Description |
@@ -226,15 +232,15 @@
 
 | Document | Description |
 |----------|-------------|
-| [Mini App Reference](./references/mini-app/README.md) | Entry point for building a Cherry Studio mini app — what a package is, the host API, and where each rule lives |
+| [Mini App Reference](./references/mini-app/README.md) | Entry point for building a MEA Cowork mini app — what a package is, the host API, and where each rule lives |
 | [Activity log](./references/mini-app/activity-log.md) | What the host records about a mini app's behaviour — every refusal, every call that leaves the sandbox, every permission decision — and what it never records |
-| [Capabilities](./references/mini-app/capabilities.md) | The window.cherry API method by method — signatures, return shapes, the seven error names, quotas and rate limits |
+| [Capabilities](./references/mini-app/capabilities.md) | The window.meacowork API method by method — signatures, return shapes, the seven error names, quotas and rate limits |
 | [Lifecycle](./references/mini-app/lifecycle.md) | How a mini app lives and dies — no shutdown notice, write-on-change persistence, visibility and locale events, quiesce during updates |
 | [Manifest](./references/mini-app/manifest.md) | Every manifest.json field, the appId rules, permission declarations and wildcard expansion, and the network host allowlist |
 | [Packaging](./references/mini-app/packaging.md) | Building a .miniapp archive, what the installer rejects, the install consent flow, distribution manifests, updates, rollback and uninstall |
 | [Runtime probes](./references/mini-app/probes.md) | The runtime measurements behind the sandbox — WebRTC escape, Web Storage ceiling, TransformStream terminal callbacks, host-cache reuse — recorded in enough detail to rebuild each probe when Electron moves |
 | [Sandbox](./references/mini-app/sandbox.md) | What a mini app cannot do — blocked Web Storage, default-deny network, CORS on own files, navigation and popups — and what to use instead |
-| [Theming](./references/mini-app/theming.md) | Matching Cherry's look from a mini app — the served /__cherry/theme.css, the stable CSS variable contract, dark mode, fonts and Tailwind mapping |
+| [Theming](./references/mini-app/theming.md) | Matching MEA Cowork from a mini app — the served /__meacowork/theme.css, the stable CSS variable contract, dark mode, fonts and Tailwind mapping |
 
 ### Provider Model
 

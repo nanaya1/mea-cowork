@@ -1,5 +1,5 @@
 ---
-description: The window.cherry API method by method — signatures, return shapes, the seven error names, quotas and rate limits
+description: The window.meacowork API method by method — signatures, return shapes, the seven error names, quotas and rate limits
 sources:
   - src/main/features/miniApp/runtime/bridge.ts
   - src/main/features/miniApp/capabilities
@@ -10,13 +10,13 @@ sources:
 
 # Capabilities
 
-Everything the host offers is on `window.cherry`. Types are in [`cherry.d.ts`](./cherry.d.ts).
+Everything the host offers is on `window.meacowork`. Types are in [`meacowork.d.ts`](./meacowork.d.ts).
 
 ## Conventions
 
 | Convention | Detail |
 |---|---|
-| Every method returns a Promise | Including argument errors: `cherry.storage.set(k, v).catch(...)` sees them. `cherry.on` is the one synchronous call |
+| Every method returns a Promise | Including argument errors: `meacowork.storage.set(k, v).catch(...)` sees them. `meacowork.on` is the one synchronous call |
 | Binary is base64 | `file.save` / `file.load` data and `network.fetch` request and response bodies. There are no `Blob`, `ArrayBuffer` or stream parameters |
 | Errors are `{ name, message }` | A plain object, not an `Error` instance: `instanceof Error` is false and there is no `stack`. `name` is one of seven fixed strings; branch on it, never on `message`. No host paths |
 | Limits are enforced twice | Cheap length caps run in the page before the call crosses to the host; the host re-validates everything. Both reject with `InvalidArgument` |
@@ -36,7 +36,7 @@ Everything the host offers is on `window.cherry`. Types are in [`cherry.d.ts`](.
 
 ```js
 try {
-  await cherry.storage.set('save', data)
+  await meacowork.storage.set('save', data)
 } catch (e) {
   if (e.name === 'QuotaExceeded') showStorageFullDialog()
   // Back off rather than loop: a background budget does not refill on a timer.
@@ -45,7 +45,7 @@ try {
 }
 ```
 
-## `cherry.app`
+## `meacowork.app`
 
 Environment reads. No permission needed.
 
@@ -56,7 +56,7 @@ Environment reads. No permission needed.
 
 There is no `theme` field: use `matchMedia('(prefers-color-scheme: dark)')`, which also reports changes. See [Theming](./theming.md).
 
-## `cherry.ai`
+## `meacowork.ai`
 
 | Method | Gate | Returns |
 |---|---|---|
@@ -92,13 +92,13 @@ There is no spending budget in tokens or money. Every completed call is attribut
 
 ```js
 let out = ''
-await cherry.ai.chat(
+await meacowork.ai.chat(
   { messages: [{ role: 'user', content: 'Name a color.' }] },
   { onChunk: (t) => (out += t), callId: 'hint-1' }
 )
 ```
 
-## `cherry.storage`
+## `meacowork.storage`
 
 A single JSON save file per app: string keys, string values, persistent, never evicted. The whole file is rewritten on every write, and a write is committed when its Promise resolves.
 
@@ -120,7 +120,7 @@ A single JSON save file per app: string keys, string values, persistent, never e
 
 There are no multi-key transactions. State that must change together belongs in one key as one JSON string.
 
-## `cherry.file`
+## `meacowork.file`
 
 A flat namespace of named blobs, separate from `storage`, for larger payloads. Names are logical — there are no directories and no paths.
 
@@ -146,7 +146,7 @@ A flat namespace of named blobs, separate from `storage`, for larger payloads. N
 
 ```js
 const bytes = new Uint8Array(await blob.arrayBuffer())
-await cherry.file.save('level1.bin', btoa(String.fromCharCode(...bytes)))
+await meacowork.file.save('level1.bin', btoa(String.fromCharCode(...bytes)))
 ```
 
 ### Exporting
@@ -163,7 +163,7 @@ await cherry.file.save('level1.bin', btoa(String.fromCharCode(...bytes)))
 
 Browser downloads (`<a download>`, `URL.createObjectURL` + click) and the File System Access pickers are blocked in the sandbox — see [Sandbox](./sandbox.md).
 
-## `cherry.notification`
+## `meacowork.notification`
 
 | Method | Gate | Returns |
 |---|---|---|
@@ -179,7 +179,7 @@ Browser downloads (`<a download>`, `URL.createObjectURL` + click) and the File S
 
 Notifications are one-way: there is no click event back to the app.
 
-## `cherry.clipboard`
+## `meacowork.clipboard`
 
 | Method | Gate | Returns |
 |---|---|---|
@@ -196,7 +196,7 @@ Plain text only. Both calls require the app to be **visible and to have keyboard
 
 `navigator.clipboard` stays denied. Pasting into your own inputs with the keyboard is a browser behaviour and needs nothing.
 
-## `cherry.network`
+## `meacowork.network`
 
 | Method | Gate | Returns |
 |---|---|---|
@@ -218,7 +218,7 @@ The request is made by the host, not by the page, so it is not subject to CORS. 
 | Rate | 60 per minute per app, 4 in flight. While hidden, 10 requests per hidden stretch — see [lifecycle](./lifecycle.md#while-you-are-hidden) |
 
 ```js
-const { status, body } = await cherry.network.fetch({
+const { status, body } = await meacowork.network.fetch({
   url: 'https://api.example.com/scores',
   method: 'POST',
   headers: { 'content-type': 'application/json' },
@@ -227,10 +227,10 @@ const { status, body } = await cherry.network.fetch({
 const json = JSON.parse(atob(body))
 ```
 
-## `cherry.on`
+## `meacowork.on`
 
 ```ts
-const off = cherry.on('app.visibilityChange', ({ visible }) => { ... })
+const off = meacowork.on('app.visibilityChange', ({ visible }) => { ... })
 off()
 ```
 
