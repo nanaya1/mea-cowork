@@ -4,7 +4,12 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.unmock('@cherrystudio/ui')
 const mocks = vi.hoisted(() => ({
+  update: vi.fn(),
+  request: vi.fn(),
+  confirm: vi.fn(),
+  status: { state: 'connected' } as { state: string; authorizing?: boolean },
   servers: [] as { id: string; name: string; reference?: string; isActive: boolean }[],
   install: vi.fn(),
   refetchMcpServers: vi.fn(),
@@ -26,6 +31,10 @@ const mocks = vi.hoisted(() => ({
   }
 }))
 
+vi.mock('@renderer/hooks/useMcpRuntimeStatus', () => ({ useMcpRuntimeStatusMap: () => ({ local: mocks.status }) }))
+vi.mock('@renderer/services/popup', () => ({ popup: { confirm: mocks.confirm } }))
+vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.request } }))
+vi.mock('@data/hooks/useDataApi', () => ({ useMutation: () => ({ trigger: mocks.update }) }))
 vi.mock('@renderer/hooks/useOrgConnectors', () => ({
   useOrgConnectors: () => ({
     connectors: mocks.connectorsState.connectors,
@@ -57,6 +66,7 @@ import OrgConnectorList from '../OrgConnectorList'
 describe('OrgConnectorList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.status = { state: 'connected' }
     mocks.servers = []
     mocks.install.mockResolvedValue(undefined)
     mocks.refetchMcpServers.mockResolvedValue(undefined)
@@ -80,17 +90,74 @@ describe('OrgConnectorList', () => {
     await waitFor(() => expect(mocks.refetchMcpServers).toHaveBeenCalled())
     mocks.refetchMcpServers.mockClear()
 
-    await user.click(screen.getByRole('button', { name: 'settings.mcp.install' }))
+    await user.click(screen.getByRole('button', { name: 'settings.mcp.connector.connect' }))
 
     await waitFor(() => expect(mocks.install).toHaveBeenCalledWith('weather'))
     expect(mocks.refetchMcpServers).toHaveBeenCalledOnce()
   })
 
   it('keeps a disabled connector installed without a try action', () => {
-    mocks.servers = [{ id: 'local', name: 'Weather', isActive: false }]
+    mocks.servers = [{ id: 'local', name: 'Weather', reference: 'source', isActive: false }]
+    Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
     render(<OrgConnectorList />)
     expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'settings.mcp.connector.connect' })).toBeEnabled()
+  })
+
+  it('shows shared details and activates a new connector without exposing its endpoint', async () => {
+    const user = userEvent.setup()
+    Object.assign(mocks.connectorsState.connectors[0], { resourceId: '42', sourceReference: 'source' })
+    render(<OrgConnectorList />)
+    await user.click(screen.getByRole('button', { name: 'Weather' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('workspace.skill_catalog.basic_info')).toBeVisible()
+    expect(dialog.getByText('settings.mcp.connector.disconnected')).toBeVisible()
+    expect(dialog.queryByText(/enterprise.example/)).toBeNull()
+    expect(mocks.install).not.toHaveBeenCalled()
+    mocks.refetchMcpServers.mockResolvedValueOnce({
+      items: [{ id: 'local', name: 'Weather', reference: 'source', isActive: false }]
+    })
+    await user.click(dialog.getByRole('button', { name: 'settings.mcp.connector.connect' }))
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('mcp.server.refresh_tools', { serverId: 'local' }))
+    expect(mocks.install).toHaveBeenCalledWith('42')
+    expect(mocks.update).toHaveBeenCalledWith({ params: { id: 'local' }, body: { isActive: true } })
+  })
+
+  it('shares runtime status, cancels authorization and confirms removal of the exact source', async () => {
+    const user = userEvent.setup()
+    mocks.servers = [{ id: 'local', name: 'Renamed', reference: 'source', isActive: true }]
+    Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
+    mocks.status = { state: 'connecting', authorizing: true }
+    const view = render(<OrgConnectorList />)
+    await user.click(screen.getByRole('button', { name: 'settings.mcp.runtimeStatus.authorizing' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'common.cancel' }))
+    expect(mocks.request).toHaveBeenCalledWith('mcp.server.cancel_authorization', { serverId: 'local' })
+    mocks.status = { state: 'connected' }
+    view.rerender(<OrgConnectorList />)
+    const disconnect = dialog.getByRole('button', { name: 'settings.mcp.connector.disconnect' })
+    mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    await user.click(disconnect)
+    expect(mocks.request).toHaveBeenCalledTimes(1)
+    await user.click(disconnect)
+    expect(mocks.request).toHaveBeenCalledWith('mcp.server.remove', { serverId: 'local' })
+  })
+
+  it('keeps details open through a filter change in membership and offers retry on failure', async () => {
+    const user = userEvent.setup()
+    mocks.servers = [{ id: 'local', name: 'Weather', reference: 'source', isActive: true }]
+    Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
+    mocks.status = { state: 'error' }
+    const view = render(<OrgConnectorList filter="disconnected" />)
+    await user.click(screen.getByRole('button', { name: 'Weather' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: 'common.retry' })).toBeEnabled()
+    expect(dialog.getByRole('button', { name: 'settings.mcp.connector.disconnect' })).toBeEnabled()
+    mocks.status = { state: 'connected' }
+    view.rerender(<OrgConnectorList filter="disconnected" />)
+    expect(dialog.getByText('settings.mcp.runtimeStatus.connected')).toBeVisible()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Weather' })).not.toBeInTheDocument())
   })
 
   it('centers an empty catalog state in the full panel', () => {
@@ -109,8 +176,8 @@ describe('OrgConnectorList', () => {
     ]
     Object.assign(mocks.connectorsState.connectors[0], { resourceId: '42', installed: true })
     render(<OrgConnectorList />)
-    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'settings.mcp.install' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'settings.mcp.runtimeStatus.connected' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'settings.mcp.connector.connect' })).not.toBeInTheDocument()
   })
 
   it('does not guess when two services share a resource ID and no source is supplied', () => {
@@ -136,8 +203,8 @@ describe('OrgConnectorList', () => {
       installed: true
     })
     render(<OrgConnectorList />)
-    expect(screen.getByRole('button', { name: 'settings.skills.installed' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'settings.mcp.install' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'settings.mcp.runtimeStatus.connected' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'settings.mcp.connector.connect' })).not.toBeInTheDocument()
     expect(mocks.install).not.toHaveBeenCalled()
   })
 

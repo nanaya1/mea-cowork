@@ -17,6 +17,9 @@ It coordinates the organization account, skill catalog and MCP connector catalog
 
 The skills view displays installation status and lets users open installed skills.
 The connector catalog tracks installed resources even when their local display
-names change. Users can enable or disable connectors from the installed list.
+names change. Skills and featured connectors share a detail dialog. Users can
+connect from the featured card or its dialog and follow browser authorization
+when required. Confirming disconnection removes the local connector. The custom
+list excludes featured configurations from editing and export.
 
 See the [enterprise handover](../../../references/enterprise/README.md) for the original integration scope.

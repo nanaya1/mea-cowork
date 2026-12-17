@@ -364,7 +364,10 @@ describe('MCP JSON export', () => {
 
   it('keeps JSON import in the header and searches featured and installed connectors independently', async () => {
     const user = userEvent.setup()
-    mocks.servers = [{ id: 'user', name: 'Calendar', type: 'stdio', command: 'node', isActive: false }]
+    mocks.servers = [
+      { id: 'user', name: 'Calendar', type: 'stdio', command: 'node', isActive: false },
+      { id: 'featured', name: 'Managed', type: 'sse', reference: 'cowork-resource:mcp:source:42', isActive: true }
+    ]
     render(<div role="banner" />)
     const target = screen.getByRole('banner')
     const header = within(target)
@@ -388,7 +391,8 @@ describe('MCP JSON export', () => {
     await user.type(search, 'forecast')
     expect(screen.getByText('Weather')).toBeVisible()
     await openImport()
-    await user.click(screen.getByRole('tab', { name: 'workspace.skill_catalog.my_installed' }))
+    await user.click(screen.getByRole('tab', { name: 'settings.mcp.registryOptions.custom' }))
+    expect(screen.queryByText('Managed')).not.toBeInTheDocument()
     expect(search).toHaveValue('')
     await user.type(search, 'unmatched')
     expect(await screen.findByText('No results')).toBeVisible()

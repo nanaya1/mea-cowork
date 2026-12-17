@@ -39,6 +39,7 @@ export default function McpCatalog({
   const { mcpServers, addMcpServer } = useMcpServers()
   const headerTarget = use(CatalogHeaderContext)
   const [importOpen, setImportOpen] = useState(false)
+  // const [filter, setFilter] = useState('all')
   const [featuredSearch, setFeaturedSearch] = useState('')
   const [installedSearch, setInstalledSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
@@ -73,9 +74,23 @@ export default function McpCatalog({
             </TabsTrigger>
           ) : null}
           <TabsTrigger value="mine" className={secondaryTabClassName}>
-            {t('workspace.skill_catalog.my_installed')}
+            {/* {t('workspace.skill_catalog.my_installed')} */}
+            {t('settings.mcp.registryOptions.custom')}
           </TabsTrigger>
         </TabsList>
+        {/* MEA:mcp-connector-discovery 暂停展示精选状态筛选，默认显示全部。
+        {activeTab === 'org' && (
+          <select
+            className="ml-auto h-8 rounded-lg border border-border bg-background px-2 text-sm"
+            aria-label={t('settings.mcp.connector.status')}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}>
+            <option value="all">{t('common.all')}</option>
+            <option value="connected">{t('settings.mcp.runtimeStatus.connected')}</option>
+            <option value="disconnected">{t('settings.mcp.connector.disconnected')}</option>
+          </select>
+        )}
+        */}
         {headerTarget ? (
           createPortal(actions, headerTarget)
         ) : (

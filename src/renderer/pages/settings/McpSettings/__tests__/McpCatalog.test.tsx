@@ -78,7 +78,7 @@ vi.mock('react-i18next', () => ({
     t: (key: string) =>
       ({
         'common.close': 'Close',
-        'workspace.skill_catalog.my_installed': 'My installed',
+        'settings.mcp.registryOptions.custom': 'Custom',
         'marketplace.curated': 'Picks'
       })[key] ?? key
   })
@@ -95,17 +95,18 @@ afterEach(() => {
 describe('McpCatalog', () => {
   it('shows only installed connectors when signed out', () => {
     render(<McpCatalog />)
-    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'My installed', selected: true })])
+    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'Custom', selected: true })])
     expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 
-  it('defaults to Picks with My installed as the only other tab', async () => {
+  it('defaults to Picks with Custom as the only other tab', async () => {
     personalSession.signedIn = true
     connectorsCatalogMock.available = false
     render(<McpCatalog />)
-    const mine = screen.getByRole('tab', { name: 'My installed' })
+    const mine = screen.getByRole('tab', { name: 'Custom' })
     expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'Picks', selected: true }), mine])
     expect(screen.getByText('organization catalog')).toBeVisible()
+    expect(screen.queryByRole('combobox', { name: 'settings.mcp.connector.status' })).not.toBeInTheDocument()
     await userEvent.click(mine)
     expect(screen.getByText('installed catalog false')).toBeVisible()
   })

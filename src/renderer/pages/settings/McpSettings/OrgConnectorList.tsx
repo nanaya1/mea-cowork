@@ -3,18 +3,22 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, EmptyState, ScrollArea } from '@cherrystudio/ui'
-import {
-  CatalogCardContent,
-  catalogCardClass,
-  catalogGridClass
-} from '@renderer/components/resourceCatalog/CatalogCard'
-import { CatalogCardAction } from '@renderer/components/resourceCatalog/CatalogCardAction'
+// import {
+//   CatalogCardContent,
+//   catalogCardClass,
+//   catalogGridClass
+// } from '@renderer/components/resourceCatalog/CatalogCard'
+// import { CatalogCardAction } from '@renderer/components/resourceCatalog/CatalogCardAction'
+import { catalogGridClass } from '@renderer/components/resourceCatalog/CatalogCard'
+import { useMcpRuntimeStatusMap } from '@renderer/hooks/useMcpRuntimeStatus'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useOrgConnectors, type OrgConnectorItem } from '@renderer/hooks/useOrgConnectors'
-import { getMcpTypeLabelKey } from '@renderer/i18n/label'
-import { toast } from '@renderer/services/toast'
 
-import { ConnectorMetadata } from './ConnectorMetadata'
+import { FeaturedConnectorCard, matchesConnector } from './FeaturedConnectorCard'
+// import { getMcpTypeLabelKey } from '@renderer/i18n/label'
+// import { toast } from '@renderer/services/toast'
+
+// import { ConnectorMetadata } from './ConnectorMetadata'
 
 // [enterprise] T0 组织连接器目录：企业下发的直连型 SSE MCP，一键安装为本地 MCP 服务器
 interface OrgConnectorCatalogData {
@@ -28,6 +32,7 @@ interface OrgConnectorCatalogData {
 
 interface OrgConnectorListProps {
   variant?: 'settings' | 'catalog'
+  filter?: string
   searchText?: string
   toolbarStart?: ReactNode
   // [enterprise] 页面提升后的同一 catalog 实例；提供时由页面注入，组件不再重复请求
@@ -37,14 +42,17 @@ interface OrgConnectorListProps {
 // [enterprise] 内部视图：始终接收 catalog 作为 prop，不调用 hook（避免条件 hook 与重复请求）
 const OrgConnectorListContent: FC<{
   variant?: 'settings' | 'catalog'
+  filter?: string
   searchText?: string
   catalog: OrgConnectorCatalogData
-}> = ({ variant = 'catalog', catalog, searchText = '' }) => {
+}> = ({ variant = 'catalog', catalog, filter = 'all', searchText = '' }) => {
   const { t } = useTranslation()
   const { connectors, loading, error, install, installing, refetch } = catalog
-  const { mcpServers, refetch: refetchMcpServers } = useMcpServers()
+  const { mcpServers, isLoading: serversLoading, refetch: refetchMcpServers } = useMcpServers()
 
-  const [pending, setPending] = useState<Set<string>>(() => new Set())
+  const [detailId, setDetailId] = useState<string>()
+  const statuses = useMcpRuntimeStatusMap(mcpServers)
+  // const [pending, setPending] = useState<Set<string>>(() => new Set())
   const isCatalog = variant === 'catalog'
 
   useEffect(() => {
@@ -59,22 +67,37 @@ const OrgConnectorListContent: FC<{
     )
   }, [connectors, searchText])
 
-  const handleInstall = async (slug: string) => {
-    setPending((current) => new Set(current).add(slug))
-    try {
-      await install(slug)
-      await refetchMcpServers()
-      toast.success(t('settings.mcp.addSuccess'))
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : t('settings.mcp.addError'))
-    } finally {
-      setPending((current) => {
-        const next = new Set(current)
-        next.delete(slug)
-        return next
-      })
-    }
-  }
+  //   const handleInstall = async (slug: string) => {
+  //     setPending((current) => new Set(current).add(slug))
+  //     try {
+  //       await install(slug)
+  //       await refetchMcpServers()
+  //       toast.success(t('settings.mcp.addSuccess'))
+  //     } catch (e) {
+  //       toast.error(e instanceof Error ? e.message : t('settings.mcp.addError'))
+  //     } finally {
+  //       setPending((current) => {
+  //         const next = new Set(current)
+  //         next.delete(slug)
+  //         return next
+  //       })
+  //     }
+  //   }
+
+  // MEA:mcp-connector-discovery Match once for both filtering and card actions.
+  const rows = filteredConnectors
+    .map((connector) => {
+      const matches = mcpServers.filter((server) => matchesConnector(connector, server))
+      const server = matches.length === 1 ? matches[0] : undefined
+      const runtime = server ? statuses[server.id] : undefined
+      return { connector, server, runtime, ambiguous: matches.length > 1 }
+    })
+    .filter(
+      ({ connector, server, runtime }) =>
+        (connector.sourceReference ?? connector.resourceId ?? connector.slug) === detailId ||
+        filter === 'all' ||
+        (filter === 'connected') === Boolean(server?.isActive && runtime?.state === 'connected')
+    )
 
   if (!isCatalog) return null
 
@@ -113,14 +136,15 @@ const OrgConnectorListContent: FC<{
           </Button>
         </div>
       ) : null}
-      {filteredConnectors.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState
-          title={searchText.trim() ? t('common.no_results') : t('library.org_skill.empty_title')}
+          title={searchText.trim() || filter !== 'all' ? t('common.no_results') : t('library.org_skill.empty_title')}
           className="flex-1"
         />
       ) : (
         <ScrollArea className="@container/catalog min-h-0 flex-1" contentProps={{ className: 'px-6 pb-5' }}>
           <div className={catalogGridClass}>
+            {/* MEA:mcp-connector-discovery Previously install-only.
             {filteredConnectors.map((connector) => {
               const id = connector.resourceId ?? connector.slug
               const matches = mcpServers.filter((server) => {
@@ -159,6 +183,23 @@ const OrgConnectorListContent: FC<{
                 </article>
               )
             })}
+            */}
+            {rows.map((row) => {
+              const id = row.connector.resourceId ?? row.connector.slug
+              const key = row.connector.sourceReference ?? id
+              return (
+                <FeaturedConnectorCard
+                  key={key}
+                  open={key === detailId}
+                  onOpenChange={(open) => setDetailId(open ? key : undefined)}
+                  {...row}
+                  installing={serversLoading || installing.has(id)}
+                  install={install}
+                  refresh={async () => (await refetchMcpServers())?.items ?? []}
+                  refreshCatalog={refetch}
+                />
+              )
+            })}
           </div>
         </ScrollArea>
       )}
@@ -168,11 +209,16 @@ const OrgConnectorListContent: FC<{
 
 // [enterprise] 独立使用包装组件：调用 hook（保留独立使用时 hook 行为）。
 // 页面级通过 catalog prop 注入已提升的同一实例；enabled=false 时内部 hook 不再发起重复请求。
-const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', catalog, searchText = '' }) => {
+const OrgConnectorList: FC<OrgConnectorListProps> = ({
+  variant = 'catalog',
+  catalog,
+  filter = 'all',
+  searchText = ''
+}) => {
   // const { connectors, loading, error, install, installing, refetch } = useOrgConnectors(variant === 'catalog')
   const internalCatalog = useOrgConnectors(catalog ? false : variant === 'catalog')
   const data = catalog ?? internalCatalog
-  return <OrgConnectorListContent variant={variant} catalog={data} searchText={searchText} />
+  return <OrgConnectorListContent variant={variant} catalog={data} searchText={searchText} filter={filter} />
 }
 
 export default OrgConnectorList

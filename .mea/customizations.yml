@@ -719,8 +719,12 @@ customizations:
   - id: mcp-connector-discovery
     title: MCP 发现与管理沿用 MEA 连接器目录
     owner: renderer
-    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和我的服务器布局。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
+    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。精选与技能共用详情弹窗，精选原地连接、授权和断开，自定义列表隔离精选配置。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
     touchpoints:
+      - src/renderer/components/resourceCatalog/CatalogDetailDialog.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogDetailDialog.tsx
+      - src/renderer/pages/settings/McpSettings/FeaturedConnectorCard.tsx
+      - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
       - src/renderer/pages/settings/McpSettings/McpCatalog.tsx
       - src/renderer/pages/settings/McpSettings/McpServersList.tsx
       - src/renderer/pages/marketplace/MarketplaceMcpProvider.tsx
@@ -728,6 +732,9 @@ customizations:
       - src/renderer/routes/settings/mcp
       - src/renderer/utils/sidebar.ts
     tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/OrgConnectorList.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServersList.test.tsx
       - src/renderer/pages/settings/McpSettings/__tests__/McpCatalog.test.tsx
       - src/renderer/routes/settings/__tests__/mcp.test.tsx
       - src/renderer/pages/launchpad/__tests__/LaunchpadPage.test.tsx

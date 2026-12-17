@@ -85,7 +85,18 @@ const McpServersList: FC<McpServersListProps> = ({
   initialServerId,
   protocolInstallRequestId
 }) => {
-  const { mcpServers, addMcpServer, reorderMcpServers, refetch } = useMcpServers()
+  // const { mcpServers, addMcpServer, reorderMcpServers, refetch } = useMcpServers()
+  const { mcpServers: allServers, addMcpServer, reorderMcpServers, refetch } = useMcpServers()
+  // MEA:mcp-connector-discovery Keep curated configurations out of custom editing and export.
+  const mcpServers = useMemo(
+    () =>
+      variant === 'catalog'
+        ? allServers.filter(
+            (server) => !server.reference?.startsWith('cowork-resource:mcp:') && !server.tags?.includes('org')
+          )
+        : allServers,
+    [allServers, variant]
+  )
   const { t } = useTranslation()
   const navigate = useNavigate()
   // 停用原路由 API 读取（MEA 定制注释保留）：本组件同时作为 catalog 变体嵌入
@@ -204,7 +215,7 @@ const McpServersList: FC<McpServersListProps> = ({
   }, [deferredSearchText, filter, mcpServers])
 
   const { onSortEnd } = useDndReorder({
-    originalList: mcpServers,
+    originalList: allServers,
     filteredList: filteredMcpServers,
     onUpdate: reorderMcpServers,
     itemKey: 'id'
@@ -456,7 +467,7 @@ const McpServersList: FC<McpServersListProps> = ({
       <QuickCreateMcpServerDialog
         open={isQuickCreateOpen}
         onOpenChange={setIsQuickCreateOpen}
-        existingServers={mcpServers}
+        existingServers={allServers}
         onCreate={handleQuickCreate}
       />
 
@@ -465,7 +476,7 @@ const McpServersList: FC<McpServersListProps> = ({
           visible={isAddModalVisible}
           onClose={() => setIsAddModalVisible(false)}
           addMcpServer={addMcpServer}
-          existingServers={mcpServers}
+          existingServers={allServers}
           initialImportMethod={modalType}
         />
       )}
