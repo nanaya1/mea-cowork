@@ -160,10 +160,10 @@ export function PersonalOAuthLogin({ expired = false }: { expired?: boolean }) {
 
   return (
     <div className="mx-auto grid w-full max-w-[90rem] items-center gap-5 px-6 py-4 sm:grid-cols-[minmax(0,36fr)_minmax(0,64fr)] sm:gap-0 sm:py-0 sm:pr-[2.5vw] sm:pl-[9vw]">
-      <section className="nodrag flex min-w-0 flex-col items-start" aria-labelledby="personal-login-title">
+      <section className="@container nodrag flex min-w-0 flex-col items-start" aria-labelledby="personal-login-title">
         <h1
           id="personal-login-title"
-          className="font-bold text-[clamp(2.25rem,5.2vw,4.5rem)] leading-[1.18] tracking-tight">
+          className="font-bold [font-size:min(14cqw,clamp(2.25rem,5.2vw,4.5rem))] leading-[1.18] tracking-tight">
           {t('onboarding.personal.greeting')}
           <br />
           {t('onboarding.personal.introduction')}
