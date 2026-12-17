@@ -424,7 +424,7 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
           // Approval must use the confirmed mode while the tool catalog is refreshing.
           this.toolPolicySnapshot?.setPermissionMode(permissionMode)
         }
-        await this.toolPolicySnapshot?.update(agent)
+        await this.toolPolicySnapshot?.update({ ...agent, mcps: fresh.live.toolPolicy.mcps })
       } catch (error) {
         logger.warn('Live tool-policy apply failed during reconcile', { sessionId: this.input.sessionId, error })
         return 'failed'

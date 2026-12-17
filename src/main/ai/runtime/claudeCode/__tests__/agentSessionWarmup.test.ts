@@ -1621,6 +1621,14 @@ describe('deriveConnectionConfig', () => {
     return result.config
   }
 
+  it('restricts the live tool policy to bound connectors selected for this task', async () => {
+    mocks.getAgent.mockReturnValue({ ...mocks.getAgent(), mcps: ['weather', 'other'] })
+    mocks.getSessionById.mockReturnValue({ ...sessionWithWorkspace, selectedMcpIds: ['weather', 'unbound'] })
+    expect((await deriveSignature()).live.toolPolicy.mcps).toEqual(['weather'])
+    mocks.getSessionById.mockReturnValue({ ...sessionWithWorkspace, selectedMcpIds: [] })
+    expect((await deriveSignature()).live.toolPolicy.mcps).toEqual([])
+  })
+
   it('is a pure read: no rotation advance, no gateway effects, no settings materialization', async () => {
     const result = await deriveConnectionConfig('session-1')
 

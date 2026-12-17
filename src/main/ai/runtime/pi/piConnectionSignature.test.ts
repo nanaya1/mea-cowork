@@ -85,6 +85,18 @@ beforeEach(() => {
 })
 
 describe('capturePiConnectionSnapshot', () => {
+  it('rebuilds for task selection changes without changing agent bindings', async () => {
+    const session = mocks.getSession()
+    mocks.getSession.mockReturnValue({ ...session, selectedMcpIds: [] })
+    const empty = await capturePiConnectionSnapshot('session-1', agent.id)
+    expect(empty.mcpServerSnapshots.size).toBe(0)
+    mocks.getSession.mockReturnValue({ ...session, selectedMcpIds: ['mcp-1', 'unbound'] })
+    const selected = await capturePiConnectionSnapshot('session-1', agent.id)
+    expect([...selected.mcpServerSnapshots.keys()]).toEqual(['mcp-1'])
+    expect(selected.signature).not.toBe(empty.signature)
+    expect(agent.mcps).toEqual(['mcp-1'])
+  })
+
   it('rebuilds a warm connection when server instructions arrive or disappear', async () => {
     const cold = await capturePiConnectionSnapshot('session-1', agent.id, 'provider::model')
     mocks.getInstructions.mockReturnValue({

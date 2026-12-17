@@ -20,6 +20,7 @@ import { loggerService } from '@logger'
 import { toolApprovalRegistry } from '@main/ai/toolApproval/ToolApprovalRegistry'
 import { createClaudeAgentToolPolicySnapshot } from '@main/ai/tools/adapters/claudeCode/agentTools'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 
 import {
   BASH_HISTORY_LIMIT,
@@ -38,6 +39,7 @@ export type ToolPolicySnapshot = Awaited<ReturnType<typeof createClaudeAgentTool
 
 interface McpSessionCatalogState {
   agentId: string
+  mcpIds: readonly string[]
   serverIds: Set<string>
   metadata: Record<string, McpToolDisplayMetadata>
   refreshSequence: number
@@ -200,6 +202,7 @@ export class ClaudeCodeSessionStateService extends BaseService {
     const state: McpSessionCatalogState = {
       agentId,
       serverIds,
+      mcpIds,
       metadata,
       refreshSequence: 0
     }
@@ -215,7 +218,7 @@ export class ClaudeCodeSessionStateService extends BaseService {
   private async refreshMcpSessionCatalogState(sessionId: string): Promise<void> {
     const state = this.mcpSessionCatalogStates.get(sessionId)
     if (!state) return
-    const liveAgent = agentService.getAgent(state.agentId)
+    const liveAgent = scopeAgentMcps(agentService.getAgent(state.agentId), state.mcpIds)
     if (!liveAgent) return
     const sequence = ++state.refreshSequence
 

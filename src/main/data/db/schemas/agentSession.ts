@@ -18,6 +18,7 @@ export const agentSessionTable = sqliteTable(
     agentId: text().references(() => agentTable.id, { onDelete: 'set null' }),
     /** Per-session model override; null follows the parent agent's model. */
     model: text().references(() => userModelTable.id, { onDelete: 'set null' }),
+    selectedMcpIds: text({ mode: 'json' }).$type<string[]>(),
     name: text().notNull(),
     // Whether the name was manually edited by user.
     isNameManuallyEdited: integer({ mode: 'boolean' }).notNull().default(false),

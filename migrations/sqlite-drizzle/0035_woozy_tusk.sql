@@ -1,0 +1,1 @@
+ALTER TABLE `agent_session` ADD `selected_mcp_ids` text;

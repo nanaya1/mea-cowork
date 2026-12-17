@@ -62,6 +62,8 @@ interface ShortcutCandidate {
 interface ComposerToolbarShortcutsProps {
   scope: ComposerToolScope
   pinnedIds: readonly string[]
+  /** Visible only in this composer, independent of the saved pin and customization order. */
+  temporaryId?: string
   onPinnedIdsChange: (next: string[]) => void
   onResetPinnedIds: () => void
   /** True when the pinned list already equals the default — disables the reset control. */
@@ -128,6 +130,7 @@ const reconcileCustomizeOrder = (
 export const ComposerToolbarShortcuts = ({
   scope,
   pinnedIds,
+  temporaryId,
   onPinnedIdsChange,
   onResetPinnedIds,
   isDefault,
@@ -252,10 +255,10 @@ export const ComposerToolbarShortcuts = ({
 
   // Unknown stale ids keep their row so reordering preserves them in the
   // preference; manifest-backed rows remain visible before runtime registration.
-  const pinnedRows = useMemo<CustomizeRow[]>(
-    () => pinnedIds.map((id) => ({ id, candidate: candidateById.get(id) })),
-    [candidateById, pinnedIds]
-  )
+  const pinnedRows = useMemo<CustomizeRow[]>(() => {
+    const ids = temporaryId && !pinnedIds.includes(temporaryId) ? [...pinnedIds, temporaryId] : pinnedIds
+    return ids.map((id) => ({ id, candidate: candidateById.get(id) }))
+  }, [candidateById, pinnedIds, temporaryId])
   const onlyPinnedIdSet = useMemo(() => (onlyPinnedIds ? new Set(onlyPinnedIds) : null), [onlyPinnedIds])
   const hiddenPinnedIdSet = useMemo(() => new Set(hiddenPinnedIds), [hiddenPinnedIds])
   const visiblePinnedRows = useMemo(

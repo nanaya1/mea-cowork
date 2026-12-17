@@ -10,8 +10,7 @@ import { defineTool, type ToolRenderContext, TopicType } from '@renderer/compone
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
-import { useAgent } from '@renderer/hooks/agent/useAgent'
-import { useAgentMutationsById, useAssistantMutationsById } from '@renderer/hooks/resourceCatalog'
+import { useAssistantMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useMcpRuntimeStatusMap } from '@renderer/hooks/useMcpRuntimeStatus'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 // MEA:mcp-jump 设置侧栏已隐藏 /settings/mcp，全局管理入口改跳工作台「技能与连接器」页
@@ -30,7 +29,6 @@ export const MCP_STATUS_LAUNCHER_ID = 'mcp-status'
 const logger = loggerService.withContext('mcpStatusTool')
 
 type McpStatusToolContext = ToolRenderContext<readonly [], readonly []>
-type McpStatusAgent = { mcps?: string[] } | undefined
 const MCP_RUNTIME_STATUS_LABEL_KEYS: Record<McpRuntimeStatus['state'], string> = {
   connected: 'settings.mcp.runtimeStatus.connected',
   connecting: 'settings.mcp.runtimeStatus.connecting',
@@ -45,7 +43,8 @@ const MCP_MODE_LABEL_KEYS: Record<McpMode, string> = {
 
 interface BuildMcpStatusItemsOptions {
   assistant?: Assistant
-  agent?: McpStatusAgent
+  availableMcpIds?: readonly string[]
+  selectedMcpIds?: readonly string[]
   canEditBindings?: boolean
   mcpServers: readonly McpServer[]
   mcpStatuses: Record<string, McpRuntimeStatus | undefined>
@@ -57,11 +56,11 @@ interface BuildMcpStatusItemsOptions {
 
 interface UpdateMcpBindingOptions {
   assistant?: Assistant
-  agent?: McpStatusAgent
+  selectedMcpIds?: readonly string[]
   enabled: boolean
   scope: TopicType.Chat | TopicType.Session
   serverId: string
-  updateAgent: (patch: { mcps: string[] }) => Promise<unknown>
+  updateSelectedMcps?: (ids: string[]) => Promise<void>
   updateAssistant: (patch: { mcpServerIds: string[] }) => Promise<unknown>
 }
 
@@ -145,16 +144,16 @@ function nextBindingIds(ids: readonly string[], serverId: string, enabled: boole
 
 export async function updateMcpBinding({
   assistant,
-  agent,
+  selectedMcpIds,
   enabled,
   scope,
   serverId,
-  updateAgent,
+  updateSelectedMcps,
   updateAssistant
 }: UpdateMcpBindingOptions): Promise<boolean> {
   if (scope === TopicType.Session) {
-    if (!agent) return false
-    await updateAgent({ mcps: nextBindingIds(agent.mcps ?? [], serverId, enabled) })
+    if (!updateSelectedMcps) return false
+    await updateSelectedMcps(nextBindingIds(selectedMcpIds ?? [], serverId, enabled))
     return true
   }
 
@@ -165,7 +164,8 @@ export async function updateMcpBinding({
 
 export function buildMcpStatusItems({
   assistant,
-  agent,
+  availableMcpIds,
+  selectedMcpIds,
   canEditBindings,
   mcpServers,
   mcpStatuses,
@@ -175,10 +175,11 @@ export function buildMcpStatusItems({
   t
 }: BuildMcpStatusItemsOptions): QuickPanelListItem[] {
   if (scope === TopicType.Session) {
-    if (mcpServers.length === 0) {
+    const available = mcpServers.filter((server) => availableMcpIds?.includes(server.id))
+    if (available.length === 0) {
       return [createEmptyMcpStatusItem(t('settings.quickPanel.mcp.agentEmpty', 'No MCP servers configured'))]
     }
-    return buildBindingServerItems(mcpServers, new Set(agent?.mcps ?? []), mcpStatuses, t, {
+    return buildBindingServerItems(available, new Set(selectedMcpIds ?? []), mcpStatuses, t, {
       canEditBindings,
       onToggleBinding,
       pendingServerId
@@ -307,14 +308,17 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
   const dataEnabled = dataRequested && (scope === TopicType.Session || mode !== 'disabled')
   const { mcpServers, isLoading: isMcpServersLoading } = useMcpServers(undefined, { enabled: dataEnabled })
   const mcpStatuses = useMcpRuntimeStatusMap(mcpServers)
-  const { agent } = useAgent(scope === TopicType.Session ? (session?.agentId ?? null) : null)
+  const availableMcpIds = session?.availableMcpIds
   const { updateAssistant } = useAssistantMutationsById(assistant?.id ?? '')
-  const { updateAgent } = useAgentMutationsById(session?.agentId ?? '')
+  const selectedMcpIds = session?.selectedMcpIds
+  const updateSelectedMcps = session?.updateSelectedMcps
   const [pendingServerId, setPendingServerId] = useState<string | null>(null)
   const bindingMutationInFlightRef = useRef(false)
   const bindingPanelEditable = scope === TopicType.Session || mode === 'manual'
   const canEditBindings =
-    scope === TopicType.Session ? Boolean(session?.agentId && agent) : Boolean(assistant?.id && mode === 'manual')
+    scope === TopicType.Session
+      ? Boolean(session?.agentId && updateSelectedMcps)
+      : Boolean(assistant?.id && mode === 'manual')
 
   const handleToggleBinding = useCallback(
     async (serverId: string, enabled: boolean) => {
@@ -325,11 +329,11 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
       try {
         await updateMcpBinding({
           assistant,
-          agent,
+          selectedMcpIds,
           enabled,
           scope: scope === TopicType.Session ? TopicType.Session : TopicType.Chat,
           serverId,
-          updateAgent,
+          updateSelectedMcps,
           updateAssistant
         })
       } catch (error) {
@@ -340,7 +344,7 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
         setPendingServerId(null)
       }
     },
-    [agent, assistant, scope, t, updateAgent, updateAssistant]
+    [selectedMcpIds, assistant, scope, t, updateSelectedMcps, updateAssistant]
   )
 
   const configTarget = useMemo<ResourceEditDialogTarget | null>(
@@ -366,7 +370,8 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
     }
     const statusItems = buildMcpStatusItems({
       assistant,
-      agent,
+      availableMcpIds,
+      selectedMcpIds,
       canEditBindings,
       mcpServers,
       mcpStatuses,
@@ -377,7 +382,8 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
     })
     return statusItems
   }, [
-    agent,
+    availableMcpIds,
+    selectedMcpIds,
     assistant,
     bindingPanelEditable,
     canEditBindings,
@@ -401,9 +407,9 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
       isMcpToolbarActive({
         scope: scope === TopicType.Session ? TopicType.Session : TopicType.Chat,
         assistant,
-        agent
+        selectedMcpIds
       }),
-    [agent, assistant, scope]
+    [selectedMcpIds, assistant, scope]
   )
 
   const mcpStatusLauncher = useMemo(

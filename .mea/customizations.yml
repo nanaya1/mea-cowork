@@ -965,3 +965,28 @@ customizations:
       - src/main/data/services/__tests__/McpServerService.test.ts
       - src/renderer/utils/__tests__/mcpTransfer.test.ts
       - src/renderer/pages/settings/McpSettings/__tests__/McpServerFields.test.tsx
+
+  - id: task-mcp-selection
+    title: 按任务保存连接器选择
+    owner: renderer
+    behavior: 保留默认智能体自动绑定，新建任务默认不勾选。运行时只加载当前任务选中且仍绑定的连接器，工具栏临时显示 MCP 图标并保留手动固定偏好。
+    markers:
+      - MEA:task-mcp-selection
+    touchpoints:
+      - src/shared/ai/sessionMcp.ts
+      - src/shared/data/api/schemas/agentSessions.ts
+      - src/main/data/db/schemas/agentSession.ts
+      - src/main/data/services/AgentSessionService.ts
+      - src/main/ai/runtime/claudeCode/agentSessionWarmup.ts
+      - src/main/ai/runtime/pi/piConnectionSignature.ts
+      - src/renderer/pages/workspace/NewTaskPage.tsx
+      - src/renderer/components/composer/variants/AgentComposer.tsx
+      - src/renderer/components/composer/variants/shared/ComposerToolbarShortcuts.tsx
+      - src/renderer/components/composer/tools/definitions/mcpStatusTool.tsx
+    tests:
+      - src/main/data/services/__tests__/AgentSessionService.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/agentSessionWarmup.test.ts
+      - src/main/ai/runtime/pi/piConnectionSignature.test.ts
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx
+      - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
+      - src/renderer/components/composer/tools/definitions/__tests__/mcpStatusTool.test.tsx

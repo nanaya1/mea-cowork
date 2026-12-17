@@ -639,6 +639,9 @@ describe('AgentSessionService', () => {
         agentId: 'agent-session-test',
         workspace: { type: 'user', workspaceId: userWorkspace.id }
       })
+      expect(first.session.selectedMcpIds).toEqual([])
+      agentSessionService.update(first.session.id, { selectedMcpIds: ['weather', 'weather'] })
+      expect(agentSessionService.getById(first.session.id).selectedMcpIds).toEqual(['weather'])
       const second = agentSessionService.reuseOrCreatePlaceholderWithImpact({
         agentId: 'agent-session-test',
         workspace: { type: 'user', workspaceId: userWorkspace.id }
@@ -646,7 +649,7 @@ describe('AgentSessionService', () => {
 
       expect(first.created).toBe(true)
       expect(second).toMatchObject({
-        session: { id: first.session.id },
+        session: { id: first.session.id, selectedMcpIds: [] },
         created: false,
         deletedDuplicateSessionIds: []
       })

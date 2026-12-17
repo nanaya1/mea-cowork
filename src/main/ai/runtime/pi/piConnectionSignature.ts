@@ -19,6 +19,7 @@ import { filterUsablePersonalSkills } from '@main/ai/skills/coworkSkillAccess'
 import { skillService } from '@main/ai/skills/SkillService'
 import { getEffectiveAgentLanguage } from '@main/ai/utils/agentLanguage'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
+import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import { type Model, parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
@@ -69,7 +70,7 @@ export async function capturePiConnectionSnapshot(
   selectedKnowledgeBaseIds?: readonly string[]
 ): Promise<PiConnectionSnapshot> {
   const session = agentSessionService.getById(sessionId)
-  const agent = agentService.getAgent(agentId)
+  const agent = scopeAgentMcps(agentService.getAgent(agentId), session?.selectedMcpIds)
   // A cleared agent default still routes when the caller passes the session's
   // own override — only a session with no effective model is unroutable.
   const modelId = requestedModelId ?? agent?.model

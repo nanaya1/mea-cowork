@@ -65,6 +65,9 @@ export interface ToolContext {
   session?: {
     agentId?: string
     sessionId?: string
+    availableMcpIds?: readonly string[]
+    selectedMcpIds?: string[]
+    updateSelectedMcps?: (ids: string[]) => Promise<void>
     agentType?: string
     tools?: Array<{ id: string; name: string; type: string; description?: string }>
     accessiblePaths?: readonly AbsoluteFilePath[]

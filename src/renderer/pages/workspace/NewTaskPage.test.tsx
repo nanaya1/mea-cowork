@@ -569,6 +569,25 @@ describe('NewTaskPage', () => {
     expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
+  it('starts without selected connectors and saves the draft selection only on the task', async () => {
+    mocks.bindings = ['weather', 'other']
+    render(<NewTaskPage />)
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+    const draft = mocks.agentProps?.sessionOverride as {
+      selectedMcpIds: string[]
+      onDraftMcpChange: (ids: string[]) => void
+    }
+    expect(draft.selectedMcpIds).toEqual([])
+    act(() => draft.onDraftMcpChange(['weather']))
+    expect(mocks.updateSession).not.toHaveBeenCalled()
+    await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
+    expect(mocks.updateSession).toHaveBeenCalledWith(
+      { id: 'session-1', selectedMcpIds: ['weather'] },
+      { showSuccessToast: false }
+    )
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
+
   it('adds an active connector only on send and keeps other bindings', async () => {
     mocks.routeSearch = { mode: 'agent', mcpServerId: 'weather' }
     mocks.servers = [{ id: 'weather', name: 'Weather', isActive: true }]

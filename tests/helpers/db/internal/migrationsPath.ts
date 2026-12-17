@@ -48,7 +48,10 @@ export function copyMigrationPrefix(destination: string, before: string): { init
       forward = resolve(destination, 'forward')
       mkdirSync(resolve(forward, 'meta'), { recursive: true })
       writeFileSync(resolve(forward, filename), sql.slice(split))
-      writeFileSync(resolve(forward, 'meta/_journal.json'), JSON.stringify({ ...journal, entries: [bundled] }))
+      const remaining = journal.entries.slice(end)
+      for (const { tag } of remaining.slice(1))
+        copyFileSync(resolve(source, `${tag}.sql`), resolve(forward, `${tag}.sql`))
+      writeFileSync(resolve(forward, 'meta/_journal.json'), JSON.stringify({ ...journal, entries: remaining }))
     }
   }
   writeFileSync(resolve(destination, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }))

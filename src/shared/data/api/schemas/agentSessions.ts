@@ -30,6 +30,7 @@ export const SessionNameEntitySchema = z.string().max(255)
 export const AgentSessionEntitySchema = z.strictObject({
   id: z.string(),
   agentId: z.string().nullable(),
+  selectedMcpIds: z.array(z.string()).optional(),
   /** Per-session model override; null/missing follows the parent agent's model. */
   model: UniqueModelIdSchema.nullable().optional(),
   /** May be empty for an untitled placeholder session, matching topic.name semantics. */
@@ -61,6 +62,7 @@ export const CreateAgentSessionSchema = z.strictObject({
 export type CreateAgentSessionDto = z.infer<typeof CreateAgentSessionSchema>
 
 export const UpdateAgentSessionSchema = z.strictObject({
+  selectedMcpIds: z.array(z.string().min(1)).optional(),
   name: SessionNameEntitySchema.optional(),
   isNameManuallyEdited: z.boolean().optional(),
   description: z.string().optional(),

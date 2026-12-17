@@ -117,6 +117,7 @@ function rowToSession(row: JoinedSessionRow): AgentSessionEntity {
     id: clean.id,
     // agentId is legitimately nullable (orphans only via cascade) — preserve T | null.
     agentId: row.session.agentId,
+    selectedMcpIds: clean.selectedMcpIds,
     model: (row.session.model ?? null) as UniqueModelId | null,
     name: clean.name,
     isNameManuallyEdited: clean.isNameManuallyEdited,
@@ -725,6 +726,7 @@ export class AgentSessionService {
           if (reusable) {
             const now = Date.now()
             this.advanceLastActivityAtTx(tx, reusable.session.id, now)
+            tx.update(sessionsTable).set({ selectedMcpIds: [] }).where(eq(sessionsTable.id, reusable.session.id)).run()
             const updatedSession = tx
               .select({ session: sessionsTable, workspace: agentWorkspaceTable })
               .from(sessionsTable)
@@ -751,6 +753,7 @@ export class AgentSessionService {
             name: '',
             workspace: dto.workspace
           })
+          tx.update(sessionsTable).set({ selectedMcpIds: [] }).where(eq(sessionsTable.id, reservedId)).run()
           const [created] = tx
             .select({ session: sessionsTable, workspace: agentWorkspaceTable })
             .from(sessionsTable)
@@ -986,6 +989,7 @@ export class AgentSessionService {
     }
     if (dto.description !== undefined) patch.description = dto.description
     if (dto.agentId !== undefined) patch.agentId = dto.agentId
+    if (dto.selectedMcpIds !== undefined) patch.selectedMcpIds = [...new Set(dto.selectedMcpIds)]
     if (dto.model !== undefined) patch.model = dto.model
     if (Object.keys(patch).length === 0) return this.getById(id)
 
@@ -1026,6 +1030,7 @@ export class AgentSessionService {
 
     const previousAgentId = current.agentId
     const reassigned = patch.agentId !== undefined && patch.agentId !== previousAgentId
+    if (reassigned) patch.selectedMcpIds = []
     if (reassigned && patch.model === undefined && current.model != null) {
       // A cross-runtime reassignment may make the override unservable, so clear it atomically;
       // same-runtime reassignment keeps the override.

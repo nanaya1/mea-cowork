@@ -149,6 +149,8 @@ export default function NewTaskPage() {
     enabled: Boolean(routeSearch.mcpServerId)
   })
   const connector = mcpServers.find((server) => server.id === routeSearch.mcpServerId)
+  const [draftMcpIds, setDraftMcpIds] = useState<string[] | undefined>()
+  const selectedMcpIds = useMemo(() => draftMcpIds ?? (connector ? [connector.id] : []), [draftMcpIds, connector])
   const [agentWorkspaceId, setAgentWorkspaceId] = useState<string | null>(null)
   const { data: agentWorkspaces = [] } = useQuery('/agent-workspaces')
   const selectedWorkspace = useMemo(
@@ -390,7 +392,8 @@ export default function NewTaskPage() {
           !isSkillBound &&
           skillPrompt &&
           options.body.userMessageParts.some((part) => part.type === 'text' && part.text.includes(skillPrompt))
-        const needsConnector = connector && agent && !agent.mcps?.includes(connector.id)
+        const needsConnector =
+          connector && selectedMcpIds.includes(connector.id) && agent && !agent.mcps?.includes(connector.id)
         if (needsSkill || needsConnector) {
           await updateAgent({
             ...(needsSkill && { skillUpdates: [{ skillId: launchSkill.id, isEnabled: true }] }),
@@ -406,8 +409,17 @@ export default function NewTaskPage() {
           agentPlaceholderRef.current = { target, session }
           closeConversationTabs('agents', result.deletedDuplicateSessionIds)
         }
-        if (draftAgentModelId && session.model !== draftAgentModelId) {
-          const updated = await updateSession({ id: session.id, model: draftAgentModelId }, { showSuccessToast: false })
+        const changeModel = draftAgentModelId && session.model !== draftAgentModelId
+        const changeMcps = selectedMcpIds.length > 0 || Boolean(session.selectedMcpIds?.length)
+        if (changeModel || changeMcps) {
+          const updated = await updateSession(
+            {
+              id: session.id,
+              ...(changeModel && { model: draftAgentModelId }),
+              ...(changeMcps && { selectedMcpIds })
+            },
+            { showSuccessToast: false }
+          )
           if (!isCurrent()) return false
           if (!updated) {
             agentInFlightRef.current = false
@@ -452,6 +464,7 @@ export default function NewTaskPage() {
       closeConversationTabs,
       agent,
       connector,
+      selectedMcpIds,
       isSkillBound,
       launchLoading,
       launchSkill,
@@ -486,6 +499,7 @@ export default function NewTaskPage() {
     agentEpochRef.current += 1
     agentPlaceholderRef.current = null
     setDraftAgentModelId(null)
+    setDraftMcpIds([])
     setAgentId(nextAgentId)
   }, [])
   const handleDraftModelSelect = useCallback((model: Model) => {
@@ -555,7 +569,13 @@ export default function NewTaskPage() {
                     agentId={agentId ?? ''}
                     sessionId={temporaryAgentSessionId}
                     // MEA: draftScopeKey={agentDraftScopeKey}；v2.1.4 已按临时 sessionId 隔离草稿。
-                    sessionOverride={{ workspace: agentWorkspace, workspaceId: agentWorkspaceId }}
+                    sessionOverride={{
+                      workspace: agentWorkspace,
+                      workspaceId: agentWorkspaceId,
+                      selectedMcpIds,
+                      launchMcpId: connector?.id,
+                      onDraftMcpChange: setDraftMcpIds
+                    }}
                     resolvedAgent={agent}
                     resolvedModel={agentModel}
                     resolvedWorkspaceWarning={null}

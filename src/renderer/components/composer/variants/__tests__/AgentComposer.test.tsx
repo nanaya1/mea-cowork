@@ -82,6 +82,7 @@ const mocks = vi.hoisted(() => ({
   inputAdapterFocus: vi.fn(),
   surfaceFocus: vi.fn(),
   quickPanelOpen: vi.fn(),
+  persistPinnedIds: vi.fn().mockResolvedValue(undefined),
   pinnedToolIds: ['composer:new-session', 'skills'] as string[],
   pinnedLauncherIds: [] as readonly string[],
   toolLaunchers: [] as ComposerToolLauncher[],
@@ -687,7 +688,7 @@ vi.mock('@renderer/data/hooks/usePreference', () => ({
       'chat.message.render_as_markdown': mocks.renderAsMarkdown,
       'agent.session.display_mode': mocks.sessionLayout === 'classic' ? 'agent' : (mocks.sessionLayout ?? 'workdir')
     }
-    return [values[key]]
+    return [values[key], key === 'agent.input.toolbar.pinned_tools' ? mocks.persistPinnedIds : undefined]
   }
 }))
 
@@ -913,6 +914,7 @@ describe('AgentComposer', () => {
     mocks.inputAdapterFocus.mockReset()
     mocks.surfaceFocus.mockReset()
     mocks.quickPanelOpen.mockReset()
+    mocks.persistPinnedIds.mockClear()
     mocks.pinnedToolIds = ['composer:new-session', 'skills']
     mocks.pinnedLauncherIds = []
     mocks.toolLaunchers = []
@@ -2213,8 +2215,38 @@ describe('AgentComposer', () => {
     expect(onCreateEmptySession).toHaveBeenCalledTimes(1)
   })
 
-  // #20766: first paint highlights MCP from the agent's current bindings, before the panel opens.
-  it('highlights MCP from the agent bindings on first render before the panel opens', () => {
+  it('shows MCP only while selected unless manually pinned, without changing preferences', () => {
+    const composer = (selectedMcpIds: string[]) => (
+      <AgentHomeComposer
+        agentId="agent-1"
+        sessionId="draft"
+        sendMessage={mocks.sendMessage}
+        stop={mocks.stop}
+        isStreaming={false}
+        sessionOverride={{ ...createControlledSession(), selectedMcpIds }}
+        resolvedAgent={{ ...createControlledAgent(), mcps: ['server-1', 'server-2'] }}
+      />
+    )
+    const { rerender } = render(composer([]))
+    const shortcut = () => screen.queryByRole('button', { name: 'MCP' })
+    expect(shortcut()).not.toBeInTheDocument()
+    rerender(composer(['server-1', 'server-2']))
+    expect(shortcut()).toHaveAttribute('data-active', 'true')
+    rerender(composer(['server-2']))
+    expect(shortcut()).toHaveAttribute('data-active', 'true')
+    rerender(composer([]))
+    expect(shortcut()).not.toBeInTheDocument()
+
+    mocks.pinnedToolIds = ['skills', 'mcp-status']
+    rerender(composer(['server-1']))
+    expect(shortcut()).toHaveAttribute('data-active', 'true')
+    rerender(composer([]))
+    expect(shortcut()).toBeInTheDocument()
+    expect(shortcut()).not.toHaveAttribute('data-active')
+    expect(mocks.persistPinnedIds).not.toHaveBeenCalled()
+  })
+
+  it('highlights an already pinned MCP shortcut without writing preferences again', () => {
     mocks.pinnedToolIds = ['mcp-status']
 
     render(
@@ -2228,6 +2260,7 @@ describe('AgentComposer', () => {
       />
     )
 
+    expect(mocks.persistPinnedIds).not.toHaveBeenCalled()
     expect(within(screen.getByTestId('composer-left-controls')).getByRole('button', { name: 'MCP' })).toHaveAttribute(
       'data-active',
       'true'

@@ -33,6 +33,7 @@ import {
   mergeAgentLoopbackProxyBypass
 } from '@main/services/proxy/agentProxyEnvironment'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
+import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 import type { AgentEntity, AgentPermissionMode } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { McpServer } from '@shared/data/types/mcpServer'
@@ -315,7 +316,7 @@ export async function deriveConnectionConfig(
 
   const session = agentSessionService.getById(sessionId)
   if (!session?.agentId) return unroutable
-  const agent = agentService.getAgent(session.agentId)
+  const agent = scopeAgentMcps(agentService.getAgent(session.agentId), session.selectedMcpIds)
   if (!agent) return unroutable
   // A cleared agent default still routes when the session carries its own
   // override — only a session with no effective model is unroutable.
@@ -520,7 +521,7 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
   const session = agentSessionService.getById(sessionId)
   if (!session?.agentId) return undefined
 
-  const agent = agentService.getAgent(session.agentId)
+  const agent = scopeAgentMcps(agentService.getAgent(session.agentId), session.selectedMcpIds)
   if (!agent) return undefined
   // A cleared agent default still routes when the session carries its own
   // override — only a session with no effective model is unroutable.

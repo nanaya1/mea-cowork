@@ -68,6 +68,7 @@ import {
   WEB_SEARCH_TOOL_NAME
 } from '@shared/ai/builtinTools'
 import { claudeToolRequiresUserInteraction } from '@shared/ai/claudecode/toolRegistry'
+import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { UniqueModelId } from '@shared/data/types/model'
@@ -180,7 +181,7 @@ export async function buildClaudeCodeSessionSettings(
   if (!session.agentId) {
     throw new Error(`Cannot build settings for orphan session ${session.id} — its agent was deleted`)
   }
-  const agent = agentSnapshot ?? agentService.getAgent(session.agentId)
+  const agent = agentSnapshot ?? scopeAgentMcps(agentService.getAgent(session.agentId), session.selectedMcpIds)
   if (!agent) {
     throw new Error(`Agent not found for session ${session.id}: ${session.agentId}`)
   }
@@ -283,7 +284,7 @@ export async function buildClaudeCodeSessionSettings(
     const metadataRef = mcpToolMetadata
     void mcpWarm.warm
       .then(async () => {
-        const liveAgent = agentService.getAgent(agent.id)
+        const liveAgent = scopeAgentMcps(agentService.getAgent(agent.id), agent.mcps)
         if (!liveAgent) return
         await sessionState().getToolPolicySnapshot(session.id)?.update(liveAgent)
         const freshMetadata = await buildMcpToolMetadata(liveAgent)

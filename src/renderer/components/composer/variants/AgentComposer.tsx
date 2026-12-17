@@ -173,6 +173,9 @@ const createSkillQuickPanelItems = (
 }
 
 type AgentComposerSessionSnapshot = {
+  selectedMcpIds?: string[]
+  launchMcpId?: string
+  onDraftMcpChange?: (ids: string[]) => void
   workspace?: AgentConversationWorkspace | null
   workspaceId?: string | null
 }
@@ -354,19 +357,28 @@ const AgentComposerRoot = ({
     enabled: isActiveTab && Boolean(session && agent && hasNewSessionShortcutAction)
   })
 
+  const { updateSession: saveMcpSelection } = useUpdateSession()
   const sessionSlashCommands = useAgentSessionSlashCommands(sessionId)
   const sessionData = useMemo(() => {
     if (!session || !agent) return undefined
+    const availableMcpIds = new Set(agent.mcps)
+    if (session.launchMcpId) availableMcpIds.add(session.launchMcpId)
     const accessiblePaths = toAccessiblePaths(session.workspace?.type === 'user' ? session.workspace.path : undefined)
     return {
       agentId,
       sessionId,
+      availableMcpIds: [...availableMcpIds],
+      selectedMcpIds: session.selectedMcpIds?.filter((id) => availableMcpIds.has(id)) ?? agent.mcps ?? [],
+      updateSelectedMcps: async (ids: string[]) => {
+        if (session.onDraftMcpChange) return session.onDraftMcpChange(ids)
+        await saveMcpSelection({ id: sessionId, selectedMcpIds: ids }, { showSuccessToast: false })
+      },
       agentType: agent.type,
       accessiblePaths,
       slashCommands: sessionSlashCommands,
       knowledgeBaseIds: agent.knowledgeBaseIds ?? []
     }
-  }, [session, agent, agentId, sessionId, sessionSlashCommands])
+  }, [session, agent, agentId, sessionId, sessionSlashCommands, saveMcpSelection])
 
   const initialState = useMemo(
     () => ({
@@ -1594,7 +1606,10 @@ const AgentComposerInner = ({
     getAdditionalItems: getEntityReferenceItems
   })
 
-  const mcpToolbarActive = isMcpToolbarActive({ scope: TopicType.Session, agent })
+  const mcpToolbarActive = isMcpToolbarActive({
+    scope: TopicType.Session,
+    selectedMcpIds: toolsSession?.selectedMcpIds
+  })
   const toolbarCustomTools = useMemo<ComposerToolbarCustomTool[]>(() => {
     const newSessionLabel = t('agent.session.new')
     const skillLabel = t('plugins.skills')
@@ -1665,6 +1680,7 @@ const AgentComposerInner = ({
       <ComposerToolbarShortcuts
         scope={TopicType.Session}
         pinnedIds={pinnedToolIds}
+        temporaryId={mcpToolbarActive ? ComposerPanelSymbol.McpStatus : undefined}
         onPinnedIdsChange={setPinnedToolIds}
         onResetPinnedIds={resetPinnedToolIds}
         isDefault={pinnedToolsAtDefault}
@@ -1682,6 +1698,7 @@ const AgentComposerInner = ({
     [
       customizeToolbarOpen,
       isModelUnavailable,
+      mcpToolbarActive,
       pinnedToolIds,
       pinnedToolsAtDefault,
       resetPinnedToolIds,
