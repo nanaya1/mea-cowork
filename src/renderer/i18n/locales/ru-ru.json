@@ -5490,6 +5490,7 @@
   "settings.profile.display_name_unsupported": "Этот сервер 雪浪工匠 не поддерживает изменение отображаемого имени.",
   "settings.profile.edit_display_name": "Изменить отображаемое имя",
   "settings.profile.login_account": "Учётная запись для входа",
+  "settings.profile.management_reauthorize": "Выйдите и войдите снова, чтобы разрешить доступ к центру управления.",
   "settings.profile.open_management_center": "Центр управления",
   "settings.profile.phone": "Мобильный телефон",
   "settings.profile.title": "Личная информация",

@@ -22,6 +22,7 @@ export function ProfileSettings() {
     () => ipcApi.request('enterprise.personal.phone'),
     { shouldRetryOnError: false }
   )
+  const [openingCenter, setOpeningCenter] = useState(false)
   const [draft, setDraft] = useState<string>()
   const [requestPending, setRequestPending] = useState(false)
   const [result, setResult] = useState<'authorization_required' | 'unsupported' | 'failed'>()
@@ -178,11 +179,18 @@ export function ProfileSettings() {
               variant="outline"
               size="sm"
               className="ml-auto shrink-0 gap-1.5 shadow-none"
-              onClick={() =>
+              disabled={openingCenter}
+              onClick={() => {
+                setOpeningCenter(true)
                 void ipcApi
                   .request('enterprise.personal.open_management_center')
+                  .then((status) => {
+                    if (status === 'reauthorize') toast.error(t('settings.profile.management_reauthorize'))
+                    if (status === 'failed') toast.error(t('settings.provider.xuelang.portal_failed'))
+                  })
                   .catch(() => toast.error(t('settings.provider.xuelang.portal_failed')))
-              }>
+                  .finally(() => setOpeningCenter(false))
+              }}>
               {t('settings.profile.open_management_center')}
               <ArrowUpRight className="size-3.5" aria-hidden />
             </Button>

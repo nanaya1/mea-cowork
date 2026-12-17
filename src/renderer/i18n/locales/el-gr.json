@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "Αυτός ο διακομιστής 雪浪工匠 δεν υποστηρίζει αλλαγή του εμφανιζόμενου ονόματος.",
   "settings.profile.edit_display_name": "Επεξεργασία εμφανιζόμενου ονόματος",
   "settings.profile.login_account": "Λογαριασμός σύνδεσης",
+  "settings.profile.management_reauthorize": "Αποσυνδεθείτε και συνδεθείτε ξανά για να επιτρέψετε την πρόσβαση στο κέντρο διαχείρισης.",
   "settings.profile.open_management_center": "Κέντρο διαχείρισης",
   "settings.profile.phone": "Κινητό τηλέφωνο",
   "settings.profile.title": "Προσωπικές πληροφορίες",

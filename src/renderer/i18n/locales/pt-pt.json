@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "Este servidor de 雪浪工匠 não permite editar o nome apresentado.",
   "settings.profile.edit_display_name": "Editar nome de apresentação",
   "settings.profile.login_account": "Conta de início de sessão",
+  "settings.profile.management_reauthorize": "Saia e entre novamente para autorizar o acesso ao centro de gerenciamento.",
   "settings.profile.open_management_center": "Abrir centro de gestão",
   "settings.profile.phone": "Telemóvel",
   "settings.profile.title": "Informações pessoais",

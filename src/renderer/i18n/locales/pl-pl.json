@@ -5562,6 +5562,7 @@
   "settings.profile.display_name_unsupported": "Ten serwer 雪浪工匠 nie obsługuje edycji wyświetlanej nazwy.",
   "settings.profile.edit_display_name": "Edytuj nazwę wyświetlaną",
   "settings.profile.login_account": "Konto logowania",
+  "settings.profile.management_reauthorize": "Wyloguj się i zaloguj ponownie, aby zezwolić na dostęp do centrum zarządzania.",
   "settings.profile.open_management_center": "Otwórz centrum zarządzania",
   "settings.profile.phone": "Numer telefonu",
   "settings.profile.title": "Konto",

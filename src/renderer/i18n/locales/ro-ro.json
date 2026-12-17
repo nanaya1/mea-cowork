@@ -5489,6 +5489,7 @@
   "settings.profile.display_name_unsupported": "Acest server 雪浪工匠 nu permite editarea numelui afișat.",
   "settings.profile.edit_display_name": "Editează numele afișat",
   "settings.profile.login_account": "Cont de autentificare",
+  "settings.profile.management_reauthorize": "Deconectează-te și autentifică-te din nou pentru a autoriza accesul la centrul de administrare.",
   "settings.profile.open_management_center": "Deschide centrul de administrare",
   "settings.profile.phone": "Număr de telefon",
   "settings.profile.title": "Informații personale",

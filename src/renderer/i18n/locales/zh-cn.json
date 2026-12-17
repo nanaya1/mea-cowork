@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "当前雪浪工匠服务端不支持修改显示名。",
   "settings.profile.edit_display_name": "修改显示名",
   "settings.profile.login_account": "登录账号",
+  "settings.profile.management_reauthorize": "请退出账号并重新登录，授权访问管理中心。",
   "settings.profile.open_management_center": "前往管理中心",
   "settings.profile.phone": "手机号",
   "settings.profile.title": "个人主页",

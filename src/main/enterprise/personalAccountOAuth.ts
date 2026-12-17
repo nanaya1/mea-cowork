@@ -17,6 +17,7 @@ const oauthTimeout = 10 * 60_000
 const networkTimeout = 30_000
 
 const tokenResponse = z.object({
+  scope: z.string().optional(),
   access_token: z.string().min(1),
   refresh_token: z.string().min(1),
   token_type: z.literal('Bearer'),
@@ -24,6 +25,7 @@ const tokenResponse = z.object({
 })
 
 const credentialSchema = z.object({
+  scope: z.string().optional(),
   accessToken: z.string().min(1),
   refreshToken: z.string().min(1),
   expiresAt: z.number().int().positive(),
@@ -83,7 +85,7 @@ export function parsePersonalOAuthCredential(value: string): PersonalOAuthCreden
 }
 
 async function requestTokens(
-  config: ReturnType<typeof oauthConfig>,
+  config: ReturnType<typeof oauthConfig> & { scope?: string },
   params: Record<string, string>,
   signal: AbortSignal
 ): Promise<PersonalOAuthCredential> {
@@ -105,6 +107,7 @@ async function requestTokens(
   return {
     origin: config.origin,
     clientId: config.clientId,
+    scope: tokens.scope ?? config.scope,
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
     expiresAt: Date.now() + tokens.expires_in * 1000
@@ -168,7 +171,7 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
     authorizeUrl: `${config.origin}/oauth2/authorize`,
     tokenUrl: `${config.origin}/oauth2/token`,
     redirectUri: callbackUri,
-    scope: 'client:access'
+    scope: 'client:access client:web:login'
   })
   const request = client.createAuthorizationRequest()
   const active: Attempt = {

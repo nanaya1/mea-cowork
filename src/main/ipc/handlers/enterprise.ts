@@ -7,7 +7,6 @@ import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
 import {
   cancelPersonalOAuth,
   getPersonalOAuthStatus,
-  managementCenterUrl,
   personalAccountEndpoint,
   startPersonalOAuth
 } from '@main/enterprise/personalAccountOAuth'
@@ -19,6 +18,7 @@ import {
   getPersonalAccountPhone,
   getPersonalLegacyImportStatus,
   getPersonalModelSyncStatus,
+  openPersonalManagementCenter,
   syncPersonalModelConfig,
   updatePersonalDisplayName,
   wasPersonalLoginExpired
@@ -45,9 +45,7 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
       ? 'no_keys'
       : status
   },
-  'enterprise.personal.open_management_center': async () => {
-    await shell.openExternal(managementCenterUrl().href)
-  },
+  'enterprise.personal.open_management_center': async () => openPersonalManagementCenter(),
   'enterprise.personal.open_model_portal': async () => {
     await shell.openExternal(new URL('/model/keys', personalAccountEndpoint()).href)
   },

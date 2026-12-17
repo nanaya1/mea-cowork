@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "目前的雪浪工匠伺服器不支援修改顯示名稱。",
   "settings.profile.edit_display_name": "修改顯示名稱",
   "settings.profile.login_account": "登入帳號",
+  "settings.profile.management_reauthorize": "請登出帳號並重新登入，授權存取管理中心。",
   "settings.profile.open_management_center": "前往管理中心",
   "settings.profile.phone": "手機號碼",
   "settings.profile.title": "個人資訊",

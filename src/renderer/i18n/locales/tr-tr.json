@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "Bu 雪浪工匠 sunucusu görünen adın değiştirilmesini desteklemiyor.",
   "settings.profile.edit_display_name": "Görünen adı düzenle",
   "settings.profile.login_account": "Oturum açma hesabı",
+  "settings.profile.management_reauthorize": "Yönetim merkezine erişime izin vermek için çıkış yapıp tekrar giriş yapın.",
   "settings.profile.open_management_center": "Yönetim merkezine git",
   "settings.profile.phone": "Cep telefonu",
   "settings.profile.title": "Kişisel Bilgiler",

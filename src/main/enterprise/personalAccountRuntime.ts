@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { BrowserWindow, dialog, type MessageBoxOptions, net, safeStorage } from 'electron'
+import { BrowserWindow, dialog, type MessageBoxOptions, net, safeStorage, shell } from 'electron'
 import * as z from 'zod'
 
 import { application } from '@application'
@@ -25,6 +25,7 @@ import { t } from '@main/i18n'
 import { readPersonalAccountData } from './personalAccountLogin'
 import {
   parsePersonalOAuthCredential,
+  personalAccountEndpoint,
   type PersonalOAuthCredential,
   PersonalOAuthExpiredError,
   type PersonalOAuthSession,
@@ -42,6 +43,7 @@ import { applyPersonalModelSnapshot } from './personalModelSync'
 
 const logger = loggerService.withContext('PersonalAccountRuntime')
 
+let accountGeneration = 0
 let busy = false
 let stoppedRuntime = false
 let modelSync: { controller: AbortController; promise: Promise<number | null> } | undefined
@@ -136,6 +138,51 @@ function refreshAccount(root: string, profile: PersonalProfile, file: string, cr
   return promise
 }
 
+const ticketPath = '/api/v1/client/auth/personal-web-ticket'
+const webTicket = z.object({
+  code: z.literal(200),
+  data: z.object({
+    ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    expiresIn: z.number().int().positive().max(60),
+    userId: z.string().min(1)
+  })
+})
+
+class WebAuthorizationRequired extends Error {}
+
+// MEA:personal-profile-startup Keep the ticket in main and reject a switch even if the same user signs back in.
+export async function openPersonalManagementCenter(): Promise<'opened' | 'reauthorize' | 'failed'> {
+  const generation = accountGeneration
+  try {
+    if (busy) return 'failed'
+    const session = requirePersonalResourceSession()
+    const origin = personalAccountEndpoint()
+    const response = await session.request(ticketPath, AbortSignal.timeout(30_000))
+    if (response.status === 401) return 'reauthorize'
+    const body = await response.json().catch(() => null)
+    if (
+      response.status === 403 &&
+      (response.headers.get('WWW-Authenticate')?.includes('insufficient_scope') || body?.error === 'insufficient_scope')
+    )
+      return 'reauthorize'
+    const result = webTicket.safeParse(body)
+    if (response.status !== 200 || !result.success || result.data.data.userId !== session.userId) {
+      if (typeof body?.requestId === 'string') logger.warn('Management ticket rejected', { requestId: body.requestId })
+      return 'failed'
+    }
+    session.assertCurrent()
+    if (generation !== accountGeneration || origin !== personalAccountEndpoint()) return 'failed'
+    const url = new URL('/personal-client/callback', origin)
+    url.hash = 'ticket=' + result.data.data.ticket
+    await shell.openExternal(url.href)
+    return 'opened'
+  } catch (error) {
+    return error instanceof WebAuthorizationRequired || error instanceof PersonalOAuthExpiredError
+      ? 'reauthorize'
+      : 'failed'
+  }
+}
+
 async function accountRequest(
   root: string,
   profile: PersonalProfile,
@@ -144,18 +191,22 @@ async function accountRequest(
   json?: unknown
 ) {
   const file = personalCredentialPath(root, profile)
-  const request = (credential: PersonalOAuthCredential) =>
-    fetch(`${credential.origin}${path}`, {
+  const isTicket = path === ticketPath
+  const request = (credential: PersonalOAuthCredential) => {
+    if (isTicket && !credential.scope?.split(' ').includes('client:web:login')) throw new WebAuthorizationRequired()
+    return fetch(`${credential.origin}${path}`, {
       credentials: 'omit',
       redirect: 'error',
-      method: json === undefined ? 'GET' : 'POST',
+      method: isTicket || json !== undefined ? 'POST' : 'GET',
       headers: {
+        ...(isTicket ? { Accept: 'application/json' } : {}),
         Authorization: `Bearer ${credential.accessToken}`,
         ...(json === undefined ? {} : { 'Content-Type': 'application/json' })
       },
       body: json === undefined ? undefined : JSON.stringify(json),
       signal
     })
+  }
   try {
     const credential = readCredential(file)
     if (credential.expiresAt <= Date.now()) return request(await refreshAccount(root, profile, file, credential))
@@ -344,6 +395,7 @@ export async function changePersonalAccount(
 ): Promise<'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching' | 'stop_failed'> {
   if (busy || stoppedRuntime) return 'busy'
   busy = true
+  accountGeneration++
   let releaseWorkAdmission: (() => void) | undefined
   try {
     const root = getPersonalDataRoot()

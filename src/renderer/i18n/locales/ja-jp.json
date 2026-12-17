@@ -5488,6 +5488,7 @@
   "settings.profile.display_name_unsupported": "この 雪浪工匠 サーバーでは表示名を編集できません。",
   "settings.profile.edit_display_name": "表示名を編集",
   "settings.profile.login_account": "ログインアカウント",
+  "settings.profile.management_reauthorize": "管理センターへのアクセスを許可するには、一度ログアウトして再度ログインしてください。",
   "settings.profile.open_management_center": "管理センターを開く",
   "settings.profile.phone": "携帯電話番号",
   "settings.profile.title": "個人情報",

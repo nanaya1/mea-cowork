@@ -40,9 +40,9 @@ describe('personal account OAuth', () => {
     expect(personalAccountEndpoint()).toBe(baseUrl)
   })
 
-  it('requests display-name write access during normal sign-in', async () => {
+  it('requests resource and web login access during normal sign-in', async () => {
     const login = await startPersonalOAuth(async () => true)
-    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('client:access')
+    expect(new URL(login.authorizationUrl).searchParams.get('scope')).toBe('client:access client:web:login')
   })
 
   it('ignores replaced callback state and verifies the user before activating a workspace', async () => {
@@ -65,6 +65,7 @@ describe('personal account OAuth', () => {
           authorization.searchParams.get('code_challenge')
         )
         return Response.json({
+          scope: 'client:access client:web:login',
           access_token: 'access',
           refresh_token: 'refresh',
           token_type: 'Bearer',
@@ -87,7 +88,13 @@ describe('personal account OAuth', () => {
     await currentResponse.text()
     await vi.waitFor(() => expect(getPersonalOAuthStatus().phase).toBe('idle'))
     expect(activate).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ serverInstanceId: 'instance', userId: '7', username: 'user', displayName: 'Person' })
+      expect.objectContaining({
+        credential: expect.objectContaining({ scope: 'client:access client:web:login' }),
+        serverInstanceId: 'instance',
+        userId: '7',
+        username: 'user',
+        displayName: 'Person'
+      })
     )
   })
 })

@@ -5489,6 +5489,7 @@
   "settings.profile.display_name_unsupported": "Tento server 雪浪工匠 nepodporuje úpravy zobrazovaného jména.",
   "settings.profile.edit_display_name": "Upravit zobrazované jméno",
   "settings.profile.login_account": "Přihlašovací účet",
+  "settings.profile.management_reauthorize": "Pro povolení přístupu do centra správy se odhlaste a znovu přihlaste.",
   "settings.profile.open_management_center": "Otevřít centrum správy",
   "settings.profile.phone": "Mobilní telefon",
   "settings.profile.title": "Účet",
