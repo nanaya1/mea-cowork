@@ -11,6 +11,34 @@
 !include x64.nsh
 !include FileFunc.nsh
 
+!macro verifyRuntimeFile KEY FILE
+  ReadINIStr $0 "$INSTDIR\resources\runtime-checksums.ini" "SHA256" "${KEY}"
+  StrLen $1 $0
+  ${If} $1 == 64
+    ${StdUtils.HashFile} $1 "SHA2-256" "$INSTDIR\${FILE}"
+  ${Else}
+    StrCpy $1 "invalid manifest"
+  ${EndIf}
+  ${If} $0 != $1
+  ${OrIf} $1 == "invalid manifest"
+    DetailPrint "Runtime integrity check failed: $INSTDIR\${FILE} (expected $0, got $1)"
+    MessageBox MB_OK|MB_ICONSTOP "安装完整性校验失败：$INSTDIR\${FILE}$\r$\n请检查安装目录权限、安全软件隔离记录及安装包，退出旧版本后重新安装。无需删除用户数据。" /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+!macroend
+
+!macro customInstall
+  Push $0
+  Push $1
+  !insertmacro verifyRuntimeFile snapshot "snapshot_blob.bin"
+  !insertmacro verifyRuntimeFile context "v8_context_snapshot.bin"
+  !insertmacro verifyRuntimeFile exe "${APP_EXECUTABLE_FILENAME}"
+  !insertmacro verifyRuntimeFile asar "resources\app.asar"
+  Pop $1
+  Pop $0
+!macroend
+
 ; https://github.com/electron-userland/electron-builder/issues/1122
 !ifndef BUILD_UNINSTALLER
   ; Check VC++ Redistributable based on architecture stored in $1
