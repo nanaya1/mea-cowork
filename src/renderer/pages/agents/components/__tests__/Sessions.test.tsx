@@ -1213,8 +1213,8 @@ describe('Sessions', () => {
     expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('shows fifty sessions in left-panel time groups and loads five more per expansion', () => {
-    preferenceMocks.values.set('agent.session.display_mode', 'time')
+  it.each(['time', 'agent', 'workdir'])('shows all left-panel sessions without show-more in %s mode', (mode) => {
+    preferenceMocks.values.set('agent.session.display_mode', mode)
     setupSessions({
       sessions: [
         ...Array.from({ length: 56 }, (_, index) =>
@@ -1231,18 +1231,10 @@ describe('Sessions', () => {
 
     render(<SessionsForTest />)
 
-    expect(screen.getByText('Today')).toBeInTheDocument()
-    expect(screen.getByText('Session 50')).toBeInTheDocument()
-    expect(screen.queryByText('Session 51')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Expand display' }))
-
-    expect(screen.getByText('Session 55')).toBeInTheDocument()
-    expect(screen.queryByText('Session 56')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Expand display' }))
-
-    expect(screen.getByText('Session 56')).toBeInTheDocument()
+    if (mode === 'time') expect(screen.getByText('Today')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Session \d+$/)).toHaveLength(56)
+    expect(screen.getByText('Older session')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expand display' })).not.toBeInTheDocument()
   })
 
   it('creates a first-agent session from the header when there are agents but no sessions', async () => {
@@ -2026,7 +2018,7 @@ describe('Sessions', () => {
     })
   })
 
-  it('reveals a history-selected session hidden by search and show-more with row focus', async () => {
+  it('focuses a history-selected session already visible beyond the first five rows', async () => {
     setupSessions({
       sessions: Array.from({ length: 6 }, (_, index) =>
         createSession({
@@ -2039,7 +2031,7 @@ describe('Sessions', () => {
 
     const { rerender } = render(<SessionsForTest />)
 
-    expect(screen.queryByText('Session 6')).not.toBeInTheDocument()
+    expect(screen.getByText('Session 6')).toBeInTheDocument()
 
     vi.useFakeTimers()
     rerender(
