@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BuiltinAgentIdContext } from '@renderer/components/chat/messages/builtinAgentDisplay'
+
 const navigateToRoute = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../MessageListProvider', () => ({
@@ -26,6 +28,35 @@ import { SessionResultCards } from '../SessionResultCards'
 describe('SessionResultCards', () => {
   beforeEach(() => {
     navigateToRoute.mockReset()
+  })
+
+  it('maps only the built-in receiver name in historical results', () => {
+    render(
+      <BuiltinAgentIdContext value="builtin">
+        <SessionResultCards
+          targets={[
+            {
+              agentId: 'builtin',
+              agentName: 'MEA Cowork',
+              kind: 'send',
+              renderKey: '1',
+              sessionId: '1',
+              sessionName: 'First'
+            },
+            {
+              agentId: 'custom',
+              agentName: 'MEA Cowork',
+              kind: 'send',
+              renderKey: '2',
+              sessionId: '2',
+              sessionName: 'Second'
+            }
+          ]}
+        />
+      </BuiltinAgentIdContext>
+    )
+    expect(screen.getAllByText('智能体集成开发环境 / First')).not.toHaveLength(0)
+    expect(screen.getAllByText('MEA Cowork / Second')).not.toHaveLength(0)
   })
 
   it('renders completed session actions after the reply and opens their targets directly', async () => {

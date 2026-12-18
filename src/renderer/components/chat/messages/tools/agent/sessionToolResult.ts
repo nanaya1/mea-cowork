@@ -11,6 +11,7 @@ export interface SessionCreateResult {
 }
 
 export interface SessionToolTarget {
+  agentId?: string
   agentName?: string
   kind: 'create' | 'send'
   renderKey: string
@@ -130,6 +131,7 @@ export function getSessionToolTarget(toolResponse: ToolResponseLike): SessionToo
   const sessionId = result?.delivery?.receiver?.sessionId
   if (!sessionId) return undefined
   return {
+    agentId: result.delivery?.receiver?.agentId,
     agentName: result.delivery?.receiverSnapshot?.agentName?.trim() || undefined,
     kind: 'send',
     renderKey: toolResponse.toolCallId ?? toolResponse.id,

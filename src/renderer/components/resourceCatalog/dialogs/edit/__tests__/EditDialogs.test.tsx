@@ -794,6 +794,40 @@ function createDeferred<T>() {
 }
 
 describe('edit dialogs', () => {
+  it.each(['agent', 'assistant'])('displays the built-in %s brand without saving it as a rename', async (kind) => {
+    const update = kind === 'agent' ? updateAgentMock : updateAssistantMock
+    render(
+      kind === 'agent' ? (
+        <AgentEditDialog
+          open
+          resource={{
+            ...AGENT,
+            name: 'MEA Cowork',
+            configuration: { ...AGENT.configuration, builtin_role: 'assistant' }
+          }}
+          onOpenChange={vi.fn()}
+        />
+      ) : (
+        <AssistantEditDialog
+          open
+          resource={{ ...ASSISTANT, name: 'MEA Cowork', builtinRole: 'assistant' }}
+          onOpenChange={vi.fn()}
+        />
+      )
+    )
+    const input = screen.getByLabelText('Name')
+    expect(input).toHaveValue('智能体集成开发环境')
+    fireEvent.blur(input)
+    expect(update).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Updated description' } })
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ body: { description: 'Updated description' } }))
+    expect(input).toHaveValue('智能体集成开发环境')
+    fireEvent.change(input, { target: { value: 'My custom name' } })
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ body: expect.objectContaining({ name: 'My custom name' }) })
+    )
+  })
+
   it('binds a prompt to the assistant being edited', async () => {
     render(<AssistantEditDialog open resource={ASSISTANT} onOpenChange={vi.fn()} />)
 

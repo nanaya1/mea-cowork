@@ -32,6 +32,7 @@ import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import type { AgentDetail } from '@renderer/types/resourceCatalog'
 import { getPermissionModeCards } from '@renderer/utils/agent'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import {
   type AgentFormState,
   applyAgentFormPatch,
@@ -513,6 +514,7 @@ function AgentEditDialogContent({
       <>
         <TabsContent value="basic" forceMount hidden={activeTab !== 'basic'} className="m-0">
           <AgentBasicFields
+            displayName={values.name === resource.name ? getAgentDisplayName(resource) : undefined}
             form={form}
             modelFilter={modelFilter}
             isModelDisabled={isModelDisabled}
@@ -563,6 +565,7 @@ function AgentEditDialogContent({
 
 function AgentBasicFields({
   form,
+  displayName,
   modelFilter,
   isModelDisabled,
   portalContainer,
@@ -573,6 +576,7 @@ function AgentBasicFields({
   caps,
   agentType
 }: {
+  displayName?: string
   form: UseFormReturn<AgentEditFormValues>
   modelFilter?: ModelSelectorFilter
   isModelDisabled?: ModelSelectorFilter
@@ -592,6 +596,7 @@ function AgentBasicFields({
       <TextInputField
         form={form}
         name="name"
+        displayValue={displayName}
         label={t('common.name')}
         placeholder={t('library.config.agent.field.name.placeholder')}
         required

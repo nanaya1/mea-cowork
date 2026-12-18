@@ -27,6 +27,7 @@ import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import CopyButton from '@renderer/components/CopyButton'
 import { useAssistants } from '@renderer/hooks/useAssistant'
 import { useDefaultModel } from '@renderer/hooks/useModel'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { cn } from '@renderer/utils/style'
 import type { SelectionActionItem } from '@shared/data/preference/preferenceTypes'
 
@@ -236,7 +237,7 @@ const SelectionActionUserModal: FC<SelectionActionUserModalProps> = ({
                       className="overflow-hidden [&>span:last-child]:min-w-0 [&>span:last-child]:flex-1 [&>span:last-child]:overflow-hidden">
                       <AssistantItem>
                         <ModelAvatar model={defaultModel} size={18} className="shrink-0" />
-                        <AssistantName title={a.name}>{a.name}</AssistantName>
+                        <AssistantName title={getAssistantDisplayName(a)}>{getAssistantDisplayName(a)}</AssistantName>
                         {firstAssistantId === a.id && (
                           <CurrentTag isCurrent={true}>
                             {t('selection.settings.user_modal.assistant.default')}

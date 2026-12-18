@@ -575,6 +575,7 @@ export function EditDialogShell<TValues extends FieldValues>({
 export function TextInputField({
   form,
   name,
+  displayValue,
   label,
   labelClassName,
   description,
@@ -584,6 +585,7 @@ export function TextInputField({
 }: {
   form: UseFormReturn<any>
   name: 'name' | 'description'
+  displayValue?: string
   label: string
   labelClassName?: string
   description?: string
@@ -618,7 +620,7 @@ export function TextInputField({
                 className="min-h-16"
               />
             ) : (
-              <Input {...field} placeholder={placeholder} />
+              <Input {...field} value={displayValue ?? field.value} placeholder={placeholder} />
             )}
           </FormControl>
           {description ? (

@@ -3,6 +3,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Tooltip } from '@cherrystudio/ui'
+import { BuiltinAgentIdContext, getSnapshotAgentName } from '@renderer/components/chat/messages/builtinAgentDisplay'
 
 import { useOptionalMessageListActions } from '../../MessageListProvider'
 import type { SessionToolTarget } from './sessionToolResult'
@@ -14,6 +15,7 @@ export const SessionResultCards = React.memo(function SessionResultCards({
 }) {
   const { t } = useTranslation()
   const actions = useOptionalMessageListActions()
+  const builtinAgentId = React.use(BuiltinAgentIdContext)
 
   if (targets.length === 0) return null
 
@@ -24,7 +26,9 @@ export const SessionResultCards = React.memo(function SessionResultCards({
         const label = t(isCreate ? 'message.tools.sessionCreate.created' : 'message.tools.sessionSend.sent')
         const openLabel = t(isCreate ? 'message.tools.sessionCreate.open' : 'message.tools.sessionSend.open')
         const sessionName = target.sessionName || t('message.tools.sessionCreate.untitled')
-        const targetLabel = [target.agentName, sessionName].filter(Boolean).join(' / ')
+        const targetLabel = [getSnapshotAgentName(builtinAgentId, target.agentId, target.agentName), sessionName]
+          .filter(Boolean)
+          .join(' / ')
 
         return (
           <div

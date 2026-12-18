@@ -1,7 +1,9 @@
 import { Send } from 'lucide-react'
+import { use } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@cherrystudio/ui'
+import { BuiltinAgentIdContext, getSnapshotAgentName } from '@renderer/components/chat/messages/builtinAgentDisplay'
 import { SESSION_SEND_TOOL_NAME } from '@shared/ai/agentSessionDelivery'
 
 import type { ToolInput, ToolOutput } from '../shared/agentToolTypes'
@@ -46,7 +48,11 @@ export function SessionSendTool({
   const targetSessionName = result
     ? result.delivery?.receiverSnapshot?.sessionName?.trim() || t('message.tools.sessionCreate.untitled')
     : undefined
-  const targetAgentName = result?.delivery?.receiverSnapshot?.agentName?.trim()
+  const targetAgentName = getSnapshotAgentName(
+    use(BuiltinAgentIdContext),
+    result?.delivery?.receiver?.agentId,
+    result?.delivery?.receiverSnapshot?.agentName?.trim()
+  )
   const targetLabel = [targetAgentName, targetSessionName].filter(Boolean).join(' / ')
   const message = sessionInput.message?.trim()
   const errorText = hasError ? extractToolErrorText(output) : undefined

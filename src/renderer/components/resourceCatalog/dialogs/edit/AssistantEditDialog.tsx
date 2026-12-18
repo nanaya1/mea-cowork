@@ -36,6 +36,7 @@ import { useCloseBeforeAction } from '@renderer/hooks/useCloseBeforeAction'
 import { useGroupMutations, useGroups } from '@renderer/hooks/useGroups'
 import { usePromptProcessor } from '@renderer/hooks/usePromptProcessor'
 import { toast } from '@renderer/services/toast'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { MCP_MODE_OPTIONS, RESOURCE_PROMPT_POLISH_SYSTEM_PROMPT } from '@renderer/utils/resourceCatalog'
 import {
   type AssistantFormState,
@@ -371,6 +372,7 @@ function AssistantEditDialogContent({
       <>
         <TabsContent value="basic" forceMount hidden={activeTab !== 'basic'} className="m-0">
           <AssistantBasicFields
+            displayName={values.name === resource.name ? getAssistantDisplayName(resource) : undefined}
             form={form}
             modelFilter={modelFilter}
             isModelDisabled={isModelDisabled}
@@ -436,6 +438,7 @@ function AssistantEditDialogContent({
 
 function AssistantBasicFields({
   form,
+  displayName,
   modelFilter,
   isModelDisabled,
   portalContainer,
@@ -447,6 +450,7 @@ function AssistantBasicFields({
   onCreateGroup,
   onSettingsNavigate
 }: {
+  displayName?: string
   form: UseFormReturn<AssistantEditFormValues>
   modelFilter: EditDialogBaseProps['modelFilter']
   isModelDisabled: EditDialogBaseProps['isModelDisabled']
@@ -476,6 +480,7 @@ function AssistantBasicFields({
       <TextInputField
         form={form}
         name="name"
+        displayValue={displayName}
         label={t('common.name')}
         placeholder={t('library.config.basic.field.name.placeholder')}
         required

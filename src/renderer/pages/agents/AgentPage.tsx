@@ -7,6 +7,7 @@ import { cacheService } from '@data/CacheService'
 import { dataApiService } from '@data/DataApiService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
+import { BuiltinAgentIdContext } from '@renderer/components/chat/messages/builtinAgentDisplay'
 import type { ResourcePaneConfig, ResourcePaneCountButtonProps } from '@renderer/components/chat/panes/Shell'
 import { AgentResourceList } from '@renderer/components/chat/resourceList/AgentResourceList'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
@@ -41,10 +42,12 @@ import { toast } from '@renderer/services/toast'
 import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
 import type { AppRouter } from '@renderer/types/router'
 import { buildAgentFileWorkspaceKey, buildAgentSessionTopicId } from '@renderer/utils/agentSession'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { isDetailPageUrl } from '@renderer/utils/detailPage'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
+import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import { AGENT_WORKSPACE_TYPE, type AgentSessionWorkspaceSource } from '@shared/data/api/schemas/agentWorkspaces'
@@ -949,11 +952,16 @@ const AgentPage = () => {
       }
     : null
   const centerSurface = historyRecordsCenter ?? resourceCenter
+  const builtinAgentId = agents.find((agent) => agent.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT)?.id
 
   return (
-    <>
+    <BuiltinAgentIdContext value={builtinAgentId}>
       <AgentTabRuntime
-        title={visibleSession?.name?.trim() || visibleAgent?.name?.trim() || getDefaultRouteTitle('/app/agents')}
+        title={
+          visibleSession?.name?.trim() ||
+          getAgentDisplayName(visibleAgent).trim() ||
+          getDefaultRouteTitle('/app/agents')
+        }
         preserveVisuals={preserveTabVisuals}
         activeSessionId={activeSession?.id}
         activeSessionSource={activeSessionSource}
@@ -1000,7 +1008,7 @@ const AgentPage = () => {
           onCreated={handleAgentConversationSelect}
         />
       </Container>
-    </>
+    </BuiltinAgentIdContext>
   )
 }
 

@@ -14,7 +14,7 @@ vi.mock('@renderer/components/CopyButton', () => ({
 }))
 
 vi.mock('@renderer/hooks/useAssistant', () => ({
-  useAssistants: () => ({ assistants: [] })
+  useAssistants: () => ({ assistants: [{ id: 'builtin', name: 'MEA Cowork', builtinRole: 'assistant' }] })
 }))
 
 vi.mock('@renderer/hooks/useModel', () => ({
@@ -26,6 +26,22 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('SelectionActionUserModal', () => {
+  it('shows the built-in assistant display name and keeps its ID', async () => {
+    const onOk = vi.fn()
+    const editingAction = {
+      id: 'user-test',
+      name: 'Test',
+      enabled: true,
+      isBuiltIn: false,
+      prompt: 'Test',
+      assistantId: 'builtin'
+    }
+    render(<SelectionActionUserModal isModalOpen editingAction={editingAction} onOk={onOk} onCancel={vi.fn()} />)
+    expect(await screen.findByTitle('智能体集成开发环境')).toHaveTextContent('智能体集成开发环境')
+    fireEvent.click(screen.getByRole('button', { name: 'common.confirm' }))
+    expect(onOk).toHaveBeenCalledWith(editingAction)
+  })
+
   it('keeps the footer accessible when editing a long prompt', () => {
     const longPrompt = 'Keep the prompt inside the dialog.\n'.repeat(200)
     const onOk = vi.fn()

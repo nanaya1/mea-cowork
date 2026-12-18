@@ -1,12 +1,13 @@
 import dayjs from 'dayjs'
 import { ArrowUpRight, Bot, MousePointerClick, Sparkle, Target } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
-import { memo, useCallback, useMemo } from 'react'
+import { memo, use, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Checkbox, Tooltip } from '@cherrystudio/ui'
 import AppLogo from '@renderer/assets/images/logo.png'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
+import { BuiltinAgentIdContext, getSnapshotAgentName } from '@renderer/components/chat/messages/builtinAgentDisplay'
 import { useTheme } from '@renderer/hooks/useTheme'
 import type { Model } from '@renderer/types/model'
 import { PRODUCT_DISPLAY_NAME } from '@renderer/utils/builtinDisplayName'
@@ -61,7 +62,12 @@ export const AgentSessionDeliveryBadge: FC<{
   const { t } = useTranslation()
   const actions = useOptionalMessageListActions()
   const senderSessionLabel = delivery.senderSnapshot?.sessionName.trim() || delivery.sender.sessionId
-  const senderAgentLabel = delivery.senderSnapshot?.agentName.trim() || delivery.sender.agentId
+  const senderAgentLabel =
+    getSnapshotAgentName(
+      use(BuiltinAgentIdContext),
+      delivery.sender.agentId,
+      delivery.senderSnapshot?.agentName.trim()
+    ) || delivery.sender.agentId
   const senderLabel = t('agent.session_delivery.from', {
     agent: senderAgentLabel,
     session: senderSessionLabel

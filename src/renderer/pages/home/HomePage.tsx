@@ -9,6 +9,7 @@ import { loggerService } from '@logger'
 import type { ResourcePaneConfig, ResourcePaneCountButtonProps } from '@renderer/components/chat/panes/Shell'
 import { AssistantResourceList } from '@renderer/components/chat/resourceList/AssistantResourceList'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
+import { Topics } from '@renderer/components/chat/resourceList/Topics'
 import { ConversationSidebarToggleButton } from '@renderer/components/chat/shell/ConversationSidebarToggleButton'
 import type { ChatPanePosition } from '@renderer/components/chat/shell/paneLayout'
 import {
@@ -40,9 +41,10 @@ import type { ResourceListRevealPayload } from '@renderer/services/resourceListR
 import { toast } from '@renderer/services/toast'
 import type { AppRouter } from '@renderer/types/router'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { getTopicAssistantDisplayGroupId } from '@renderer/utils/chat/topicsHelpers'
-import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { isDetailPageUrl } from '@renderer/utils/detailPage'
+import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
@@ -54,7 +56,6 @@ import {
 } from './components/AssistantConversationPickerDialog'
 import { HomeTabRuntime } from './components/HomeTabRuntime'
 import { TopicRightPane } from './components/TopicRightPane'
-import { Topics } from '@renderer/components/chat/resourceList/Topics'
 import HomeTabs from './Tabs/HomeTabs'
 import type { AddNewTopicPayload } from './types'
 
@@ -318,7 +319,8 @@ const HomePage: FC = () => {
     visibleConversationId: visibleTopic?.id
   })
   const preserveTabVisuals = !!targetTopicId && visibleTopic?.id !== targetTopicId
-  const tabTitle = visibleTopic?.name?.trim() || visibleAssistant?.name?.trim() || getDefaultRouteTitle('/app/chat')
+  const tabTitle =
+    visibleTopic?.name?.trim() || getAssistantDisplayName(visibleAssistant).trim() || getDefaultRouteTitle('/app/chat')
 
   useEffect(() => {
     if (activeTopic) lastVisibleTopicRef.current = activeTopic
@@ -585,7 +587,14 @@ const HomePage: FC = () => {
             )
           }
         : null,
-    [activeResourceKind, shellPaneOpen, handleOpenAssistantChatFromLibrary, isWindowFrame, showSidebarControls, toggleShellPane]
+    [
+      activeResourceKind,
+      shellPaneOpen,
+      handleOpenAssistantChatFromLibrary,
+      isWindowFrame,
+      showSidebarControls,
+      toggleShellPane
+    ]
   )
   const historyRecordsCenter = historyRecordsActive
     ? {
