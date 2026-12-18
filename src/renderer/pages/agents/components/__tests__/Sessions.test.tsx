@@ -698,13 +698,12 @@ vi.mock('react-i18next', () => ({
   })
 }))
 
+import Sessions from '@renderer/components/chat/resourceList/Sessions'
 import {
   SESSION_AGENT_SECTION_ID,
   SESSION_PINNED_SECTION_ID,
   SESSION_WORKDIR_SECTION_ID
 } from '@renderer/utils/chat/sessionListHelpers'
-
-import Sessions from '@renderer/components/chat/resourceList/Sessions'
 
 const CURRENT_SESSION_ISO = new Date().toISOString()
 // Time groups only label themselves when the list spans more than one bucket, so fixtures that
@@ -1099,7 +1098,7 @@ describe('Sessions', () => {
     expect(listbox.scrollTop).toBe(640)
   })
 
-  it('defaults workspace display groups to collapsed before the user changes expansion', () => {
+  it('defaults workspace display groups to expanded before the user changes expansion', () => {
     setSessionGroupExpansionCache({
       ...createExpandedSessionGroupExpansionFixture(),
       workdir: null
@@ -1107,8 +1106,8 @@ describe('Sessions', () => {
 
     render(<SessionsForTest />)
 
-    expect(screen.getByRole('button', { name: 'Project A Workspace' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText('Alpha session')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Project A Workspace' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Alpha session')).toBeInTheDocument()
   })
 
   it('passes the header creation defaults through when there are no agents', () => {
@@ -1553,7 +1552,7 @@ describe('Sessions', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('defaults agent display groups to collapsed before the user changes expansion', () => {
+  it('defaults agent display groups to expanded before the user changes expansion', () => {
     preferenceMocks.values.set('agent.session.display_mode', 'agent')
     setSessionGroupExpansionCache({
       ...createExpandedSessionGroupExpansionFixture(),
@@ -1576,10 +1575,10 @@ describe('Sessions', () => {
 
     render(<SessionsForTest />)
 
-    expect(groupChevron(screen.getByRole('button', { name: 'Alpha agent' }))).toHaveAttribute('aria-expanded', 'false')
-    expect(groupChevron(screen.getByRole('button', { name: 'Beta agent' }))).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByText('Alpha session')).not.toBeInTheDocument()
-    expect(screen.queryByText('Beta session')).not.toBeInTheDocument()
+    expect(groupChevron(screen.getByRole('button', { name: 'Alpha agent' }))).toHaveAttribute('aria-expanded', 'true')
+    expect(groupChevron(screen.getByRole('button', { name: 'Beta agent' }))).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Alpha session')).toBeInTheDocument()
+    expect(screen.getByText('Beta session')).toBeInTheDocument()
   })
 
   it('uses the provided active session setter', () => {

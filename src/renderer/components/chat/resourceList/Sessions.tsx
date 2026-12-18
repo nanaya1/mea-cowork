@@ -9,7 +9,6 @@ import { deleteConversationOwnerPopup } from '@renderer/components/chat/DeleteCo
 import {
   remapResourceListCollapsedGroupIds,
   renderAgentEntityIcon,
-  resolveDefaultCollapsedGroupIds,
   ResourceList,
   type ResourceListGroup,
   type ResourceListGroupHeaderKind,
@@ -792,11 +791,7 @@ const Sessions = ({
   }, [agentsForDisplay, displayMode, filteredGroupedSessions, t, workdirDisplay, workspaceRowsForDisplay])
 
   const collapsedSessionState = useMemo(() => {
-    const resolvedSessionExpansion = resolveDefaultCollapsedGroupIds({
-      collapsedIds: sessionExpansion,
-      groupBy: sessionGroupBy,
-      items: filteredGroupedSessions
-    })
+    const resolvedSessionExpansion = sessionExpansion ?? []
 
     if (displayMode !== 'workdir') {
       return resolvedSessionExpansion
@@ -806,7 +801,7 @@ const Sessions = ({
       const path = getWorkdirPathFromSessionGroupId(groupId)
       return path ? (workdirDisplay.groupIdByPath.get(path) ?? groupId) : groupId
     })
-  }, [displayMode, filteredGroupedSessions, sessionExpansion, sessionGroupBy, workdirDisplay])
+  }, [displayMode, sessionExpansion, workdirDisplay])
 
   const handleSessionCollapsedStateChange = useCallback(
     (nextCollapsedIds: string[]) => {

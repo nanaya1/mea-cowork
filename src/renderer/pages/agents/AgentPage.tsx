@@ -10,6 +10,7 @@ import { loggerService } from '@logger'
 import type { ResourcePaneConfig, ResourcePaneCountButtonProps } from '@renderer/components/chat/panes/Shell'
 import { AgentResourceList } from '@renderer/components/chat/resourceList/AgentResourceList'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
+import Sessions from '@renderer/components/chat/resourceList/Sessions'
 import { ConversationSidebarToggleButton } from '@renderer/components/chat/shell/ConversationSidebarToggleButton'
 import type { AgentComposerLaunchOptions } from '@renderer/components/composer/variants/AgentComposer'
 import {
@@ -37,10 +38,11 @@ import { useConversationShellPaneState } from '@renderer/hooks/useConversationSh
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import type { ResourceListRevealPayload } from '@renderer/services/resourceListRevealEvents'
 import { toast } from '@renderer/services/toast'
+import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
 import type { AppRouter } from '@renderer/types/router'
 import { buildAgentFileWorkspaceKey, buildAgentSessionTopicId } from '@renderer/utils/agentSession'
-import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { isDetailPageUrl } from '@renderer/utils/detailPage'
+import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
@@ -53,14 +55,12 @@ import AgentSidePanel from './AgentSidePanel'
 import { AgentCreateDialog } from './components/AgentCreateDialog'
 import type { AgentFileNavigationRequest } from './components/AgentRightPane'
 import { AgentTabRuntime } from './components/AgentTabRuntime'
-import Sessions from '@renderer/components/chat/resourceList/Sessions'
 import {
   createFeedbackComposerLaunch,
   FEEDBACK_INTENT_GUARD_TTL_MS,
   type FeedbackComposerLaunch,
   getFeedbackIntentGuardCacheKey
 } from './feedbackComposerLaunch'
-import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
 import { useAgentConversationBootstrap } from './useAgentConversationBootstrap'
 
 const logger = loggerService.withContext('AgentPage')
@@ -826,30 +826,11 @@ const AgentPage = () => {
   const setSessionListPosition = useCallback(
     async (position: TopicTabPosition) => {
       await setSessionDisplayMode('agent')
-      if (position === 'left') {
-        const activeAgentId = visibleSession?.agentId
-        const collapsedAgentGroupIds = Array.from(
-          new Set(
-            agentSessions
-              .map((session) => session.agentId)
-              .filter((agentId): agentId is string => !!agentId && agentId !== activeAgentId)
-              .map((agentId) => `session:agent:${agentId}`)
-          )
-        )
-        cacheService.setPersist('ui.agent.session.expansion.agent', collapsedAgentGroupIds)
-      }
       await setPanePosition(position)
       setSessionPaneOpen(position === 'right', { force: true })
       setShellPaneOpen(true)
     },
-    [
-      agentSessions,
-      setPanePosition,
-      setShellPaneOpen,
-      setSessionDisplayMode,
-      setSessionPaneOpen,
-      visibleSession?.agentId
-    ]
+    [setPanePosition, setShellPaneOpen, setSessionDisplayMode, setSessionPaneOpen]
   )
   const pane =
     isClassicSessionLayout && sessionListPosition === 'right' ? (

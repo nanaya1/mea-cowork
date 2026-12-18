@@ -1073,7 +1073,8 @@ describe('AgentPage', () => {
     expect(agentPageMocks.setClassicLayoutRightPaneOpenOverride).toHaveBeenCalledWith(true)
   })
 
-  it('expands only the active session agent when changing session position to the left sidebar', async () => {
+  it('preserves collapsed agent groups when moving sessions back to the left sidebar', async () => {
+    cacheService.setPersist('ui.agent.session.expansion.agent', ['session:agent:agent-b'])
     agentPageMocks.sessionDisplayMode = 'agent'
     agentPageMocks.sessionPanePosition = 'right'
     activeSessionMocks.session = { ...agentPageMocks.persistedSession, id: 'session-a', agentId: 'agent-a' }
@@ -1089,10 +1090,7 @@ describe('AgentPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move sessions left' }))
 
     await waitFor(() => expect(agentPageMocks.sessionPanePosition).toBe('left'))
-    expect(cacheService.getPersist('ui.agent.session.expansion.agent')).toEqual([
-      'session:agent:agent-b',
-      'session:agent:agent-c'
-    ])
+    expect(cacheService.getPersist('ui.agent.session.expansion.agent')).toEqual(['session:agent:agent-b'])
   })
 
   it('renders the agent resource view inside the stable AgentChat shell', () => {
