@@ -133,10 +133,13 @@ customizations:
   - id: scheduled-task-notification-route
     title: 保留计划任务页面并从通知打开运行结果
     owner: renderer
-    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。失败状态使用红色文字，有错误详情时在状态旁显示信息图标，悬停或聚焦可查看详情。
+    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。前台正在查看的任务、对话或定时任务运行完成时保留已读记录，不弹窗、不响铃。失败状态使用红色文字，有错误详情时在状态旁显示信息图标，悬停或聚焦可查看详情。
     markers:
       - MEA:scheduled-task-notification-route
     touchpoints:
+      - src/main/services/NotificationService.ts
+      - src/renderer/components/ConversationNotificationRuntime.tsx
+      - src/renderer/hooks/useReadConversationNotifications.ts
       - src/main/ai/agents/agentTaskNotification.ts
       - src/main/services/notificationActivation.ts
       - src/shared/data/types/notification.ts
@@ -146,6 +149,9 @@ customizations:
       - src/renderer/pages/agents/components/ScheduledTaskSidebar.tsx
       - src/renderer/pages/settings/TasksSettings.tsx
     tests:
+      - src/main/services/__tests__/NotificationService.test.ts
+      - src/renderer/components/__tests__/ConversationNotificationRuntime.test.tsx
+      - src/renderer/utils/__tests__/taskConversationNavigation.test.ts
       - src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts
       - src/renderer/pages/agents/__tests__/ScheduledTasksPage.endStates.test.tsx
       - src/renderer/pages/agents/__tests__/ScheduledTasksPage.test.tsx

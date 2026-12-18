@@ -84,20 +84,19 @@ export class NotificationService extends BaseService {
       const active =
         enabled &&
         (completion || !!result) &&
-        input.target?.kind === 'conversation' &&
+        (input.target?.kind === 'conversation' || (input.target?.kind === 'scheduled-task' && !!input.target.runId)) &&
         getFullChromeWindowInfos().some((window) => window.isFocused) &&
         (await application.get('ConversationNavigationService').isActiveInFocusedWindow(input.target))
-      const suppressed = !enabled || (active && (completion || result?.status === 'succeeded'))
-      const recordOnly = options.recordOnly || result?.status === 'cancelled' || (!!result && active)
+      const recordOnly = options.recordOnly || result?.status === 'cancelled' || active
       const initial = {
         ...input,
-        readAt: result && recordOnly ? Date.now() : input.readAt
+        readAt: active || (result && recordOnly) ? Date.now() : input.readAt
       }
       const record = result
-        ? notificationRecordService.consumeTaskResult(input.eventKey, suppressed ? null : initial)
-        : suppressed
-          ? null
-          : notificationRecordService.create(initial)
+        ? notificationRecordService.consumeTaskResult(input.eventKey, enabled ? initial : null)
+        : enabled
+          ? notificationRecordService.create(initial)
+          : null
       if (!record) return true
       committed = true
       if (recordOnly) return true
@@ -107,7 +106,9 @@ export class NotificationService extends BaseService {
       let sound = false
       if (options.completion && preferences.get('app.notification.completion_sound.enabled') && owner) {
         try {
-          application.get('IpcApiService').send(owner.id, 'notification.completion_sound', { id: record.id })
+          application
+            .get('IpcApiService')
+            .send(owner.id, 'notification.completion_sound', { id: record.id, target: record.target })
           sound = true
         } catch (error) {
           logger.warn('Failed to play completion sound', { error })

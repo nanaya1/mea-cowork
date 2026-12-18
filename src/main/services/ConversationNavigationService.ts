@@ -3,7 +3,11 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { type WindowInfo, WindowType } from '@main/core/window/types'
 import { getFullChromeWindowInfos } from '@main/utils/fullChromeWindows'
 import type { WindowId } from '@shared/ipc/types'
-import type { ConversationDraft, ConversationNavigationTarget } from '@shared/types/navigation'
+import type {
+  ConversationDraft,
+  ConversationNavigationTarget,
+  ConversationOwnershipTarget
+} from '@shared/types/navigation'
 import { conversationRouteUrl } from '@shared/utils/conversationRoute'
 
 import { openRouteInMainWindow } from './mainWindowNavigation'
@@ -32,7 +36,8 @@ interface PendingNavigationCommand {
   timer: ReturnType<typeof setTimeout>
 }
 
-function conversationTargetKey(target: ConversationNavigationTarget): string {
+function conversationTargetKey(target: ConversationOwnershipTarget): string {
+  if ('taskId' in target) return `scheduled-task:${target.taskId}:${target.runId}`
   return `${target.conversationType}:${target.conversationId}`
 }
 
@@ -100,7 +105,7 @@ export class ConversationNavigationService extends BaseService {
     if (command?.destinationWindowId === windowId) this.settleNavigationCommand(requestId, ownsTarget)
   }
 
-  public async isActiveInFocusedWindow(target: ConversationNavigationTarget): Promise<boolean> {
+  public async isActiveInFocusedWindow(target: ConversationOwnershipTarget): Promise<boolean> {
     const focused = getFullChromeWindowInfos().find((window) => window.isFocused)
     if (!focused || this.isStopping) return false
     const deadline = Date.now() + NAVIGATION_DISCOVERY_TIMEOUT_MS
@@ -243,7 +248,7 @@ export class ConversationNavigationService extends BaseService {
 
   private async waitBeforeOwnershipRetry(
     discoveryDeadline: number,
-    target: ConversationNavigationTarget
+    target: ConversationOwnershipTarget
   ): Promise<void> {
     const remainingMs = discoveryDeadline - Date.now()
     if (remainingMs <= 0) {
@@ -258,7 +263,7 @@ export class ConversationNavigationService extends BaseService {
 
   private queryOwners(
     windows: WindowInfo[],
-    target: ConversationNavigationTarget,
+    target: ConversationOwnershipTarget,
     activeOnly = false
   ): Promise<({ requestId: string } & OwnershipSnapshot) | null> {
     const requestId = `conversation-navigation:${this.nextRequestId++}`

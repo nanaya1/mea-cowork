@@ -24,3 +24,14 @@ it('claims only the validated selection and rejects it immediately after a task 
   cacheService.deleteCasual(key)
   expect(findConversationTab([tab], target)).toBeUndefined()
 })
+
+it('matches only the resolved scheduled run, including the default detail without a run URL', () => {
+  const run = { kind: 'scheduled-task' as const, taskId: 'task', runId: 'one' }
+  expect(findConversationTab([tab], run)).toBeUndefined()
+  cacheService.setCasual(key, { taskId: 'task', selectedRunId: 'one' })
+  expect(findConversationTab([tab], run)).toBe(tab)
+  expect(findConversationTab([tab], { ...run, runId: 'two' })).toBeUndefined()
+  expect(findConversationTab([tab], { ...run, taskId: 'other' })).toBeUndefined()
+  expect(findConversationTab([{ ...tab, url: tab.url + '&runId=two' }], run)).toBeUndefined()
+  expect(findConversationTab([{ ...tab, url: '/app/scheduled-tasks' }], run)).toBeUndefined()
+})

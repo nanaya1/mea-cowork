@@ -1,5 +1,9 @@
 import type { CacheComposerAttachment, CacheComposerDraftBase } from '@shared/data/cache/cacheValueTypes'
 
+export type ConversationOwnershipTarget =
+  | ConversationNavigationTarget
+  | { kind: 'scheduled-task'; taskId: string; runId?: string }
+
 export interface ConversationNavigationTarget {
   conversationType: 'assistant' | 'agent'
   conversationId: string

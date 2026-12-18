@@ -13,10 +13,14 @@ export type ListNotificationsQuery = z.infer<typeof ListNotificationsQuerySchema
 export type NotificationPage = CursorPaginationResponse<NotificationRecord>
 
 export const ReadNotificationSchema = z.strictObject({ read: z.literal(true) })
-export const ReadConversationNotificationsSchema = z.strictObject({
-  conversationType: z.enum(['assistant', 'agent']),
-  conversationId: z.string().min(1)
-})
+export const ReadConversationNotificationsSchema = z.union([
+  z.strictObject({
+    conversationType: z.enum(['assistant', 'agent']),
+    conversationId: z.string().min(1)
+  }),
+  z.strictObject({ taskId: z.string().min(1), runId: z.string().min(1) })
+])
+export type ReadConversationNotifications = z.infer<typeof ReadConversationNotificationsSchema>
 
 export type NotificationSchemas = {
   '/notifications': { GET: { query: Partial<ListNotificationsQuery>; response: NotificationPage } }
