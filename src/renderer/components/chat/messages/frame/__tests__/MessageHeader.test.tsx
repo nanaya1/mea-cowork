@@ -8,6 +8,7 @@ import MessageHeader from '../MessageHeader'
 vi.mock('@renderer/assets/images/logo.png', () => ({ default: 'logo.png' }))
 
 const providerState = vi.hoisted(() => ({
+  assistantProfile: undefined as { builtinAuthorId: string } | undefined,
   actions: {} as {
     navigateToRoute?: (target: { path: string; query?: Record<string, string> }) => void
     selectMessage?: (messageId: string, selected: boolean) => void
@@ -22,7 +23,9 @@ vi.mock('@cherrystudio/ui', () => ({
   AvatarFallback: ({ children, className }: { children?: ReactNode; className?: string }) => (
     <div className={className}>{children}</div>
   ),
-  AvatarImage: ({ className, src }: { className?: string; src?: string }) => <img alt="" className={className} src={src} />,
+  AvatarImage: ({ className, src }: { className?: string; src?: string }) => (
+    <img alt="" className={className} src={src} />
+  ),
   Badge: ({ asChild, children }: { asChild?: boolean; children?: ReactNode }) =>
     asChild ? <>{children}</> : <span>{children}</span>,
   Checkbox: ({
@@ -64,7 +67,7 @@ vi.mock('../../MessageListProvider', () => ({
   useMessageListActions: () => providerState.actions,
   useOptionalMessageListActions: () => providerState.actions,
   useMessageListMeta: () => ({
-    assistantProfile: undefined,
+    assistantProfile: providerState.assistantProfile,
     userProfile: undefined
   }),
   useMessageListSelection: () => providerState.selection,
@@ -95,6 +98,7 @@ const createMessage = (role: 'assistant' | 'user' = 'assistant', extra: Record<s
 
 describe('MessageHeader', () => {
   beforeEach(() => {
+    providerState.assistantProfile = undefined
     providerState.actions = {}
     providerState.selection = undefined
   })
@@ -155,6 +159,22 @@ describe('MessageHeader', () => {
     const { queryByText } = render(<MessageHeader message={createMessage('assistant')} />)
     expect(queryByText(/Goal round/)).toBeNull()
     expect(queryByText('agent.session_turn_origin.background_work')).toBeNull()
+  })
+
+  it.each([
+    ['a1', 'MEA Cowork', '智能体集成开发环境'],
+    ['other', 'MEA Cowork', 'MEA Cowork'],
+    ['a1', 'My Assistant', 'My Assistant']
+  ])('renders snapshot %s named %s as %s', (id, name, expected) => {
+    providerState.assistantProfile = { builtinAuthorId: 'a1' }
+    const { getByText } = render(
+      <MessageHeader
+        message={createMessage('assistant', {
+          messageSnapshot: { id, name, model: { id: 'gpt-4', name: 'GPT-4', provider: 'openai' } }
+        })}
+      />
+    )
+    expect(getByText(expected)).toBeTruthy()
   })
 
   it('shows the snapshot assistant name without repeating the model beside it', () => {

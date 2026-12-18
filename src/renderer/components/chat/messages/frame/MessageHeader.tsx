@@ -9,9 +9,12 @@ import AppLogo from '@renderer/assets/images/logo.png'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import { useTheme } from '@renderer/hooks/useTheme'
 import type { Model } from '@renderer/types/model'
+import { PRODUCT_DISPLAY_NAME } from '@renderer/utils/builtinDisplayName'
 import '@renderer/utils/model'
 import { removeLeadingEmoji } from '@renderer/utils/naming'
 import type { AutonomousTurnOrigin } from '@shared/ai/agentSessionTurnOrigin'
+import { APP_NAME } from '@shared/utils/constants'
+
 import {
   useMessageListActions,
   useMessageListMeta,
@@ -122,7 +125,8 @@ const MessageHeader: FC<Props> = memo(
     // Once a snapshot exists the header is frozen: consult the live profile only when it's entirely absent,
     // so editing/deleting the live entity never changes a past message's name or avatar.
     const authorSnapshot = message.messageSnapshot
-    const authorName = authorSnapshot ? authorSnapshot.name : assistantProfile?.name
+    const useProductName = authorSnapshot?.name === APP_NAME && authorSnapshot.id === assistantProfile?.builtinAuthorId
+    const authorName = useProductName ? PRODUCT_DISPLAY_NAME : (authorSnapshot?.name ?? assistantProfile?.name)
     const getUserName = useCallback(() => {
       if (message.role === 'assistant') {
         return authorName || displayModel?.name || displayModel?.id || ''

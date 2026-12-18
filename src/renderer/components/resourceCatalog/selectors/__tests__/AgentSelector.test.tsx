@@ -382,6 +382,30 @@ describe('AgentSelector', () => {
     expect(screen.queryByRole('button', { pressed: false })).not.toBeInTheDocument()
   })
 
+  it('filters the built-in entry by its display name while preserving custom names', () => {
+    useQueryMock.mockReturnValue({
+      data: {
+        items: [
+          { id: 'builtin', name: 'MEA Cowork', configuration: { builtin_role: 'assistant' } },
+          { id: 'custom', name: 'MEA Cowork' }
+        ],
+        total: 2,
+        page: 1
+      },
+      isLoading: false,
+      isRefreshing: false,
+      refetch: refetchAgentsMock,
+      mutate: vi.fn()
+    })
+
+    renderSelector()
+    openPopover()
+    expect(screen.getByText('MEA Cowork')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Search agents'), { target: { value: '集成开发' } })
+    expect(screen.getByText('智能体集成开发环境')).toBeInTheDocument()
+    expect(screen.queryByText('MEA Cowork')).not.toBeInTheDocument()
+  })
+
   it('renders the empty state prompt when no agents exist', () => {
     useQueryMock.mockReturnValue({
       data: { items: [], total: 0, page: 1 },

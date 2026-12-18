@@ -42,6 +42,7 @@ import {
 } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { AgentContextUsageSummary } from '@renderer/components/chat/agent/AgentContextUsageSummary'
+import { useAgentMessageListProviderValue } from '@renderer/components/chat/messages/agentMessageListAdapter'
 import MessageList from '@renderer/components/chat/messages/MessageList'
 import { MessageListProvider } from '@renderer/components/chat/messages/MessageListProvider'
 import type { MessageStreamingLayers } from '@renderer/components/chat/messages/types'
@@ -112,7 +113,6 @@ import { createFilePathHandle, toSafeFileUrl, type TreeDirRoot } from '@shared/u
 import { formatAgentWebviewAnnotationPrompt } from '@shared/utils/webviewAnnotations'
 import { WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
-import { useAgentMessageListProviderValue } from '@renderer/components/chat/messages/agentMessageListAdapter'
 import { AgentBrowserView } from './AgentBrowserView'
 import {
   type AgentArtifactFile,
@@ -203,6 +203,7 @@ interface AgentRightPaneMeta {
   /** Container-level trace id for the session. When developer mode is on, the Trace tab renders this trace tree. */
   traceId?: string
   agentId?: string
+  builtinAuthorId?: string
   agentName?: string
   agentAvatar?: string
   conversationState: AgentConversationState
@@ -480,6 +481,7 @@ function AgentRightPaneStateProvider({
   sessionName,
   traceId,
   agentId,
+  builtinAuthorId,
   agentName,
   agentAvatar,
   model,
@@ -778,6 +780,7 @@ function AgentRightPaneStateProvider({
       traceId,
       agentId,
       agentName,
+      builtinAuthorId,
       agentAvatar,
       conversationState,
       workspaceId,
@@ -789,6 +792,7 @@ function AgentRightPaneStateProvider({
       agentAvatar,
       agentId,
       agentName,
+      builtinAuthorId,
       conversationState,
       model,
       sessionId,
@@ -1020,6 +1024,7 @@ const AgentToolFlowMessageList = memo(function AgentToolFlowMessageList({
     partsByMessageId,
     assistantProfile: meta.agentName
       ? {
+          builtinAuthorId: meta.builtinAuthorId,
           name: meta.agentName,
           avatar: meta.agentAvatar
         }

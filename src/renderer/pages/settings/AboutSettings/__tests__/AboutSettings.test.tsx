@@ -96,6 +96,15 @@ beforeEach(() => {
   })
 })
 
+it('shows the brand and funding acknowledgement above the product description and version', async () => {
+  await renderAboutSettings()
+
+  const title = screen.getByText('智能体集成开发环境')
+  expect(title.nextElementSibling).toHaveTextContent('国家科技重大专项资助（2025ZD1607100）')
+  expect(screen.getByText('settings.about.description')).toBeInTheDocument()
+  expect(await screen.findByText('v2.0.0')).toBeInTheDocument()
+})
+
 describe('AboutSettings update check', () => {
   it('shows the coming soon dialog without requesting an update', async () => {
     const user = userEvent.setup()

@@ -12,6 +12,7 @@ import { ConversationPickerDialog, type ConversationPickerItem } from '@renderer
 import { useMutation } from '@renderer/data/hooks/useDataApi'
 import { type AssistantCatalogPreset, useAssistantCatalogPresets } from '@renderer/hooks/useAssistantCatalogPresets'
 import type { Assistant } from '@renderer/types/assistant'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { buildCreateAssistantDto } from '@renderer/utils/resourceCatalog'
 import { cn } from '@renderer/utils/style'
 import { isNonChatModel } from '@shared/utils/model'
@@ -63,7 +64,7 @@ export function AssistantConversationPickerDialog({
     () =>
       assistants.map((assistant) => ({
         id: `assistant:${assistant.id}`,
-        name: assistant.name,
+        name: getAssistantDisplayName(assistant),
         icon: (
           <span className="flex size-6 items-center justify-center rounded-full bg-sidebar-accent">
             <Bot size={14} />

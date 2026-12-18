@@ -76,6 +76,7 @@ type ResourceSelectorShellSharedProps<T extends ResourceSelectorShellItem> = {
   onOpen?: () => void
 
   items: T[]
+  displayNames?: ReadonlyMap<string, string>
   fallbackIcon?: ReactNode
 
   groups?: ResourceSelectorShellGroup[]
@@ -200,6 +201,7 @@ function ResourceGroupChip({ name, active = true, onClick }: { name: string; act
 
 type ResourceSelectorOptionRowProps<T extends ResourceSelectorShellItem> = {
   item: T
+  displayName?: string
   flatIndex: number
   selected: boolean
   focused: boolean
@@ -214,6 +216,7 @@ type ResourceSelectorOptionRowProps<T extends ResourceSelectorShellItem> = {
 
 function ResourceSelectorOptionRowComponent<T extends ResourceSelectorShellItem>({
   item,
+  displayName,
   flatIndex,
   selected,
   focused,
@@ -278,7 +281,7 @@ function ResourceSelectorOptionRowComponent<T extends ResourceSelectorShellItem>
           'data-active': focused || undefined
         }}>
         <span className="min-w-0 truncate" data-resource-selector-name={item.id}>
-          {item.name}
+          {displayName ?? item.name}
         </span>
       </ModelSelectorRow>
     </div>
@@ -293,6 +296,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
     open: openProp,
     onOpenChange: onOpenChangeProp,
     items,
+    displayNames,
     fallbackIcon,
     groups,
     pinnedIds,
@@ -404,6 +408,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
     if (query) {
       filtered = filtered.filter(
         (item) =>
+          displayNames?.get(item.id)?.toLowerCase().includes(query) ||
           item.name.toLowerCase().includes(query) ||
           (item.description ? item.description.toLowerCase().includes(query) : false)
       )
@@ -413,7 +418,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
     const unpinned = filtered.filter((item) => !pinnedSet.has(item.id))
     const pinnedOrdered = pinnedIds.map((id) => pinned.find((item) => item.id === id)).filter(Boolean) as T[]
     return { pinnedItems: pinnedOrdered, unpinnedItems: unpinned }
-  }, [activeGroupId, items, pinnedIds, pinnedSet, searchValue])
+  }, [activeGroupId, displayNames, items, pinnedIds, pinnedSet, searchValue])
 
   const sections = useMemo<ResourceSelectorSection<T>[]>(() => {
     const nextSections: ResourceSelectorSection<T>[] = []
@@ -704,6 +709,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
               <ResourceSelectorOptionRow
                 key={item.id}
                 item={item}
+                displayName={displayNames?.get(item.id)}
                 flatIndex={flatIndex}
                 selected={selectedSet.has(item.id)}
                 focused={flatIndex === activeIndex}

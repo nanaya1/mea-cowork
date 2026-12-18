@@ -16,6 +16,13 @@ import type {
   TopicMoveAssistantTarget
 } from '@renderer/components/chat/actions/topicContextMenuActions'
 import { deleteConversationOwnerPopup } from '@renderer/components/chat/DeleteConversationOwnerConfirmDialog'
+import {
+  rejectPendingTopicImageActions,
+  requestTopicImageAction,
+  type TopicImageActionRequest,
+  type TopicImageActionType
+} from '@renderer/components/chat/messages/topicImageActionBus'
+import TopicImageCaptureHost from '@renderer/components/chat/messages/TopicImageCaptureHost'
 import { useOptionalRightPanelActions, useOptionalRightPanelState } from '@renderer/components/chat/panes/Shell'
 import {
   buildResourceListGroupDropAnchor,
@@ -44,6 +51,7 @@ import {
   readChatDraftPresence,
   subscribeChatDraftCache
 } from '@renderer/components/composer/variants/chat/chatDraftCache'
+import type { AddNewTopicPayload } from '@renderer/components/composer/variants/shared/composerProviderActions'
 import EditNameDialog from '@renderer/components/EditNameDialog'
 import NewConversationIcon from '@renderer/components/icons/NewConversationIcon'
 import type { ResourceEditDialogTarget } from '@renderer/components/resourceCatalog/dialogs/edit'
@@ -78,6 +86,7 @@ import {
 import { toast } from '@renderer/services/toast'
 import type { Topic } from '@renderer/types/topic'
 import { fetchMessagesSummary } from '@renderer/utils/aiGeneration'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { withSoleGroupLabelHidden } from '@renderer/utils/chat/resourceListBase'
 import {
   applyOptimisticTopicDisplayMove,
@@ -102,14 +111,6 @@ import { classifyTurn, type TopicStatusSnapshotEntry } from '@shared/ai/transpor
 import type { AssistantIconType, TopicTabPosition } from '@shared/data/preference/preferenceTypes'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
 
-import {
-  rejectPendingTopicImageActions,
-  requestTopicImageAction,
-  type TopicImageActionRequest,
-  type TopicImageActionType
-} from '@renderer/components/chat/messages/topicImageActionBus'
-import TopicImageCaptureHost from '@renderer/components/chat/messages/TopicImageCaptureHost'
-import type { AddNewTopicPayload } from '@renderer/pages/home/types'
 import {
   type AssistantGroupActionContext,
   executeAssistantGroupAction,
@@ -515,7 +516,7 @@ export function Topics({
   const assistantMoveTargets = useMemo<TopicMoveAssistantTarget[]>(() => {
     const targets = orderedAssistants.map((assistant) => ({
       id: assistant.id,
-      name: assistant.name,
+      name: getAssistantDisplayName(assistant),
       icon: renderAssistantEntityIcon(
         assistantIconType,
         {
@@ -785,7 +786,7 @@ export function Topics({
 
       return {
         id: getTopicAssistantGroupId(assistant.id),
-        label: assistant.name,
+        label: getAssistantDisplayName(assistant),
         section
       }
     })
@@ -994,7 +995,7 @@ export function Topics({
     async (assistantId: string, permanent = false) => {
       if (deletingAssistantId) return
 
-      const assistantName = assistantById.get(assistantId)?.name ?? t('common.unnamed')
+      const assistantName = getAssistantDisplayName(assistantById.get(assistantId)) || t('common.unnamed')
       const performDelete = async (deleteTopics: boolean) => {
         const currentActiveTopicId = activeTopicIdRef.current
         setDeletingAssistantId(assistantId)
@@ -1539,64 +1540,64 @@ export function Topics({
         onReorder={handleTopicReorder}
         onCollapsedStateChange={handleTopicCollapsedStateChange}>
         {showHeader && (
-        <ResourceList.Header>
-          {isRightPanel ? (
-            <ResourceList.Search
-              aria-label={t('chat.topics.search.title')}
-              placeholder={t('chat.topics.search.placeholder')}
-            />
-          ) : showHeaderCreateItem && isAssistantDisplayMode ? (
-            <ResourceList.HeaderItem
-              type="button"
-              aria-label={headerCreateLabel}
-              disabled={!onAddAssistant}
-              icon={<Plus />}
-              label={headerCreateLabel}
-              onClick={handleHeaderCreate}
-              actions={
-                <TopicListOptionsMenu
-                  historyRecordsActive={historyRecordsActive}
-                  manageAssistantsActive={manageAssistantsActive}
-                  mode={displayMode}
-                  onChange={handleTopicDisplayModeChange}
-                  onManageAssistants={onManageAssistants}
-                  onOpenHistoryRecords={onOpenHistoryRecords}
-                  sectionIds={topicAssistantSectionIds}
-                />
-              }
-            />
-          ) : showHeaderCreateItem ? (
-            <ResourceList.HeaderItem
-              data-ui="chat.topic-list.action.create"
-              type="button"
-              command="topic.create"
-              aria-label={headerCreateLabel}
-              icon={<NewConversationIcon />}
-              label={headerCreateLabel}
-              onClick={handleHeaderCreate}
-              actions={
-                <TopicListOptionsMenu
-                  historyRecordsActive={historyRecordsActive}
-                  manageAssistantsActive={manageAssistantsActive}
-                  mode={displayMode}
-                  onChange={handleTopicDisplayModeChange}
-                  onManageAssistants={onManageAssistants}
-                  onOpenHistoryRecords={onOpenHistoryRecords}
-                />
-              }
-            />
-          ) : (
-            <TopicListOptionsMenu
-              historyRecordsActive={historyRecordsActive}
-              manageAssistantsActive={manageAssistantsActive}
-              mode={displayMode}
-              onChange={handleTopicDisplayModeChange}
-              onManageAssistants={onManageAssistants}
-              onOpenHistoryRecords={onOpenHistoryRecords}
-              sectionIds={isAssistantDisplayMode ? topicAssistantSectionIds : undefined}
-            />
-          )}
-        </ResourceList.Header>
+          <ResourceList.Header>
+            {isRightPanel ? (
+              <ResourceList.Search
+                aria-label={t('chat.topics.search.title')}
+                placeholder={t('chat.topics.search.placeholder')}
+              />
+            ) : showHeaderCreateItem && isAssistantDisplayMode ? (
+              <ResourceList.HeaderItem
+                type="button"
+                aria-label={headerCreateLabel}
+                disabled={!onAddAssistant}
+                icon={<Plus />}
+                label={headerCreateLabel}
+                onClick={handleHeaderCreate}
+                actions={
+                  <TopicListOptionsMenu
+                    historyRecordsActive={historyRecordsActive}
+                    manageAssistantsActive={manageAssistantsActive}
+                    mode={displayMode}
+                    onChange={handleTopicDisplayModeChange}
+                    onManageAssistants={onManageAssistants}
+                    onOpenHistoryRecords={onOpenHistoryRecords}
+                    sectionIds={topicAssistantSectionIds}
+                  />
+                }
+              />
+            ) : showHeaderCreateItem ? (
+              <ResourceList.HeaderItem
+                data-ui="chat.topic-list.action.create"
+                type="button"
+                command="topic.create"
+                aria-label={headerCreateLabel}
+                icon={<NewConversationIcon />}
+                label={headerCreateLabel}
+                onClick={handleHeaderCreate}
+                actions={
+                  <TopicListOptionsMenu
+                    historyRecordsActive={historyRecordsActive}
+                    manageAssistantsActive={manageAssistantsActive}
+                    mode={displayMode}
+                    onChange={handleTopicDisplayModeChange}
+                    onManageAssistants={onManageAssistants}
+                    onOpenHistoryRecords={onOpenHistoryRecords}
+                  />
+                }
+              />
+            ) : (
+              <TopicListOptionsMenu
+                historyRecordsActive={historyRecordsActive}
+                manageAssistantsActive={manageAssistantsActive}
+                mode={displayMode}
+                onChange={handleTopicDisplayModeChange}
+                onManageAssistants={onManageAssistants}
+                onOpenHistoryRecords={onOpenHistoryRecords}
+                sectionIds={isAssistantDisplayMode ? topicAssistantSectionIds : undefined}
+              />
+            )}
+          </ResourceList.Header>
         )}
 
         {refreshError && <ResourceRefreshErrorBanner onRetry={refetchTopics} retrying={isRefreshing} />}

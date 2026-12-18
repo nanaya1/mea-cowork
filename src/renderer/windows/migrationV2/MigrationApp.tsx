@@ -566,7 +566,7 @@ const MigrationApp: React.FC = () => {
     switch (stage) {
       case 'introduction':
         return (
-          <div className="space-y-6">
+          <div className="space-y-4.5">
             <TopContent>
               <StageBadge tone="neutral">
                 <Rocket size={28} strokeWidth={1.5} />
@@ -575,6 +575,7 @@ const MigrationApp: React.FC = () => {
                 {t('migration.introduction.title')}
               </h1>
               <p className="mt-2 text-muted-foreground text-sm">{t('migration.introduction.subtitle')}</p>
+              <p className="mt-1 text-muted-foreground text-xs">{t('migration.funding')}</p>
             </TopContent>
 
             <div className="space-y-2.5">
@@ -669,6 +670,7 @@ const MigrationApp: React.FC = () => {
               <h2 className="font-semibold text-2xl text-foreground tracking-tight">
                 {t('migration.completed.title')}
               </h2>
+              <p className="mt-2 text-muted-foreground text-xs">{t('migration.funding')}</p>
               <p className="mt-2.5 text-muted-foreground text-sm leading-relaxed">
                 {t(hasWarnings ? 'migration.completed.description_with_warnings' : 'migration.completed.description')}
               </p>
@@ -862,8 +864,8 @@ const MigrationApp: React.FC = () => {
             </Tooltip>
           </div>
           <div className="flex items-center gap-2">
-            <img src={AppLogo} alt="MEA Cowork" className="h-4.5 w-4.5 rounded-full object-cover" />
-            <span className="font-medium text-foreground text-sm">MEA Cowork</span>
+            <img src={AppLogo} alt="智能体集成开发环境" className="h-4.5 w-4.5 rounded-full object-cover" />
+            <span className="font-medium text-foreground text-sm">智能体集成开发环境</span>
             <span className="text-foreground-tertiary">·</span>
             <span className="text-foreground-tertiary text-xs">{t('migration.title')}</span>
           </div>
@@ -887,7 +889,13 @@ const MigrationApp: React.FC = () => {
                 />
               </div>
             )}
-            <div className="flex min-h-full w-full flex-col justify-center px-16 py-8">{renderStage()}</div>
+            <div
+              className={cn(
+                'flex min-h-full w-full flex-col justify-center px-16',
+                stage === 'introduction' ? 'py-4' : 'py-8'
+              )}>
+              {renderStage()}
+            </div>
           </main>
         </div>
 

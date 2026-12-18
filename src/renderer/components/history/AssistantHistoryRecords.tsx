@@ -35,6 +35,7 @@ import {
 import { toast } from '@renderer/services/toast'
 import type { Topic as RendererTopic } from '@renderer/types/topic'
 import { fetchMessagesSummary } from '@renderer/utils/aiGeneration'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { sortTopicsForDisplayGroups } from '@renderer/utils/chat/topicsHelpers'
 import { getErrorMessage } from '@renderer/utils/error'
 import { DEFAULT_ASSISTANT_EMOJI } from '@shared/data/presets/defaultAssistant'
@@ -180,7 +181,7 @@ const AssistantHistoryRecords = ({
     () =>
       assistants.map((assistant) => ({
         id: assistant.id,
-        label: assistant.name || t('common.unnamed'),
+        label: getAssistantDisplayName(assistant) || t('common.unnamed'),
         icon: <Bot size={14} />
       })),
     [assistants, t]
@@ -430,7 +431,7 @@ const AssistantHistoryRecords = ({
       getName: (topic: HistoryTopicItem) => topic.name || t('chat.default.topic.name'),
       getUpdatedAt: (topic: HistoryTopicItem) => topic.lastActivityAt,
       getSourceLabel: (topic: HistoryTopicItem) =>
-        (topic.assistantId ? assistantById.get(topic.assistantId)?.name : undefined) ?? unlinkedAssistantLabel,
+        (topic.assistantId && getAssistantDisplayName(assistantById.get(topic.assistantId))) || unlinkedAssistantLabel,
       renderAvatar: (topic: HistoryTopicItem) => {
         const assistant = topic.assistantId ? assistantById.get(topic.assistantId) : undefined
         return (
@@ -496,21 +497,13 @@ const AssistantHistoryRecords = ({
         <HistorySourceFilterField
           label={
             selectedId
-              ? source?.label || assistant?.name || t('common.unnamed')
+              ? source?.label || getAssistantDisplayName(assistant) || t('common.unnamed')
               : t('history.records.filter.selectAssistant')
           }
           hasValue={!!selectedId}
           clearLabel={t('common.clear')}
           onClear={() => onSelect(null)}
-          icon={
-            selectedId ? (
-              source?.icon ? (
-                source.icon
-              ) : (
-                <Bot size={14} />
-              )
-            ) : undefined
-          }
+          icon={selectedId ? source?.icon ? source.icon : <Bot size={14} /> : undefined}
           selector={(trigger) => (
             <AssistantSelector
               multi={false}

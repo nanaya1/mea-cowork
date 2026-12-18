@@ -22,6 +22,7 @@ import {
 import { ipcApi } from '@renderer/ipc'
 import { requestBatchedFileMutation } from '@renderer/services/fileBatchMutation'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName, getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { ConcreteApiPaths } from '@shared/data/api/types'
 import { isAgentNotFoundError, isAgentSessionNotFoundError } from '@shared/ipc/errors/ai'
@@ -266,7 +267,7 @@ export const AgentTrashSection: FC<TrashDomainSectionProps> = ({
     () =>
       agents.map((agent) => ({
         id: agent.id,
-        name: agent.name ?? '',
+        name: getAgentDisplayName(agent),
         deletedAt: toEpochMs(agent.deletedAt),
         icon: renderAgentEntityIcon(iconType, agent, defaultModelId, 36)
       })),
@@ -472,7 +473,7 @@ export const AssistantTrashSection: FC<TrashDomainSectionProps> = ({
     () =>
       assistants.map((assistant) => ({
         id: assistant.id,
-        name: assistant.name,
+        name: getAssistantDisplayName(assistant),
         deletedAt: toEpochMs(assistant.deletedAt),
         icon: renderAssistantEntityIcon(iconType, assistant, defaultModelId, 36)
       })),

@@ -27,6 +27,7 @@ import { toast } from '@renderer/services/toast'
 import type { ConversationCenterSlot, PaneManualToggleSignal } from '@renderer/types/conversationLayout'
 import type { Citation } from '@renderer/types/message'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 
 import ChatContent from './ChatContent'
@@ -249,7 +250,7 @@ const Chat: FC<Props> = (props) => {
                 <ChatTopBarControls
                   assistantId={assistantContext.assistant?.id ?? null}
                   assistantName={
-                    assistantContext.assistant?.name ??
+                    getAssistantDisplayName(assistantContext.assistant) ||
                     (assistantContext.isLoading ? t('common.loading') : t('button.select_assistant'))
                   }
                   model={assistantContext.model}

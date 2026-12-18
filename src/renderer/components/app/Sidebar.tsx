@@ -1,4 +1,5 @@
 import { arrayMove } from '@dnd-kit/sortable'
+import { CalendarClock, Plus, Puzzle, Shapes, Wrench } from 'lucide-react'
 import type { Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,9 +22,10 @@ import { useSidebarFavorites } from '@renderer/hooks/useSidebarFavorites'
 import { mapApiTopicToRendererTopic } from '@renderer/hooks/useTopic'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName, getAssistantDisplayName, PRODUCT_DISPLAY_NAME } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { MINI_APP_ROUTE_PREFIX, miniAppIdFromTabUrl } from '@renderer/utils/miniAppKeepAlive'
-import { isMac } from '@renderer/utils/platform'
+import { isMac, isWin } from '@renderer/utils/platform'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
 import type { SidebarAppId } from '@renderer/utils/sidebar'
 import {
@@ -34,8 +36,6 @@ import {
   tabBelongsToApp
 } from '@renderer/utils/sidebar'
 import { cn } from '@renderer/utils/style'
-import { APP_NAME } from '@shared/utils/constants'
-import { CalendarClock, Plus, Puzzle, Shapes, Wrench } from 'lucide-react'
 
 import { GlobalSearchButton, SidebarCollapseButton, SidebarShellActions } from '../layout/ShellTabBarActions'
 import type { ResolvedSidebarEntry } from '../Sidebar'
@@ -54,11 +54,33 @@ const FeedbackDialog = lazy(() => import('../feedback/FeedbackDialog'))
 
 const logger = loggerService.withContext('app.Sidebar')
 
-export function SidebarTitleBarIdentity() {
+function SidebarBrand({ onCollapse }: { onCollapse?: () => void }) {
   return (
-    <div data-testid="sidebar-title-bar-identity" className="flex min-w-0 items-center gap-2">
-      <img src={AppLogo} alt="" className="size-6 shrink-0 rounded-lg object-cover" />
-      <span className="truncate font-bold text-sidebar-foreground text-sm">{APP_NAME}</span>
+    <div className={cn('@container relative shrink-0 px-2 pb-4', onCollapse ? 'pt-3' : 'pt-1')}>
+      <div
+        className={cn(
+          'flex flex-col items-center gap-1.5 text-center',
+          onCollapse
+            ? '@[190px]:flex-row @[190px]:items-start @[190px]:pr-8 @[190px]:text-left'
+            : '@[160px]:flex-row @[160px]:items-start @[160px]:text-left'
+        )}>
+        <img src={AppLogo} alt="" className="size-6 shrink-0 rounded-lg object-cover" />
+        <div>
+          <div className="font-bold text-sidebar-foreground text-sm">
+            <span className="inline-block">智能体集成</span>
+            <span className="inline-block">开发环境</span>
+          </div>
+          <div className="mt-1 text-muted-foreground text-[11px] leading-4">
+            国家科技重大<span className="inline-block">专项资助</span>
+            <span className="block whitespace-nowrap">（2025ZD1607100）</span>
+          </div>
+        </div>
+      </div>
+      {onCollapse && (
+        <div className="absolute top-1.5 right-1 [-webkit-app-region:no-drag]">
+          <SidebarCollapseButton onClick={onCollapse} />
+        </div>
+      )}
     </div>
   )
 }
@@ -297,7 +319,7 @@ export default function Sidebar({
     (agentId: string, options?: { inNewTab?: boolean }) => {
       const agent = installedAgents.get(agentId)
       if (!agent) return
-      navigateRouteTab(`/app/agents?agentId=${encodeURIComponent(agentId)}`, agent.name, options)
+      navigateRouteTab(`/app/agents?agentId=${encodeURIComponent(agentId)}`, getAgentDisplayName(agent), options)
     },
     [installedAgents, navigateRouteTab]
   )
@@ -305,7 +327,11 @@ export default function Sidebar({
     (assistantId: string, options?: { inNewTab?: boolean }) => {
       const assistant = installedAssistants.get(assistantId)
       if (!assistant) return
-      navigateRouteTab(`/app/chat?assistantId=${encodeURIComponent(assistantId)}`, assistant.name, options)
+      navigateRouteTab(
+        `/app/chat?assistantId=${encodeURIComponent(assistantId)}`,
+        getAssistantDisplayName(assistant),
+        options
+      )
     },
     [installedAssistants, navigateRouteTab]
   )
@@ -520,7 +546,8 @@ export default function Sidebar({
     entriesLabel: t('workspace.favorites'),
     sectionsLabel: t('history.records.shortTitle'),
     active: { activeItem, activeTabId: activeMiniAppId },
-    title: APP_NAME,
+    title: PRODUCT_DISPLAY_NAME,
+    fullHeader: <SidebarBrand onCollapse={isWin && layout === 'full' ? () => setSidebarWidth(0) : undefined} />,
     logo: sidebarLogo,
     user: sidebarUser,
     actions: (footerLayout: SidebarVisibleLayout, onOverlayOpenChange?: (open: boolean) => void) => (
@@ -540,7 +567,7 @@ export default function Sidebar({
       id="app-sidebar"
       data-ui="app.sidebar"
       className="relative flex h-full min-h-0 flex-col [-webkit-app-region:no-drag]">
-      {showTitleBar && layout !== 'hidden' ? (
+      {showTitleBar && layout !== 'hidden' && !(isWin && layout === 'full') ? (
         <div
           data-testid="sidebar-title-bar-actions"
           style={{ width: getSidebarDisplayWidth(activeSidebarWidth) }}
@@ -560,7 +587,7 @@ export default function Sidebar({
         <UISidebar
           width={activeSidebarWidth}
           setWidth={setSidebarWidth}
-          showHeader={isMac}
+          showHeader={isMac || layout === 'full'}
           onHoverChange={setHoverVisible}
           onResizePreview={setPreviewSidebarWidth}
           {...sidebarProps}

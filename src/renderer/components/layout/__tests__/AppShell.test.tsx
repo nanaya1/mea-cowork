@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-
-import { useQuickPanel } from '@renderer/components/QuickPanel'
 import { MockUseCacheUtils } from '@test-mocks/renderer/useCache'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { type ReactNode, useEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useQuickPanel } from '@renderer/components/QuickPanel'
 import { MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window'
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   ipcHandlers: new Map<string, (value: unknown) => void>(),
   ipcRequest: vi.fn(() => Promise.resolve(false)),
   activeTabId: 'home',
-  platformState: { isMac: false },
+  platformState: { isMac: false, isWin: false },
   tabs: [
     {
       id: 'home',
@@ -40,6 +39,9 @@ vi.mock('@renderer/hooks/useMacTransparentWindow', () => ({
 }))
 
 vi.mock('@renderer/utils/platform', () => ({
+  get isWin() {
+    return mocks.platformState.isWin
+  },
   get isMac() {
     return mocks.platformState.isMac
   }
@@ -90,8 +92,7 @@ vi.mock('../../app/Sidebar', () => ({
   default: function Sidebar({ showTitleBar }: { showTitleBar?: boolean }) {
     useQuickPanel()
     return <aside data-testid="sidebar" data-show-title-bar={showTitleBar || undefined} />
-  },
-  SidebarTitleBarIdentity: () => <div data-testid="sidebar-title-bar-identity">MEA Cowork</div>
+  }
 }))
 
 vi.mock('../../GlobalSearch/globalSearchGroups', () => ({
@@ -149,6 +150,7 @@ afterEach(() => {
   mocks.ipcHandlers.clear()
   mocks.ipcRequest.mockResolvedValue(false)
   mocks.activeTabId = 'home'
+  mocks.platformState.isWin = false
   mocks.platformState.isMac = false
   mocks.tabs = [
     {
@@ -385,7 +387,7 @@ describe('AppShell', () => {
     expect(mocks.hideSearchPopup).toHaveBeenCalledTimes(1)
   })
 
-  it('renders one window-wide title bar above the Windows and Linux sidebar and content', () => {
+  it('renders one window-wide title bar above the Linux sidebar and content', () => {
     render(<AppShell />)
 
     const root = screen.getByTestId('resource-view-source-provider').firstElementChild
@@ -407,9 +409,9 @@ describe('AppShell', () => {
   })
 
   it.each([
-    [210, 'justify-between'],
+    [210, 'justify-end'],
     [50, 'justify-center']
-  ])('keeps the Windows sidebar collapse action in the window title bar at width %i', (width, alignment) => {
+  ])('keeps the Linux sidebar collapse action in the window title bar at width %i', (width, alignment) => {
     MockUseCacheUtils.setPersistCacheValue('ui.sidebar.width', width)
 
     render(<AppShell />)
@@ -425,13 +427,7 @@ describe('AppShell', () => {
     expect(tabBar).toContainElement(actions)
     expect(sidebar).not.toContainElement(actions)
 
-    if (width === 210) {
-      const identity = screen.getByTestId('sidebar-title-bar-identity')
-      expect(actions).toContainElement(identity)
-      expect(Array.from(actions.children)).toEqual([identity, collapseButton])
-    } else {
-      expect(screen.queryByTestId('sidebar-title-bar-identity')).toBeNull()
-    }
+    expect(actions.children).toHaveLength(1)
 
     fireEvent.click(collapseButton)
     expect(MockUseCacheUtils.getPersistCacheValue('ui.sidebar.width')).toBe(0)
@@ -470,7 +466,18 @@ describe('AppShell', () => {
     expect(Array.from(root.children)).toEqual([trafficLightDragRegion, leftColumn, contentColumn])
   })
 
+  it('places the Windows sidebar beside the tab bar without a duplicate collapse button', () => {
+    mocks.platformState.isWin = true
+    MockUseCacheUtils.setPersistCacheValue('ui.sidebar.width', 210)
+    render(<AppShell />)
+    const body = screen.getByTestId('app-shell-body')
+    expect(body).toContainElement(screen.getByTestId('tab-bar'))
+    expect(screen.getByTestId('sidebar')).toHaveAttribute('data-show-title-bar')
+    expect(screen.queryByRole('button', { name: 'Hide Sidebar' })).toBeNull()
+  })
+
   it('keeps a Windows sidebar expand action in the title bar after the sidebar is collapsed', () => {
+    mocks.platformState.isWin = true
     MockUseCacheUtils.setPersistCacheValue('ui.sidebar.width', 0)
 
     const view = render(<AppShell />)

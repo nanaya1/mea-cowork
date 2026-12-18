@@ -1,3 +1,6 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+
 import { useCache, usePersistCache } from '@data/hooks/useCache'
 import { QuickPanelProvider } from '@renderer/components/QuickPanel'
 import { useCommandHandler } from '@renderer/hooks/command'
@@ -6,17 +9,15 @@ import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
 import { useNativeFullscreen } from '@renderer/hooks/useNativeFullscreen'
 import { ipcApi } from '@renderer/ipc'
 import { miniAppIdFromTabUrl } from '@renderer/utils/miniAppKeepAlive'
-import { isMac } from '@renderer/utils/platform'
+import { isMac, isWin } from '@renderer/utils/platform'
 import { getDefaultRouteTitle, isPageTitledRoute } from '@renderer/utils/routeTitle'
 import { cn } from '@renderer/utils/style'
 import { SINGLE_TAB_MODE } from '@renderer/utils/tabMode'
 import { DefaultRendererPersistCache } from '@shared/data/cache/cacheSchemas'
 import { isSettingsPath } from '@shared/data/types/settingsPath'
 import { MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 
-import Sidebar, { SidebarTitleBarIdentity } from '../app/Sidebar'
+import Sidebar from '../app/Sidebar'
 import { createRecentRouteEntryFromTab, recordGlobalSearchRecentEntry } from '../GlobalSearch/globalSearchGroups'
 import GlobalSearchPopup from '../GlobalSearch/GlobalSearchPopup'
 import MiniAppTabsPool from '../MiniApp/MiniAppTabsPool'
@@ -254,15 +255,14 @@ export const AppShell = () => {
               <SidebarExpandButton onClick={() => setSidebarWidth(DefaultRendererPersistCache['ui.sidebar.width'])} />
               {isMac && <GlobalSearchButton />}
             </div>
-          ) : !isMac ? (
+          ) : !isMac && !isWin ? (
             <div
               data-testid="sidebar-title-bar-actions"
               style={{ width: 'var(--sidebar-width)' }}
               className={cn(
                 'flex h-11 shrink-0 items-center [-webkit-app-region:no-drag]',
-                getSidebarLayout(sidebarWidth) === 'full' ? 'justify-between px-2' : 'justify-center'
+                getSidebarLayout(sidebarWidth) === 'full' ? 'justify-end px-2' : 'justify-center'
               )}>
-              {getSidebarLayout(sidebarWidth) === 'full' && <SidebarTitleBarIdentity />}
               <SidebarCollapseButton onClick={() => setSidebarWidth(0)} />
             </div>
           ) : undefined
@@ -330,7 +330,7 @@ export const AppShell = () => {
               'flex h-screen w-screen flex-col overflow-hidden text-foreground',
               isMacTransparentWindow ? 'bg-transparent' : 'bg-sidebar'
             )}>
-            {tabBar}
+            {!isWin && tabBar}
             <div data-testid="app-shell-body" className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
               {!hideSidebar &&
                 (isSidebarHidden ? (
@@ -338,9 +338,9 @@ export const AppShell = () => {
                     <Sidebar isFullscreen={isFullscreen} />
                   </div>
                 ) : (
-                  <Sidebar isFullscreen={isFullscreen} />
+                  <Sidebar showTitleBar={isWin} isFullscreen={isFullscreen} />
                 ))}
-              {contentArea}
+              {isWin ? contentColumn : contentArea}
             </div>
           </div>
         </QuickPanelProvider>

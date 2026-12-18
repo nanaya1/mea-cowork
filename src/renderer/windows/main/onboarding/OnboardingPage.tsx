@@ -359,13 +359,16 @@ export default function OnboardingPage({
           <div className="relative min-h-0 flex-1 overflow-hidden">
             {step === 'welcome' && (
               <div className="flex h-full w-full items-center justify-center px-6 pb-20">
-                <div className="flex w-full max-w-[420px] flex-col items-center">
-                  <img src={AppLogo} alt="MEA Cowork" className="size-16 rounded-xl" />
-                  <div className="mt-5 flex flex-col gap-2 text-center">
+                <div className="flex w-full max-w-[520px] flex-col items-center">
+                  <img src={AppLogo} alt="智能体集成开发环境" className="size-16 rounded-xl" />
+                  <div className="mt-5 flex w-full flex-col items-center gap-2 text-center">
                     <h1 className="m-0 font-semibold text-2xl text-foreground">{t('onboarding.welcome.title')}</h1>
-                    <p className="m-0 text-muted-foreground text-sm">{t('onboarding.welcome.subtitle')}</p>
+                    <p className="m-0 text-muted-foreground text-xs">国家科技重大专项资助（2025ZD1607100）</p>
+                    <p className="mt-2 mb-0 max-w-[420px] text-muted-foreground text-sm">
+                      {t('onboarding.welcome.subtitle')}
+                    </p>
                   </div>
-                  <div className="mt-8 flex w-full flex-col gap-3">
+                  <div className="mt-8 flex w-full max-w-[420px] flex-col gap-3">
                     {/* 「登录樱桃云」按钮暂时隐藏：连接 cloud.cherryai.com(.cn) 走 Cherry 厂商云，Mea Cowork 暂不开放登录。
                         恢复时取消下方 JSX 注释，并把 primaryLoginLabel / isPrimaryLoginPending 表达式里 isCnEdition 分支恢复。 */}
                     {/*
@@ -409,7 +412,7 @@ export default function OnboardingPage({
                       {t('onboarding.welcome.other_provider')}
                     </Button>
                   </div>
-                  <p className="mt-4 mb-0 text-center text-muted-foreground text-xs">
+                  <p className="mt-4 mb-0 max-w-[420px] text-center text-muted-foreground text-xs">
                     {t('onboarding.welcome.setup_hint')}
                   </p>
                 </div>

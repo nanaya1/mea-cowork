@@ -52,6 +52,7 @@ interface ModelSettingRowProps {
   description?: ReactNode
   compact?: boolean
   inlineWhenCompact?: boolean
+  reserveTitleSpace?: boolean
   children: ReactNode
   rowRef?: Ref<HTMLDivElement>
   showFocusGuide?: boolean
@@ -65,6 +66,7 @@ const ModelSettingRow: FC<ModelSettingRowProps> = ({
   description,
   compact,
   inlineWhenCompact,
+  reserveTitleSpace,
   children,
   rowRef,
   showFocusGuide,
@@ -89,7 +91,8 @@ const ModelSettingRow: FC<ModelSettingRowProps> = ({
       <div
         className={cn(
           'relative flex items-center gap-2',
-          compact ? (inlineWhenCompact ? 'shrink-0' : 'w-full') : 'w-[340px] shrink-0'
+          compact ? (inlineWhenCompact ? 'shrink-0' : 'w-full') : 'w-[340px] shrink-0',
+          !compact && reserveTitleSpace && 'max-w-[max(160px,calc(100%-223px))]'
         )}>
         {showFocusGuide && (
           <span
@@ -241,6 +244,7 @@ const ModelSettings: FC<ModelSettingsProps> = ({
             compact={compact}
             id={compact ? undefined : 'setting-model-default-assistant-model'}
             rowRef={defaultRowRef}
+            reserveTitleSpace
             showFocusGuide={focus === 'default' && showFocusGuide}
             icon={<MessageSquareMore size={16} className="lucide-custom shrink-0 text-foreground" />}
             title={t('settings.models.default_assistant_model')}

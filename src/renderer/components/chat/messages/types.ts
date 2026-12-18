@@ -168,6 +168,7 @@ export interface MessageErrorDiagnosisInput {
 }
 
 export interface MessageUserProfile {
+  builtinAuthorId?: string
   name?: string
   avatar?: string
 }

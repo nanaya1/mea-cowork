@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { Bot } from 'lucide-react'
 
 import type { AgentSessionStreamState } from '@renderer/hooks/agent/useAgentSessionStreamStatuses'
+import { getAgentDisplayName, getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { AgentEntity } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
@@ -107,7 +108,7 @@ export function buildAssistantSources(
       )
       .map((assistant) => ({
         id: assistant.id,
-        label: assistant.name,
+        label: getAssistantDisplayName(assistant),
         icon: <Bot size={15} />
       })),
     ...(hasUnlinkedAssistant
@@ -140,7 +141,7 @@ export function buildAgentSources(
     },
     ...Array.from(agentById.values())
       .sort((left, right) => getAgentSourceRank(left.id, agentRankById) - getAgentSourceRank(right.id, agentRankById))
-      .map((agent) => ({ id: agent.id, label: agent.name, icon: <Bot size={15} /> })),
+      .map((agent) => ({ id: agent.id, label: getAgentDisplayName(agent), icon: <Bot size={15} /> })),
     ...(hasUnknownAgent
       ? [
           {

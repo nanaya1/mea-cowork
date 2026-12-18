@@ -30,6 +30,7 @@ import {
   usePromptMutationsById
 } from '@renderer/hooks/resourceCatalog'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName, getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 import type { Prompt, PromptBindingRelation, PromptBindingTarget, PromptVisibility } from '@shared/data/types/prompt'
@@ -89,14 +90,14 @@ export function PromptSettings() {
     () => [
       ...assistantData.map((assistant) => ({
         value: `assistant:${assistant.id}`,
-        label: assistant.name,
+        label: getAssistantDisplayName(assistant),
         group: t('common.assistant_other'),
         target: { type: 'assistant' as const, id: assistant.id },
         icon: <Bot size={16} />
       })),
       ...agentData.map((agent) => ({
         value: `agent:${agent.id}`,
-        label: agent.name,
+        label: getAgentDisplayName(agent),
         group: t('common.agent_other'),
         target: { type: 'agent' as const, id: agent.id },
         icon: <Bot size={16} />

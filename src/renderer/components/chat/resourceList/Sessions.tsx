@@ -61,6 +61,7 @@ import { toast } from '@renderer/services/toast'
 import { getAgentModelFallbackSnapshot } from '@renderer/utils/agent'
 import { buildAgentFileWorkspaceKey, buildAgentSessionTopicId } from '@renderer/utils/agentSession'
 import { fetchMessagesSummary } from '@renderer/utils/aiGeneration'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { withSoleGroupLabelHidden } from '@renderer/utils/chat/resourceListBase'
 import {
   type AgentSessionDisplayMode,
@@ -109,9 +110,10 @@ import {
   requestAgentSessionImageAction
 } from '../messages/agentSessionImageActionBus'
 const AgentSessionImageCaptureHost = lazy(() => import('../messages/AgentSessionImageCaptureHost'))
-import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
-import { type AgentGroupActionContext, executeAgentGroupAction, resolveAgentGroupActions } from './agentGroupActions'
 import { useOptionalAgentFileNavigation } from '@renderer/components/chat/panes/AgentFileNavigationContext'
+import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
+
+import { type AgentGroupActionContext, executeAgentGroupAction, resolveAgentGroupActions } from './agentGroupActions'
 import SessionItem, { type SessionItemMenuActions } from './SessionItem'
 import { EMPTY_SESSION_LIST_ITEM_RECONCILIATION, reconcileSessionListItems } from './sessionListItemSharing'
 import {
@@ -759,7 +761,11 @@ const Sessions = ({
   const sessionGroupSeeds = useMemo<ResourceListGroupSeed[]>(() => {
     if (displayMode === 'agent') {
       const section = { id: SESSION_AGENT_SECTION_ID, label: t(SESSION_DISPLAY_LABEL_KEYS.agent) }
-      return agentsForDisplay.map((agent) => ({ id: getSessionAgentGroupId(agent.id), label: agent.name, section }))
+      return agentsForDisplay.map((agent) => ({
+        id: getSessionAgentGroupId(agent.id),
+        label: getAgentDisplayName(agent),
+        section
+      }))
     }
 
     if (displayMode === 'workdir') {
@@ -1343,8 +1349,8 @@ const Sessions = ({
             }
           } else {
             showRecycleBinUndo({
-              itemName: agent?.name || t('common.unnamed'),
-              title: t('common.archived', { name: agent?.name || t('common.unnamed') }),
+              itemName: getAgentDisplayName(agent) || t('common.unnamed'),
+              title: t('common.archived', { name: getAgentDisplayName(agent) || t('common.unnamed') }),
               description: t('agent.archive.related_resources'),
               onUndo: () =>
                 restoreRecycleBinUndoGroup({
@@ -2119,43 +2125,43 @@ const Sessions = ({
       onReorder={handleSessionReorder}
       onCollapsedStateChange={handleSessionCollapsedStateChange}>
       {showHeader && (
-      <ResourceList.Header>
-        {isRightPanel ? (
-          <ResourceList.Search
-            aria-label={t('agent.session.search.title')}
-            placeholder={t('agent.session.search.placeholder')}
-          />
-        ) : (
-          <>
-            <ResourceList.HeaderItem
-              type="button"
-              command={displayMode === 'agent' ? undefined : 'topic.create'}
-              aria-label={headerCreateLabel}
-              disabled={headerCreateDisabled}
-              icon={displayMode === 'agent' ? <Plus /> : <NewConversationIcon />}
-              label={headerCreateLabel}
-              onClick={handleHeaderCreate}
-              actions={
-                <SessionListOptionsMenu
-                  historyRecordsActive={historyRecordsActive}
-                  manageAgentsActive={manageAgentsActive}
-                  mode={displayMode}
-                  onChange={(nextMode) => void setSessionDisplayMode(nextMode)}
-                  onManageAgents={onManageAgents}
-                  onOpenHistoryRecords={onOpenHistoryRecords}
-                  sectionIds={
-                    displayMode === 'agent'
-                      ? [SESSION_AGENT_SECTION_ID]
-                      : displayMode === 'workdir'
-                        ? [SESSION_WORKDIR_SECTION_ID]
-                        : undefined
-                  }
-                />
-              }
+        <ResourceList.Header>
+          {isRightPanel ? (
+            <ResourceList.Search
+              aria-label={t('agent.session.search.title')}
+              placeholder={t('agent.session.search.placeholder')}
             />
-          </>
-        )}
-      </ResourceList.Header>
+          ) : (
+            <>
+              <ResourceList.HeaderItem
+                type="button"
+                command={displayMode === 'agent' ? undefined : 'topic.create'}
+                aria-label={headerCreateLabel}
+                disabled={headerCreateDisabled}
+                icon={displayMode === 'agent' ? <Plus /> : <NewConversationIcon />}
+                label={headerCreateLabel}
+                onClick={handleHeaderCreate}
+                actions={
+                  <SessionListOptionsMenu
+                    historyRecordsActive={historyRecordsActive}
+                    manageAgentsActive={manageAgentsActive}
+                    mode={displayMode}
+                    onChange={(nextMode) => void setSessionDisplayMode(nextMode)}
+                    onManageAgents={onManageAgents}
+                    onOpenHistoryRecords={onOpenHistoryRecords}
+                    sectionIds={
+                      displayMode === 'agent'
+                        ? [SESSION_AGENT_SECTION_ID]
+                        : displayMode === 'workdir'
+                          ? [SESSION_WORKDIR_SECTION_ID]
+                          : undefined
+                    }
+                  />
+                }
+              />
+            </>
+          )}
+        </ResourceList.Header>
       )}
       {refreshError && <ResourceRefreshErrorBanner onRetry={handleRetry} retrying={listValidating} />}
       <SessionListBody

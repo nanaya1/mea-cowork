@@ -1619,6 +1619,19 @@ describe('ChatComposer', () => {
     expect(mocks.setModel).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['assistant', 'MEA Cowork', '智能体集成开发环境'],
+    ['assistant', '自定义助手', '自定义助手'],
+    [null, 'MEA Cowork', 'MEA Cowork']
+  ])('renders the assistant label for role %s and stored name %s', (builtinRole, name, expected) => {
+    mocks.assistant = { ...mocks.assistant, builtinRole, name }
+
+    render(<ChatComposer topic={topic} onSend={vi.fn()} />)
+
+    expect(screen.getByText(expected)).toBeInTheDocument()
+    expect(mocks.assistant.name).toBe(name)
+  })
+
   it('does not update the default model while a persisted assistant is loading', () => {
     mocks.assistant = undefined
     mocks.model = undefined

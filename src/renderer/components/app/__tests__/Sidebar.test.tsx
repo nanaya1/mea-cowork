@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CommandContextMenuExtraItem } from '@renderer/components/command'
 import type * as PlatformModule from '@renderer/utils/platform'
 import type { SidebarAppId } from '@renderer/utils/sidebar'
 import type { SidebarFavoriteItem } from '@shared/data/preference/preferenceTypes'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type * as SidebarModule from '../../Sidebar'
 import type { ResolvedSidebarEntry, SidebarProps } from '../../Sidebar'
@@ -81,7 +81,7 @@ const mocks = vi.hoisted(() => ({
   visibleMiniApps: null as FakeMiniApp[] | null,
   pinnedMiniApps: [] as FakeMiniApp[],
   sidebarProps: [] as unknown[],
-  platformState: { isMac: false }
+  platformState: { isMac: false, isWin: false }
 }))
 
 vi.mock('@data/hooks/useCache', () => ({
@@ -100,6 +100,9 @@ vi.mock('@renderer/utils/platform', async (importOriginal) => {
   const actual = await importOriginal<typeof PlatformModule>()
   return {
     ...actual,
+    get isWin() {
+      return mocks.platformState.isWin
+    },
     get isMac() {
       return mocks.platformState.isMac
     }
@@ -420,6 +423,7 @@ afterEach(() => {
   mocks.pinnedMiniApps = []
   mocks.sidebarWidth = 50
   mocks.sidebarProps = []
+  mocks.platformState.isWin = false
   mocks.platformState.isMac = false
   vi.useRealTimers()
   document.documentElement.style.removeProperty('--sidebar-width')
@@ -546,22 +550,32 @@ describe('app Sidebar', () => {
     expect(mocks.useMiniApps).toHaveBeenLastCalledWith({ enabled: true })
   })
 
-  it.each([
-    [false, false],
-    [true, true]
-  ])('shows the built-in sidebar header only on macOS when isMac=%s', (isMac, showHeader) => {
+  it.each([false, true])('shows the expanded sidebar brand when isMac=%s', (isMac) => {
+    mocks.sidebarWidth = 210
     mocks.platformState.isMac = isMac
 
     const { container } = render(<Sidebar />)
     const props = getSidebarProps()
 
     expect(container.querySelector('#app-sidebar')).toHaveAttribute('data-ui', 'app.sidebar')
-    expect(props.title).toBe('MEA Cowork')
+    expect(props.title).toBe('智能体集成开发环境')
+    const brand = render(props.fullHeader)
+    expect(brand.container).toHaveTextContent('智能体集成开发环境国家科技重大专项资助（2025ZD1607100）')
     expect(props.logo).toBeDefined()
-    expect(props.showHeader).toBe(showHeader)
+    expect(props.showHeader).toBe(true)
     expect(props.user).toMatchObject({ name: 'JD', description: 'Local user' })
     expect(props.actions).toEqual(expect.any(Function))
     expect(mocks.showUserPopup).not.toHaveBeenCalled()
+  })
+
+  it('collapses the Windows sidebar from the brand header', () => {
+    mocks.platformState.isWin = true
+    mocks.sidebarWidth = 210
+    render(<Sidebar showTitleBar />)
+    expect(screen.queryByTestId('sidebar-title-bar-actions')).toBeNull()
+    render(getSidebarProps().fullHeader)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(mocks.setSidebarWidth).toHaveBeenCalledWith(0)
   })
 
   it('moves search and sidebar collapse actions into the macOS sidebar title bar', () => {
@@ -578,7 +592,7 @@ describe('app Sidebar', () => {
     expect(mocks.setSidebarWidth).toHaveBeenCalledWith(0)
   })
 
-  it('keeps only the collapse button in the non-macOS full sidebar title bar', () => {
+  it('keeps only the collapse button in the Linux full sidebar title bar', () => {
     mocks.sidebarWidth = 210
     render(<Sidebar showTitleBar />)
 

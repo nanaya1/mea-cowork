@@ -1,3 +1,8 @@
+import { Bug, FileArchive } from 'lucide-react'
+import type { FC, ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
 import { Badge, Button, CircularProgress, Divider, Scrollbar } from '@cherrystudio/ui'
 import AppLogo from '@renderer/assets/images/logo.png'
 import LogoAvatar from '@renderer/components/icons/LogoAvatar'
@@ -15,10 +20,6 @@ import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 import { popup } from '@renderer/services/popup'
 import { cn } from '@renderer/utils/style'
-import { Bug, FileArchive } from 'lucide-react'
-import type { FC, ReactNode } from 'react'
-import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import DiagnosticBundleDialog from './DiagnosticBundleDialog'
 
@@ -70,7 +71,7 @@ const AboutSettings: FC = () => {
 
   return (
     <SettingsContentColumn theme={theme}>
-      <SettingGroup theme={theme}>
+      <SettingGroup theme={theme} className="@container/about">
         <SettingTitle className="gap-2">
           <span className="font-semibold text-[15px]">{t('settings.about.title')}</span>
           {/* GitHub 入口暂时隐藏。 */}
@@ -78,9 +79,9 @@ const AboutSettings: FC = () => {
 
         <Divider className="my-1.5" />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="relative">
+        <div className="flex flex-col gap-3.5 py-1 @[420px]/about:flex-row @[420px]/about:items-center @[420px]/about:justify-between @[420px]/about:gap-3">
+          <div className="flex min-w-0 items-start gap-2 @[420px]/about:flex-1 @[420px]/about:items-center @[420px]/about:gap-3">
+            <div className="relative shrink-0 @max-[420px]/about:[zoom:calc(40/72)]">
               <span aria-hidden="true">
                 {appUpdateState.downloading && appUpdateState.downloadProgress > 0 && (
                   <div className="-top-0.5 -left-0.5 pointer-events-none absolute">
@@ -99,7 +100,10 @@ const AboutSettings: FC = () => {
             </div>
 
             <div className="flex min-h-18 flex-col items-start justify-center">
-              <div className="mb-1 font-bold text-foreground text-lg">MEA Cowork</div>
+              <div className="mb-1 font-bold text-foreground text-lg">智能体集成开发环境</div>
+              <div className="mb-1 text-muted-foreground text-xs">
+                国家科技重大专项资助<span className="@max-[420px]/about:block">（2025ZD1607100）</span>
+              </div>
               <div className="text-muted-foreground text-sm">{t('settings.about.description')}</div>
               <Badge className="mt-1.5 rounded-md border-primary/20 bg-primary/10 px-1.5 py-0 text-[11px] text-primary leading-4">
                 v{version}
@@ -108,7 +112,7 @@ const AboutSettings: FC = () => {
           </div>
 
           {!isPortable && (
-            <div className="flex shrink-0 items-center justify-end">
+            <div className="flex shrink-0 items-center pl-12 @[420px]/about:justify-end @[420px]/about:pl-0">
               <Button
                 size="sm"
                 variant={isUpdateReady ? 'default' : 'outline'}

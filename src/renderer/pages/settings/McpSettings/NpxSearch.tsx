@@ -103,7 +103,7 @@ const NpxSearch: FC = () => {
         <div className="mb-6.25 flex w-full max-w-125 flex-col px-4">
           <Center className="mb-3.75 gap-2.5">
             <img src={AppLogo} alt="" className="size-10 object-contain" />
-            <span className="font-semibold text-foreground text-xl">MEA Cowork</span>
+            <span className="font-semibold text-foreground text-xl">智能体集成开发环境</span>
           </Center>
           <div className="w-full">
             <Input

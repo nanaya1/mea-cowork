@@ -113,6 +113,7 @@ import { useConversationNavigation } from '@renderer/hooks/useConversationNaviga
 import { useTheme } from '@renderer/hooks/useTheme'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { cn } from '@renderer/utils/style'
 import type { AgentChannelEntity } from '@shared/data/api/schemas/agentChannels'
 import { AGENTS_MAX_LIMIT } from '@shared/data/api/schemas/agents'
@@ -1451,7 +1452,7 @@ const TasksSettings: FC<TasksSettingsProps> = ({ routeBase = '/settings/schedule
     isLoading: agentsLoading
   } = useQuery('/agents', { query: { limit: AGENTS_MAX_LIMIT } })
   const agents: AgentInfo[] = useMemo(
-    () => (agentsData?.items ?? []).map((agent) => ({ id: agent.id, name: agent.name })),
+    () => (agentsData?.items ?? []).map((agent) => ({ id: agent.id, name: getAgentDisplayName(agent) })),
     [agentsData]
   )
   const {
@@ -1680,7 +1681,7 @@ const TasksSettings: FC<TasksSettingsProps> = ({ routeBase = '/settings/schedule
                       <SelectItem value={ALL_TASKS_FILTER}>{t('settings.scheduledTasks.allAgents')}</SelectItem>
                       {agents.map((agent) => (
                         <SelectItem key={agent.id} value={agent.id}>
-                          {agent.name}
+                          {getAgentDisplayName(agent)}
                         </SelectItem>
                       ))}
                     </SelectGroup>

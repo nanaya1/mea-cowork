@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { Checkbox, ConfirmDialog } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import { ChatLayoutModeProvider } from '@renderer/components/chat/layout/ChatLayoutModeContext'
-import type { MessageStreamingLayers } from '@renderer/components/chat/messages/types'
 import { locateAgentMessageInList } from '@renderer/components/chat/messages/agentMessageListAdapter'
+import type { MessageStreamingLayers } from '@renderer/components/chat/messages/types'
 import {
   type ResourcePaneConfig,
   ResourcePaneCountButton,
@@ -40,6 +40,7 @@ import type { ConversationCenterSlot, PaneManualToggleSignal } from '@renderer/t
 import type { Citation } from '@renderer/types/message'
 import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
 import { buildAgentSessionTopicId } from '@renderer/utils/agentSession'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { cn } from '@renderer/utils/style'
 import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
@@ -741,7 +742,10 @@ function AgentChatLayout({
       sessionName={sessionSnapshot?.name}
       traceId={sessionSnapshot?.traceId ?? undefined}
       agentId={sessionSnapshot?.agentId ?? undefined}
-      agentName={activeAgent?.name}
+      builtinAuthorId={
+        activeAgent?.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT ? activeAgent.id : undefined
+      }
+      agentName={activeAgent && getAgentDisplayName(activeAgent)}
       agentAvatar={activeAgent ? getAgentAvatarFromConfiguration(activeAgent.configuration) : undefined}
       present={!centerSurface}
       revealRequest={resourcePaneRevealRequest}>

@@ -36,6 +36,7 @@ export interface SidebarProps {
   logo?: React.ReactNode
   user?: SidebarUser
   isFloating?: boolean
+  fullHeader?: React.ReactNode
   showHeader?: boolean
   isFullscreen?: boolean
   searchLabel?: string
@@ -64,6 +65,7 @@ export function Sidebar({
   logo,
   user,
   isFloating = false,
+  fullHeader,
   showHeader = true,
   isFullscreen = false,
   searchLabel = '',
@@ -315,14 +317,16 @@ export function Sidebar({
             floatingPointerInsideRef.current = true
             clearHoverDismiss()
           }}>
-          <div
-            className={cn(
-              'flex shrink-0 px-2',
-              isMac && !isFullscreen ? 'h-10 items-start' : 'h-12 items-center',
-              windowDragClassName
-            )}>
-            {renderHeaderIdentity('default', true)}
-          </div>
+          {fullHeader ?? (
+            <div
+              className={cn(
+                'flex shrink-0 px-2',
+                isMac && !isFullscreen ? 'h-10 items-start' : 'h-12 items-center',
+                windowDragClassName
+              )}>
+              {renderHeaderIdentity('default', true)}
+            </div>
+          )}
 
           {showSearch && (
             <div className="px-3 py-2">
@@ -389,17 +393,20 @@ export function Sidebar({
         isMacTransparentWindow ? 'bg-transparent' : 'bg-sidebar'
       )}>
       {/* Header */}
-      {showHeader && (
-        <div
-          className={cn(
-            'flex shrink-0',
-            isMac && !isFullscreen ? 'h-10 items-start' : 'h-12 items-center',
-            windowDragClassName,
-            layout === 'full' ? 'px-2' : 'justify-center'
-          )}>
-          {renderHeaderIdentity(layout === 'icon' ? 'sm' : 'default', layout === 'full')}
-        </div>
-      )}
+      {showHeader &&
+        (layout === 'full' && fullHeader ? (
+          fullHeader
+        ) : (
+          <div
+            className={cn(
+              'flex shrink-0',
+              isMac && !isFullscreen ? 'h-10 items-start' : 'h-12 items-center',
+              windowDragClassName,
+              layout === 'full' ? 'px-2' : 'justify-center'
+            )}>
+            {renderHeaderIdentity(layout === 'icon' ? 'sm' : 'default', layout === 'full')}
+          </div>
+        ))}
 
       {/* Search */}
       {showSearch &&

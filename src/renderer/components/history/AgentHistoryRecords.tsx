@@ -1,9 +1,9 @@
+import { Bot } from 'lucide-react'
 import { type ReactElement, type ReactNode, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 import type { SessionActionContext } from '@renderer/components/chat/actions/sessionItemActions'
-import { Bot } from 'lucide-react'
 import { AgentSelector } from '@renderer/components/resourceCatalog/selectors'
 import { dataApiService } from '@renderer/data/DataApiService'
 import { useAgents } from '@renderer/hooks/agent/useAgent'
@@ -20,6 +20,7 @@ import {
   showRecycleBinUndo
 } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { type SessionListItem, sortSessionsForDisplayGroups } from '@renderer/utils/chat/sessionListHelpers'
 import { getErrorMessage } from '@renderer/utils/error'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
@@ -262,7 +263,9 @@ const AgentHistoryRecords = ({
   const matchesSearch = useCallback(
     (session: SessionListItem, keywords: string) => {
       const agent = session.agentId ? agentById.get(session.agentId) : undefined
-      return [session.name, session.description, agent?.name].some((value) => value?.toLowerCase().includes(keywords))
+      return [session.name, session.description, agent?.name, getAgentDisplayName(agent)].some((value) =>
+        value?.toLowerCase().includes(keywords)
+      )
     },
     [agentById]
   )
@@ -275,7 +278,7 @@ const AgentHistoryRecords = ({
       getName: (session: SessionListItem) => session.name || t('common.unnamed'),
       getUpdatedAt: (session: SessionListItem) => session.lastActivityAt,
       getSourceLabel: (session: SessionListItem) =>
-        (session.agentId ? agentById.get(session.agentId)?.name : undefined) ?? unknownAgentLabel,
+        (session.agentId && getAgentDisplayName(agentById.get(session.agentId))) || unknownAgentLabel,
       renderAvatar: () => <Bot size={14} />,
       rowHeight: 32,
       getSelectLabel: (session: SessionListItem) => `${t('common.select')} ${session.name || t('common.unnamed')}`,
@@ -318,7 +321,9 @@ const AgentHistoryRecords = ({
       return (
         <HistorySourceFilterField
           label={
-            selectedId ? source?.label || agent?.name || t('common.unnamed') : t('history.records.filter.selectAgent')
+            selectedId
+              ? source?.label || getAgentDisplayName(agent) || t('common.unnamed')
+              : t('history.records.filter.selectAgent')
           }
           hasValue={!!selectedId}
           clearLabel={t('common.clear')}

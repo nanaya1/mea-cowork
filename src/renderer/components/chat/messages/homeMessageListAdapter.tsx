@@ -45,6 +45,7 @@ import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import type { Assistant } from '@renderer/types/assistant'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix, isAbortError } from '@renderer/utils/error'
 import type { DiagnosisResult } from '@renderer/utils/errorDiagnosis'
 import { createComposerRichClipboardContentFromParts } from '@renderer/utils/message/composerClipboard'
@@ -916,7 +917,13 @@ export function useHomeMessageListProviderValue({
     () => ({
       selectionLayer: true,
       userProfile: headerCapabilities.userProfile,
-      assistantProfile: assistant ? { name: assistant.name, avatar: assistant.emoji } : undefined,
+      assistantProfile: assistant
+        ? {
+            builtinAuthorId: assistant.builtinRole === 'assistant' ? assistant.id : undefined,
+            name: getAssistantDisplayName(assistant),
+            avatar: assistant.emoji
+          }
+        : undefined,
       imageExportFileName: topic.name
     }),
     [assistant, headerCapabilities.userProfile, topic.name]

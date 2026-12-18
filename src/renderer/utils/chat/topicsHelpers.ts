@@ -1,4 +1,5 @@
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import {
   buildResourceListGroupDropAnchor,
   buildResourceListItemDropAnchor,
@@ -220,7 +221,7 @@ export function createTopicDisplayGroupResolver<T extends Pick<Topic, 'assistant
 
     const assistant = assistantById?.get(assistantId)
     if (assistant) {
-      return { id: `assistant:${assistant.id}`, label: assistant.name }
+      return { id: `assistant:${assistant.id}`, label: getAssistantDisplayName(assistant) }
     }
 
     return { id: 'assistant:unknown', label: labels.assistant.unlinked }

@@ -3,20 +3,22 @@ import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, RowFlex } from '@cherrystudio/ui'
+import { cn } from '@renderer/utils/style'
 import type { Model } from '@shared/data/types/model'
 
 import ModelAvatar from './Avatar/ModelAvatar'
 
 interface ModelSettingsNavigationProps {
+  className?: string
   model: Model | undefined
   onNavigate: () => void
 }
 
-export const ModelSettingsNavigation: FC<ModelSettingsNavigationProps> = ({ model, onNavigate }) => {
+export const ModelSettingsNavigation: FC<ModelSettingsNavigationProps> = ({ className, model, onNavigate }) => {
   const { t } = useTranslation()
 
   return (
-    <RowFlex className="min-w-0 items-center gap-3">
+    <RowFlex className={cn('min-w-0 items-center gap-3', className)}>
       <RowFlex className="min-w-0 max-w-44 items-center gap-2">
         {model ? <ModelAvatar model={model} size={18} className="shrink-0" /> : null}
         <span className="truncate text-foreground text-sm">{model?.name ?? t('settings.models.empty')}</span>

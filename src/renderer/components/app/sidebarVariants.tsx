@@ -1,6 +1,7 @@
 import { renderAgentEntityIcon, renderAssistantEntityIcon } from '@renderer/components/chat/resourceList/base'
 import { getSidebarIconLabelKey } from '@renderer/i18n/label'
 import type { Assistant } from '@renderer/types/assistant'
+import { getAgentDisplayName, getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import type { SidebarAppId } from '@renderer/utils/sidebar'
 import { getSidebarFavoriteKey, getSidebarMenuPath, isSidebarAppId } from '@renderer/utils/sidebar'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
@@ -134,7 +135,7 @@ const agentVariant: SidebarVariantDescriptor<Extract<SidebarFavoriteItem, { type
 
     return {
       key: getSidebarFavoriteKey(item),
-      label: agent.name,
+      label: getAgentDisplayName(agent),
       // 'none' would leave this icon-only row with no glyph, so keep the generic entity icon.
       renderIcon: (_size, iconSize) =>
         renderAgentEntityIcon(
@@ -168,7 +169,7 @@ const assistantVariant: SidebarVariantDescriptor<Extract<SidebarFavoriteItem, { 
 
     return {
       key: getSidebarFavoriteKey(item),
-      label: assistant.name,
+      label: getAssistantDisplayName(assistant),
       // 'none' would leave this icon-only row with no glyph, so keep the generic entity icon.
       renderIcon: (_size, iconSize) =>
         renderAssistantEntityIcon(

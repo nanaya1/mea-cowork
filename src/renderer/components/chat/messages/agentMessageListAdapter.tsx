@@ -90,10 +90,7 @@ interface AgentMessageListParams {
   messages: CherryUIMessage[]
   partsByMessageId: Record<string, CherryMessagePart[]>
   streamingLayers?: MessageStreamingLayers
-  assistantProfile?: {
-    name?: string
-    avatar?: string
-  }
+  assistantProfile?: MessageListMeta['assistantProfile']
   assistantId?: string
   isLoading: boolean
   hasOlder?: boolean

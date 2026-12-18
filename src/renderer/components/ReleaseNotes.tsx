@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef, FC } from 'react'
 
 import { Markdown } from '@cherrystudio/ui'
+import { PRODUCT_DISPLAY_NAME } from '@renderer/utils/builtinDisplayName'
 import { cn } from '@renderer/utils/style'
 
 const RELEASE_NOTE_CATEGORY_PREFIX = 'release-note-category:'
@@ -43,6 +44,6 @@ export const ReleaseNotes: FC<ReleaseNotesProps> = ({ content, className }) => (
       className
     )}
     components={{ inlineCode: ReleaseNoteInlineCode }}>
-    {formatReleaseNoteCategories(content)}
+    {formatReleaseNoteCategories(content.replaceAll('MEA Cowork', PRODUCT_DISPLAY_NAME))}
   </Markdown>
 )

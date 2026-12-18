@@ -39,6 +39,7 @@ import { useAgents } from '@renderer/hooks/agent/useAgent'
 import { useChannels } from '@renderer/hooks/agent/useChannels'
 import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { getChannelTypeIcon } from '@renderer/utils/agentSession'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { AGENT_WORKSPACE_TYPE } from '@shared/data/api/schemas/agentWorkspaces'
 import type { ChannelStatus } from '@shared/data/types/channel'
 
@@ -425,7 +426,10 @@ const ChannelDetail: FC<ChannelDetailProps> = ({ channelDef }) => {
   // SWR-managed remote data
   const { channels, isLoading, mutate, createChannel, updateChannel, deleteChannel } = useChannels(channelDef.type)
   const { agents: agentList } = useAgents()
-  const agents = useMemo(() => (agentList ?? []).map((a) => ({ id: a.id, name: a.name ?? a.id })), [agentList])
+  const agents = useMemo(
+    () => (agentList ?? []).map((a) => ({ id: a.id, name: getAgentDisplayName(a) || a.id })),
+    [agentList]
+  )
 
   const channelList: ChannelData[] = useMemo(
     () =>

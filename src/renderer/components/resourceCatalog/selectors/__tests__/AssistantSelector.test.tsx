@@ -422,6 +422,30 @@ describe('AssistantSelector', () => {
     expect(screen.queryByRole('button', { name: 'empty' })).not.toBeInTheDocument()
   })
 
+  it('filters the built-in entry by its display name while preserving custom names', () => {
+    useQueryMock.mockReturnValue({
+      data: {
+        items: [
+          { id: 'builtin', name: 'MEA Cowork', builtinRole: 'assistant' },
+          { id: 'custom', name: 'MEA Cowork' }
+        ],
+        total: 2,
+        page: 1
+      },
+      isLoading: false,
+      isRefreshing: false,
+      refetch: refetchAssistantsMock,
+      mutate: vi.fn()
+    })
+
+    renderSelector()
+    openPopover()
+    expect(screen.getByText('MEA Cowork')).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText('Search assistants'), { target: { value: '集成开发' } })
+    expect(screen.getByText('智能体集成开发环境')).toBeInTheDocument()
+    expect(screen.queryByText('MEA Cowork')).not.toBeInTheDocument()
+  })
+
   it('renders the empty state prompt when no assistants exist', () => {
     useQueryMock.mockReturnValue({
       data: { items: [], total: 0, page: 1 },

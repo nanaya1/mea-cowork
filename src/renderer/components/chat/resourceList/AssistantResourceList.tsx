@@ -30,6 +30,7 @@ import {
 } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
 import type { Topic } from '@renderer/types/topic'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import type { AssistantIconType } from '@shared/data/preference/preferenceTypes'
 import { isTrashTargetNotFoundError, isTrashTopicBusyError } from '@shared/ipc/errors/trash'
@@ -226,7 +227,7 @@ export function AssistantResourceList({
 
         return {
           id: assistant.id,
-          name: assistant.name,
+          name: getAssistantDisplayName(assistant),
           orderKey: assistant.orderKey,
           pinned: assistantPinnedIdSet.has(assistant.id),
           groupId: group?.id,
@@ -425,7 +426,8 @@ export function AssistantResourceList({
     async (assistantId: string, permanent = false) => {
       if (deletingAssistantId) return
 
-      const assistantName = assistants.find((assistant) => assistant.id === assistantId)?.name ?? t('common.unnamed')
+      const assistantName =
+        getAssistantDisplayName(assistants.find((assistant) => assistant.id === assistantId)) || t('common.unnamed')
       const performDelete = async (deleteTopics: boolean) => {
         setDeletingAssistantId(assistantId)
         try {

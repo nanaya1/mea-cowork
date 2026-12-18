@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useGroups } from '@renderer/hooks/useGroups'
 import type { AgentDetail, ResourceItem, ResourceType, SortKey } from '@renderer/types/resourceCatalog'
 import { getAgentAvatarFromConfiguration, getAgentDescriptionForDisplay } from '@renderer/utils/agent'
+import { getAgentDisplayName, getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { getSkillDescription, getSkillDisplayName } from '@shared/data/api/schemas/skills'
 import type { InstalledSkill } from '@shared/data/types/agent'
 import type { Assistant } from '@shared/data/types/assistant'
@@ -87,7 +88,7 @@ export function useResourceLibrary({
       return {
         id: a.id,
         type: 'assistant',
-        name: a.name,
+        name: getAssistantDisplayName(a),
         description: a.description || '',
         avatar: a.emoji || '💬',
         // Embedded by AssistantService.list through ModelService; null when the
@@ -108,7 +109,7 @@ export function useResourceLibrary({
       return {
         id: a.id,
         type: 'agent',
-        name: a.name ?? '',
+        name: getAgentDisplayName(a),
         description: getAgentDescriptionForDisplay(a, t),
         avatar: getAgentAvatarFromConfiguration(a.configuration),
         model: a.modelName ?? undefined,

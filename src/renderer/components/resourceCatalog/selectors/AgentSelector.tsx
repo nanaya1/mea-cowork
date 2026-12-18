@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react'
 import { lazy, type ReactElement, Suspense, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -13,9 +14,9 @@ import { usePins } from '@renderer/hooks/usePins'
 import { toast } from '@renderer/services/toast'
 import type { AgentDetail, ResourceEditDialogTarget } from '@renderer/types/resourceCatalog'
 import { getAgentAvatarFromConfiguration, getAgentDescriptionForDisplay } from '@renderer/utils/agent'
+import { getAgentDisplayName, getDisplayNameOverrides } from '@renderer/utils/builtinDisplayName'
 import { buildCreateAgentCommand } from '@renderer/utils/resourceCatalog'
 import { AGENTS_MAX_LIMIT } from '@shared/data/api/schemas/agents'
-import { Bot } from 'lucide-react'
 
 import { ResourceSelectorShell, type ResourceSelectorShellItem } from './ResourceSelectorShell'
 
@@ -99,6 +100,8 @@ export function AgentSelector(props: AgentSelectorProps) {
     togglePin
   } = usePins('agent', { enabled: selectorOpen })
   const isPinActionDisabled = isPinnedLoading || isPinsRefreshing || isPinsMutating
+
+  const displayNames = useMemo(() => getDisplayNameOverrides(data?.items, getAgentDisplayName), [data?.items])
 
   const items: AgentSelectorItem[] = useMemo(
     () => [
@@ -217,6 +220,7 @@ export function AgentSelector(props: AgentSelectorProps) {
     mountStrategy,
     onOpen: refetchPins,
     items,
+    displayNames,
     fallbackIcon: <Bot size={15} />,
     pinnedIds,
     emptyState: { preset: 'no-agent' as const },

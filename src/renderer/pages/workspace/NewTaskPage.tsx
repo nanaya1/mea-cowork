@@ -1,3 +1,17 @@
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Bot, MessageSquare } from 'lucide-react'
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
+import { useTranslation } from 'react-i18next'
+
 import { Alert, Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import {
@@ -27,6 +41,7 @@ import { getStreamBlockedMessage } from '@renderer/services/aiTransport'
 import { toast } from '@renderer/services/toast'
 import { buildAgentSessionTopicId } from '@renderer/utils/agentSession'
 import { LAST_USED_ASSISTANT_CACHE_KEY, resolveDefaultAssistant } from '@renderer/utils/assistant'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import type { AiStreamOpenResponse } from '@shared/ai/transport'
@@ -40,19 +55,6 @@ import {
 import { getSkillDescription, getSkillDisplayName } from '@shared/data/api/schemas/skills'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
 import type { UniqueModelId } from '@shared/data/types/model'
-import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Bot, MessageSquare } from 'lucide-react'
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
-import { useTranslation } from 'react-i18next'
 
 const logger = loggerService.withContext('NewTaskPage')
 
@@ -146,20 +148,20 @@ export default function NewTaskPage() {
   )
   const isLaunchSkillUnavailable = Boolean(
     hasPendingSkillLaunch &&
-      !installedSkillsLoading &&
-      !installedSkillsRefreshing &&
-      !installedSkillsError &&
-      !launchSkill
+    !installedSkillsLoading &&
+    !installedSkillsRefreshing &&
+    !installedSkillsError &&
+    !launchSkill
   )
   const isSkillBindingLoading = Boolean(
     hasPendingSkillLaunch &&
-      (installedSkillsLoading ||
-        installedSkillsRefreshing ||
-        (agentId && (agentLoading || agentSkillsLoading || agentSkillsRefreshing)))
+    (installedSkillsLoading ||
+      installedSkillsRefreshing ||
+      (agentId && (agentLoading || agentSkillsLoading || agentSkillsRefreshing)))
   )
   const isSkillBound = Boolean(
     launchSkill?.isGlobalEnabled &&
-      agentSkills.some((candidate) => candidate.id === launchSkill.id && candidate.isEnabled)
+    agentSkills.some((candidate) => candidate.id === launchSkill.id && candidate.isEnabled)
   )
   const requiresSkillBinding = Boolean(
     hasPendingSkillLaunch && launchSkill && agentId && (!isSkillBindingLoading || skillBindingPending) && !isSkillBound
@@ -568,7 +570,7 @@ export default function NewTaskPage() {
                   showIcon
                   message={t('workspace.newTask.skill.notBound', {
                     skill: launchSkill?.name,
-                    agent: agent?.name ?? ''
+                    agent: getAgentDisplayName(agent)
                   })}
                   className="mb-3 shadow-none"
                   action={

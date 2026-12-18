@@ -1,3 +1,4 @@
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import {
   buildResourceListGroupDropAnchor,
   buildResourceListItemDropAnchor,
@@ -303,7 +304,7 @@ export function createSessionDisplayGroupResolver<T extends SessionListItem>({
 
       const agent = agentById?.get(agentId)
       return agent
-        ? { id: getSessionAgentGroupId(agent.id), label: agent.name }
+        ? { id: getSessionAgentGroupId(agent.id), label: getAgentDisplayName(agent) }
         : { id: SESSION_UNKNOWN_AGENT_GROUP_ID, label: labels.agent.unknown }
     }
   }

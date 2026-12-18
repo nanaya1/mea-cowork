@@ -38,6 +38,7 @@ import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import type { Assistant } from '@renderer/types/assistant'
+import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
 import { cn } from '@renderer/utils/style'
 import HomeWindow from '@renderer/windows/quickAssistant/home/HomeWindow'
 import type { Model } from '@shared/data/types/model'
@@ -142,7 +143,7 @@ const QuickAssistantSettings: FC = () => {
         )}
       </SettingGroup>
       {enableQuickAssistant && (
-        <SettingGroup theme={theme}>
+        <SettingGroup theme={theme} className="@container/response">
           <SettingTitle>{t('settings.models.quick_assistant_response_settings')}</SettingTitle>
           <SettingDivider />
           <SettingRow role="group" aria-labelledby={usageMethodTitleId} className="min-h-8.5 gap-3">
@@ -165,7 +166,14 @@ const QuickAssistantSettings: FC = () => {
             />
           </SettingRow>
           <SettingDivider />
-          <SettingRow role="group" aria-labelledby={configurationTitleId} className="min-h-8.5 flex-nowrap gap-3">
+          <SettingRow
+            role="group"
+            aria-labelledby={configurationTitleId}
+            className={cn(
+              'min-h-8.5 flex-nowrap gap-3',
+              !isAssistantMode &&
+                '@max-[480px]/response:flex-col @max-[480px]/response:items-stretch @max-[480px]/response:gap-2'
+            )}>
             <SettingRowTitle id={configurationTitleId} className={isAssistantMode ? 'gap-2.5' : undefined}>
               {t(
                 isAssistantMode
@@ -213,7 +221,7 @@ const QuickAssistantSettings: FC = () => {
                               <CommandItem
                                 key={assistant.id}
                                 value={`${assistant.name} ${assistant.id}`}
-                                keywords={[assistant.name, assistant.id]}
+                                keywords={[assistant.name, getAssistantDisplayName(assistant), assistant.id]}
                                 onSelect={() => {
                                   handleAssistantSelect(assistant.id)
                                 }}>
@@ -236,6 +244,7 @@ const QuickAssistantSettings: FC = () => {
               ) : null
             ) : (
               <ModelSettingsNavigation
+                className="@max-[480px]/response:justify-between"
                 model={defaultModel}
                 onNavigate={() => void navigate({ to: '/settings/model', search: { focus: 'default' } })}
               />
@@ -267,7 +276,7 @@ const AssistantOption = ({
   return (
     <AssistantItem>
       <ModelAvatar model={defaultModel} size={18} />
-      <AssistantName>{assistant.name}</AssistantName>
+      <AssistantName>{getAssistantDisplayName(assistant)}</AssistantName>
       <Spacer />
       {isDefault && <DefaultTag isCurrent={true}>{t('settings.models.quick_assistant_default_tag')}</DefaultTag>}
     </AssistantItem>

@@ -18,6 +18,8 @@ import type { GetAgentResponse } from '@renderer/types/agent'
 import { type Topic, TopicType } from '@renderer/types/topic'
 import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
 import { buildAgentSessionTopicId } from '@renderer/utils/agentSession'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
+import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
 
 import AgentSessionBackgroundTasks from '../messages/AgentSessionBackgroundTasks'
@@ -82,7 +84,9 @@ const AgentSessionMessages = ({
     () =>
       activeAgent
         ? {
-            name: activeAgent.name,
+            builtinAuthorId:
+              activeAgent.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT ? activeAgent.id : undefined,
+            name: getAgentDisplayName(activeAgent),
             avatar: getAgentAvatarFromConfiguration(activeAgent.configuration)
           }
         : undefined,

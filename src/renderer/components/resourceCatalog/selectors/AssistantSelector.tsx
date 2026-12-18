@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react'
 import { lazy, type ReactElement, Suspense, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -12,10 +13,10 @@ import { useGroups } from '@renderer/hooks/useGroups'
 import { usePins } from '@renderer/hooks/usePins'
 import { toast } from '@renderer/services/toast'
 import type { ResourceEditDialogTarget } from '@renderer/types/resourceCatalog'
+import { getAssistantDisplayName, getDisplayNameOverrides } from '@renderer/utils/builtinDisplayName'
 import { buildCreateAssistantDto } from '@renderer/utils/resourceCatalog'
 import type { Assistant } from '@shared/data/types/assistant'
 import { isNonChatModel } from '@shared/utils/model'
-import { Bot } from 'lucide-react'
 
 import {
   ResourceSelectorShell,
@@ -133,6 +134,8 @@ export function AssistantSelector(props: AssistantSelectorProps) {
   const isPinActionDisabled = isPinnedLoading || isPinsRefreshing || isPinsMutating
 
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group] as const)), [groups])
+  const displayNames = useMemo(() => getDisplayNameOverrides(data?.items, getAssistantDisplayName), [data?.items])
+
   const items: AssistantSelectorItem[] = useMemo(
     () => [
       ...(data?.items ?? []).map((assistant) => ({
@@ -262,6 +265,7 @@ export function AssistantSelector(props: AssistantSelectorProps) {
     mountStrategy,
     onOpen: refetchPins,
     items,
+    displayNames,
     fallbackIcon: <Bot size={15} />,
     groups: selectorGroups,
     loading: isLoading || isGroupsLoading || isPinnedLoading,

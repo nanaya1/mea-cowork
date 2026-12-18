@@ -27,6 +27,7 @@ import {
   showRecycleBinUndo
 } from '@renderer/services/recycleBinFeedback'
 import { toast } from '@renderer/services/toast'
+import { getAgentDisplayName } from '@renderer/utils/builtinDisplayName'
 import { SESSION_UNKNOWN_AGENT_GROUP_ID } from '@renderer/utils/chat/sessionListHelpers'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { isProtectedBuiltinAgentRole } from '@shared/ai/builtinAgent'
@@ -185,7 +186,7 @@ export function AgentResourceList({
 
         return {
           id: agent.id,
-          name: agent.name,
+          name: getAgentDisplayName(agent),
           orderKey: agent.orderKey,
           pinned: agentPinnedIdSet.has(agent.id),
           icon,
@@ -288,7 +289,7 @@ export function AgentResourceList({
       const deleteSessionsOnly = isProtectedBuiltinAgentRole(
         agents.find((agent) => agent.id === agentId)?.configuration?.builtin_role
       )
-      const agentName = agents.find((agent) => agent.id === agentId)?.name ?? t('common.unnamed')
+      const agentName = getAgentDisplayName(agents.find((agent) => agent.id === agentId)) || t('common.unnamed')
       if (permanent && deleteSessionsOnly) return
 
       const performDelete = async (deleteSessions: boolean) => {

@@ -418,6 +418,15 @@ describe('MigrationApp', () => {
     expect(invoke).not.toHaveBeenCalledWith(MigrationIpcChannels.CancelClose)
   })
 
+  it('shows the brand in the header and funding below the introduction subtitle', () => {
+    render(<MigrationApp />)
+
+    expect(screen.getByRole('banner')).toHaveTextContent('智能体集成开发环境')
+    expect(screen.getByText('migration.introduction.subtitle').nextElementSibling).toHaveTextContent(
+      'migration.funding'
+    )
+  })
+
   it('shows the data-location notice on the introduction screen when a custom directory was recovered', () => {
     migrationHookMock.progress = {
       currentMessage: 'Ready',
@@ -627,6 +636,7 @@ describe('MigrationApp', () => {
     const warningTrigger = screen.getByRole('button', { name: 'migration.completed.warning_heading' })
     const restartButton = screen.getByRole('button', { name: 'migration.buttons.restart' })
     expect(warningTrigger).toHaveAttribute('data-dialog-trigger', 'true')
+    expect(screen.getByText('migration.completed.title').nextElementSibling).toHaveTextContent('migration.funding')
     expect(screen.getByText('migration.completed.description_with_warnings')).toBeInTheDocument()
     expect(screen.queryByText('migration.completed.description')).not.toBeInTheDocument()
     // Warning review is intentionally earlier in the completion screen's reading order than restart.
@@ -663,6 +673,7 @@ describe('MigrationApp', () => {
 
     render(<MigrationApp />)
 
+    expect(screen.getByText('migration.completed.title').nextElementSibling).toHaveTextContent('migration.funding')
     expect(screen.getByText('migration.completed.description')).toBeInTheDocument()
     expect(screen.queryByText('migration.completed.description_with_warnings')).not.toBeInTheDocument()
   })
