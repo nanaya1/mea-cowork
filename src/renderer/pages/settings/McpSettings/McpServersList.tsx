@@ -492,19 +492,14 @@ const McpServersList: FC<McpServersListProps> = ({
       )}
 
       <Dialog open={Boolean(selectedServer)} onOpenChange={(open) => !open && setSelection(null)}>
-        <DialogContent
-          size="xl"
-          showCloseButton={false}
-          className="h-fit max-h-[80vh] grid-rows-[auto_auto] gap-0 overflow-hidden p-0">
+        <DialogContent size="xl" showCloseButton={false} className="flex h-[80vh] flex-col gap-0 overflow-hidden p-0">
           <DialogTitle className="sr-only">{selectedServer?.name}</DialogTitle>
           {selectedServer ? (
-            <div className="row-start-2 min-h-0 overflow-hidden">
-              <McpSettings
-                serverId={selectedServer.id}
-                autoEnable={selection?.autoEnable}
-                onClose={() => setSelection(null)}
-              />
-            </div>
+            <McpSettings
+              serverId={selectedServer.id}
+              autoEnable={selection?.autoEnable}
+              onClose={() => setSelection(null)}
+            />
           ) : null}
         </DialogContent>
       </Dialog>
