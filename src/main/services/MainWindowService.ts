@@ -15,6 +15,7 @@ import { getDataSpaceSession, getScopedDataSpaceSession } from '@main/core/windo
 import { getWindowRenderer, wasMainWindowRetained } from '@main/core/window/MainWindowContent'
 import { getTitleBarOverlay, syncTitleBarOverlayWithTheme } from '@main/core/window/titleBarOverlay'
 import { WindowType } from '@main/core/window/types'
+import { prepareToolView, secureToolGuest } from '@main/enterprise/toolboxWebview'
 import { isMiniAppPartition } from '@main/features/miniApp/runtime/partition'
 import { t } from '@main/i18n'
 import { openRequestPath } from '@main/services/file'
@@ -468,6 +469,11 @@ export class MainWindowService extends BaseService {
     const agentArtifactSession = getDataSpaceSession(getWebviewPartition(WebviewSecurityProfile.AgentHtmlArtifact))
 
     contents.on('will-attach-webview', (event, webPreferences, params) => {
+      if (params.partition?.startsWith('toolbox:')) {
+        if (!prepareToolView(params.partition.slice('toolbox:'.length), params.src, webPreferences))
+          event.preventDefault()
+        return
+      }
       const securityProfile = getWebviewSecurityProfile(params.partition ?? '')
       // Mini app partitions carry their own gate (installMiniAppWebviewHost) and the
       // shared `persist:webview` lockdown lives in WebviewService.attachWebviewPreload.
@@ -512,6 +518,7 @@ export class MainWindowService extends BaseService {
     })
 
     contents.on('did-attach-webview', (_, webContents) => {
+      secureToolGuest(webContents)
       if (
         webContents.session === agentBrowserSession ||
         webContents.session === agentDevSession ||

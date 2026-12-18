@@ -280,6 +280,13 @@ describe('WebviewContainer', () => {
 })
 
 describe('WebviewContainer partitioning', () => {
+  it('uses a separate toolbox partition without popups or preload', async () => {
+    const view = await webviewIn(renderWebview({ appid: 'toolbox-demo', kind: 'site' }))
+    expect(view.getAttribute('partition')).toBe('toolbox:demo')
+    expect(view.hasAttribute('allowpopups')).toBe(false)
+    expect(view.hasAttribute('preload')).toBe(false)
+  })
+
   it('shares the persistent website partition across tabs with no preload', async () => {
     const first = await webviewIn(renderWebview({ appid: 'google', url: 'https://google.com', kind: 'site' }))
     const duplicate = await webviewIn(renderWebview({ appid: 'google', url: 'https://google.com', kind: 'site' }))

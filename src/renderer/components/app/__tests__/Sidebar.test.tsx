@@ -47,6 +47,8 @@ type FakeConversation = {
 }
 
 const mocks = vi.hoisted(() => ({
+  toolbox: vi.fn(() => ({ data: { scope: 'test', items: [{ code: 'demo' }] } })),
+  closeTabs: vi.fn(),
   emitResourceListReveal: vi.fn(),
   openAgentConversationTab: vi.fn(),
   openAssistantConversationTab: vi.fn(),
@@ -157,6 +159,7 @@ vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
 vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
   usePersonalAccountDetails: mocks.personalAccount
 }))
+vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: mocks.toolbox }))
 vi.mock('swr', async (importOriginal) => {
   const actual = await importOriginal<typeof SwrModule>()
   return {
@@ -273,6 +276,7 @@ vi.mock('@renderer/hooks/useConversationNavigation', () => ({
 
 vi.mock('@renderer/hooks/tab', () => ({
   useTabs: () => ({
+    closeTabs: mocks.closeTabs,
     activeTab: mocks.activeTab,
     tabs: mocks.tabs,
     openTab: mocks.openTab,
@@ -463,6 +467,17 @@ afterEach(() => {
 })
 
 describe('app Sidebar', () => {
+  it('hides an empty directory and closes revoked tool tabs only', () => {
+    mocks.tabs = [
+      { id: 'tool', type: 'route', url: '/app/mini-app/toolbox-demo', title: 'Demo' },
+      { id: 'other', type: 'route', url: '/app/mini-app/other', title: 'Other' }
+    ]
+    mocks.toolbox.mockReturnValueOnce({ data: { scope: 'test', items: [] } })
+    render(<Sidebar />)
+    expect(getSidebarProps().navigationEntries?.map((entry) => entry.label)).not.toContain('workspace.toolbox.title')
+    expect(mocks.closeTabs).toHaveBeenCalledWith(['tool'])
+  })
+
   it('supplies main navigation and both history groups without clearing favorites', () => {
     mocks.sidebarWidth = 180
     mocks.sidebarFavorites = [appFavorite('translate'), appFavorite('assistants')]

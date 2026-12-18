@@ -1,7 +1,7 @@
 import { arrayMove } from '@dnd-kit/sortable'
 import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
@@ -24,6 +24,7 @@ import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDet
 // [MEA 定向恢复] 姓名头像只用本地设置，不再用服务端资料：原 useOrgAccountSession 仅用于侧栏用户名/头像覆盖，现已停用。
 // import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 import { useSidebarFavorites } from '@renderer/hooks/useSidebarFavorites'
+import { useToolbox } from '@renderer/hooks/useToolbox'
 import { mapApiTopicToRendererTopic } from '@renderer/hooks/useTopic'
 import { ipcApi } from '@renderer/ipc'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
@@ -97,7 +98,7 @@ export default function Sidebar({
     removeAssistant,
     reorderFavorites
   } = useSidebarFavorites()
-  const { activeTab, tabs, updateTab, openTab, setActiveTab } = useTabs()
+  const { activeTab, tabs, updateTab, openTab, setActiveTab, closeTabs } = useTabs()
   const assistantTopicsSource = useAssistantTopicsSource()
   const { rendererTopics } = assistantTopicsSource
   const agentSessionsSource = useAgentSessionsSource()
@@ -399,6 +400,19 @@ export default function Sidebar({
   // One continuous list: built-in apps and mini apps interleaved in their stored
   // favorites order. Unrenderable rows (no route/icon, or an uninstalled mini app)
   // are dropped here but stay in the preference.
+  const { data: toolbox, error: toolboxError } = useToolbox()
+  const previousScope = useRef<string>(undefined)
+  useEffect(() => {
+    if (!toolbox) return
+    const changed = previousScope.current !== undefined && previousScope.current !== toolbox.scope
+    previousScope.current = toolbox.scope
+    const allowed = new Set(toolbox.items.map((item) => 'toolbox-' + item.code))
+    const removed = tabs.filter((tab) => {
+      const id = miniAppIdFromTabUrl(tab.url)
+      return id?.startsWith('toolbox-') && (changed || !allowed.has(id))
+    })
+    if (removed.length) closeTabs(removed.map((tab) => tab.id))
+  }, [toolbox, tabs, closeTabs])
   const navigationEntries = useMemo(
     () => [
       {
@@ -408,13 +422,17 @@ export default function Sidebar({
         isActive: () => pathname.startsWith('/app/new-task'),
         onOpen: () => navigateRouteTab('/app/new-task', t('workspace.newTask.title'))
       },
-      {
-        key: 'workspace:toolbox',
-        label: t('workspace.toolbox.title'),
-        renderIcon: (size: number) => <Wrench size={size} />,
-        isActive: () => pathname.startsWith('/app/toolbox'),
-        onOpen: () => navigateRouteTab('/app/toolbox', t('workspace.toolbox.title'))
-      },
+      ...(!toolbox?.items.length && !toolboxError
+        ? []
+        : [
+            {
+              key: 'workspace:toolbox',
+              label: t('workspace.toolbox.title'),
+              renderIcon: (size: number) => <Wrench size={size} />,
+              isActive: () => pathname.startsWith('/app/toolbox'),
+              onOpen: () => navigateRouteTab('/app/toolbox', t('workspace.toolbox.title'))
+            }
+          ]),
       {
         key: 'workspace:skills-connectors',
         label: t('workspace.skillsConnectors.title'),
@@ -437,7 +455,7 @@ export default function Sidebar({
         onOpen: () => navigateRouteTab('/app/knowledge', t('knowledge.title'))
       }
     ],
-    [navigateRouteTab, pathname, t]
+    [navigateRouteTab, pathname, t, toolbox, toolboxError]
   )
 
   const historySections = useMemo(

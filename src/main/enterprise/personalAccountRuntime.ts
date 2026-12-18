@@ -46,6 +46,7 @@ const logger = loggerService.withContext('PersonalAccountRuntime')
 let accountGeneration = 0
 let busy = false
 let stoppedRuntime = false
+let resourceGeneration = 0
 let modelSync: { controller: AbortController; promise: Promise<number | null> } | undefined
 // let modelSyncStatus: 'not_synced' | 'sync_failed' | 'no_models' | 'ready' = 'not_synced'
 let modelSyncStatus: 'not_synced' | 'preparing' | 'preparing_timeout' | 'sync_failed' | 'no_models' | 'ready' =
@@ -231,6 +232,7 @@ async function accountRequest(
 
 /** 主进程资源请求复用个人 OAuth 刷新流程，调用方只接触账号身份与响应。 */
 export function requirePersonalResourceSession() {
+  const generation = resourceGeneration
   const root = getPersonalDataRoot()
   const profile = readPersonalProfileSelection(root)
   if (profile.kind !== 'account' || stoppedRuntime) throw new Error('请先登录雪浪工匠账号')
@@ -238,6 +240,7 @@ export function requirePersonalResourceSession() {
   const assertCurrent = () => {
     const current = readPersonalProfileSelection(root)
     if (
+      generation !== resourceGeneration ||
       stoppedRuntime ||
       current.kind !== 'account' ||
       current.serverInstanceId !== profile.serverInstanceId ||
@@ -538,6 +541,7 @@ export async function changePersonalAccount(
         return response === 1
       },
       stopCurrentProfile: async () => {
+        resourceGeneration++
         stoppedRuntime = true
         const sync = modelSync
         sync?.controller.abort()

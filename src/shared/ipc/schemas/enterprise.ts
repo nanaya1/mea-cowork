@@ -53,7 +53,29 @@ const orgConnectorItemSchema = z.strictObject({
   installed: z.boolean().optional()
 })
 
+export const toolboxCode = z.string().regex(/^[a-z][a-z0-9_-]{1,49}$/)
+export const toolboxMode = z.enum(['EMBEDDED', 'BROWSER'])
+export const toolboxItem = z.object({
+  code: toolboxCode,
+  name: z.string().trim().min(1),
+  tagline: z.string().nullish(),
+  description: z.string().nullish(),
+  coverPath: z.string().nullish(),
+  openMode: toolboxMode
+})
+export type ToolboxItem = z.infer<typeof toolboxItem>
+const toolboxSelection = z.strictObject({ scope: z.string().min(1), code: toolboxCode })
+
 export const enterpriseRequestSchemas = {
+  'enterprise.toolbox.list': defineRoute({
+    input: z.void(),
+    output: z.object({ scope: z.string(), items: z.array(toolboxItem) })
+  }),
+  'enterprise.toolbox.cover': defineRoute({ input: toolboxSelection, output: z.string().nullable() }),
+  'enterprise.toolbox.launch': defineRoute({
+    input: toolboxSelection.extend({ external: z.boolean() }),
+    output: z.object({ name: z.string(), url: z.string() }).nullable()
+  }),
   'enterprise.personal.model_setup_status': defineRoute({
     input: z.void(),
     // output: z.enum(['not_synced', 'sync_failed', 'no_keys', 'no_models', 'ready'])

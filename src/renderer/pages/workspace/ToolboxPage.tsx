@@ -2,139 +2,55 @@ import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSWRConfig } from 'swr'
 
 import { Button, ScrollArea, Tooltip } from '@cherrystudio/ui'
-import aiopsCover from '@renderer/assets/images/toolbox/aiops.jpg'
-import gonggongCover from '@renderer/assets/images/toolbox/gonggong.jpg'
-import hufuCover from '@renderer/assets/images/toolbox/hufu.jpg'
-import mdoCover from '@renderer/assets/images/toolbox/mdo.jpg'
-import meoCover from '@renderer/assets/images/toolbox/meo.jpg'
-import metamCover from '@renderer/assets/images/toolbox/metam.jpg'
-import metavCover from '@renderer/assets/images/toolbox/metav.jpg'
-import ontologyCover from '@renderer/assets/images/toolbox/ontology.jpg'
-import rtoCover from '@renderer/assets/images/toolbox/rto.png'
-import suanpanCover from '@renderer/assets/images/toolbox/suanpan.jpg'
 import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
+import { useToolbox } from '@renderer/hooks/useToolbox'
+import { ipcApi } from '@renderer/ipc'
+import { toast } from '@renderer/services/toast'
 import { cn } from '@renderer/utils/style'
+import type { ToolboxItem } from '@shared/ipc/schemas/enterprise'
 
-/** A Xuelang product opened as a transient site mini app, with an external browser fallback. */
-interface ToolboxProduct {
-  id: string
-  /** Explicit i18n keys — template literals in t() are banned by the i18n lint rule. */
-  nameKey: string
-  taglineKey: string
-  descriptionKey: string
-  cover?: string
-  url?: string
-  /** Icon block tint — cycled from the semantic feedback/chart families, no raw hex. */
-  toneClass: string
+const tones: Record<string, string> = {
+  hufu: 'bg-chart-1/15 text-chart-1',
+  metav: 'bg-chart-1/15 text-chart-1',
+  suanpan: 'bg-success-subtle text-success-subtle-foreground',
+  ontology: 'bg-warning-subtle text-warning-subtle-foreground',
+  aiops: 'bg-warning-subtle text-warning-subtle-foreground',
+  mdo: 'bg-chart-2/15 text-chart-2',
+  rto: 'bg-success-subtle text-success-subtle-foreground'
 }
+type CardProps = { product: ToolboxItem; scope: string }
 
-const PRODUCTS: ToolboxProduct[] = [
-  {
-    id: 'hufu',
-    cover: hufuCover,
-    nameKey: 'workspace.toolbox.products.hufu.name',
-    taglineKey: 'workspace.toolbox.products.hufu.tagline',
-    descriptionKey: 'workspace.toolbox.products.hufu.description',
-    // 保留旧入口，按产品分别配置新地址。
-    // url: 'http://osdev.xuelangyun.com:30080',
-    url: 'https://xlos.xuelangyun.com/web/hufu/0',
-    toneClass: 'bg-chart-1/15 text-chart-1'
-  },
-  {
-    id: 'gonggong',
-    cover: gonggongCover,
-    nameKey: 'workspace.toolbox.products.gonggong.name',
-    taglineKey: 'workspace.toolbox.products.gonggong.tagline',
-    descriptionKey: 'workspace.toolbox.products.gonggong.description',
-    // 保留旧入口，按产品分别配置新地址。
-    // url: 'http://osdev.xuelangyun.com:30080',
-    url: 'https://xlos.xuelangyun.com/web/gonggong/0',
-    toneClass: 'bg-info-subtle text-info-subtle-foreground'
-  },
-  {
-    id: 'suanpan',
-    cover: suanpanCover,
-    nameKey: 'workspace.toolbox.products.suanpan.name',
-    taglineKey: 'workspace.toolbox.products.suanpan.tagline',
-    descriptionKey: 'workspace.toolbox.products.suanpan.description',
-    // 保留旧入口，按产品分别配置新地址。
-    // url: 'http://osdev.xuelangyun.com:30080',
-    url: 'https://xlos.xuelangyun.com/web/service/predict',
-    toneClass: 'bg-success-subtle text-success-subtle-foreground'
-  },
-  {
-    id: 'ontology',
-    cover: ontologyCover,
-    nameKey: 'workspace.toolbox.products.ontology.name',
-    taglineKey: 'workspace.toolbox.products.ontology.tagline',
-    descriptionKey: 'workspace.toolbox.products.ontology.description',
-    url: 'http://121.36.244.169:30009/?open_in_browser=true#/auth/login',
-    toneClass: 'bg-warning-subtle text-warning-subtle-foreground'
-  },
-  {
-    id: 'mdo',
-    cover: mdoCover,
-    nameKey: 'workspace.toolbox.products.mdo.name',
-    taglineKey: 'workspace.toolbox.products.mdo.tagline',
-    descriptionKey: 'workspace.toolbox.products.mdo.description',
-    url: 'http://mdo.xuelangyun.com/',
-    toneClass: 'bg-chart-2/15 text-chart-2'
-  },
-  {
-    id: 'metam',
-    cover: metamCover,
-    nameKey: 'workspace.toolbox.products.metam.name',
-    taglineKey: 'workspace.toolbox.products.metam.tagline',
-    descriptionKey: 'workspace.toolbox.products.metam.description',
-    url: 'http://metam.xuelangyun.com/',
-    toneClass: 'bg-info-subtle text-info-subtle-foreground'
-  },
-  {
-    id: 'rto',
-    cover: rtoCover,
-    nameKey: 'workspace.toolbox.products.rto.name',
-    taglineKey: 'workspace.toolbox.products.rto.tagline',
-    descriptionKey: 'workspace.toolbox.products.rto.description',
-    url: 'http://rto.xuelangyun.com',
-    toneClass: 'bg-success-subtle text-success-subtle-foreground'
-  },
-  {
-    id: 'aiops',
-    cover: aiopsCover,
-    nameKey: 'workspace.toolbox.products.aiops.name',
-    taglineKey: 'workspace.toolbox.products.aiops.tagline',
-    descriptionKey: 'workspace.toolbox.products.aiops.description',
-    url: 'https://mro.xuelangyun.com/',
-    toneClass: 'bg-warning-subtle text-warning-subtle-foreground'
-  },
-  {
-    id: 'metav',
-    cover: metavCover,
-    nameKey: 'workspace.toolbox.products.metav.name',
-    taglineKey: 'workspace.toolbox.products.metav.tagline',
-    descriptionKey: 'workspace.toolbox.products.metav.description',
-    url: 'https://metav.xuelangyun.com/metaV/',
-    toneClass: 'bg-chart-1/15 text-chart-1'
-  },
-  {
-    id: 'meo',
-    cover: meoCover,
-    nameKey: 'workspace.toolbox.products.meo.name',
-    taglineKey: 'workspace.toolbox.products.meo.tagline',
-    descriptionKey: 'workspace.toolbox.products.meo.description',
-    url: 'http://osdev.xuelangyun.com:30080/ggc/meo-agent/',
-    toneClass: 'bg-info-subtle text-info-subtle-foreground'
-  }
-]
-
-const ProductCover: FC<{ product: ToolboxProduct }> = ({ product }) =>
-  product.cover ? (
+const ProductCover: FC<CardProps> = ({ product, scope }) => {
+  const [cover, setCover] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    setCover(null)
+    if (product.coverPath)
+      void ipcApi
+        .request('enterprise.toolbox.cover', { scope, code: product.code })
+        .then((value) => {
+          if (active) setCover(value)
+        })
+        .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [scope, product.code, product.coverPath])
+  return cover ? (
     <div
       aria-hidden
       className="aspect-video w-full shrink-0 overflow-hidden border-border-subtle border-b bg-background-subtle">
-      <img src={product.cover} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
+      <img
+        src={cover}
+        onError={() => setCover(null)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="h-full w-full object-contain"
+      />
     </div>
   ) : (
     <div
@@ -143,8 +59,13 @@ const ProductCover: FC<{ product: ToolboxProduct }> = ({ product }) =>
       <svg viewBox="0 0 260 150" className="h-full w-full fill-none text-border-strong">
         <rect x="12" y="12" width="236" height="132" rx="6" className="fill-card" stroke="currentColor" />
         <path d="M12 31H248M32 31V144M40 22H93M21 45H26M21 56H26M21 67H26" stroke="currentColor" />
-        <g className={product.toneClass} stroke="currentColor" strokeWidth="1.5">
-          {product.id === 'hufu' ? (
+        <g
+          className={
+            Object.hasOwn(tones, product.code) ? tones[product.code] : 'bg-info-subtle text-info-subtle-foreground'
+          }
+          stroke="currentColor"
+          strokeWidth="1.5">
+          {product.code === 'hufu' ? (
             <>
               {[60, 132, 204].map((x) => (
                 <g key={x}>
@@ -154,7 +75,7 @@ const ProductCover: FC<{ product: ToolboxProduct }> = ({ product }) =>
               ))}
               <path d="M60 104v13h144v-13M132 104v13" />
             </>
-          ) : ['gonggong', 'suanpan', 'ontology'].includes(product.id) ? (
+          ) : ['gonggong', 'suanpan', 'ontology'].includes(product.code) ? (
             <>
               <path d="M86 62H132V100H195M132 62H195M132 100V126H86" />
               {[
@@ -167,7 +88,7 @@ const ProductCover: FC<{ product: ToolboxProduct }> = ({ product }) =>
                 <rect key={`${x}-${y}`} x={x} y={y} width="36" height="24" rx="4" className="fill-card" />
               ))}
             </>
-          ) : product.id === 'metam' ? (
+          ) : product.code === 'metam' ? (
             <>
               <path d="M48 107L118 66L218 111L148 147Z" />
               {[
@@ -196,16 +117,40 @@ const ProductCover: FC<{ product: ToolboxProduct }> = ({ product }) =>
       </svg>
     </div>
   )
+}
 
-const ProductCard: FC<{ product: ToolboxProduct }> = ({ product }) => {
+const ProductCard: FC<CardProps> = ({ product, scope }) => {
   const { t } = useTranslation()
   const { openSmartMiniApp } = useMiniAppPopup()
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
   const descriptionRef = useRef<HTMLParagraphElement>(null)
-  const description = t(product.descriptionKey)
-  const nameId = `toolbox-${product.id}-name`
-  const descriptionId = `toolbox-${product.id}-description`
+  const description = product.description ?? ''
+  const { mutate } = useSWRConfig()
+  const [opening, setOpening] = useState(false)
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
+  async function open(external: boolean) {
+    setOpening(true)
+    try {
+      const target = await ipcApi.request('enterprise.toolbox.launch', { scope, code: product.code, external })
+      if (target && active.current) openSmartMiniApp({ appId: 'toolbox-' + product.code, ...target })
+    } catch {
+      if (active.current) {
+        toast.error(t('common.error'))
+        void mutate('enterprise.toolbox.list')
+      }
+    } finally {
+      setOpening(false)
+    }
+  }
+  const nameId = `toolbox-${product.code}-name`
+  const descriptionId = `toolbox-${product.code}-description`
 
   useEffect(() => {
     const element = descriptionRef.current
@@ -222,19 +167,19 @@ const ProductCard: FC<{ product: ToolboxProduct }> = ({ product }) => {
     <article
       aria-labelledby={nameId}
       className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border-subtle bg-card text-card-foreground transition-colors hover:border-border-strong focus-within:border-ring">
-      <ProductCover product={product} />
+      <ProductCover scope={scope} product={product} />
       <div className="flex flex-1 flex-col px-4 pt-3 pb-2">
         <div className="flex min-h-13.5 items-start gap-2.5">
           <span
             aria-hidden
             className="flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground font-medium text-xs">
-            {t(product.nameKey).slice(0, 1)}
+            {product.name.slice(0, 1)}
           </span>
           <div className="min-w-0 flex-1">
             <h3 id={nameId} className="break-words font-medium text-sm leading-5">
-              {t(product.nameKey)}
+              {product.name}
             </h3>
-            <p className="mt-0.5 text-muted-foreground text-xs leading-4">{t(product.taglineKey)}</p>
+            <p className="mt-0.5 text-muted-foreground text-xs leading-4">{product.tagline}</p>
           </div>
         </div>
         <p
@@ -265,10 +210,8 @@ const ProductCard: FC<{ product: ToolboxProduct }> = ({ product }) => {
             size="icon-sm"
             className="size-7.5 rounded text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('webview.navigation.open_external')}
-            disabled={!product.url}
-            onClick={() => {
-              if (product.url) void window.api.shell.openExternal(product.url)
-            }}>
+            disabled={opening}
+            onClick={() => void open(true)}>
             <ArrowUpRight aria-hidden className="size-3.5" />
           </Button>
         </Tooltip>
@@ -276,13 +219,10 @@ const ProductCard: FC<{ product: ToolboxProduct }> = ({ product }) => {
           variant="outline"
           size="sm"
           className="min-h-7.5 rounded border-info bg-info-subtle px-3 text-info-subtle-foreground hover:bg-info-subtle focus-visible:ring-2 focus-visible:ring-ring"
-          disabled={!product.url}
-          aria-label={`${t('common.open')} ${t(product.nameKey)}`}
-          onClick={() => {
-            if (product.url)
-              openSmartMiniApp({ appId: `toolbox-${product.id}`, name: t(product.nameKey), url: product.url })
-          }}>
-          {product.url ? t('workspace.toolbox.open_app') : t('agent.channels.comingSoon')}
+          disabled={opening}
+          aria-label={`${t('common.open')} ${product.name}`}
+          onClick={() => void open(false)}>
+          {t('workspace.toolbox.open_app')}
         </Button>
       </footer>
     </article>
@@ -290,6 +230,7 @@ const ProductCard: FC<{ product: ToolboxProduct }> = ({ product }) => {
 }
 
 const ToolboxPage: FC = () => {
+  const { data, error, mutate } = useToolbox()
   const { t } = useTranslation()
 
   return (
@@ -304,9 +245,17 @@ const ToolboxPage: FC = () => {
 
         <ScrollArea className="@container/toolbox min-h-0 flex-1" contentProps={{ className: 'px-6 pb-6' }}>
           <div className="mx-auto grid max-w-466 grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-start gap-4">
-            {PRODUCTS.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+            {error && (
+              <Button variant="outline" onClick={() => void mutate()}>
+                {t('common.retry')}
+              </Button>
+            )}
+            {!error && !data && <p>{t('common.loading')}</p>}
+            {!error && data?.items.length === 0 && <p>{t('common.no_results')}</p>}
+            {!error &&
+              data?.items.map((product) => (
+                <ProductCard key={data.scope + ':' + product.code} scope={data.scope} product={product} />
+              ))}
           </div>
         </ScrollArea>
       </main>

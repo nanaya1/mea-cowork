@@ -157,6 +157,7 @@ const MiniAppWebview = memo(
       return () => window.removeEventListener('keydown', handleShortcut)
     }, [appid, t])
 
+    const toolbox = kind === 'site' && appid.startsWith('toolbox-')
     const WebviewStyle: React.CSSProperties = {
       width: '100%',
       height: '100%',
@@ -184,10 +185,16 @@ const MiniAppWebview = memo(
         onDidStartNavigation={handleStartNavigation}
         onFocusChange={handleFocusChange}
         elementAttributes={{ 'data-mini-app-id': appid }}
-        allowPopups={kind === 'site'}
-        openLinksExternal={kind === 'site' ? openLinkExternal : undefined}
+        allowPopups={kind === 'site' && !toolbox}
+        openLinksExternal={kind === 'site' && !toolbox ? openLinkExternal : undefined}
         style={WebviewStyle}
-        partition={kind === 'app' ? `persist:miniapp:${appid}` : 'persist:webview'}
+        partition={
+          toolbox
+            ? 'toolbox:' + appid.slice('toolbox-'.length)
+            : kind === 'app'
+              ? `persist:miniapp:${appid}`
+              : 'persist:webview'
+        }
         userAgent={
           kind === 'site' && appid === 'google'
             ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)  Safari/537.36'
