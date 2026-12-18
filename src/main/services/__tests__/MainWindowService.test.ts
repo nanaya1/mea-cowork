@@ -152,6 +152,10 @@ vi.mock('@application', () => ({
 vi.mock('electron', () => ({
   app: { dock: { hide: vi.fn(), show: vi.fn() }, on: vi.fn(), removeListener: vi.fn() },
   BrowserWindow: { fromWebContents: vi.fn() },
+  screen: {
+    getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1440, height: 900 } }],
+    getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } })
+  },
   nativeImage: { createFromPath: vi.fn(() => ({})) },
   nativeTheme: { shouldUseDarkColors: false },
   session: { fromPartition: sessionFromPartitionMock, defaultSession: defaultSessionMock },
@@ -209,6 +213,9 @@ interface MockBrowserWindow extends EventEmitter {
   restore: ReturnType<typeof vi.fn>
   minimize: ReturnType<typeof vi.fn>
   maximize: ReturnType<typeof vi.fn>
+  getBounds: ReturnType<typeof vi.fn>
+  setBounds: ReturnType<typeof vi.fn>
+  flashFrame: ReturnType<typeof vi.fn>
   setOpacity: ReturnType<typeof vi.fn>
   setSkipTaskbar: ReturnType<typeof vi.fn>
   setVisibleOnAllWorkspaces: ReturnType<typeof vi.fn>
@@ -241,6 +248,9 @@ function createMockWindow(): MockBrowserWindow {
   win.restore = vi.fn()
   win.minimize = vi.fn()
   win.maximize = vi.fn()
+  win.getBounds = vi.fn(() => ({ x: 20, y: 20, width: 1000, height: 700 }))
+  win.setBounds = vi.fn()
+  win.flashFrame = vi.fn()
   win.setOpacity = vi.fn()
   win.setSkipTaskbar = vi.fn()
   win.setVisibleOnAllWorkspaces = vi.fn()
@@ -328,6 +338,36 @@ describe('MainWindowService', () => {
 
     svc = new MainWindowService()
     win = createMockWindow()
+  })
+
+  it('restores a transparent off-screen Windows instance on a second launch', () => {
+    platformState.isWin = true
+    ;(svc as any).mainWindow = win
+    win.getBounds.mockReturnValue({ x: 2200, y: 100, width: 1000, height: 700 })
+    win.isFocused.mockReturnValue(false)
+    ;(svc as any).registerSecondInstanceHandler()
+    const listener = vi.mocked(app.on).mock.calls.at(-1)
+    expect(listener?.[0]).toBe('second-instance')
+    ;(listener?.[1] as () => void)()
+
+    expect(win.setBounds).toHaveBeenCalledWith({ x: 220, y: 100, width: 1000, height: 700 })
+    expect(win.setOpacity).toHaveBeenCalledWith(1)
+    expect(win.setSkipTaskbar).toHaveBeenCalledWith(false)
+    expect(win.show).toHaveBeenCalledOnce()
+    expect(win.focus).toHaveBeenCalledOnce()
+    expect(win.flashFrame).toHaveBeenCalledWith(true)
+    expect(windowManagerMock.open).not.toHaveBeenCalled()
+  })
+
+  it('shows a minimized Windows instance without moving an accessible window', () => {
+    platformState.isWin = true
+    ;(svc as any).mainWindow = win
+    win.isMinimized.mockReturnValue(true)
+    svc.showMainWindow()
+    expect(win.restore).toHaveBeenCalledBefore(win.show)
+    expect(win.show).toHaveBeenCalledBefore(win.focus)
+    expect(win.setBounds).not.toHaveBeenCalled()
+    expect(win.flashFrame).not.toHaveBeenCalled()
   })
 
   afterEach(() => {
@@ -1456,7 +1496,7 @@ describe('MainWindowService', () => {
       vi.stubEnv('ELECTRON_RENDERER_URL', undefined)
 
       expect(
-        navigateTo(`file://${APP_ROOT}/out/renderer/windows/main/index.html`).preventDefault
+        navigateTo(pathToFileURL(`${APP_ROOT}/out/renderer/windows/main/index.html`).href).preventDefault
       ).not.toHaveBeenCalled()
     })
 

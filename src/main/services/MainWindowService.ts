@@ -3,7 +3,7 @@ import path from 'path'
 
 import { optimizer } from '@electron-toolkit/utils'
 import type { BrowserWindow } from 'electron'
-import { app, nativeImage, nativeTheme, session, shell } from 'electron'
+import { app, nativeImage, nativeTheme, screen, session, shell } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -532,6 +532,7 @@ export class MainWindowService extends BaseService {
       }
       mainWindow.on('restore', restoreOpacity)
       mainWindow.on('show', restoreOpacity)
+      mainWindow.on('focus', () => mainWindow.flashFrame(false))
     }
 
     // `will-resize` only fires on Win & Mac; Linux uses `resize` instead (which
@@ -720,6 +721,28 @@ export class MainWindowService extends BaseService {
     // No 'closed' handler — WM emits onWindowDestroyedByType which clears this.mainWindow.
   }
 
+  private recoverOffscreenWindow(win: BrowserWindow) {
+    if (win.isFullScreen()) return
+    const bounds = win.getBounds()
+    const reachable = screen.getAllDisplays().some(({ workArea: area }) => {
+      const width = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x)
+      const height = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y)
+      return width >= 64 && height >= 32
+    })
+    if (reachable) return
+
+    const area = screen.getPrimaryDisplay().workArea
+    if (area.width <= 0 || area.height <= 0) return
+    const width = Math.min(bounds.width, area.width)
+    const height = Math.min(bounds.height, area.height)
+    win.setBounds({
+      x: area.x + Math.floor((area.width - width) / 2),
+      y: area.y + Math.floor((area.height - height) / 2),
+      width,
+      height
+    })
+  }
+
   public showMainWindow(initData?: MainWindowInitData) {
     // Lift any close-to-tray override so the Dock icon reappears as the user
     // brings the main window back. Idempotent when the app is not currently
@@ -728,12 +751,20 @@ export class MainWindowService extends BaseService {
 
     const mainWindow = this.mainWindow
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (isWin) {
+        // A tray transition can leave a visible but transparent window, without another show event.
+        mainWindow.setOpacity(1)
+        mainWindow.setSkipTaskbar(false)
+        if (mainWindow.isMinimized()) mainWindow.restore()
+        if (mainWindow.isFullScreen() && !mainWindow.isVisible()) mainWindow.setFullScreen(false)
+        this.recoverOffscreenWindow(mainWindow)
+        mainWindow.show()
+        mainWindow.focus()
+        if (!mainWindow.isFocused()) mainWindow.flashFrame(true)
+        this.pushMainWindowInitData(initData)
+        return
+      }
       if (mainWindow.isMinimized()) {
-        // Windows: restore opacity before restore() to avoid flash; listeners cover out-of-band restores.
-        if (isWin) {
-          mainWindow.setOpacity(1)
-          mainWindow.setSkipTaskbar(false)
-        }
         mainWindow.restore()
         mainWindow.focus()
         this.pushMainWindowInitData(initData)
