@@ -9,7 +9,6 @@ import { deleteConversationOwnerPopup } from '@renderer/components/chat/DeleteCo
 import {
   remapResourceListCollapsedGroupIds,
   renderAgentEntityIcon,
-  resolveDefaultCollapsedGroupIds,
   ResourceList,
   type ResourceListGroup,
   type ResourceListGroupHeaderKind,
@@ -109,9 +108,10 @@ import {
   requestAgentSessionImageAction
 } from '../messages/agentSessionImageActionBus'
 const AgentSessionImageCaptureHost = lazy(() => import('../messages/AgentSessionImageCaptureHost'))
-import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
-import { type AgentGroupActionContext, executeAgentGroupAction, resolveAgentGroupActions } from './agentGroupActions'
 import { useOptionalAgentFileNavigation } from '@renderer/components/chat/panes/AgentFileNavigationContext'
+import type { CreateAgentSessionDefaults } from '@renderer/types/agent'
+
+import { type AgentGroupActionContext, executeAgentGroupAction, resolveAgentGroupActions } from './agentGroupActions'
 import SessionItem, { type SessionItemMenuActions } from './SessionItem'
 import { EMPTY_SESSION_LIST_ITEM_RECONCILIATION, reconcileSessionListItems } from './sessionListItemSharing'
 import {
@@ -786,11 +786,7 @@ const Sessions = ({
   }, [agentsForDisplay, displayMode, filteredGroupedSessions, t, workdirDisplay, workspaceRowsForDisplay])
 
   const collapsedSessionState = useMemo(() => {
-    const resolvedSessionExpansion = resolveDefaultCollapsedGroupIds({
-      collapsedIds: sessionExpansion,
-      groupBy: sessionGroupBy,
-      items: filteredGroupedSessions
-    })
+    const resolvedSessionExpansion = sessionExpansion ?? []
 
     if (displayMode !== 'workdir') {
       return resolvedSessionExpansion
@@ -800,7 +796,7 @@ const Sessions = ({
       const path = getWorkdirPathFromSessionGroupId(groupId)
       return path ? (workdirDisplay.groupIdByPath.get(path) ?? groupId) : groupId
     })
-  }, [displayMode, filteredGroupedSessions, sessionExpansion, sessionGroupBy, workdirDisplay])
+  }, [displayMode, sessionExpansion, workdirDisplay])
 
   const handleSessionCollapsedStateChange = useCallback(
     (nextCollapsedIds: string[]) => {
@@ -2119,43 +2115,43 @@ const Sessions = ({
       onReorder={handleSessionReorder}
       onCollapsedStateChange={handleSessionCollapsedStateChange}>
       {showHeader && (
-      <ResourceList.Header>
-        {isRightPanel ? (
-          <ResourceList.Search
-            aria-label={t('agent.session.search.title')}
-            placeholder={t('agent.session.search.placeholder')}
-          />
-        ) : (
-          <>
-            <ResourceList.HeaderItem
-              type="button"
-              command={displayMode === 'agent' ? undefined : 'topic.create'}
-              aria-label={headerCreateLabel}
-              disabled={headerCreateDisabled}
-              icon={displayMode === 'agent' ? <Plus /> : <NewConversationIcon />}
-              label={headerCreateLabel}
-              onClick={handleHeaderCreate}
-              actions={
-                <SessionListOptionsMenu
-                  historyRecordsActive={historyRecordsActive}
-                  manageAgentsActive={manageAgentsActive}
-                  mode={displayMode}
-                  onChange={(nextMode) => void setSessionDisplayMode(nextMode)}
-                  onManageAgents={onManageAgents}
-                  onOpenHistoryRecords={onOpenHistoryRecords}
-                  sectionIds={
-                    displayMode === 'agent'
-                      ? [SESSION_AGENT_SECTION_ID]
-                      : displayMode === 'workdir'
-                        ? [SESSION_WORKDIR_SECTION_ID]
-                        : undefined
-                  }
-                />
-              }
+        <ResourceList.Header>
+          {isRightPanel ? (
+            <ResourceList.Search
+              aria-label={t('agent.session.search.title')}
+              placeholder={t('agent.session.search.placeholder')}
             />
-          </>
-        )}
-      </ResourceList.Header>
+          ) : (
+            <>
+              <ResourceList.HeaderItem
+                type="button"
+                command={displayMode === 'agent' ? undefined : 'topic.create'}
+                aria-label={headerCreateLabel}
+                disabled={headerCreateDisabled}
+                icon={displayMode === 'agent' ? <Plus /> : <NewConversationIcon />}
+                label={headerCreateLabel}
+                onClick={handleHeaderCreate}
+                actions={
+                  <SessionListOptionsMenu
+                    historyRecordsActive={historyRecordsActive}
+                    manageAgentsActive={manageAgentsActive}
+                    mode={displayMode}
+                    onChange={(nextMode) => void setSessionDisplayMode(nextMode)}
+                    onManageAgents={onManageAgents}
+                    onOpenHistoryRecords={onOpenHistoryRecords}
+                    sectionIds={
+                      displayMode === 'agent'
+                        ? [SESSION_AGENT_SECTION_ID]
+                        : displayMode === 'workdir'
+                          ? [SESSION_WORKDIR_SECTION_ID]
+                          : undefined
+                    }
+                  />
+                }
+              />
+            </>
+          )}
+        </ResourceList.Header>
       )}
       {refreshError && <ResourceRefreshErrorBanner onRetry={handleRetry} retrying={listValidating} />}
       <SessionListBody
