@@ -578,6 +578,8 @@ export default function Sidebar({
     [entries, favorites, reorderFavorites]
   )
 
+  const showBrandInTitleBar = isMac && isFullscreen && showTitleBar && layout === 'full'
+
   // Common props shared between normal and floating sidebar
   const sidebarProps = {
     isFullscreen,
@@ -617,6 +619,12 @@ export default function Sidebar({
             'flex h-11 shrink-0 items-center gap-1 [-webkit-app-region:drag]',
             layout === 'full' ? 'justify-end pr-2' : 'justify-center'
           )}>
+          {showBrandInTitleBar && (
+            <div className="mr-auto flex min-w-0 items-center gap-2 pl-2">
+              <div className="size-6 shrink-0">{sidebarLogo}</div>
+              <span className="truncate font-bold text-sidebar-foreground text-sm">{APP_NAME}</span>
+            </div>
+          )}
           {(layout === 'full' || !isMac) && (
             <div className="flex items-center gap-1 [-webkit-app-region:no-drag]">
               <SidebarCollapseButton onClick={() => setSidebarWidth(0)} />
@@ -630,7 +638,7 @@ export default function Sidebar({
           <UISidebar
             width={activeSidebarWidth}
             setWidth={setSidebarWidth}
-            showHeader={isMac}
+            showHeader={isMac && !showBrandInTitleBar}
             onHoverChange={setHoverVisible}
             onResizePreview={setPreviewSidebarWidth}
             {...sidebarProps}

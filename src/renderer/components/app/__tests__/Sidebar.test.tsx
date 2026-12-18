@@ -651,6 +651,23 @@ describe('app Sidebar', () => {
     })
   })
 
+  it('puts the brand beside the macOS title bar actions only in fullscreen', () => {
+    mocks.platformState.isMac = true
+    mocks.sidebarWidth = 280
+    const { rerender } = render(<Sidebar showTitleBar isFullscreen />)
+
+    const bar = screen.getByTestId('sidebar-title-bar-actions')
+    expect(bar).toHaveTextContent('雪浪工匠')
+    expect(bar.querySelector('img')).toBeInTheDocument()
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Collapse' }))
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Open global search' }))
+    expect(getSidebarProps().showHeader).toBe(false)
+
+    rerender(<Sidebar showTitleBar />)
+    expect(bar).not.toHaveTextContent('雪浪工匠')
+    expect(getSidebarProps().showHeader).toBe(true)
+  })
+
   it('moves search and sidebar collapse actions into the macOS sidebar title bar', () => {
     mocks.platformState.isMac = true
     mocks.sidebarWidth = 280

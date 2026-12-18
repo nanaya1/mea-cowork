@@ -636,7 +636,7 @@ customizations:
   - id: navigation-layout
     title: Preserve MEA sidebar and top-navigation behavior
     owner: renderer
-    behavior: Treat meacowork as the sole product baseline for left sidebar and top navigation; keep detail-page sidebar rules and MEA session/topic resource-list placement. Clear the conversation highlight when switching to a task. Individual chat and Agent sessions have no sidebar favorite action. Sidebar avatar opens the upstream menu and local profile editor, with legacy enterprise and Cherry Cloud account actions hidden from both surfaces.
+    behavior: Treat meacowork as the sole product baseline for left sidebar and top navigation; keep detail-page sidebar rules and MEA session/topic resource-list placement. In macOS fullscreen, align the expanded sidebar brand with the collapse and search buttons. Clear the conversation highlight when switching to a task. Individual chat and Agent sessions have no sidebar favorite action. Sidebar avatar opens the upstream menu and local profile editor, with legacy enterprise and Cherry Cloud account actions hidden from both surfaces.
     touchpoints:
       - src/renderer/components/app/Sidebar.tsx
       - src/renderer/components/Sidebar/Sidebar.tsx
