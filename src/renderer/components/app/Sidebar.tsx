@@ -53,6 +53,8 @@ import { resolveSidebarEntry, type SidebarVariantContext } from './sidebarVarian
 const FeedbackDialog = lazy(() => import('../feedback/FeedbackDialog'))
 
 const logger = loggerService.withContext('app.Sidebar')
+const HISTORY_LIST_CLASS =
+  'bg-transparent px-0 [&_[role=listbox]]:mr-0 [&_[role=listbox]]:pr-0 [&_[role=listbox]]:[scrollbar-gutter:auto]'
 
 function SidebarBrand({ onCollapse }: { onCollapse?: () => void }) {
   return (
@@ -423,11 +425,11 @@ export default function Sidebar({
         label: t('workspace.history.conversations'),
         collapsible: true,
         content: (
-          <div className="flex min-h-0 flex-col overflow-hidden [-webkit-app-region:no-drag]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden [-webkit-app-region:no-drag]">
             <Topics
               activeTopic={activeTopic}
               assistantTopicsSource={assistantTopicsSource}
-              className="bg-transparent"
+              className={HISTORY_LIST_CLASS}
               clearActiveTopic={() => handleNavigate('assistants')}
               setActiveTopic={(topic) =>
                 openAssistantConversationTab(topic.id, topic.name || t('chat.conversation.new'))
@@ -443,11 +445,11 @@ export default function Sidebar({
         label: t('workspace.history.agentTasks'),
         collapsible: true,
         content: (
-          <div className="flex min-h-0 flex-col overflow-hidden [-webkit-app-region:no-drag]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden [-webkit-app-region:no-drag]">
             <Sessions
               activeSessionId={activeSessionId}
               agentSessionsSource={agentSessionsSource}
-              className="bg-transparent"
+              className={HISTORY_LIST_CLASS}
               setActiveSessionId={(sessionId, session) => {
                 if (sessionId) {
                   openAgentConversationTab(sessionId, session?.name || t('agent.session.new'))

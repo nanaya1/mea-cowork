@@ -30,7 +30,6 @@ import {
   ConversationRowStatus,
   type ConversationRowStatusValue,
   renderAssistantEntityIcon,
-  resolveDefaultCollapsedGroupIds,
   ResourceList,
   type ResourceListGroupHeaderKind,
   type ResourceListGroupSeed,
@@ -128,8 +127,6 @@ const ResourceEditDialogHost = lazy(() =>
 const IMAGE_CAPTURE_START_DELAY_MS = 160
 
 const EMPTY_COLLAPSED_TOPIC_STATE: readonly string[] = []
-const DEFAULT_TOPIC_GROUP_VISIBLE_COUNT = 5
-const LEFT_PANEL_TIME_TOPIC_GROUP_VISIBLE_COUNT = 50
 const TOPIC_ASSISTANT_GROUP_SECTION_PREFIX = 'topic:section:assistant-group:'
 const TOPIC_ASSISTANT_UNGROUPED_SECTION_ID = `${TOPIC_ASSISTANT_GROUP_SECTION_PREFIX}ungrouped`
 const TOPIC_EXPORT_MENU_PREFERENCE_KEYS = {
@@ -335,11 +332,6 @@ export function Topics({
   })
   const [exportMenuOptions] = useMultiplePreferences(TOPIC_EXPORT_MENU_PREFERENCE_KEYS)
   const displayMode = isRightPanel ? 'time' : (topicDisplayMode ?? 'time')
-  const defaultGroupVisibleCount = isRightPanel
-    ? Number.POSITIVE_INFINITY
-    : displayMode === 'time'
-      ? LEFT_PANEL_TIME_TOPIC_GROUP_VISIBLE_COUNT
-      : DEFAULT_TOPIC_GROUP_VISIBLE_COUNT
   const isAssistantDisplayMode = displayMode === 'assistant'
   const topicExpansion = isAssistantDisplayMode ? topicExpansionAssistant : topicExpansionTime
 
@@ -1266,17 +1258,9 @@ export function Topics({
     [assistantById, assistantIconType, isAssistantDisplayMode]
   )
 
-  const collapsedTopicState = useMemo(
-    () =>
-      isRightPanel
-        ? EMPTY_COLLAPSED_TOPIC_STATE
-        : resolveDefaultCollapsedGroupIds({
-            collapsedIds: topicExpansion,
-            groupBy: topicGroupBy,
-            items: filteredTopics
-          }),
-    [filteredTopics, isRightPanel, topicExpansion, topicGroupBy]
-  )
+  const collapsedTopicState = isRightPanel
+    ? EMPTY_COLLAPSED_TOPIC_STATE
+    : (topicExpansion ?? EMPTY_COLLAPSED_TOPIC_STATE)
   const topicAssistantSectionIds = useMemo(
     () =>
       isGroupGrouping
@@ -1513,8 +1497,7 @@ export function Topics({
         sectionBy={topicSectionBy}
         collapsedState={collapsedTopicState}
         revealRequest={revealRequest}
-        defaultGroupVisibleCount={defaultGroupVisibleCount}
-        groupLoadStep={isRightPanel ? Number.POSITIVE_INFINITY : DEFAULT_TOPIC_GROUP_VISIBLE_COUNT}
+        defaultGroupVisibleCount={Number.POSITIVE_INFINITY}
         getGroupHeaderAction={getGroupHeaderAction}
         getGroupHeaderContextMenu={getGroupHeaderContextMenu}
         getGroupHeaderIcon={getGroupHeaderIcon}

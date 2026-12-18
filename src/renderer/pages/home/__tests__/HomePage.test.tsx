@@ -926,7 +926,8 @@ describe('HomePage', () => {
     expect(homeMocks.cacheSetPersist).toHaveBeenCalledWith('ui.chat.right_pane_open_override', true)
   })
 
-  it('expands only the active topic assistant when changing topic position to the left sidebar', async () => {
+  it('preserves collapsed assistant groups when moving topics back to the left sidebar', async () => {
+    cacheService.setPersist('ui.topic.expansion.assistant', ['topic:assistant:assistant-2'])
     homeMocks.preferenceValues.set('topic.tab.display_mode', 'time')
     homeMocks.preferenceValues.set('topic.tab.position', 'right')
     homeMocks.classicLayoutTopics = [
@@ -941,11 +942,7 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move topics left' }))
 
     await waitFor(() => expect(homeMocks.preferenceValues.get('topic.tab.position')).toBe('left'))
-    expect(cacheService.getPersist('ui.topic.expansion.assistant')).toEqual([
-      'topic:assistant:assistant-2',
-      'topic:assistant:assistant-3',
-      'topic:assistant:unknown'
-    ])
+    expect(cacheService.getPersist('ui.topic.expansion.assistant')).toEqual(['topic:assistant:assistant-2'])
   })
 
   it('renders the assistant resource view in the chat center', () => {

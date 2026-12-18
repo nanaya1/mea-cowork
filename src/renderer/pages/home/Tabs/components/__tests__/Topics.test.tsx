@@ -491,7 +491,14 @@ import { MockUsePreference, MockUsePreferenceUtils } from '@test-mocks/renderer/
 
 import { cacheService } from '@data/CacheService'
 import { dataApiService } from '@data/DataApiService'
+import {
+  clearPendingTopicImageActionsForTest,
+  consumePendingTopicImageActions,
+  requestTopicImageAction,
+  settleTopicImageActionRequest
+} from '@renderer/components/chat/messages/topicImageActionBus'
 import type { ResourceListRevealRequest } from '@renderer/components/chat/resourceList/base'
+import { Topics } from '@renderer/components/chat/resourceList/Topics'
 import { getChatDraftCacheKey, writeChatDraftCache } from '@renderer/components/composer/variants/chat/chatDraftCache'
 import type * as TopicDataApiModule from '@renderer/hooks/useTopic'
 import type { Topic } from '@renderer/types/topic'
@@ -503,14 +510,6 @@ import {
 } from '@renderer/utils/chat/topicsHelpers'
 import type { Pin } from '@shared/data/types/pin'
 import type { Topic as ApiTopic } from '@shared/data/types/topic'
-
-import {
-  clearPendingTopicImageActionsForTest,
-  consumePendingTopicImageActions,
-  requestTopicImageAction,
-  settleTopicImageActionRequest
-} from '@renderer/components/chat/messages/topicImageActionBus'
-import { Topics } from '@renderer/components/chat/resourceList/Topics'
 
 const TOPIC_EXPANSION_TIME_KEY = 'ui.topic.expansion.time'
 const TOPIC_EXPANSION_ASSISTANT_KEY = 'ui.topic.expansion.assistant'
@@ -2656,7 +2655,7 @@ describe('Topics', () => {
     expect(topicStreamStatusMocks.markSeen).toHaveBeenCalledWith('topic-a')
   })
 
-  it('shows fifty topics in left-panel time groups and expands the remaining items', () => {
+  it('shows all topics in left-panel time groups without pagination controls', () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
     mockUseQuery.mockImplementation((path) => {
       if (path === '/pins') {
@@ -2694,21 +2693,13 @@ describe('Topics', () => {
 
     expect(screen.getByText('Today')).toBeInTheDocument()
     expect(screen.getByText('Topic 50')).toBeInTheDocument()
-    expect(screen.queryByText('Topic 51')).not.toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show more conversations' }))
-
     expect(screen.getByText('Topic 51')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Collapse conversations' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse conversations' }))
-
-    expect(screen.getByText('Topic 50')).toBeInTheDocument()
-    expect(screen.queryByText('Topic 51')).not.toBeInTheDocument()
+    expect(screen.queryByText('Show more conversations')).not.toBeInTheDocument()
+    expect(screen.queryByText('Collapse conversations')).not.toBeInTheDocument()
   })
 
-  it('keeps the expanded topic window after selecting a topic revealed by show more', () => {
-    MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
+  it('keeps all assistant topics visible after selecting a topic beyond the first fifty', () => {
+    MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'assistant')
     mockUseQuery.mockImplementation((path) => {
       if (path === '/pins') {
         return {
@@ -2743,7 +2734,7 @@ describe('Topics', () => {
 
     const { rerenderTopicList, setActiveTopic } = renderTopicList()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show more conversations' }))
+    expect(screen.queryByText('Show more conversations')).not.toBeInTheDocument()
     fireEvent.click(getTopicRow('Topic 51'))
 
     expect(setActiveTopic).toHaveBeenCalledWith(expect.objectContaining({ id: 'topic-51' }))
@@ -2751,7 +2742,7 @@ describe('Topics', () => {
     rerenderTopicList(undefined, createRendererTopic({ id: 'topic-51', name: 'Topic 51' }))
 
     expect(screen.getByText('Topic 51')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Collapse conversations' })).toBeInTheDocument()
+    expect(screen.queryByText('Collapse conversations')).not.toBeInTheDocument()
   })
 
   it('shows assistant group bulk actions in the topic options menu', async () => {
@@ -2875,13 +2866,13 @@ describe('Topics', () => {
 
     renderTopicList()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show more conversations' }))
+    expect(screen.queryByText('Show more conversations')).not.toBeInTheDocument()
 
     expect(
       screen.queryAllByRole('button', { name: 'Assistant' }).some((button) => button.hasAttribute('aria-expanded'))
     ).toBe(false)
     expect(screen.queryByRole('button', { name: 'Collapse all' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Collapse conversations' })).toHaveTextContent('Collapse conversations')
+    expect(screen.queryByText('Collapse conversations')).not.toBeInTheDocument()
   })
 
   it('subscribes topic stream status only for rows visible in the ResourceList view', () => {
@@ -2925,8 +2916,8 @@ describe('Topics', () => {
       const subscribedKeys = subscribeSpy.mock.calls.map(([key]) => key)
       expect(subscribedKeys).toContain(topicStreamStatusCacheKey('topic-50'))
       expect(subscribedKeys).toContain(topicStreamLastSeenCompletionCacheKey('topic-50'))
-      expect(subscribedKeys).not.toContain(topicStreamStatusCacheKey('topic-51'))
-      expect(subscribedKeys).not.toContain(topicStreamLastSeenCompletionCacheKey('topic-51'))
+      expect(subscribedKeys).toContain(topicStreamStatusCacheKey('topic-51'))
+      expect(subscribedKeys).toContain(topicStreamLastSeenCompletionCacheKey('topic-51'))
     } finally {
       subscribeSpy.mockRestore()
     }
@@ -3089,7 +3080,7 @@ describe('Topics', () => {
     expect(screen.getByText('Loading...')).toBeInTheDocument()
   })
 
-  it('reveals a history-selected topic hidden by show-more', async () => {
+  it('focuses a history-selected topic beyond the first fifty rows', async () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'time')
     setTopicGroupExpansionCache({
       ...createExpandedTopicGroupExpansionFixture(),
@@ -3115,7 +3106,7 @@ describe('Topics', () => {
     const { rerenderTopicList } = renderTopicList()
 
     expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.queryByText('Topic 51')).not.toBeInTheDocument()
+    expect(screen.getByText('Topic 51')).toBeInTheDocument()
 
     rerenderTopicList({ itemId: 'topic-51', requestId: 1, clearFilters: true, clearQuery: true })
 
@@ -3179,7 +3170,7 @@ describe('Topics', () => {
     expect(patchSpy).not.toHaveBeenCalled()
   })
 
-  it('defaults assistant display groups to collapsed before the user changes expansion', () => {
+  it('defaults assistant display groups to expanded before the user changes expansion', () => {
     MockUsePreferenceUtils.setPreferenceValue('topic.tab.display_mode' as never, 'assistant')
     setTopicGroupExpansionCache({
       ...createExpandedTopicGroupExpansionFixture(),
@@ -3190,9 +3181,9 @@ describe('Topics', () => {
 
     expect(groupChevron(screen.getByRole('button', { name: 'Alpha Assistant' }))).toHaveAttribute(
       'aria-expanded',
-      'false'
+      'true'
     )
-    expect(screen.queryByText('Topic A')).not.toBeInTheDocument()
+    expect(screen.getByText('Alpha topic')).toBeInTheDocument()
   })
 
   it('renders assistant groups and creates topics with the selected assistant payload', () => {

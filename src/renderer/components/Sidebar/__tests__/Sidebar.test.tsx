@@ -458,8 +458,12 @@ describe('Sidebar resize handle', () => {
 
     const conversations = screen.getByRole('button', { name: 'Conversations' })
     const tasks = screen.getByRole('button', { name: 'Tasks' })
+    expect(tasks).toHaveClass('shrink-0')
+    expect(tasks.closest('section')).toHaveClass('flex-1', 'overflow-hidden')
 
     await user.click(conversations)
+    expect(conversations.closest('section')).not.toHaveClass('flex-1')
+    expect(tasks.closest('section')).toHaveClass('flex-1')
 
     expect(conversations).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('button', { name: 'Project notes' })).not.toBeInTheDocument()

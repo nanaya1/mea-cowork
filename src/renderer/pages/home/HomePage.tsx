@@ -3,7 +3,6 @@ import type { FC, HTMLAttributes } from 'react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { cacheService } from '@data/CacheService'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import type { ResourcePaneConfig, ResourcePaneCountButtonProps } from '@renderer/components/chat/panes/Shell'
@@ -42,7 +41,6 @@ import { toast } from '@renderer/services/toast'
 import type { AppRouter } from '@renderer/types/router'
 import type { Topic } from '@renderer/types/topic'
 import { getAssistantDisplayName } from '@renderer/utils/builtinDisplayName'
-import { getTopicAssistantDisplayGroupId } from '@renderer/utils/chat/topicsHelpers'
 import { isDetailPageUrl } from '@renderer/utils/detailPage'
 import { formatErrorMessageWithPrefix } from '@renderer/utils/error'
 import { getDefaultRouteTitle } from '@renderer/utils/routeTitle'
@@ -623,20 +621,11 @@ const HomePage: FC = () => {
   const setTopicListPosition = useCallback(
     async (position: ChatPanePosition) => {
       await setTopicDisplayMode('assistant')
-      if (position === 'left') {
-        const activeAssistantGroupId = visibleTopic ? getTopicAssistantDisplayGroupId(visibleTopic) : undefined
-        const collapsedAssistantGroupIds = Array.from(
-          new Set(
-            allTopics.map(getTopicAssistantDisplayGroupId).filter((groupId) => groupId !== activeAssistantGroupId)
-          )
-        )
-        cacheService.setPersist('ui.topic.expansion.assistant', collapsedAssistantGroupIds)
-      }
       await setPanePosition(position)
       setTopicPaneOpen(position === 'right', { force: true })
       setShellPaneOpen(true)
     },
-    [allTopics, setPanePosition, setShellPaneOpen, setTopicDisplayMode, setTopicPaneOpen, visibleTopic]
+    [setPanePosition, setShellPaneOpen, setTopicDisplayMode, setTopicPaneOpen]
   )
   // Classic layout = entity rail + right topic panel; modern layout = one left navigation panel (HomeTabs).
   const pane =

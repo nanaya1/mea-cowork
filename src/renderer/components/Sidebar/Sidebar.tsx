@@ -256,40 +256,37 @@ export function Sidebar({
       )}
       {contentLayout === 'full' && sections.length > 0 && (
         <div role="region" aria-label={sectionsLabel} className="flex min-h-0 flex-1 flex-col gap-2 px-2">
-          {/* {sectionsLabel && (
-            <h2 className="shrink-0 px-3 font-medium text-[11px] text-muted-foreground">{sectionsLabel}</h2>
-          )} */}
-          <div className="min-h-0 flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden">
-            <div className="flex flex-col gap-2">
-              {sections.map((section) => {
-                const collapsed = collapsedSections[section.id] ?? false
-                return (
-                  <section key={section.id} aria-label={section.label}>
-                    <button
-                      type="button"
-                      aria-expanded={!collapsed}
-                      onClick={() =>
-                        section.collapsible &&
-                        setCollapsedSections((current) => ({ ...current, [section.id]: !collapsed }))
-                      }
-                      className="flex h-7 w-full items-center gap-1 px-3 font-medium text-[12px] text-muted-foreground [-webkit-app-region:no-drag]">
-                      <span>{section.label}</span>
-                      <ChevronDown size={12} className={cn('transition-transform', collapsed && '-rotate-90')} />
-                    </button>
-                    {!collapsed && section.content}
-                    {!collapsed && !section.content && section.entries && (
-                      <SidebarEntryList
-                        entries={section.entries}
-                        active={active}
-                        layout="full"
-                        onContextMenuOpenChange={handleContextMenuOpenChange}
-                      />
-                    )}
-                  </section>
-                )
-              })}
-            </div>
-          </div>
+          {sections.map((section) => {
+            const collapsed = collapsedSections[section.id] ?? false
+            return (
+              <section
+                key={section.id}
+                aria-label={section.label}
+                className={cn('flex min-h-7 flex-col', collapsed ? 'shrink-0' : 'flex-1 overflow-hidden')}>
+                <button
+                  type="button"
+                  aria-expanded={!collapsed}
+                  onClick={() =>
+                    section.collapsible && setCollapsedSections((current) => ({ ...current, [section.id]: !collapsed }))
+                  }
+                  className="flex h-7 w-full shrink-0 items-center gap-1 px-3 font-medium text-[12px] text-muted-foreground [-webkit-app-region:no-drag]">
+                  <span>{section.label}</span>
+                  <ChevronDown size={12} className={cn('transition-transform', collapsed && '-rotate-90')} />
+                </button>
+                {!collapsed && section.content}
+                {!collapsed && !section.content && section.entries && (
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <SidebarEntryList
+                      entries={section.entries}
+                      active={active}
+                      layout="full"
+                      onContextMenuOpenChange={handleContextMenuOpenChange}
+                    />
+                  </div>
+                )}
+              </section>
+            )
+          })}
         </div>
       )}
     </div>
