@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { readFileSync } from 'node:fs'
-
 import { MockUseDataApiUtils } from '@test-mocks/renderer/useDataApi'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -36,6 +34,9 @@ it('opens a featured skill without installing it and shows its version even when
     version: '1.0.0',
     contentHash: 'hash',
     downloadUrl: '/report',
+    author: 'River',
+    updateTime: '2026-12-01 12:00:00',
+    downloadCount: 156,
     categories: [{ code: 'office', name: 'Office' }],
     tags: [{ code: 'writing', name: 'Writing' }]
   }
@@ -95,8 +96,19 @@ it('opens a featured skill without installing it and shows its version even when
   expect(cardColor).not.toBe(getComputedStyle(screen.getByText('N')).backgroundColor)
   await user.click(screen.getByRole('button', { name: skill.name }))
   const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.queryByText('上架时间')).not.toBeInTheDocument()
   expect(getComputedStyle(dialog.getByText('D')).backgroundColor).toBe(cardColor)
-  for (const text of [skill.name, skill.description, 'v1.0.0', 'Office', 'Writing']) {
+  for (const text of [
+    skill.name,
+    skill.description,
+    'v1.0.0',
+    'Office',
+    'Writing',
+    'River',
+    '2026-12-01',
+    '下载量',
+    '156'
+  ]) {
     expect(dialog.getByText(text)).toBeVisible()
   }
   expect(dialog.getByRole('button', { name: '已安装' })).toBeDisabled()
@@ -149,7 +161,7 @@ it('offers a manual update in Picks only for a newer installed resource', async 
   expect(install).toHaveBeenCalledWith('42')
 })
 
-it.each([false, true])('retains SkillHub metadata and guide after retry (updating=%s)', async (updating) => {
+it.each([false, true])('shows SkillHub metadata without the overview after retry (updating=%s)', async (updating) => {
   const user = userEvent.setup()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   Element.prototype.scrollTo = vi.fn()
@@ -158,6 +170,8 @@ it.each([false, true])('retains SkillHub metadata and guide after retry (updatin
     name: 'Report',
     description: 'Draft',
     version: 'v1.2',
+    updatedAt: '2026-12-02',
+    downloadCount: 42,
     industry: 'Design',
     domain: 'UI',
     dependencies: ['charts']
@@ -203,11 +217,10 @@ it.each([false, true])('retains SkillHub metadata and guide after retry (updatin
         failed = true
         throw new Error('offline')
       }
-      return { ok: true, data: { ...item, author: 'Mei', description: 'Full description', guide } }
+      return { ok: true, data: { ...item, downloadCount: 0, author: 'Mei', description: 'Full description', guide } }
     }
     throw new Error(route)
   })
-  render(<style>{readFileSync('src/renderer/assets/styles/markdown.css', 'utf8')}</style>)
   render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <SkillHubCatalogView search="" />
@@ -223,15 +236,13 @@ it.each([false, true])('retains SkillHub metadata and guide after retry (updatin
   expect(await dialog.findByText('Mei')).toBeVisible()
   if (updating) expect(dialog.getByText('v1.1')).toBeVisible()
   expect(getComputedStyle(dialog.getByText('R')).backgroundColor).toBe(cardColor)
-  for (const text of ['Full description', 'v1.2', 'Design', 'UI', 'charts', 'Getting started']) {
+  for (const text of ['Full description', 'v1.2', 'Design', 'UI', '2026-12-02', '下载量', '0']) {
     expect(dialog.getAllByText(text)[0]).toBeVisible()
   }
-  const paragraph = dialog.getByText(/Next line/)
-  expect(getComputedStyle(paragraph).whiteSpace).toBe('pre-line')
-  expect(paragraph.textContent).toContain('charts.\nNext line.')
-  expect(dialog.getAllByRole('listitem')).toHaveLength(2)
-  await user.click(dialog.getByRole('button', { name: '显示原文' }))
-  expect(dialog.getByText(/## Getting started/).textContent).toBe(guide)
+  expect(dialog.queryByText('上架时间')).not.toBeInTheDocument()
+  expect(dialog.queryByText('概览')).not.toBeInTheDocument()
+  expect(dialog.queryByText(/Getting started/)).not.toBeInTheDocument()
+  expect(dialog.queryByText('charts')).not.toBeInTheDocument()
   await user.click(dialog.getByRole('button', { name: updating ? '更新' : '安装' }))
   await waitFor(() =>
     expect(window.api.ipcApi.request).toHaveBeenCalledWith('skill.skillhub.install', {

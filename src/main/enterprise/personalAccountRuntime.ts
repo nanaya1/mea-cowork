@@ -115,7 +115,7 @@ function readCredential(file: string): PersonalOAuthCredential {
 
 function refreshAccount(root: string, profile: PersonalProfile, file: string, credential: PersonalOAuthCredential) {
   if (refresh?.file === file) return refresh.promise
-  if (credential.refreshPending) throw new Error('雪浪工匠 token refresh result was unavailable')
+  if (credential.refreshPending) throw new PersonalOAuthExpiredError('雪浪工匠 sign-in must be renewed')
   if (!net.isOnline()) throw new Error('雪浪工匠 token refresh requires a network connection')
   // A lost rotation response must not cause a replay, including after restart.
   writePersonalCredential(
@@ -131,6 +131,11 @@ function refreshAccount(root: string, profile: PersonalProfile, file: string, cr
       }
       writePersonalCredential(root, profile, safeStorage.encryptString(JSON.stringify(updated)))
       return updated
+    })
+    .catch((error) => {
+      // Once rotation starts, we cannot safely retry the old refresh token.
+      if (stoppedRuntime || readCredential(file).refreshToken !== credential.refreshToken) throw error
+      throw new PersonalOAuthExpiredError('雪浪工匠 sign-in must be renewed', { cause: error })
     })
     .finally(() => {
       if (refresh?.promise === promise) refresh = undefined
@@ -192,6 +197,7 @@ async function accountRequest(
   json?: unknown
 ) {
   const file = personalCredentialPath(root, profile)
+  const generation = accountGeneration
   const isTicket = path === ticketPath
   const request = (credential: PersonalOAuthCredential) => {
     if (isTicket && !credential.scope?.split(' ').includes('client:web:login')) throw new WebAuthorizationRequired()
@@ -220,6 +226,7 @@ async function accountRequest(
   } catch (error) {
     if (error instanceof PersonalOAuthExpiredError) {
       setImmediate(() => {
+        if (generation !== accountGeneration) return
         const current = readPersonalProfileSelection(root)
         if (resolvePersonalProfileLocation(root, current) === resolvePersonalProfileLocation(root, profile)) {
           void changePersonalAccount(null, { cancel: '', proceed: '' }, true).catch(() => undefined)

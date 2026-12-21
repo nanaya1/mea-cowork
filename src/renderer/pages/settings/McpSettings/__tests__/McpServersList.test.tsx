@@ -391,7 +391,7 @@ describe('MCP JSON export', () => {
     await user.type(search, 'forecast')
     expect(screen.getByText('Weather')).toBeVisible()
     await openImport()
-    await user.click(screen.getByRole('tab', { name: 'settings.mcp.registryOptions.custom' }))
+    await user.click(screen.getByRole('tab', { name: 'workspace.resources.myConnectors' }))
     expect(screen.queryByText('Managed')).not.toBeInTheDocument()
     expect(search).toHaveValue('')
     await user.type(search, 'unmatched')

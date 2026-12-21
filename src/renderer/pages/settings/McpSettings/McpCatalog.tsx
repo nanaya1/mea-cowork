@@ -2,7 +2,7 @@ import { use, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
-import { Dialog, DialogContent, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
+import { Button, Dialog, DialogContent, DialogTitle, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import {
   CatalogAddButton,
   CatalogHeaderContext,
@@ -22,6 +22,12 @@ import { McpImportDialog } from './AddMcpServerModal'
 import McpServersList from './McpServersList'
 import OrgConnectorList from './OrgConnectorList'
 
+const connectionFilters = [
+  ['all', 'common.all'],
+  ['connected', 'settings.mcp.runtimeStatus.connected'],
+  ['disconnected', 'settings.mcp.connector.disconnected']
+] as const
+
 interface McpCatalogProps {
   initialProvider?: string
   initialServerId?: string
@@ -39,7 +45,7 @@ export default function McpCatalog({
   const { mcpServers, addMcpServer } = useMcpServers()
   const headerTarget = use(CatalogHeaderContext)
   const [importOpen, setImportOpen] = useState(false)
-  // const [filter, setFilter] = useState('all')
+  const [filter, setFilter] = useState<(typeof connectionFilters)[number][0]>('all')
   const [featuredSearch, setFeaturedSearch] = useState('')
   const [installedSearch, setInstalledSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
@@ -75,22 +81,9 @@ export default function McpCatalog({
           ) : null}
           <TabsTrigger value="mine" className={secondaryTabClassName}>
             {/* {t('workspace.skill_catalog.my_installed')} */}
-            {t('settings.mcp.registryOptions.custom')}
+            {t('workspace.resources.myConnectors')}
           </TabsTrigger>
         </TabsList>
-        {/* MEA:mcp-connector-discovery 暂停展示精选状态筛选，默认显示全部。
-        {activeTab === 'org' && (
-          <select
-            className="ml-auto h-8 rounded-lg border border-border bg-background px-2 text-sm"
-            aria-label={t('settings.mcp.connector.status')}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">{t('common.all')}</option>
-            <option value="connected">{t('settings.mcp.runtimeStatus.connected')}</option>
-            <option value="disconnected">{t('settings.mcp.connector.disconnected')}</option>
-          </select>
-        )}
-        */}
         {headerTarget ? (
           createPortal(actions, headerTarget)
         ) : (
@@ -99,8 +92,23 @@ export default function McpCatalog({
       </div>
 
       {account ? (
-        <TabsContent value="org" className="min-h-0 flex-1">
-          <OrgConnectorList variant="catalog" catalog={connectorsCatalog} searchText={featuredSearch} />
+        <TabsContent value="org" className="flex min-h-0 flex-1 flex-col">
+          <div role="tablist" aria-label={t('settings.mcp.connector.status')} className="mb-4 flex shrink-0 gap-1 px-6">
+            {connectionFilters.map(([id, label]) => (
+              <Button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={filter === id}
+                variant={filter === id ? 'secondary' : 'ghost'}
+                size="sm"
+                className="h-8 rounded-md px-3 font-normal"
+                onClick={() => setFilter(id)}>
+                {t(label)}
+              </Button>
+            ))}
+          </div>
+          <OrgConnectorList variant="catalog" filter={filter} catalog={connectorsCatalog} searchText={featuredSearch} />
         </TabsContent>
       ) : null}
 

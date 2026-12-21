@@ -14,6 +14,8 @@ export const skillHubItem = z.object({
   industry: z.string(),
   domain: z.string(),
   author: z.string().nullish(),
+  updatedAt: z.string().nullish(),
+  downloadCount: z.number().int().nonnegative().nullish(),
   guide: z.string().nullish(),
   dependencies: z.array(skillHubId)
 })

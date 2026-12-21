@@ -20,6 +20,9 @@ const skill = resource.extend({
   version: z.string().min(1).max(30),
   contentHash: z.string().regex(/^[a-f0-9]{64}$/),
   packageFileCode: fileCode,
+  author: z.string().nullish(),
+  updateTime: z.string().nullish(),
+  downloadCount: z.number().int().nonnegative().nullish(),
   categories: z.array(facet).nullish(),
   tagItems: z.array(facet).nullish()
 })

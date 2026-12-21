@@ -22,6 +22,9 @@ export interface OrgSkillItem {
   contentHash: string
   downloadUrl: string
   iconUrl?: string | null
+  author?: string | null
+  updateTime?: string | null
+  downloadCount?: number | null
   categories?: OrgSkillFacet[]
   tags?: OrgSkillFacet[]
 }

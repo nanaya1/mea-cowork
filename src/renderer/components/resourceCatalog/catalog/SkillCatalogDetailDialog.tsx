@@ -9,6 +9,23 @@ import { hasSkillUpdate } from '@shared/skillVersion'
 
 import { CatalogDetailDialog, type CatalogDetailProps } from '../CatalogDetailDialog'
 
+export function useMarketFields() {
+  const { t } = useTranslation()
+  return (data: {
+    author?: string | null
+    industry?: string
+    domain?: string
+    updated?: string | null
+    downloadCount?: number | null
+  }): CatalogDetailProps['fields'] => [
+    [t('marketplace.author'), data.author?.trim() || '—'],
+    [t('workspace.skillhub.industry'), data.industry || '—'],
+    [t('workspace.skillhub.domain'), data.domain || '—'],
+    [t('knowledge.data_source.table.columns.updated_at'), data.updated?.trim().slice(0, 10) || '—'],
+    [t('marketplace.downloads'), data.downloadCount?.toString() ?? '—']
+  ]
+}
+
 interface SkillCatalogDetailProps extends CatalogDetailProps {
   version: string | null
   guide?: string | null
@@ -124,16 +141,27 @@ export function OrgSkillDetailDialog({
   'installedVersion' | 'installed' | 'installing' | 'status' | 'onInstall' | 'onClose'
 >) {
   const { t } = useTranslation()
+  const marketFields = useMarketFields()
   return (
     <SkillCatalogDetailDialog
       name={skill.name}
       avatar={{ colorKey: skill.resourceId ?? skill.slug, name: skill.name, iconUrl: skill.iconUrl }}
       description={skill.description}
       version={actions.installed && !actions.onInstall ? (actions.installedVersion ?? null) : skill.version}
-      fields={[
-        [t('marketplace.categories'), skill.categories?.map((item) => item.name).join(' · ')],
-        [t('library.config.basic.tags'), skill.tags?.map((item) => item.name).join(' · ')]
-      ]}
+      fields={
+        actions.onInstall
+          ? marketFields({
+              author: skill.author,
+              industry: skill.categories?.map((item) => item.name).join(' · '),
+              domain: skill.tags?.map((item) => item.name).join(' · '),
+              updated: skill.updateTime,
+              downloadCount: skill.downloadCount
+            })
+          : [
+              [t('marketplace.categories'), skill.categories?.map((item) => item.name).join(' · ')],
+              [t('library.config.basic.tags'), skill.tags?.map((item) => item.name).join(' · ')]
+            ]
+      }
       {...actions}
     />
   )

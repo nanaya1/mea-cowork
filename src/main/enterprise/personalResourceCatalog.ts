@@ -69,6 +69,9 @@ export async function listPersonalSkills() {
     version: item.version,
     contentHash: item.contentHash,
     downloadUrl: '',
+    author: item.author,
+    updateTime: item.updateTime,
+    downloadCount: item.downloadCount,
     categories: item.categories ?? [],
     tags: item.tagItems ?? [],
     iconUrl: await client.readIcon(item.iconFileCode)

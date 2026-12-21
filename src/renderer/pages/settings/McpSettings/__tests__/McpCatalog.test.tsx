@@ -34,7 +34,11 @@ vi.mock('@renderer/hooks/useMcpServer', () => ({
 }))
 
 vi.mock('../OrgConnectorList', () => ({
-  default: ({ variant }: { variant: string }) => <div>organization {variant}</div>
+  default: ({ variant, filter }: { variant: string; filter: string }) => (
+    <div>
+      organization {variant} {filter}
+    </div>
+  )
 }))
 
 vi.mock('../McpServersList', () => ({
@@ -78,7 +82,7 @@ vi.mock('react-i18next', () => ({
     t: (key: string) =>
       ({
         'common.close': 'Close',
-        'settings.mcp.registryOptions.custom': 'Custom',
+        'workspace.resources.myConnectors': 'My Connectors',
         'marketplace.curated': 'Picks'
       })[key] ?? key
   })
@@ -95,19 +99,28 @@ afterEach(() => {
 describe('McpCatalog', () => {
   it('shows only installed connectors when signed out', () => {
     render(<McpCatalog />)
-    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'Custom', selected: true })])
+    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'My Connectors', selected: true })])
     expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 
-  it('defaults to Picks with Custom as the only other tab', async () => {
+  it('defaults to Picks with My Connectors as the only other tab', async () => {
     personalSession.signedIn = true
     connectorsCatalogMock.available = false
     render(<McpCatalog />)
-    const mine = screen.getByRole('tab', { name: 'Custom' })
-    expect(screen.getAllByRole('tab')).toEqual([screen.getByRole('tab', { name: 'Picks', selected: true }), mine])
-    expect(screen.getByText('organization catalog')).toBeVisible()
-    expect(screen.queryByRole('combobox', { name: 'settings.mcp.connector.status' })).not.toBeInTheDocument()
+    const mine = screen.getByRole('tab', { name: 'My Connectors' })
+    expect(screen.getByRole('tab', { name: 'Picks', selected: true })).toBeVisible()
+    for (const [name, filter] of [
+      ['common.all', 'all'],
+      ['settings.mcp.runtimeStatus.connected', 'connected'],
+      ['settings.mcp.connector.disconnected', 'disconnected']
+    ]) {
+      const tab = screen.getByRole('tab', { name })
+      if (filter !== 'all') await userEvent.click(tab)
+      expect(tab).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByText(`organization catalog ${filter}`)).toBeVisible()
+    }
     await userEvent.click(mine)
+    expect(screen.queryByRole('tablist', { name: 'settings.mcp.connector.status' })).not.toBeInTheDocument()
     expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 

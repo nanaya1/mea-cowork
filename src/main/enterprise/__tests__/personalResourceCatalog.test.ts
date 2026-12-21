@@ -105,7 +105,8 @@ describe('personal Cowork resource catalog', () => {
     zip.file('SKILL.md', '---\nname: managed-writer\ndescription: Cowork test skill\n---\n\nWrite a test report.')
     const bytes = await zip.generateAsync({ type: 'nodebuffer' })
     const hash = createHash('sha256').update(bytes).digest('hex')
-    const item = { ...baseItem, version: '1.0.0', contentHash: hash, packageFileCode: fileCode }
+    const metadata = { author: 'Team', updateTime: '2026-11-02', downloadCount: 0 }
+    const item = { ...baseItem, ...metadata, version: '1.0.0', contentHash: hash, packageFileCode: fileCode }
     const other = { ...item, id: 43 }
     const lifecycle: unknown[] = []
     let granted = true
@@ -141,7 +142,7 @@ describe('personal Cowork resource catalog', () => {
       }))
     )
     expect(await listPersonalSkills()).toMatchObject({
-      skills: [{ resourceId: '42' }, { resourceId: '43' }],
+      skills: [{ resourceId: '42', ...metadata }, { resourceId: '43' }],
       installedSlugs: ['42', '43']
     })
     expect(await filterUsablePersonalSkills(installed)).toEqual(installed)

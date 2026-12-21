@@ -36,6 +36,9 @@ const orgSkillItemSchema = z.strictObject({
   contentHash: z.string(),
   downloadUrl: z.string(),
   iconUrl: z.string().nullable().optional(),
+  author: z.string().nullish(),
+  updateTime: z.string().nullish(),
+  downloadCount: z.number().int().nonnegative().nullish(),
   categories: z.array(orgSkillFacetSchema).optional(),
   tags: z.array(orgSkillFacetSchema).optional()
 })

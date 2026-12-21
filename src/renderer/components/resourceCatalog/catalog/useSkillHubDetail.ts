@@ -14,6 +14,9 @@ export function useSkillHubDetail(id?: string, installedVersion?: string) {
   )
   const item = installedVersion && detail.data?.version !== installedVersion ? undefined : detail.data
 
+  const loading = detail.isLoading
+  const onRetry = detail.error ? () => void detail.mutate().catch(() => {}) : undefined
+
   function dialogProps(fallback: Partial<z.infer<typeof skillHubItem>>) {
     const fields: [string, string | null | undefined][] = [
       [t('marketplace.author'), item?.author ?? fallback.author],
@@ -24,10 +27,10 @@ export function useSkillHubDetail(id?: string, installedVersion?: string) {
     return {
       fields,
       guide: item?.guide ?? fallback.guide,
-      loading: detail.isLoading,
-      onRetry: detail.error ? () => void detail.mutate().catch(() => {}) : undefined
+      loading,
+      onRetry
     }
   }
 
-  return { item, dialogProps, mutate: detail.mutate }
+  return { item, loading, onRetry, dialogProps, mutate: detail.mutate }
 }

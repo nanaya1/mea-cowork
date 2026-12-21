@@ -14,7 +14,7 @@ import type { skillHubItem, skillHubPage } from '@shared/types/skillHub'
 
 import { catalogGridClass } from '../CatalogCard'
 import { SkillCatalogCard } from './SkillCatalogCard'
-import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
+import { SkillCatalogDetailDialog, useMarketFields } from './SkillCatalogDetailDialog'
 import { useSkillHubDetail } from './useSkillHubDetail'
 
 const requestOptions = { shouldRetryOnError: false, revalidateOnFocus: false }
@@ -22,6 +22,7 @@ const requestOptions = { shouldRetryOnError: false, revalidateOnFocus: false }
 export function SkillHubCatalogView({ search }: { search: string }) {
   const { t } = useTranslation()
   const keyword = useDeferredValue(search.trim().slice(0, 200))
+  const marketFields = useMarketFields()
   const [industryId, setIndustry] = useState('')
   const [domainId, setDomain] = useState('')
   const [selected, setSelected] = useState<z.infer<typeof skillHubItem> | null>(null)
@@ -210,7 +211,15 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           avatar={{ colorKey: selected.id, name: selected.name, iconUrl: selected.iconUrl }}
           description={currentDescription}
           version={current.version}
-          {...detail.dialogProps(selected)}
+          loading={detail.loading}
+          onRetry={detail.onRetry}
+          fields={marketFields({
+            author: current.author ?? selected.author,
+            industry: current.industry || selected.industry,
+            domain: current.domain || selected.domain,
+            updated: current.updatedAt ?? selected.updatedAt,
+            downloadCount: current.downloadCount ?? selected.downloadCount
+          })}
           installedVersion={parseSkillHubSource(installedSkill(current.id)?.sourceUrl)?.version}
           installed={Boolean(installedSkill(current.id))}
           installing={installing === current.id}

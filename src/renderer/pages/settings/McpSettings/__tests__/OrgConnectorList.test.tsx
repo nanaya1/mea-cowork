@@ -159,13 +159,17 @@ describe('OrgConnectorList', () => {
     mocks.servers = [{ id: 'local', name: 'Renamed', reference: 'source', isActive: true }]
     Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
     mocks.status = { state: 'connecting', authorizing: true }
-    const view = render(<OrgConnectorList />)
+    const view = render(<OrgConnectorList filter="connected" />)
+    expect(screen.queryByText('settings.mcp.connector.authorizationRequired')).not.toBeInTheDocument()
+    view.rerender(<OrgConnectorList filter="disconnected" />)
+    expect(screen.getByText('settings.mcp.connector.authorizationRequired')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'settings.mcp.runtimeStatus.authorizing' }))
     const dialog = within(screen.getByRole('dialog'))
     await user.click(dialog.getByRole('button', { name: 'common.cancel' }))
     expect(mocks.request).toHaveBeenCalledWith('mcp.server.cancel_authorization', { serverId: 'local' })
     mocks.status = { state: 'connected' }
     view.rerender(<OrgConnectorList />)
+    expect(screen.queryByText('settings.mcp.connector.authorizationRequired')).not.toBeInTheDocument()
     const disconnect = dialog.getByRole('button', { name: 'settings.mcp.connector.disconnect' })
     mocks.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await user.click(disconnect)
