@@ -135,7 +135,7 @@ def download_assets(client, files, directory, editions):
 def summarize(client, prefix, tag):
     version = tag[1:]
     installer = re.compile(
-        rf"MEA-Cowork-CN-{re.escape(version)}-(win|mac|linux)-(x64|arm64)"
+        rf"雪浪工匠-CN-{re.escape(version)}-(win|mac|linux)-(x64|arm64)"
         r"(?:-setup\.exe|\.dmg|\.AppImage)"
     )
     labels = {"win": "Windows", "mac": "macOS", "linux": "Linux"}

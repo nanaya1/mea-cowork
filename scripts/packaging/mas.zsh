@@ -34,7 +34,7 @@ out="dist/$target"
 if [[ $(node -p process.arch) == arm64 ]]; then
   out+=-arm64
 fi
-app="$out/MEA Cowork.app"
+app="$out/雪浪工匠.app"
 helper="$app/Contents/Helpers/meacowork-system-speech"
 helperId=$(xcrun llvm-objdump --macho --info-plist "$helper" | sed '1d' | plutil -extract CFBundleIdentifier raw -o - -)
 if [[ "$helperId" != com.xuelangyun.gongjiangai.system-speech ]]; then

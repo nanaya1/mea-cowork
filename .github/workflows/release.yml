@@ -420,7 +420,7 @@ jobs:
           if [ -n "$RELEASE" ]; then
             while IFS= read -r asset_id; do
               gh api --method DELETE "repos/$REPO/releases/assets/$asset_id"
-            done < <(jq -r '.assets[] | select((.name | startswith("MEA-Cowork-CN-")) or (.name | test("-cn([.-]|$)"))) | .id' <<< "$RELEASE")
+            done < <(jq -r '.assets[] | select((.name | startswith("雪浪工匠-CN-")) or (.name | test("-cn([.-]|$)"))) | .id' <<< "$RELEASE")
           fi
 
       - name: Prepare release body
@@ -435,7 +435,7 @@ jobs:
             "$RUNNER_TEMP/release-body.md" \
             "$REPO" \
             "$TAG" \
-            "MEA Cowork"
+            "雪浪工匠"
 
       - name: Create or update draft release
         id: draft-release
@@ -574,7 +574,7 @@ jobs:
             "$RUNNER_TEMP/release-body.md" \
             "$REPO" \
             "$TAG" \
-            "MEA Cowork"
+            "雪浪工匠"
           # PATCH without tag_name resets a draft to untagged-<sha>
           jq -Rs --arg tag "$TAG" '{tag_name: $tag, body: .}' < "$RUNNER_TEMP/release-body.md" > "$RUNNER_TEMP/release-body.json"
           RELEASE="$(gh api --method PATCH "repos/$REPO/releases/$RELEASE_ID" \

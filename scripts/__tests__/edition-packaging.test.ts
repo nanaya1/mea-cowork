@@ -75,9 +75,13 @@ describe('edition packaging', () => {
     expect(script).toContain(`--${arch}`)
   })
 
-  it('uses the independent MEA Cowork product and update identity', () => {
+  it('uses the independent 雪浪工匠 product and update identity', () => {
     const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
 
+    expect(config.win.executableName).toBe('MEA Cowork')
+    expect(config.linux.executableName).toBe('MEACowork')
+    expect(config.nsis.shortcutName).toBe('${productName}')
+    expect(config.nsis.uninstallDisplayName).toBe('${productName}')
     expect({
       appId: config.appId,
       edition: config.extraMetadata?.cherryEdition,
@@ -90,7 +94,7 @@ describe('edition packaging', () => {
       appId: 'com.meacowork.desktop',
       edition: GLOBAL_EDITION,
       nsisGuid: '845e0f97-161d-4a9e-919b-aa4d3665880d',
-      productName: 'MEA Cowork',
+      productName: '雪浪工匠',
       protocol: 'meacowork',
       publish: undefined,
       windowsArtifactName: '${productName}-${version}-${arch}-setup.${ext}'
@@ -141,26 +145,26 @@ describe('edition packaging', () => {
       getExpectedReleaseArtifacts({
         edition: CHINA_EDITION,
         platform: 'linux',
-        productName: 'MEA Cowork',
+        productName: '雪浪工匠',
         version: '2.1.0-rc.1'
       })
     ).toEqual({
       files: [
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-x64.AppImage',
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-x64.deb',
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-x64.rpm',
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-arm64.AppImage',
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-arm64.deb',
-        'MEA-Cowork-CN-2.1.0-rc.1-linux-arm64.rpm'
+        '雪浪工匠-CN-2.1.0-rc.1-linux-x64.AppImage',
+        '雪浪工匠-CN-2.1.0-rc.1-linux-x64.deb',
+        '雪浪工匠-CN-2.1.0-rc.1-linux-x64.rpm',
+        '雪浪工匠-CN-2.1.0-rc.1-linux-arm64.AppImage',
+        '雪浪工匠-CN-2.1.0-rc.1-linux-arm64.deb',
+        '雪浪工匠-CN-2.1.0-rc.1-linux-arm64.rpm'
       ],
       manifests: [
         {
           file: 'rc-cn-linux.yml',
-          urls: ['MEA-Cowork-CN-2.1.0-rc.1-linux-x64.AppImage']
+          urls: ['雪浪工匠-CN-2.1.0-rc.1-linux-x64.AppImage']
         },
         {
           file: 'rc-cn-linux-arm64.yml',
-          urls: ['MEA-Cowork-CN-2.1.0-rc.1-linux-arm64.AppImage']
+          urls: ['雪浪工匠-CN-2.1.0-rc.1-linux-arm64.AppImage']
         }
       ]
     })
@@ -171,16 +175,16 @@ describe('edition packaging', () => {
       getExpectedReleaseArtifacts({
         edition: CHINA_EDITION,
         platform: 'mac',
-        productName: 'MEA Cowork',
+        productName: '雪浪工匠',
         version: '2.1.0'
       }).files
     ).toEqual([
-      'MEA-Cowork-CN-2.1.0-mac-x64.zip',
-      'MEA-Cowork-CN-2.1.0-mac-x64.zip.blockmap',
-      'MEA-Cowork-CN-2.1.0-mac-arm64.zip',
-      'MEA-Cowork-CN-2.1.0-mac-arm64.zip.blockmap',
-      'MEA-Cowork-CN-2.1.0-mac-x64.dmg',
-      'MEA-Cowork-CN-2.1.0-mac-arm64.dmg'
+      '雪浪工匠-CN-2.1.0-mac-x64.zip',
+      '雪浪工匠-CN-2.1.0-mac-x64.zip.blockmap',
+      '雪浪工匠-CN-2.1.0-mac-arm64.zip',
+      '雪浪工匠-CN-2.1.0-mac-arm64.zip.blockmap',
+      '雪浪工匠-CN-2.1.0-mac-x64.dmg',
+      '雪浪工匠-CN-2.1.0-mac-arm64.dmg'
     ])
   })
 })

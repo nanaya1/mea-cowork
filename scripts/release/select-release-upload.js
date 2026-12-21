@@ -10,7 +10,7 @@ async function selectReleaseUpload({ edition, platform, tag, architecture, distD
   const options = {
     edition,
     platform,
-    productName: 'MEA Cowork',
+    productName: '雪浪工匠',
     version: tag.slice(1),
     distDirectory,
     architecture

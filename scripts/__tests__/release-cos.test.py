@@ -87,8 +87,8 @@ class ReleaseCosTests(unittest.TestCase):
                     client.assert_not_called()
 
     def test_summary_signs_only_current_cn_installers(self):
-        installer = "MEA-Cowork-CN-2.2.1-win-x64-setup.exe"
-        names = [installer, "MEA-Cowork-2.2.1-win-x64-setup.exe", "MEA-Cowork-CN-2.2.0-win-x64-setup.exe"]
+        installer = "雪浪工匠-CN-2.2.1-win-x64-setup.exe"
+        names = [installer, "雪浪工匠-2.2.1-win-x64-setup.exe", "雪浪工匠-CN-2.2.0-win-x64-setup.exe"]
         release.write_json(self.store, f"{self.prefix}/cn/windows.json",
                            {name: {"key": name, "size": 1024} for name in names})
         self.store.get_presigned_download_url = Mock(return_value="https://example.com/download")
@@ -176,7 +176,7 @@ class ReleaseCosTests(unittest.TestCase):
 
     def populate_targets(self):
         for edition in release.EDITIONS:
-            product = "MEA-Cowork" if edition == "global" else "MEA-Cowork-CN"
+            product = "雪浪工匠" if edition == "global" else "雪浪工匠-CN"
             channel = "latest" if edition == "global" else "latest-cn"
             for platform in release.PLATFORMS:
                 for group in release.inventory_groups(platform):
@@ -238,9 +238,9 @@ class ReleaseCosTests(unittest.TestCase):
         self.run_cli("download-target", "mac", "arm64")
         self.assertEqual(
             {file.name for file in Path("github-release-artifacts").iterdir()},
-            {"MEA-Cowork-2.2.1-mac-arm64.zip"},
+            {"雪浪工匠-2.2.1-mac-arm64.zip"},
         )
-        self.assertEqual(Path("github-release-artifacts/MEA-Cowork-2.2.1-mac-arm64.zip").read_bytes(), b"arm64")
+        self.assertEqual(Path("github-release-artifacts/雪浪工匠-2.2.1-mac-arm64.zip").read_bytes(), b"arm64")
 
     def run_cli(self, *arguments):
         with (

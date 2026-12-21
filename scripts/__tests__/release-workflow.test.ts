@@ -908,7 +908,7 @@ describe('release publication state', () => {
     const body = composeReleaseBody({
       builderContent,
       generatedNotes: "## What's Changed\n- Fix one\n\n## New Contributors\n- @new",
-      productName: 'MEA Cowork',
+      productName: '雪浪工匠',
       repository: 'CherryHQ/cherry-studio',
       tag: 'v1.2.0'
     })
@@ -919,15 +919,15 @@ describe('release publication state', () => {
       14
     )
     expect(body).toContain(
-      '[Installer](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/MEA-Cowork-1.2.0-win-x64-setup.exe)'
+      `[Installer](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/${encodeURIComponent('雪浪工匠')}-1.2.0-win-x64-setup.exe)`
     )
     expect(body).toContain(
-      '[RPM](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/MEA-Cowork-1.2.0-linux-arm64.rpm)'
+      `[RPM](https://github.com/CherryHQ/cherry-studio/releases/download/v1.2.0/${encodeURIComponent('雪浪工匠')}-1.2.0-linux-arm64.rpm)`
     )
     expect(body).not.toMatch(/\.(?:blockmap|ya?ml|json)\)/)
     expect(body).toContain('<summary>Release Notes</summary>\n\nEnglish notes\n\n</details>')
     expect(body).toContain('| Platform | Architecture | Download |\n| --- | --- | --- |')
-    expect(body).not.toMatch(/下载|发布说明|简体中文|中文说明|China Edition|MEA-Cowork-CN-/)
+    expect(body).not.toMatch(/下载|发布说明|简体中文|中文说明|China Edition|雪浪工匠-CN-/)
     expect(body.indexOf('| macOS | Apple silicon (arm64) |')).toBeLessThan(body.indexOf('| macOS | Intel (x64) |'))
     expect(body).not.toContain('<!--LANG:')
     expect(body).not.toContain('## Release Notes')
@@ -939,7 +939,7 @@ describe('release publication state', () => {
     const bodyWithoutChanges = composeReleaseBody({
       builderContent,
       generatedNotes: '',
-      productName: 'MEA Cowork',
+      productName: '雪浪工匠',
       repository: 'CherryHQ/cherry-studio',
       tag: 'v1.2.0'
     })
@@ -1475,7 +1475,7 @@ describe('release workflow gates', () => {
           const artifacts = getExpectedReleaseArtifacts({
             edition,
             platform,
-            productName: 'MEA Cowork',
+            productName: '雪浪工匠',
             version: '2.0.14-preview-1234567'
           })
           const files = [...artifacts.files, ...artifacts.manifests.map((manifest) => manifest.file)]
@@ -1483,7 +1483,7 @@ describe('release workflow gates', () => {
             patterns.some((pattern: string) => path.matchesGlob(`dist/${file}`, pattern))
           )
           expect(selected).toHaveLength(1)
-          expect(selected[0]).toContain(edition === 'cn' ? 'MEA-Cowork-CN-' : 'MEA-Cowork-2.')
+          expect(selected[0]).toContain(edition === 'cn' ? '雪浪工匠-CN-' : '雪浪工匠-2.')
           expect(selected[0].endsWith(`-${arch}${suffix}`)).toBe(true)
         }
       }
@@ -1497,10 +1497,10 @@ describe('release workflow gates', () => {
     expect(job.if).toContain('always()')
     expect(job.permissions.actions).toBe('read')
     const artifacts = [
-      { id: 101, name: 'MEA-Cowork-2.0.14-preview-1234567-win-x64-setup.exe', size_in_bytes: 1048576 },
-      { id: 102, name: 'MEA-Cowork-CN-2.0.14-preview-1234567-mac-arm64.dmg', size_in_bytes: 2621440 },
-      { id: 103, name: 'MEA-Cowork-2.0.14-preview-1234567-linux-arm64.AppImage', size_in_bytes: 3145728 },
-      { id: 104, name: 'MEA-Cowork-2.0.14-preview-1234567-win-arm64-setup.exe', expired: true },
+      { id: 101, name: '雪浪工匠-2.0.14-preview-1234567-win-x64-setup.exe', size_in_bytes: 1048576 },
+      { id: 102, name: '雪浪工匠-CN-2.0.14-preview-1234567-mac-arm64.dmg', size_in_bytes: 2621440 },
+      { id: 103, name: '雪浪工匠-2.0.14-preview-1234567-linux-arm64.AppImage', size_in_bytes: 3145728 },
+      { id: 104, name: '雪浪工匠-2.0.14-preview-1234567-win-arm64-setup.exe', expired: true },
       { id: 105, name: 'unrelated.zip' }
     ]
     let output = ''
@@ -1567,7 +1567,7 @@ describe('release workflow gates', () => {
     const expected = getExpectedReleaseArtifacts({
       edition: 'global',
       platform,
-      productName: 'MEA Cowork',
+      productName: '雪浪工匠',
       version: '2.1.6'
     })
     for (const file of [...expected.files, ...expected.manifests.map((manifest) => manifest.file)]) {
@@ -1602,7 +1602,7 @@ describe('release workflow gates', () => {
       const file = selected[0]
       const arch = file.includes('-arm64') ? 'arm64' : 'x64'
       expect(fs.readFileSync(path.join(root, 'renamed-artifacts', file), 'utf8')).toBe(
-        `MEA-Cowork-2.1.6-${filePlatform}-${arch}${suffix}`
+        `雪浪工匠-2.1.6-${filePlatform}-${arch}${suffix}`
       )
       selectedFiles.push(...selected)
     }

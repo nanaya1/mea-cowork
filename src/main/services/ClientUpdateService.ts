@@ -272,7 +272,7 @@ export class ClientUpdateService {
     root: string,
     pkg: { downloadPath: string; packageType: string; fileSize: number; sha256: string }
   ) {
-    const dir = await mkdtemp(join(app.getPath('downloads'), 'MEA-Cowork-'))
+    const dir = await mkdtemp(join(app.getPath('downloads'), '雪浪工匠-'))
     const part = join(dir, 'download.part')
     const task = (this.task = new AbortController())
     let timeout = setTimeout(() => task.abort('timeout'), 90000)
@@ -289,7 +289,7 @@ export class ClientUpdateService {
         }
       })
       task.signal.throwIfAborted()
-      const file = join(dir, 'MEA-Cowork-' + pkg.sha256.slice(0, 12) + '.' + pkg.packageType)
+      const file = join(dir, '雪浪工匠-' + pkg.sha256.slice(0, 12) + '.' + pkg.packageType)
       await rename(part, file)
       this.file = file
       this.send({ phase: 'ready', received: pkg.fileSize })

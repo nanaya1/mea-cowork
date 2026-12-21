@@ -443,6 +443,20 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).not.toHaveBeenCalled()
     })
 
+    it('keeps relocated data after the macOS bundle rename in the same directory', async () => {
+      const exePath = '/Applications/雪浪工匠.app/Contents/MacOS/雪浪工匠'
+      const legacy = '/Applications/MEA Cowork.app/Contents/MacOS/MEA Cowork'
+      const mappings = { [legacy]: resolvePath('/old'), ['/other' + legacy]: resolvePath('/other') }
+      stubConstants({ isLinux: false, isWin: false, isPortable: false })
+      stubElectron({ exePath })
+      stubFs()
+      stubBootConfig({ 'app.user_data_path': mappings })
+      const { resolveUserDataLocation } = await loadModule()
+      resolveUserDataLocation()
+      expect(setPathMock).toHaveBeenCalledWith('userData', mappings[legacy])
+      expect(bootConfigSetMock).toHaveBeenCalledWith('app.user_data_path', { ...mappings, [exePath]: mappings[legacy] })
+    })
+
     it('prefers the current mapping over a legacy mapping in the same directory', async () => {
       vi.stubEnv('APPIMAGE', resolvePath('/apps/MEA Cowork.AppImage'))
       stubConstants({ isLinux: true, isWin: false, isPortable: false })

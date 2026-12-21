@@ -11,7 +11,7 @@ const manifestSchema = z.looseObject({
 })
 
 function mergeMacManifests({ edition, version, manifests }) {
-  const expected = getExpectedReleaseArtifacts({ edition, platform: 'mac', productName: 'MEA Cowork', version })
+  const expected = getExpectedReleaseArtifacts({ edition, platform: 'mac', productName: '雪浪工匠', version })
   const [target] = expected.manifests
   const allowed = new Set(expected.files.filter((file) => !file.endsWith('.blockmap')))
   const files = new Map()
