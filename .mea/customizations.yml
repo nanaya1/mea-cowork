@@ -646,8 +646,9 @@ customizations:
   - id: provider-branding
     title: Xuelang provider branding and catalog
     owner: provider
-    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Resolve MEM-1.0 and MEM-1.0-Flash through independent mem-1-0 and mem-1-0-flash presets; personal sync repairs legacy empty defaults without overwriting explicit input modality edits. Keep the local registry and snapshots without a remote update source or registry probe. Omit referral parameters from AIHubMix and PPIO billing and authorization URLs. Keep client identifiers off billing links and preserve the PPIO OAuth client ID. Never seed retired CherryAI providers or models. Disable existing legacy provider and default model rows without deleting them.
+    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Use the Xuelang avatar when model and provider icons are unavailable. Resolve MEM-1.0 and MEM-1.0-Flash through independent mem-1-0 and mem-1-0-flash presets; personal sync repairs legacy empty defaults without overwriting explicit input modality edits. Keep the local registry and snapshots without a remote update source or registry probe. Omit referral parameters from AIHubMix and PPIO billing and authorization URLs. Keep client identifiers off billing links and preserve the PPIO OAuth client ID. Never seed retired CherryAI providers or models. Disable existing legacy provider and default model rows without deleting them.
     touchpoints:
+      - src/renderer/utils/model/logo.ts
       - src/main/data/db/seeding/seeders/legacyDefaultModelSeeder.ts
       - src/main/data/db/seeding/seeders/presetProviderSeeder.ts
       - src/renderer/services/oauth.ts
@@ -660,6 +661,7 @@ customizations:
       - packages/ui/src/components/icons/providers/xuelang
       - packages/ui/icons/providers/light/xuelang.svg
     tests:
+      - src/renderer/components/icons/__tests__/iconCatalog.lazy.test.ts
       - src/main/data/db/seeding/__tests__/SeedRunner.test.ts
       - src/main/data/db/seeding/seeders/__tests__/legacyDefaultModelSeeder.test.ts
       - src/renderer/services/__tests__/oauth.test.ts
