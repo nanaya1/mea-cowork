@@ -254,6 +254,29 @@ describe('Application shutdown', () => {
     expect(original.isDestroyed).toBe(true)
   })
 
+  it('cancels pending MCP connections before draining profile requests', async () => {
+    const authorization = Promise.withResolvers<void>()
+    @Injectable('McpRuntimeService')
+    class PendingMcpRuntime extends BaseService {
+      cancelPendingConnections() {
+        authorization.resolve()
+      }
+    }
+
+    const application = Application.getInstance()
+    application.register(PendingMcpRuntime)
+    await application.getLifecycleManager().startPhase(Phase.WhenReady)
+    const refresh = trackDataSpaceRequest(() => authorization.promise)
+    try {
+      const stop = application.preparePersonalProfileSwitch()
+      await vi.advanceTimersByTimeAsync(SHUTDOWN_TIMEOUT_MS)
+      await expect(stop).resolves.toEqual({ clean: true })
+    } finally {
+      authorization.resolve()
+      await refresh
+    }
+  })
+
   it('keeps source services alive if requests do not finish before a profile stop', async () => {
     @Injectable('RequestResource')
     class RequestResource extends BaseService {}

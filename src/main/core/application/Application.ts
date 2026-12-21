@@ -328,7 +328,10 @@ export class Application {
   private cancelProfileWork(): Promise<boolean> {
     const streams = this.container.getInstance<ServiceRegistry['AiStreamManager']>('AiStreamManager')
     const uploads = this.container.getInstance<ServiceRegistry['FileIntakeService']>('FileIntakeService')
+    const mcp = this.container.getInstance<ServiceRegistry['McpRuntimeService']>('McpRuntimeService')
     return trackDataSpaceRequest(async () => {
+      // A tool refresh can wait for browser authorization longer than the profile drain timeout.
+      mcp?.cancelPendingConnections()
       const results = await Promise.allSettled([
         streams?.cancelActiveStreams('profile-switch'),
         uploads?.cancelActiveUploads()

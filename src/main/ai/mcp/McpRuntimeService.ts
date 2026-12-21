@@ -272,7 +272,7 @@ export class McpRuntimeService extends BaseService {
     this.abortActiveToolCalls()
     for (const controller of this.desktopRequests.values()) controller.abort()
     this.cancelPendingInteractions()
-    for (const controller of this.pendingConnectionControllers.values()) controller.abort()
+    this.cancelPendingConnections()
     await Promise.all([...this.resourceObservers.values()].map((close) => close()))
     await this.waitForPendingConnections()
     await this.closeAllConnections()
@@ -1004,6 +1004,10 @@ export class McpRuntimeService extends BaseService {
         serverName: server.name
       }))
     }
+  }
+
+  public cancelPendingConnections(): void {
+    for (const controller of this.pendingConnectionControllers.values()) controller.abort()
   }
 
   /** Abandons a pending browser authorization; the server stays in error until an explicit retry. */

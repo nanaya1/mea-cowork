@@ -492,6 +492,25 @@ describe('McpRuntimeService connect retry gate', () => {
     expect(interactionMocks.showMainWindow).toHaveBeenCalledTimes(1)
   })
 
+  it('aborts a pending browser sign-in on profile switch without blocking a retry', async () => {
+    const service = new McpRuntimeService()
+    const started = Promise.withResolvers<void>()
+    connectionFactoryMocks.createExternal.mockImplementationOnce(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason))
+          started.resolve()
+        })
+    )
+
+    const pending = service.listToolsWithContext(server.id, { windowId: 'main' })
+    await started.promise
+    service.cancelPendingConnections()
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    connectionFactoryMocks.createExternal.mockResolvedValueOnce({ serverVersion: '1.0.0' })
+    await expect(service.getServerVersion(server.id)).resolves.toBe('1.0.0')
+  })
+
   it('shows browser authorization and stops reconnecting after the user cancels it', async () => {
     const service = new McpRuntimeService()
     connectionFactoryMocks.createExternal.mockImplementation(
