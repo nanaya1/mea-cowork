@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { MockCacheUtils, mockCacheService } from '@test-mocks/renderer/CacheService'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import zhCN from '../../i18n/locales/zh-cn.json'
@@ -12,7 +13,8 @@ const products = [
   { code: 'custom', name: '雪浪虎符', description: zhCN['workspace.toolbox.products.hufu.description'] },
   { code: 'mdo', name: 'MDO', description: 'Details' }
 ]
-vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: () => ({ data: { scope: 'current', items: products } }) }))
+let directory = { scope: 'current', items: products }
+vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: () => ({ data: directory }) }))
 vi.mock('@renderer/services/toast', () => ({ toast: { error: vi.fn() } }))
 const navigation = vi.hoisted(() => ({ openTab: vi.fn(), request: vi.fn(), hasContext: true }))
 
@@ -38,6 +40,50 @@ afterEach(() => {
 })
 
 describe('ToolboxPage', () => {
+  describe('covers', () => {
+    beforeEach(() => {
+      const item = { ...products[0], coverPath: '/cover?code=custom' }
+      directory = { scope: 'current', items: [item] }
+      return () => {
+        directory = { scope: 'current', items: products }
+      }
+    })
+
+    const page = (visible = true) => (
+      <SWRConfig value={{ provider: () => new Map() }}>{visible && <ToolboxPage />}</SWRConfig>
+    )
+    const cover = () => screen.getByRole('article').querySelector('.aspect-video')!
+
+    it('skips the illustration while pending and restores only the same scope on return', async () => {
+      const src = 'data:image/png;base64,AAAA'
+      navigation.request.mockResolvedValueOnce(src).mockImplementation(() => new Promise(() => {}))
+      const view = render(page())
+      expect(cover().querySelector('svg')).toBeNull()
+      await waitFor(() => expect(cover().querySelector('img')).toHaveAttribute('src', src))
+      view.rerender(page(false))
+      view.rerender(page())
+      expect(cover().querySelector('img')).toHaveAttribute('src', src)
+      directory = { ...directory, scope: 'other' }
+      view.rerender(page())
+      expect(cover().querySelector('img, svg')).toBeNull()
+    })
+
+    it('falls back when the image cannot be decoded', async () => {
+      navigation.request.mockResolvedValueOnce('data:image/png;base64,AAAA')
+      render(page())
+      await waitFor(() => expect(cover().querySelector('img')).not.toBeNull())
+      fireEvent.error(cover().querySelector('img')!)
+      expect(cover().querySelector('svg')).not.toBeNull()
+    })
+
+    it('falls back after a failed request', async () => {
+      navigation.request.mockRejectedValueOnce(new Error('offline'))
+      render(page())
+      expect(cover().querySelector('svg')).toBeNull()
+      await waitFor(() => expect(cover().querySelector('svg')).not.toBeNull())
+    })
+  })
+
   it('uses the server title and fresh URL for a dynamic product', async () => {
     navigation.request.mockResolvedValueOnce({ name: 'Fresh title', url: 'https://example.com/app' })
     render(<ToolboxPage />)

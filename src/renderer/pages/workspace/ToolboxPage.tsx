@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSWRConfig } from 'swr'
+import useSWR, { useSWRConfig } from 'swr'
 
 import { Button, ScrollArea, Tooltip } from '@cherrystudio/ui'
 import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
@@ -24,33 +24,20 @@ const tones: Record<string, string> = {
 type CardProps = { product: ToolboxItem; scope: string }
 
 const ProductCover: FC<CardProps> = ({ product, scope }) => {
-  const [cover, setCover] = useState<string | null>(null)
-  useEffect(() => {
-    let active = true
-    setCover(null)
-    if (product.coverPath)
-      void ipcApi
-        .request('enterprise.toolbox.cover', { scope, code: product.code })
-        .then((value) => {
-          if (active) setCover(value)
-        })
-        .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [scope, product.code, product.coverPath])
-  return cover ? (
+  const { data: cover, error } = useSWR(
+    product.coverPath ? ['enterprise.toolbox.cover', scope, product.code, product.coverPath] : null,
+    () => ipcApi.request('enterprise.toolbox.cover', { scope, code: product.code }),
+    { revalidateOnFocus: false, shouldRetryOnError: false, keepPreviousData: false }
+  )
+  const [failedCover, setFailedCover] = useState<string>()
+  const pending = product.coverPath && cover === undefined && !error
+  return pending || (cover && cover !== failedCover) ? (
     <div
       aria-hidden
       className="aspect-video w-full shrink-0 overflow-hidden border-border-subtle border-b bg-background-subtle">
-      <img
-        src={cover}
-        onError={() => setCover(null)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="h-full w-full object-contain"
-      />
+      {cover && (
+        <img src={cover} onError={() => setFailedCover(cover)} alt="" className="h-full w-full object-contain" />
+      )}
     </div>
   ) : (
     <div
