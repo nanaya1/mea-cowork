@@ -5,6 +5,7 @@ import { Button, EmptyState, Spinner } from '@cherrystudio/ui'
 import { useOrgSkills, type OrgSkillFacet, type OrgSkillItem } from '@renderer/hooks/useOrgSkills'
 import { useInstalledSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
+import { hasSkillUpdate } from '@shared/skillVersion'
 
 import { catalogGridClass } from '../CatalogCard'
 import { SkillCatalogCard } from './SkillCatalogCard'
@@ -85,12 +86,33 @@ export function OrgSkillCatalogViewContent({
 
   const selected = visibleSkills.find((skill) => (skill.resourceId ?? skill.slug) === selectedId)
 
+  function localMatches(skill: OrgSkillItem) {
+    return localSkills.filter(({ sourceUrl }) =>
+      skill.resourceId
+        ? sourceUrl?.startsWith('cowork-resource:skill:') && sourceUrl.endsWith(':' + skill.resourceId)
+        : sourceUrl === 'org-skill:' + skill.slug
+    )
+  }
+
+  function installedVersion(skill: OrgSkillItem, matches = localMatches(skill)) {
+    return skill.installedVersion ?? (matches.length === 1 ? matches[0].version : null)
+  }
+
+  function canUpdate(skill: OrgSkillItem, matches = localMatches(skill)) {
+    const id = skill.resourceId ?? skill.slug
+    if (!installedSlugs.has(id) || disabledSlugs.includes(id)) return false
+    return hasSkillUpdate(installedVersion(skill, matches), skill.version)
+  }
+
   const handleInstall = async (skill: OrgSkillItem) => {
     const id = skill.resourceId ?? skill.slug
-    if (installing.has(id) || installedSlugs.has(id)) return
+    const updating = canUpdate(skill)
+    if (installing.has(id) || (installedSlugs.has(id) && !updating)) return
     try {
       await install(id)
-      toast.success(t('library.org_skill.install_success', { name: skill.name }))
+      toast.success(
+        updating ? t('settings.skills.remote.updated') : t('library.org_skill.install_success', { name: skill.name })
+      )
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : String(cause))
     }
@@ -197,19 +219,14 @@ export function OrgSkillCatalogViewContent({
             const id = skill.resourceId ?? skill.slug
             const installed = installedSlugs.has(id)
             const isDisabled = disabledSlugs.includes(id)
-            const matches = installed
-              ? localSkills.filter(({ sourceUrl }) =>
-                  skill.resourceId
-                    ? sourceUrl?.startsWith('cowork-resource:skill:') && sourceUrl.endsWith(`:${id}`)
-                    : sourceUrl === `org-skill:${id}`
-                )
-              : []
+            const matches = installed ? localMatches(skill) : []
             return (
               <SkillCatalogCard
                 key={id}
                 avatar={{ colorKey: id, name: skill.name, iconUrl: skill.iconUrl }}
                 description={skill.description?.trim() || t('library.skill_detail.no_description')}
                 tags={skill.tags}
+                updateAvailable={canUpdate(skill, matches)}
                 installed={installed}
                 installedId={matches.length === 1 && matches[0].isGlobalEnabled ? matches[0].id : undefined}
                 busy={isDisabled ? removing.has(id) : installing.has(id)}
@@ -225,6 +242,7 @@ export function OrgSkillCatalogViewContent({
       {selected && selectedId && (
         <OrgSkillDetailDialog
           skill={selected}
+          installedVersion={installedVersion(selected)}
           installed={installedSlugs.has(selectedId)}
           installing={installing.has(selectedId)}
           status={disabledSlugs.includes(selectedId) ? t('library.org_skill.disabled_badge') : undefined}

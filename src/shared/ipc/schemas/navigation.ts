@@ -2,7 +2,11 @@ import * as z from 'zod'
 
 import { ComposerMessageTokenKindSchema } from '@shared/data/types/uiParts'
 import { AbsoluteFilePathSchema, FileTypeSchema } from '@shared/types/file'
-import type { ConversationDraft, ConversationNavigationTarget } from '@shared/types/navigation'
+import type {
+  ConversationDraft,
+  ConversationNavigationTarget,
+  ConversationOwnershipTarget
+} from '@shared/types/navigation'
 
 import { defineRoute } from '../define'
 
@@ -120,7 +124,7 @@ export type NavigationEventSchemas = {
   // Directed to each live full-chrome TabsProvider for an event-time snapshot.
   'navigation.conversation_ownership_requested': {
     requestId: string
-    target: ConversationNavigationTarget
+    target: ConversationOwnershipTarget
     activeOnly?: boolean
   }
   // Directed to exactly one selected owner/destination. The renderer confirms the

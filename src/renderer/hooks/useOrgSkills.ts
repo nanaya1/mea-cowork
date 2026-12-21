@@ -13,6 +13,7 @@ export interface OrgSkillFacet {
 }
 
 export interface OrgSkillItem {
+  installedVersion?: string
   resourceId?: string
   slug: string
   name: string
@@ -111,8 +112,14 @@ export function useOrgSkills(enabled: boolean) {
     async (slug: string): Promise<boolean> => {
       setInstalling((current) => new Set(current).add(slug))
       try {
-        await ipcApi.request('enterprise.skills.install', { slug })
+        const expectedVersion = skills.find((item) => (item.resourceId ?? item.slug) === slug)?.version
+        await ipcApi.request('enterprise.skills.install', { slug, expectedVersion })
         // [enterprise] 安装成功即时标记「已安装」（不等 refetch）
+        setSkills((items) =>
+          items.map((item) =>
+            (item.resourceId ?? item.slug) === slug ? { ...item, installedVersion: expectedVersion } : item
+          )
+        )
         setInstalledSlugs((current) => new Set(current).add(slug))
         // 刷新 SQLite 列表与文件系统增强目录（useInvalidateSkills 同时覆盖两者）
         await invalidate()
@@ -129,7 +136,7 @@ export function useOrgSkills(enabled: boolean) {
         })
       }
     },
-    [invalidate]
+    [invalidate, skills]
   )
 
   // [enterprise] C4：删除（卸载）企业技能并上报 deleted 事件

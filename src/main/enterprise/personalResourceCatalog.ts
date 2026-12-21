@@ -62,6 +62,7 @@ export async function listPersonalSkills() {
   const installed = new Set(agentGlobalSkillService.listAll().map((item) => item.sourceUrl))
   const skills = await withIcons(items, async (item) => ({
     resourceId: String(item.id),
+    installedVersion: orgStateStore.get(key('skill', item.id))?.version,
     slug: item.slug,
     name: item.displayName?.trim() || item.name || item.slug,
     description: item.description ?? '',
@@ -79,7 +80,7 @@ export async function listPersonalSkills() {
   }
 }
 
-export function installPersonalSkill(id: string): Promise<void> {
+export function installPersonalSkill(id: string, expectedVersion?: string): Promise<void> {
   const { client, key, assertCurrent, userId } = sessionClient()
   const sourceKey = key('skill', id)
   const requestKey = userId + ':' + sourceKey
@@ -88,6 +89,7 @@ export function installPersonalSkill(id: string): Promise<void> {
 
   const task = (async () => {
     const item = await client.getSkill(id)
+    if (expectedVersion && expectedVersion !== item.version) throw new Error('技能版本已变化，请刷新目录后重试')
     const state = orgStateStore.get(sourceKey)
     if (
       state?.version === item.version &&
@@ -111,7 +113,8 @@ export function installPersonalSkill(id: string): Promise<void> {
         description: item.description ?? '',
         descriptionEn: ''
       },
-      assertCurrent
+      assertCurrent,
+      item.version
     )
     assertCurrent()
     orgStateStore.upsert(sourceKey, {

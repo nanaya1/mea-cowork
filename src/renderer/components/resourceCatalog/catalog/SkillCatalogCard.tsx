@@ -10,6 +10,7 @@ interface Props {
   tags?: SkillCatalogFacet[]
   version?: string
   status?: string
+  updateAvailable?: boolean
   installed: boolean
   installedId?: string
   busy: boolean
@@ -25,6 +26,7 @@ export function SkillCatalogCard({
   tags,
   version,
   status,
+  updateAvailable,
   installed,
   installedId,
   busy,
@@ -53,6 +55,7 @@ export function SkillCatalogCard({
         }
         actions={
           <CatalogCardAction
+            updateAvailable={updateAvailable}
             installed={installed}
             target={installedId ? { skillId: installedId } : undefined}
             busy={busy}

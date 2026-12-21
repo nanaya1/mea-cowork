@@ -61,7 +61,12 @@ export function FeaturedConnectorCard({
   refreshCatalog
 }: Props) {
   const { t } = useTranslation()
-  const [pending, setPending] = useState(false)
+  const [attempt, setAttempt] = useState<{
+    controller: AbortController
+    activation?: Promise<unknown>
+    serverId?: string
+  }>()
+  const [stopping, setStopping] = useState(false)
   const [failed, setFailed] = useState(false)
   const { trigger: update } = useMutation('PATCH', '/mcp-servers/:id', { refresh: ['/mcp-servers'] })
   // Persist any trust change together with activation for the resolved server ID.
@@ -69,7 +74,7 @@ export function FeaturedConnectorCard({
   const active = server?.isActive
   const waiting = active && runtime?.authorizing
   const connected = active && runtime?.state === 'connected'
-  const busy = pending || installing || (active && runtime?.state === 'connecting' && !failed)
+  const busy = stopping || !!attempt || installing || (active && runtime?.state === 'connecting' && !failed)
   const error = failed || (active && runtime?.state === 'error')
   const status = ambiguous
     ? 'unavailable'
@@ -117,7 +122,25 @@ export function FeaturedConnectorCard({
   }
   const description = connector.description.trim() || t('settings.mcp.noDescriptionAvailable')
   const type = t(getMcpTypeLabelKey(connector.type))
-  const disabled = ambiguous || Boolean(busy && !waiting)
+  const canCancel = status === 'connecting' && !stopping && (!!attempt || (active && runtime?.state === 'connecting'))
+  const disabled = stopping || ambiguous || Boolean(busy && !waiting)
+
+  async function cancelConnection() {
+    attempt?.controller.abort()
+    setStopping(true)
+    try {
+      const serverId = attempt ? attempt.serverId : server?.id
+      if (!serverId) return
+      await attempt?.activation
+      await update({ params: { id: serverId }, body: { isActive: false } })
+      await ipcApi.request('mcp.server.stop', { serverId })
+    } catch {
+      toast.error(t('settings.mcp.runtimeStatus.error'))
+    } finally {
+      setAttempt(undefined)
+      setStopping(false)
+    }
+  }
 
   async function run(disconnect = Boolean(connected)) {
     if (disabled) return
@@ -140,7 +163,10 @@ export function FeaturedConnectorCard({
       }))
     )
       return
-    setPending(true)
+    const controller = new AbortController()
+    const { signal } = controller
+    if (disconnect) setStopping(true)
+    else setAttempt({ controller })
     setFailed(false)
     try {
       if (disconnect && server) {
@@ -151,27 +177,34 @@ export function FeaturedConnectorCard({
       let target = server
       if (!target) {
         await install(connector.resourceId ?? connector.slug)
+        if (signal.aborted) return
         const matches = (await refresh()).filter((item) => matchesConnector({ ...connector, installed: true }, item))
         if (matches.length !== 1) throw new Error('Missing or ambiguous connector')
         target = matches[0]
       }
+      if (signal.aborted) return
       const trusted = await ensureServerTrusted(target)
-      if (!trusted) return
-      await update({
+      if (!trusted || signal.aborted) return
+      const activation = update({
         params: { id: target.id },
         body: {
           isActive: true,
           ...(trusted !== target ? { isTrusted: trusted.isTrusted, trustedAt: trusted.trustedAt } : {})
         }
       })
+      setAttempt({ controller, serverId: target.id, activation })
+      await activation
+      if (signal.aborted) return
       await ipcApi.request('mcp.server.refresh_tools', { serverId: target.id })
     } catch {
+      if (signal.aborted) return
       setFailed(true)
       toast.error(
         disconnect ? t('settings.mcp.runtimeStatus.error') : t('settings.mcp.addServer.importFrom.connectionFailed')
       )
     } finally {
-      setPending(false)
+      if (disconnect) setStopping(false)
+      else if (!signal.aborted) setAttempt(undefined)
     }
   }
   return (
@@ -227,6 +260,15 @@ export function FeaturedConnectorCard({
                 )}
                 {label}
               </Button>
+              {canCancel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 h-8 rounded-lg"
+                  onClick={() => void cancelConnection()}>
+                  {t('common.cancel')}
+                </Button>
+              )}
               {status === 'error' && server && (
                 <Button variant="outline" size="sm" className="mt-2 h-8 rounded-lg" onClick={() => void run(true)}>
                   {t('settings.mcp.connector.disconnect')}

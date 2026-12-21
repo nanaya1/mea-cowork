@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { refreshToolbox, openToolboxItem, readToolboxCover } from '../toolboxCatalog'
+import { prepareToolView } from '../toolboxWebview'
+
+const mock = vi.hoisted(() => ({
+  request: vi.fn(),
+  open: vi.fn(),
+  before: vi.fn(),
+  assertCurrent: vi.fn()
+}))
+vi.mock('electron', () => ({ shell: { openExternal: mock.open } }))
+vi.mock('@main/core/window/dataSpaceSession', () => ({
+  getDataSpaceSession: () => ({
+    setPermissionCheckHandler: vi.fn(),
+    setPermissionRequestHandler: vi.fn(),
+    on: vi.fn(),
+    webRequest: { onBeforeRequest: mock.before }
+  })
+}))
+vi.mock('../personalAccountRuntime', () => ({
+  requirePersonalResourceSession: () => ({
+    serverInstanceId: 'test',
+    userId: '42',
+    request: mock.request,
+    assertCurrent: mock.assertCurrent
+  })
+}))
+const identity = { serverInstanceId: 'test', userId: 42, tenantId: 10 }
+const item = { name: 'Demo', code: 'demo', openMode: 'EMBEDDED' }
+const data = { ...identity, enabled: true, items: [item] }
+const url = 'https://example.com/app'
+const target = { ...identity, ...item, entryUrl: url }
+const ok = (value: unknown) => Response.json({ code: 200, data: value })
+async function select() {
+  mock.request.mockResolvedValueOnce(ok(data))
+  const { scope } = await refreshToolbox(true)
+  return { scope, code: item.code, external: false }
+}
+beforeEach(async () => {
+  vi.resetAllMocks()
+  await refreshToolbox(false)
+})
+describe('toolbox OAuth session', () => {
+  it('hides unavailable tools and never opens a stale address', async () => {
+    const input = await select()
+    const pending = Promise.withResolvers<Response>()
+    mock.request.mockReturnValueOnce(pending.promise)
+    const launch = openToolboxItem(input)
+    mock.request.mockResolvedValueOnce(Response.json({ code: 10007 }))
+    expect((await refreshToolbox(true)).items).toEqual([])
+    pending.resolve(ok({ ...target, openMode: 'BROWSER' }))
+    await expect(launch).rejects.toThrow()
+    expect(mock.open).not.toHaveBeenCalled()
+    await expect(readToolboxCover(input)).rejects.toThrow()
+  })
+  it('discards a slow directory after logout', async () => {
+    const pending = Promise.withResolvers<Response>()
+    mock.request.mockReturnValueOnce(pending.promise)
+    const refresh = refreshToolbox(true)
+    await refreshToolbox(false)
+    pending.resolve(ok(data))
+    await expect(refresh).rejects.toThrow()
+  })
+  it('opens browser targets only in main', async () => {
+    const input = await select()
+    mock.request.mockResolvedValueOnce(ok({ ...target, openMode: 'BROWSER' }))
+    expect(await openToolboxItem(input)).toBeNull()
+    expect(mock.open).toHaveBeenCalledExactlyOnceWith(url)
+  })
+  it('requires a validated launch and confines navigation to its origin', async () => {
+    const input = await select()
+    expect(prepareToolView(item.code, url, {})).toBe(false)
+    mock.request.mockResolvedValueOnce(ok(target))
+    expect(await openToolboxItem(input)).toEqual({ name: item.name, url })
+    const prefs = { preload: 'unused' }
+    expect(prepareToolView(item.code, url, prefs)).toBe(true)
+    expect(prefs).not.toHaveProperty('preload')
+    expect(prefs).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false })
+    const check = mock.before.mock.calls[0][0]
+    const callback = vi.fn()
+    check({ resourceType: 'mainFrame', url }, callback)
+    expect(callback).toHaveBeenLastCalledWith({ cancel: false })
+    check({ resourceType: 'mainFrame', url: 'https://other.example.com/' }, callback)
+    expect(callback).toHaveBeenLastCalledWith({ cancel: true })
+    await refreshToolbox(false)
+    expect(prepareToolView(item.code, url, {})).toBe(false)
+  })
+})

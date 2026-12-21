@@ -6722,6 +6722,7 @@
   "workspace.skill_catalog.empty": "Žádné odpovídající dovednosti",
   "workspace.skill_catalog.install": "Nainstalovat {{name}}",
   "workspace.skill_catalog.installed": "Nainstalováno",
+  "workspace.skill_catalog.latest_version": "Nejnovější verze",
   "workspace.skill_catalog.load_failed": "Doporučené dovednosti se nepodařilo načíst",
   "workspace.skill_catalog.loading": "Načítání doporučených dovedností…",
   "workspace.skill_catalog.my_installed": "Moje instalace",

@@ -19,6 +19,7 @@ import { ResourceDeleteConfirmDialog } from '@renderer/components/resourceCatalo
 import type { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { ipcApi } from '@renderer/ipc'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
+import { parseSkillHubSource } from '@shared/skillVersion'
 
 import { catalogCardClass, CatalogCardContent, catalogGridClass } from '../CatalogCard'
 import { CatalogTryButton } from '../CatalogCardAction'
@@ -125,16 +126,6 @@ export function SkillCatalogDialogs({ controller }: { controller: SkillControlle
       </Suspense>
     </>
   )
-}
-
-function parseSkillHubSource(url?: string | null) {
-  const match = /^skillhub:([a-z0-9-]+)@(.+)$/.exec(url ?? '')
-  if (!match) return
-  try {
-    return { id: match[1], version: decodeURIComponent(match[2]) }
-  } catch {
-    return
-  }
 }
 
 export function SkillCatalogView({
@@ -312,8 +303,14 @@ export function SkillCatalogView({
         </>
       )}
 
-      {orgSkill ? (
-        <OrgSkillDetailDialog skill={orgSkill} installed installing={false} onClose={() => setSelected(null)} />
+      {orgSkill && selected ? (
+        <OrgSkillDetailDialog
+          skill={orgSkill}
+          installedVersion={orgSkill.installedVersion ?? selected.raw.version}
+          installed
+          installing={false}
+          onClose={() => setSelected(null)}
+        />
       ) : (
         selected && (
           <SkillCatalogDetailDialog

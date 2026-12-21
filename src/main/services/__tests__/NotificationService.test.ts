@@ -355,8 +355,7 @@ describe('NotificationService', () => {
         const silent = active || status === 'cancelled'
         expect(notificationRecordService.unreadCount()).toBe(previous + (silent ? 0 : 1))
         const record = notificationRecordService.list().items.find((item) => item.eventKey.includes(input.resultId))
-        if (active && status === 'succeeded') expect(record).toBeUndefined()
-        else expect(record?.readAt !== null).toBe(silent)
+        expect(record?.readAt).toEqual(silent ? expect.any(Number) : null)
         expect(mocks.electronNotifications).toHaveLength(silent ? 0 : 1)
         expect(mocks.send.mock.calls.filter(([, event]) => event === 'notification.completion_sound')).toHaveLength(
           !silent && status === 'succeeded' ? 1 : 0
@@ -432,8 +431,32 @@ describe('NotificationService', () => {
     mocks.getWindowInfosByType.mockReturnValue([])
     await initService()
     for (const resultId of ['disabled', 'active', 'old']) await service.publishTaskResult(taskResult({ resultId }))
-    expect(notificationRecordService.list().items).toEqual([])
+    expect(notificationRecordService.list().items).toEqual([
+      expect.objectContaining({ readAt: expect.any(Number), eventKey: expect.stringContaining('active') })
+    ])
     expect(mocks.electronNotifications).toHaveLength(0)
+  })
+
+  it('keeps a viewed scheduled run read without delivering alerts and leaves other runs unread', async () => {
+    mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
+      type === WindowType.Main ? [mainWindowInfo({ isFocused: true })] : []
+    )
+    mocks.preferenceValues['app.notification.completion_sound.enabled'] = true
+    mocks.isActiveInFocusedWindow.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    for (const runId of ['viewed', 'other']) {
+      const target = { kind: 'scheduled-task' as const, taskId: 'task', runId }
+      await service.publishTaskResult(taskResult({ source: 'scheduled-task', resultId: runId, target }))
+      expect(mocks.isActiveInFocusedWindow).toHaveBeenCalledWith(expect.objectContaining(target))
+      if (runId === 'viewed') {
+        expect(notificationRecordService.list().items[0].readAt).toEqual(expect.any(Number))
+        expect(mocks.send).not.toHaveBeenCalled()
+      }
+    }
+    expect(notificationRecordService.unreadCount()).toBe(1)
+    notificationRecordService.markConversationRead({ taskId: 'task', runId: 'viewed' })
+    expect(notificationRecordService.unreadCount()).toBe(1)
+    notificationRecordService.markConversationRead({ taskId: 'task', runId: 'other' })
+    expect(notificationRecordService.unreadCount()).toBe(0)
   })
 
   it('rolls back the consumption marker on a failed insert and retries exactly once', async () => {
@@ -564,7 +587,7 @@ describe('NotificationService', () => {
     ['assistant', 3],
     ['agent', 3]
   ] as const)(
-    'omits all completion delivery while viewing the %s batch of %i tasks',
+    'keeps a silent read record while viewing the %s batch of %i tasks',
     async (conversationType, completedTaskCount) => {
       mocks.getWindowInfosByType.mockImplementation((type: WindowType) =>
         type === WindowType.Main ? [mainWindowInfo({ isFocused: true })] : []
@@ -578,13 +601,15 @@ describe('NotificationService', () => {
       }
       emitCompletion(completion)
       await publish.mock.results[0].value
-      expect(notificationRecordService.list({}).items).toEqual([])
+      expect(notificationRecordService.list({}).items).toEqual([
+        expect.objectContaining({ readAt: expect.any(Number) })
+      ])
       expect(notificationRecordService.unreadCount()).toBe(0)
       expect(mocks.send).not.toHaveBeenCalled()
       expect(mocks.electronNotifications).toHaveLength(0)
 
       mocks.isActiveInFocusedWindow.mockResolvedValue(false)
-      emitCompletion(completion)
+      emitCompletion({ ...completion, turnId: 'turn-2' })
       await publish.mock.results[1].value
       expect(notificationRecordService.unreadCount()).toBe(1)
       expect(notificationRecordService.list({}).items[0].kind).toBe(

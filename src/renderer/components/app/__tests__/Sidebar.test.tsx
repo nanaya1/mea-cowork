@@ -47,6 +47,8 @@ type FakeConversation = {
 }
 
 const mocks = vi.hoisted(() => ({
+  toolbox: vi.fn(() => ({ data: { scope: 'test', items: [{ code: 'demo' }] } })),
+  closeTabs: vi.fn(),
   emitResourceListReveal: vi.fn(),
   openAgentConversationTab: vi.fn(),
   openAssistantConversationTab: vi.fn(),
@@ -157,6 +159,7 @@ vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
 vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
   usePersonalAccountDetails: mocks.personalAccount
 }))
+vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: mocks.toolbox }))
 vi.mock('swr', async (importOriginal) => {
   const actual = await importOriginal<typeof SwrModule>()
   return {
@@ -273,6 +276,7 @@ vi.mock('@renderer/hooks/useConversationNavigation', () => ({
 
 vi.mock('@renderer/hooks/tab', () => ({
   useTabs: () => ({
+    closeTabs: mocks.closeTabs,
     activeTab: mocks.activeTab,
     tabs: mocks.tabs,
     openTab: mocks.openTab,
@@ -463,6 +467,17 @@ afterEach(() => {
 })
 
 describe('app Sidebar', () => {
+  it('hides an empty directory and closes revoked tool tabs only', () => {
+    mocks.tabs = [
+      { id: 'tool', type: 'route', url: '/app/mini-app/toolbox-demo', title: 'Demo' },
+      { id: 'other', type: 'route', url: '/app/mini-app/other', title: 'Other' }
+    ]
+    mocks.toolbox.mockReturnValueOnce({ data: { scope: 'test', items: [] } })
+    render(<Sidebar />)
+    expect(getSidebarProps().navigationEntries?.map((entry) => entry.label)).not.toContain('workspace.toolbox.title')
+    expect(mocks.closeTabs).toHaveBeenCalledWith(['tool'])
+  })
+
   it('supplies main navigation and both history groups without clearing favorites', () => {
     mocks.sidebarWidth = 180
     mocks.sidebarFavorites = [appFavorite('translate'), appFavorite('assistants')]
@@ -634,6 +649,23 @@ describe('app Sidebar', () => {
       description: 'Local user',
       avatar: undefined
     })
+  })
+
+  it('puts the brand beside the macOS title bar actions only in fullscreen', () => {
+    mocks.platformState.isMac = true
+    mocks.sidebarWidth = 280
+    const { rerender } = render(<Sidebar showTitleBar isFullscreen />)
+
+    const bar = screen.getByTestId('sidebar-title-bar-actions')
+    expect(bar).toHaveTextContent('雪浪工匠')
+    expect(bar.querySelector('img')).toBeInTheDocument()
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Collapse' }))
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Open global search' }))
+    expect(getSidebarProps().showHeader).toBe(false)
+
+    rerender(<Sidebar showTitleBar />)
+    expect(bar).not.toHaveTextContent('雪浪工匠')
+    expect(getSidebarProps().showHeader).toBe(true)
   })
 
   it('moves search and sidebar collapse actions into the macOS sidebar title bar', () => {

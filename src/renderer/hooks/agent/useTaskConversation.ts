@@ -219,13 +219,18 @@ export function useTaskConversation(task: ScheduledTaskEntity | null | undefined
   useLayoutEffect(() => {
     if (!tabId) return
     const cacheKey = `scheduled-task.conversation.${tabId}`
-    if (!task || !verifiedSession) {
+    if (!task || (!verifiedSession && !result?.runId)) {
       cacheService.deleteCasual(cacheKey)
       return
     }
     // Tab ownership survives Activity hiding; TabsProvider's navigation owner clears closed tabs.
-    cacheService.setCasual(cacheKey, { taskId: task.id, runId, sessionId: verifiedSession.id })
-  }, [tabId, task, runId, verifiedSession])
+    cacheService.setCasual(cacheKey, {
+      taskId: task.id,
+      runId,
+      sessionId: verifiedSession?.id,
+      selectedRunId: result?.runId
+    })
+  }, [tabId, task, runId, verifiedSession, result?.runId])
 
   return {
     ...visible,

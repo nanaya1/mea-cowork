@@ -31,6 +31,6 @@ export type NotificationEventSchemas = {
   'notification.clicked': Notification
   'notification.conversation': ConversationNotification
   'notification.present': NotificationRecord
-  'notification.completion_sound': { id: string }
+  'notification.completion_sound': { id: string; target: NotificationRecord['target'] }
   'notification.open': { id: string }
 }

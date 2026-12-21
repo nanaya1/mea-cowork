@@ -7,6 +7,7 @@ import {
   SidebarShortcutRegistry,
   SidebarShortcutRegistryProvider
 } from '@renderer/components/app/sidebarShortcuts'
+import { ClientUpdateButton } from '@renderer/components/ClientUpdateButton'
 import { ClientUpdateDialog } from '@renderer/components/ClientUpdateDialog'
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
@@ -166,7 +167,9 @@ export function MainWindowContent(): React.ReactElement {
   if (!account.signedIn) {
     return (
       <main className="drag fixed inset-0 grid place-items-center overflow-y-auto bg-[#fbf7f8] pt-16 pb-12 text-foreground dark:bg-background">
-        <div className="absolute top-0 right-0">
+        {/* MEA:manual-update-download Keep background downloads accessible before sign-in. */}
+        <div className="fixed top-3 right-0 z-10 flex items-center pr-5">
+          <ClientUpdateButton />
           <WindowControls />
         </div>
         <PersonalOAuthLogin expired={account.expired} />

@@ -6801,6 +6801,7 @@
   "workspace.skill_catalog.empty": "Brak pasujących umiejętności",
   "workspace.skill_catalog.install": "Zainstaluj {{name}}",
   "workspace.skill_catalog.installed": "Zainstalowano",
+  "workspace.skill_catalog.latest_version": "Najnowsza wersja",
   "workspace.skill_catalog.load_failed": "Nie udało się wczytać polecanych umiejętności",
   "workspace.skill_catalog.loading": "Wczytywanie polecanych umiejętności…",
   "workspace.skill_catalog.my_installed": "Moje instalacje",

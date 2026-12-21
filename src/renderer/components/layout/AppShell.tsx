@@ -41,18 +41,6 @@ const isCompactMinWidthRoute = (url?: string): boolean =>
 // (see ToolboxPage's openSmartMiniApp call); the remainder names the product.
 const TOOLBOX_APP_ID_PREFIX = 'toolbox-'
 
-// Breadcrumb name keys, explicit (template literals in t() are banned by the i18n lint rule).
-const TOOLBOX_PRODUCT_NAME_KEYS: Record<string, string> = {
-  hufu: 'workspace.toolbox.products.hufu.name',
-  gonggong: 'workspace.toolbox.products.gonggong.name',
-  suanpan: 'workspace.toolbox.products.suanpan.name',
-  ontology: 'workspace.toolbox.products.ontology.name',
-  mdo: 'workspace.toolbox.products.mdo.name',
-  metam: 'workspace.toolbox.products.metam.name',
-  rto: 'workspace.toolbox.products.rto.name',
-  aiops: 'workspace.toolbox.products.aiops.name'
-}
-
 export const AppShell = () => (
   <NotificationCenterProvider>
     <AppShellContent />
@@ -342,7 +330,7 @@ const AppShellContent = () => {
         toolboxProductId != null
           ? {
               label: i18nT('workspace.toolbox.title'),
-              current: i18nT(TOOLBOX_PRODUCT_NAME_KEYS[toolboxProductId] ?? 'workspace.toolbox.title')
+              current: activeTab?.title || i18nT('workspace.toolbox.title')
             }
           : undefined
       }

@@ -30,6 +30,7 @@ import {
   listPersonalSkills,
   reportPersonalSkillExecution
 } from '@main/enterprise/personalResourceCatalog'
+import { openToolboxItem, readToolboxCover, refreshToolbox } from '@main/enterprise/toolboxCatalog'
 import { t } from '@main/i18n'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { enterpriseRequestSchemas } from '@shared/ipc/schemas/enterprise'
@@ -39,6 +40,9 @@ const isPersonalAccount = () => readPersonalProfileSelection(getPersonalDataRoot
 
 // [enterprise] T0 企业扩展 IPC 处理器。实现主体在 @main/enterprise/*。
 export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas> = {
+  'enterprise.toolbox.list': async () => refreshToolbox(isPersonalAccount()),
+  'enterprise.toolbox.cover': readToolboxCover,
+  'enterprise.toolbox.launch': openToolboxItem,
   'enterprise.personal.model_setup_status': async () => {
     const status = getPersonalModelSyncStatus()
     return status === 'no_models' && !providerService.getApiKeys(XUELANG_PROVIDER_ID, { enabled: true }).length
@@ -88,9 +92,9 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     const plugin = application.get('EnterprisePlugin')
     return { skills: await plugin.skills.list(force === true), installedSlugs: plugin.skills.installedSlugs() }
   },
-  'enterprise.skills.install': async ({ slug }) => {
-    if (isPersonalAccount()) await installPersonalSkill(slug)
-    else await application.get('EnterprisePlugin').skills.install(slug)
+  'enterprise.skills.install': async ({ slug, expectedVersion }) => {
+    if (isPersonalAccount()) await installPersonalSkill(slug, expectedVersion)
+    else await application.get('EnterprisePlugin').skills.install(slug, expectedVersion)
     return { ok: true }
   },
   'enterprise.skills.reportExec': async ({ slug, detail }) => {

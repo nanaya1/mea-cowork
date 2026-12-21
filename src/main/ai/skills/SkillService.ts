@@ -21,6 +21,7 @@ import {
 import { getShellEnv } from '@main/utils/shellEnv'
 import type { InstalledSkill, ListSkillsQuery } from '@shared/data/api/schemas/skills'
 import { skillErrorCodes } from '@shared/ipc/errors/skill'
+import { hasSkillHubUpdate } from '@shared/skillVersion'
 import type { SkillCatalogEntry } from '@shared/types/skill'
 import type {
   SkillImportSystemOptions,
@@ -90,6 +91,8 @@ interface SkillInstallProvenance {
   catalogSkillId?: string | null
   catalogVersion?: string | null
   catalogDisplayMetadata?: CatalogDisplayMetadata
+  remoteVersion?: string
+  replacing?: InstalledSkill
   skillHubDisplayName?: string
 }
 
@@ -379,27 +382,34 @@ export class SkillService {
     return withSkillHubPackages(target, (packages) =>
       this.mutationLock.runExclusive(async () => {
         const existing = await this.list()
-        const pending: Array<(typeof packages)[number]> = []
+        const pending: Array<(typeof packages)[number] & { replacing?: InstalledSkill }> = []
         const folders = new Set<string>()
         for (const member of packages) {
           const source = skillHubSource(member.id, member.version)
           const prefix = `skillhub:${member.id}@`
           const installed = existing.find((skill) => skill.sourceUrl?.startsWith(prefix))
           if (installed?.sourceUrl === source) continue
-          if (installed) throw new Error(`A different version is already installed: ${member.id}`)
+          if (
+            installed &&
+            (member.id !== target.id ||
+              installed.source !== 'marketplace' ||
+              !hasSkillHubUpdate(installed.sourceUrl, member.id, member.version))
+          ) {
+            throw new Error(`A different version is already installed: ${member.id}`)
+          }
           const metadata = await parseSkillMetadata(member.directory, path.basename(member.directory), 'skills')
-          const folder = sanitizeFolderName(metadata.filename)
+          const folder = installed?.folderName ?? sanitizeFolderName(metadata.filename)
           const key = normalizeFolderKey(folder)
           if (
             !folder ||
             folders.has(key) ||
-            this.findCatalogSkillCaseInsensitive(folder) ||
-            (await this.findStorageFolderCaseInsensitive(folder))
+            (!installed &&
+              (this.findCatalogSkillCaseInsensitive(folder) || (await this.findStorageFolderCaseInsensitive(folder))))
           ) {
             throw new Error(`SkillHub folder conflict: ${member.id} (${folder})`)
           }
           folders.add(key)
-          pending.push(member)
+          pending.push({ ...member, replacing: installed })
         }
         const exportConflicts: string[] = []
         for (const member of pending) {
@@ -409,6 +419,8 @@ export class SkillService {
               'marketplace',
               skillHubSource(member.id, member.version),
               {
+                replacing: member.replacing,
+                remoteVersion: member.version,
                 skillHubDisplayName: member.id === target.id ? directoryName : undefined
               }
             )
@@ -463,7 +475,8 @@ export class SkillService {
     bytes: Buffer,
     sourceKey: string,
     metadata: CatalogDisplayMetadata,
-    assertCurrent: () => void
+    assertCurrent: () => void,
+    remoteVersion?: string
   ): Promise<InstalledSkill> {
     const workDir = await createTempDir('cowork-skill-install')
     try {
@@ -488,7 +501,10 @@ export class SkillService {
       return await this.mutationLock.runExclusive(() => {
         // 安装提交前复核账号，避免旧账号下载完成后进入另一个数据空间。
         assertCurrent()
-        return this.installSkillDirLocked(isolatedDir, 'local', sourceKey, { catalogDisplayMetadata: metadata })
+        return this.installSkillDirLocked(isolatedDir, 'local', sourceKey, {
+          catalogDisplayMetadata: metadata,
+          remoteVersion
+        })
       })
     } finally {
       await safeRemoveDirectory(workDir)
@@ -750,7 +766,8 @@ export class SkillService {
 
     const skillsRoot = path.resolve(application.getPath('feature.agents.skills'))
     const isInPlace = path.resolve(path.dirname(skillDir)) === skillsRoot
-    const folderName = isInPlace ? path.basename(skillDir) : sanitizeFolderName(metadata.filename)
+    const folderName =
+      provenance.replacing?.folderName ?? (isInPlace ? path.basename(skillDir) : sanitizeFolderName(metadata.filename))
 
     const existing = this.findCatalogSkillCaseInsensitive(folderName)
     if (existing) {
@@ -758,7 +775,8 @@ export class SkillService {
       // upgrades a prior repo-root URL after an explicit reinstall resolves the same folder.
       const sameOrigin =
         existing.source === source &&
-        ((existing.sourceUrl ?? null) === (sourceUrl ?? null) ||
+        (existing.id === provenance.replacing?.id ||
+          (existing.sourceUrl ?? null) === (sourceUrl ?? null) ||
           this.isLegacySkillsShReinstall(existing, sourceUrl, folderName))
       if (!sameOrigin) {
         throw new Error(
@@ -804,7 +822,7 @@ export class SkillService {
           name: metadata.name,
           ...displayMetadata,
           author: metadata.author ?? null,
-          version: metadata.version ?? null,
+          version: provenance.remoteVersion ?? metadata.version ?? null,
           iconFileName: metadata.iconFileName ?? null,
           tags,
           contentHash,
@@ -820,6 +838,7 @@ export class SkillService {
       })
       await this.linkMirror(destFolderName, { throwOnError: true })
       const updated = agentGlobalSkillService.getById(existing.id)!
+      agentGlobalSkillService.notifySkillProjectionChange(existing.id)
       logger.info('Skill updated', { id: existing.id, name: metadata.name, folderName: destFolderName, source })
       return updated
     }
@@ -837,7 +856,7 @@ export class SkillService {
           sourceUrl,
           namespace: provenance.namespace ?? null,
           author: metadata.author ?? null,
-          version: metadata.version ?? null,
+          version: provenance.remoteVersion ?? metadata.version ?? null,
           iconFileName: metadata.iconFileName ?? null,
           tags,
           contentHash,

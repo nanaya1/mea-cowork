@@ -9,7 +9,8 @@ import { rememberSkillHubDescription } from '@renderer/hooks/useSkillHubDescript
 import { useInstalledSkills, useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
-import { type skillHubItem, type skillHubPage, skillHubSource } from '@shared/types/skillHub'
+import { hasSkillHubUpdate, parseSkillHubSource } from '@shared/skillVersion'
+import type { skillHubItem, skillHubPage } from '@shared/types/skillHub'
 
 import { catalogGridClass } from '../CatalogCard'
 import { SkillCatalogCard } from './SkillCatalogCard'
@@ -84,7 +85,9 @@ export function SkillHubCatalogView({ search }: { search: string }) {
     try {
       const { exportConflicts } = await ipcApi.request('skill.skillhub.install', { id, version })
       rememberSkillHubDescription(item)
-      const title = t('settings.skills.installSuccess', { name })
+      const title = hasSkillHubUpdate(installedSkill(id)?.sourceUrl, id, version)
+        ? t('settings.skills.remote.updated')
+        : t('settings.skills.installSuccess', { name })
       if (exportConflicts.length) {
         toast.warning({
           title,
@@ -161,7 +164,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           <div className={`mt-4 ${catalogGridClass}`}>
             {records.map((item) => {
               const local = installedSkill(item.id)
-              const differentVersion = local && local.sourceUrl !== skillHubSource(item.id, item.version)
+              const updateAvailable = hasSkillHubUpdate(local?.sourceUrl, item.id, item.version)
               return (
                 <SkillCatalogCard
                   key={item.id}
@@ -172,12 +175,13 @@ export function SkillHubCatalogView({ search }: { search: string }) {
                   ].filter((tag) => tag.name)}
                   description={item.description}
                   version={item.version}
+                  updateAvailable={updateAvailable}
                   installed={Boolean(local)}
                   installedId={local?.isGlobalEnabled ? local.id : undefined}
                   busy={installing === item.id}
                   disabled={installDisabled}
                   status={
-                    differentVersion ? t('workspace.skillhub.version_available', { version: item.version }) : undefined
+                    updateAvailable ? t('workspace.skillhub.version_available', { version: item.version }) : undefined
                   }
                   onOpen={() => setSelected(item)}
                   onInstall={() => void install(item)}
@@ -207,6 +211,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
           description={currentDescription}
           version={current.version}
           {...detail.dialogProps(selected)}
+          installedVersion={parseSkillHubSource(installedSkill(current.id)?.sourceUrl)?.version}
           installed={Boolean(installedSkill(current.id))}
           installing={installing === current.id}
           disabled={installDisabled}

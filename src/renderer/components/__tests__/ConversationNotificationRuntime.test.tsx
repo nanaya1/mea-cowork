@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { cacheService } from '@renderer/data/CacheService'
 import { TabsContext, type TabsContextValue } from '@renderer/hooks/tab'
 
 import { ConversationNotificationRuntime } from '../ConversationNotificationRuntime'
@@ -229,6 +230,65 @@ describe('ConversationNotificationRuntime', () => {
     expect(screen.getByTitle(message).textContent).not.toContain('\uFFFD')
     await act(() => shown.onClick())
     expect(mocks.ipcRequest).toHaveBeenCalledWith('notification.activate', { id: 'long-record' })
+  })
+
+  it.each([
+    ['agent', '/app/agents?sessionId='],
+    ['assistant', '/app/chat?topicId=']
+  ])('reads a late %s completion only while focused', (conversationType, prefix) => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    renderRuntime(tabsContext({ id: 'current', type: 'route', url: prefix + 'same', title: 'Current' }))
+    const present = () =>
+      mocks.ipcHandlers.get('notification.present')?.({
+        id: 'late',
+        kind: 'task-completion',
+        category: 'system',
+        target: { kind: 'conversation', conversationType, conversationId: 'same' }
+      })
+    present()
+    expect(mockDataApiService.patch).toHaveBeenCalledWith('/notifications/late', { body: { read: true } })
+    focus.mockReturnValue(false)
+    present()
+    expect(mockDataApiService.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it('silences only the viewed scheduled run and reads the arriving record', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const audio = vi.fn(function () {
+      throw new Error('audio unavailable')
+    })
+    vi.stubGlobal('AudioContext', audio)
+    const key = 'scheduled-task.conversation.task-tab'
+    cacheService.setCasual(key, { taskId: 'task', selectedRunId: 'viewed' })
+    try {
+      renderRuntime(
+        tabsContext({ id: 'task-tab', type: 'route', url: '/app/scheduled-tasks?taskId=task', title: 'Task' })
+      )
+      const deliver = (runId: string) => {
+        const record = {
+          id: runId,
+          category: 'system',
+          kind: 'task-result',
+          title: 'Done',
+          message: 'Finished',
+          target: { kind: 'scheduled-task', taskId: 'task', runId }
+        }
+        mocks.ipcHandlers.get('notification.completion_sound')?.(record)
+        mocks.ipcHandlers.get('notification.present')?.(record)
+      }
+      deliver('viewed')
+      expect(audio).not.toHaveBeenCalled()
+      expect(mocks.toastSuccess).not.toHaveBeenCalled()
+      expect(mockDataApiService.patch).toHaveBeenCalledWith('/notifications/viewed', { body: { read: true } })
+      deliver('other')
+      expect(audio).toHaveBeenCalledOnce()
+      expect(mocks.toastSuccess).toHaveBeenCalledOnce()
+      expect(mockDataApiService.patch).toHaveBeenCalledOnce()
+    } finally {
+      cacheService.deleteCasual(key)
+    }
   })
 
   it('does not show a completion toast for the conversation already being viewed', () => {

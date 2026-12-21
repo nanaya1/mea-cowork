@@ -6721,6 +6721,7 @@
   "workspace.skill_catalog.empty": "No matching skills",
   "workspace.skill_catalog.install": "Install {{name}}",
   "workspace.skill_catalog.installed": "Installed",
+  "workspace.skill_catalog.latest_version": "Dernière version",
   "workspace.skill_catalog.load_failed": "Failed to load recommended skills",
   "workspace.skill_catalog.loading": "Loading recommended skills...",
   "workspace.skill_catalog.my_installed": "My installed",

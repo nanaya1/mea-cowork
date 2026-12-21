@@ -8,10 +8,10 @@ import type { DbOrTx } from '@data/db/types'
 import {
   ListNotificationsQuerySchema,
   type ListNotificationsQuery,
-  type NotificationPage
+  type NotificationPage,
+  type ReadConversationNotifications
 } from '@shared/data/api/schemas/notifications'
 import type { NotificationRecord, NotificationTarget } from '@shared/data/types/notification'
-import type { ConversationNavigationTarget } from '@shared/types/navigation'
 import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 
 import { asNumericKey, decodeListCursor, encodeCursor, keysetOrdering } from './utils/keysetCursor'
@@ -145,19 +145,23 @@ class NotificationRecordService {
     if (changes) notifyChanged()
   }
 
-  markConversationRead({ conversationType, conversationId }: ConversationNavigationTarget): void {
+  markConversationRead(target: ReadConversationNotifications): void {
+    const match =
+      'taskId' in target
+        ? and(
+            sql`json_extract(${table.target}, '$.kind') = 'scheduled-task'`,
+            sql`json_extract(${table.target}, '$.taskId') = ${target.taskId}`,
+            sql`json_extract(${table.target}, '$.runId') = ${target.runId}`
+          )
+        : and(
+            sql`json_extract(${table.target}, '$.kind') = 'conversation'`,
+            sql`json_extract(${table.target}, '$.conversationType') = ${target.conversationType}`,
+            sql`json_extract(${table.target}, '$.conversationId') = ${target.conversationId}`
+          )
     const { changes } = this.db
       .update(table)
       .set({ readAt: Date.now() })
-      .where(
-        and(
-          visible(),
-          isNull(table.readAt),
-          sql`json_extract(${table.target}, '$.kind') = 'conversation'`,
-          sql`json_extract(${table.target}, '$.conversationType') = ${conversationType}`,
-          sql`json_extract(${table.target}, '$.conversationId') = ${conversationId}`
-        )
-      )
+      .where(and(visible(), isNull(table.readAt), match))
       .run()
     if (changes) notifyChanged()
   }

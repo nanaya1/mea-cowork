@@ -30,8 +30,9 @@ import { formatTaskCardTime, TaskRunSummaryLine } from '@renderer/components/Sch
 import { useQuery } from '@renderer/data/hooks/useDataApi'
 import { useTaskConversation } from '@renderer/hooks/agent/useTaskConversation'
 import { TASKS_PAGE_LIMIT, useAllTasks, useCreateTask, useTask } from '@renderer/hooks/agent/useTasks'
-import { useCurrentTabId } from '@renderer/hooks/tab'
+import { useCurrentTabId, useIsActiveTab } from '@renderer/hooks/tab'
 import { useConversationLocateRequest } from '@renderer/hooks/useConversationLocateRequest'
+import { useReadConversationNotifications } from '@renderer/hooks/useReadConversationNotifications'
 import type { AppRouter } from '@renderer/types/router'
 import { redactSecretText, redactSecretTokens } from '@shared/utils/redaction'
 
@@ -59,6 +60,11 @@ export default function ScheduledTasksPage() {
     swrOptions: { shouldRetryOnError: false }
   })
   const conversation = useTaskConversation(selectedTask, runId)
+  const isActiveTab = useIsActiveTab()
+  const selectedRunId = conversation.result?.runId
+  useReadConversationNotifications(
+    isActiveTab && selectedTask && selectedRunId ? { taskId: selectedTask.id, runId: selectedRunId } : undefined
+  )
   const bootstrap = useAgentConversationBootstrap({
     session: conversation.session,
     sessionLoading: conversation.sessionLoading,
@@ -71,7 +77,6 @@ export default function ScheduledTasksPage() {
     visibleConversationId: bootstrap.session?.id
   })
   // MEA:scheduled-task-notification-route The catalog replaces the toggleable task pane.
-  // const isActiveTab = useIsActiveTab()
   // const [paneOpen, setPaneOpen] = usePreference('topic.tab.show')
   // const shell = useConversationShellPaneState({ persistedPaneOpen: paneOpen, setPersistedPaneOpen: setPaneOpen })
   // useCommandHandler('app.sidebar.toggle', shell.toggleShellPane, { enabled: isActiveTab })

@@ -6721,6 +6721,7 @@
   "workspace.skill_catalog.empty": "没有匹配的技能",
   "workspace.skill_catalog.install": "安装 {{name}}",
   "workspace.skill_catalog.installed": "已安装",
+  "workspace.skill_catalog.latest_version": "最新版本",
   "workspace.skill_catalog.load_failed": "推荐技能加载失败",
   "workspace.skill_catalog.loading": "正在加载推荐技能...",
   "workspace.skill_catalog.my_installed": "我安装的",

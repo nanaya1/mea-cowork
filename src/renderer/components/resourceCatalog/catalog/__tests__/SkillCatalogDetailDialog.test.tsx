@@ -105,7 +105,51 @@ it('opens a featured skill without installing it and shows its version even when
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-it('retains SkillHub metadata and the complete original guide after retrying a failed request', async () => {
+it('offers a manual update in Picks only for a newer installed resource', async () => {
+  const user = userEvent.setup()
+  MockUseDataApiUtils.mockQueryData('/skills', [])
+  const install = vi.fn().mockResolvedValue(true)
+  const skill = {
+    slug: 'report',
+    resourceId: '42',
+    name: 'Report',
+    description: 'Draft',
+    version: 'v1.10',
+    installedVersion: '1.9.0',
+    contentHash: 'hash',
+    downloadUrl: ''
+  }
+  render(
+    <OrgSkillCatalogViewContent
+      catalog={{
+        skills: [skill, { ...skill, resourceId: '43', name: 'Old', installedVersion: '2.0.0' }],
+        loading: false,
+        error: null,
+        install,
+        installing: new Set(),
+        refetch: vi.fn(),
+        disabledSlugs: [],
+        installedSlugs: new Set(['42', '43']),
+        remove: vi.fn()
+      }}
+    />
+  )
+  const update = screen.getByRole('button', { name: '更新' })
+  expect(update).toBeEnabled()
+  expect(update).toHaveTextContent(/^$/)
+  await user.hover(update)
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('更新')
+  await user.unhover(update)
+  await user.click(screen.getByRole('button', { name: 'Report' }))
+  expect(install).not.toHaveBeenCalled()
+  for (const text of ['当前版本', 'v1.9.0', '最新版本', 'v1.10']) expect(screen.getByText(text)).toBeVisible()
+  const action = within(screen.getByRole('dialog')).getByRole('button', { name: '更新' })
+  expect(action).toHaveTextContent('更新')
+  await user.click(action)
+  expect(install).toHaveBeenCalledWith('42')
+})
+
+it.each([false, true])('retains SkillHub metadata and guide after retry (updating=%s)', async (updating) => {
   const user = userEvent.setup()
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   Element.prototype.scrollTo = vi.fn()
@@ -121,7 +165,35 @@ it('retains SkillHub metadata and the complete original guide after retrying a f
   const guide =
     '## Getting started\n\nUse **charts**.\nNext line.\n\n- First\n- Second\n\n```text\nline one\nline two\n```'
   let failed = false
-  MockUseDataApiUtils.mockQueryData('/skills', [])
+  if (updating) cacheService.setPersist('skills.skillhub.descriptions', { 'skillhub:report@v1.1': 'Old report' })
+  MockUseDataApiUtils.mockQueryData(
+    '/skills',
+    updating
+      ? [
+          {
+            id: 'local-report',
+            name: 'Report',
+            source: 'marketplace',
+            sourceUrl: 'skillhub:report@v1.1',
+            folderName: 'report',
+            version: null,
+            isGlobalEnabled: false,
+            isEnabled: false,
+            mirrorEnabled: false,
+            displayName: null,
+            displayNameEn: null,
+            description: null,
+            descriptionEn: null,
+            namespace: null,
+            author: null,
+            sourceTags: [],
+            contentHash: 'hash',
+            createdAt: '2026-01-01',
+            updatedAt: '2026-01-01'
+          }
+        ]
+      : []
+  )
   vi.mocked(window.api.ipcApi.request).mockImplementation(async (route) => {
     if (route === 'skill.skillhub.install') return { ok: true, data: { exportConflicts: [] } }
     if (route === 'skill.skillhub.filters') return { ok: true, data: { industries: [], domains: [] } }
@@ -144,10 +216,12 @@ it('retains SkillHub metadata and the complete original guide after retrying a f
   )
   const card = await screen.findByRole('button', { name: item.name })
   const cardColor = getComputedStyle(screen.getByText('R')).backgroundColor
+  if (updating) expect(screen.getByRole('button', { name: '更新' })).toBeEnabled()
   await user.click(card)
   const dialog = within(screen.getByRole('dialog'))
   await user.click(await dialog.findByRole('button', { name: '重试' }))
   expect(await dialog.findByText('Mei')).toBeVisible()
+  if (updating) expect(dialog.getByText('v1.1')).toBeVisible()
   expect(getComputedStyle(dialog.getByText('R')).backgroundColor).toBe(cardColor)
   for (const text of ['Full description', 'v1.2', 'Design', 'UI', 'charts', 'Getting started']) {
     expect(dialog.getAllByText(text)[0]).toBeVisible()
@@ -158,7 +232,13 @@ it('retains SkillHub metadata and the complete original guide after retrying a f
   expect(dialog.getAllByRole('listitem')).toHaveLength(2)
   await user.click(dialog.getByRole('button', { name: '显示原文' }))
   expect(dialog.getByText(/## Getting started/).textContent).toBe(guide)
-  await user.click(dialog.getByRole('button', { name: '安装' }))
+  await user.click(dialog.getByRole('button', { name: updating ? '更新' : '安装' }))
+  await waitFor(() =>
+    expect(window.api.ipcApi.request).toHaveBeenCalledWith('skill.skillhub.install', {
+      id: item.id,
+      version: item.version
+    })
+  )
   await waitFor(() =>
     expect(cacheService.getPersist('skills.skillhub.descriptions')['skillhub:report@v1.2']).toBe('Full description')
   )
