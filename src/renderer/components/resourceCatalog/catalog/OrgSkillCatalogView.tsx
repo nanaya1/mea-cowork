@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmptyState, Spinner } from '@cherrystudio/ui'
+import { Button, EmptyState, ScrollArea, Spinner } from '@cherrystudio/ui'
 import { useOrgSkills, type OrgSkillFacet, type OrgSkillItem } from '@renderer/hooks/useOrgSkills'
 import { useInstalledSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
@@ -214,7 +214,7 @@ export function OrgSkillCatalogViewContent({
       ) : visibleSkills.length === 0 ? (
         <EmptyState title={t('common.no_results')} className="flex-1" />
       ) : (
-        <div className={`${catalogGridClass} -mx-3 -mt-2 content-start overflow-y-auto px-3 pt-2 pb-4`}>
+        <ScrollArea className="-mx-3 -mt-2 flex-1" contentProps={{ className: `${catalogGridClass} px-3 pt-2 pb-4` }}>
           {visibleSkills.map((skill) => {
             const id = skill.resourceId ?? skill.slug
             const installed = installedSlugs.has(id)
@@ -237,7 +237,7 @@ export function OrgSkillCatalogViewContent({
               />
             )
           })}
-        </div>
+        </ScrollArea>
       )}
       {selected && selectedId && (
         <OrgSkillDetailDialog
