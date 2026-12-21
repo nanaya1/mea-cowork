@@ -492,7 +492,10 @@ const McpServersList: FC<McpServersListProps> = ({
       )}
 
       <Dialog open={Boolean(selectedServer)} onOpenChange={(open) => !open && setSelection(null)}>
-        <DialogContent size="xl" showCloseButton={false} className="flex h-[80vh] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent
+          size="xl"
+          showCloseButton={false}
+          className="flex h-fit max-h-[80vh] flex-col gap-0 overflow-hidden p-0">
           <DialogTitle className="sr-only">{selectedServer?.name}</DialogTitle>
           {selectedServer ? (
             <McpSettings

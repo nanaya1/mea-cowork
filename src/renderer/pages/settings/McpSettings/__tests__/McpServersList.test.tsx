@@ -203,6 +203,7 @@ describe('McpServersList protocol install', () => {
     mocks.servers = protocolServers.map((server) => ({ ...server, id: server.name }))
     render(<McpCatalog installed initialServerId="first-server" />)
     expect(await screen.findByRole('heading', { name: 'Edit first-server' })).toBeVisible()
+    expect(screen.getByRole('dialog')).toHaveClass('flex', 'flex-col', 'h-fit', 'max-h-[80vh]')
   })
 
   it('opens run confirmation for the last installed connector inside the catalog', async () => {
