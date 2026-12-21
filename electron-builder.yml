@@ -21,6 +21,9 @@ protocols:
       - meacowork
 files:
   - "**/*"
+  - "!dist*/**"
+  - "!logs/**"
+  - "!test-results/**"
   - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # ClaudeCodeBinaryService downloads the native runtime on demand
   - "!**/{.vscode,.yarn,.yarn-lock,.github,.cursorrules,.prettierrc}"
   - "!electron.vite.config.{js,ts,mjs,cjs}}"
