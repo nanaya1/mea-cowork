@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
@@ -87,6 +88,7 @@ import {
   registerMcpSessionCatalogSync
 } from './settingsBuilder'
 import type { McpToolDisplayMetadata, ToolApprovalEmitterHolder } from './types'
+import { needsShortImagePath, WindowsAttachmentCopies } from './windowsAttachmentCopies'
 import { claudeWorkspaceRelocation } from './workspaceRelocation'
 
 const logger = loggerService.withContext('ClaudeCodeRuntimeDriver')
@@ -158,6 +160,7 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
   private resumeToken?: string
   private readonly currentSources = new Set<string>()
   private toolPolicySnapshot?: ClaudeAgentToolPolicySnapshot
+  private copies?: WindowsAttachmentCopies
   private assistantFileToolsEnabled = false
   private sessionTornDown = false
   /** Staleness identity captured by the materialized request; live facts advance during reconcile. */
@@ -245,6 +248,11 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
     const { createClaudeCodeRuntime } = await import('@cherrystudio/agent-runtime-claude-code')
     const { resume, cwd, ...nativeOptions } = options
     if (!cwd) throw new Error('Claude Code workspace is unavailable')
+    // MEA:windows-attachment-copies Keep the SDK cwd and its native image blocks unchanged.
+    if (process.platform === 'win32') {
+      const temp = options.env?.CLAUDE_CODE_TMPDIR || process.env.CLAUDE_CODE_TMPDIR || application.getPath('sys.temp')
+      this.copies = new WindowsAttachmentCopies(application.getPath('app.temp'), needsShortImagePath(temp, cwd))
+    }
     const config = { ...nativeOptions, cwd }
     this.runtime = createClaudeCodeRuntime({
       backendId: runtimeId(this.context.backendId),
@@ -315,6 +323,7 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
       this.resumeToken,
       input.systemReminder,
       {
+        copies: this.copies,
         supportsAttachmentReads: this.assistantFileToolsEnabled,
         supportsImages: resolveModelImageSupport(this.input.modelId)
       }
@@ -351,6 +360,7 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
       this.resumeToken,
       input.systemReminder,
       {
+        copies: this.copies,
         supportsAttachmentReads: this.assistantFileToolsEnabled,
         supportsImages: resolveModelImageSupport(this.input.modelId)
       }
@@ -537,6 +547,7 @@ class ClaudeCodeRuntimeConnection implements AgentRuntimeConnection {
       this.closePromise = undefined
       throw new Error(closed.error.message)
     }
+    await this.copies?.close().catch((error) => logger.warn('Could not remove temporary attachment copies', error))
     await this.childResources()
     await Promise.all(this.observationEnds)
     await Promise.all(this.observations.map((observation) => observation.drain()))
@@ -1041,11 +1052,12 @@ async function toSdkUserMessage(
   resumeToken?: string,
   systemReminder = false,
   {
+    copies,
     supportsAttachmentReads = false,
     supportsImages = true
-  }: { supportsAttachmentReads?: boolean; supportsImages?: boolean } = {}
+  }: { copies?: WindowsAttachmentCopies; supportsAttachmentReads?: boolean; supportsImages?: boolean } = {}
 ): Promise<SDKUserMessage> {
-  let content = await materializeUserContent(message, supportsImages, supportsAttachmentReads)
+  let content = await materializeUserContent(message, supportsImages, supportsAttachmentReads, copies)
   if (systemReminder) {
     content = applySteerReminder(content)
   }
@@ -1090,7 +1102,8 @@ function applySteerReminder(content: SDKUserMessage['message']['content']): SDKU
 async function materializeUserContent(
   message: AgentSessionMessageEntity,
   supportsImages: boolean,
-  supportsAttachmentReads: boolean
+  supportsAttachmentReads: boolean,
+  copies?: WindowsAttachmentCopies
 ): Promise<SDKUserMessage['message']['content']> {
   const parts = message.data?.parts ?? []
   const firstPartyFileParts = parts.filter(
@@ -1135,6 +1148,7 @@ async function materializeUserContent(
     .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
     .map((part) => part.text)
     .join('\n')
+  const shortPaths: ResolvedAttachmentPath[] = []
   const images: ImageBlockParam[] = []
   const fallbackParts: FileUIPart[] = []
   const unavailableParts: FileUIPart[] = []
@@ -1184,6 +1198,33 @@ async function materializeUserContent(
 
     const claudeType = toClaudeImageMediaType(parsed.mediaType)
     if (claudeType) {
+      if (copies?.includeImages) {
+        try {
+          const original = originalPart.url?.startsWith('data:') ? parseDataUrl(originalPart.url) : null
+          const source = fileEntryId
+            ? application.get('FileManager').getPhysicalPath(fileEntryId)
+            : original?.isBase64
+              ? Buffer.from(original.data, 'base64')
+              : originalPart.url?.startsWith('file://')
+                ? fileURLToPath(originalPart.url)
+                : undefined
+          if (source) {
+            const ext = (typeof source === 'string' && path.extname(source)) || '.' + claudeType.slice(6)
+            shortPaths.push({
+              filename: originalPart.filename || 'Image ' + (images.length + 1),
+              path: await copies.create(
+                source,
+                ext,
+                fileEntryId && !readCherryMeta(originalPart)?.remoteAttachment
+                  ? application.getPath('feature.files.data')
+                  : undefined
+              )
+            })
+          }
+        } catch (error) {
+          logger.warn('Could not prepare Windows image copy', { error })
+        }
+      }
       images.push({
         type: 'image',
         source: { type: 'base64', media_type: claudeType, data: parsed.data }
@@ -1195,9 +1236,15 @@ async function materializeUserContent(
     routeWithoutImage(originalPart)
   }
 
-  const resolvedPaths = await extractAttachmentPaths(fallbackParts)
+  const resolvedPaths = await extractAttachmentPaths(fallbackParts, copies, shortPaths)
   unavailableParts.push(...resolvedPaths.unavailable)
   let textContent = appendAgentAttachmentPaths(text, resolvedPaths.files)
+  if (shortPaths.length) {
+    const list = shortPaths.map((file) => JSON.stringify([file.filename, file.path])).join('\n')
+    textContent +=
+      '\n\nRead-only attachment paths [name, path]. Use these paths for Windows reads and uploads instead of long SDK paths. Never modify or delete these files.\n' +
+      list
+  }
   if (supportsAttachmentReads) textContent = appendAttachmentManifest(textContent, turnAttachments)
   if (unavailableParts.length > 0) {
     const names = unavailableParts.map((part) => part.filename || 'attachment')
@@ -1231,7 +1278,9 @@ interface ResolvedAttachmentPath {
 
 /** Resolve current managed paths so userData relocation never leaves a stale path in the prompt. */
 async function extractAttachmentPaths(
-  parts: FileUIPart[]
+  parts: FileUIPart[],
+  copies: WindowsAttachmentCopies | undefined,
+  shortPaths: ResolvedAttachmentPath[]
 ): Promise<{ files: ResolvedAttachmentPath[]; unavailable: FileUIPart[] }> {
   const files: ResolvedAttachmentPath[] = []
   const unavailable: FileUIPart[] = []
@@ -1257,6 +1306,16 @@ async function extractAttachmentPaths(
         logger.warn('Attachment path no longer exists', { fileEntryId })
         unavailable.push(part)
         continue
+      }
+      if (copies && fileEntryId && !readCherryMeta(part)?.remoteAttachment && resolved.length >= 240) {
+        try {
+          shortPaths.push({
+            filename: part.filename || path.basename(resolved),
+            path: await copies.create(resolved, path.extname(resolved))
+          })
+        } catch (error) {
+          logger.warn('Could not prepare Windows attachment copy', { error })
+        }
       }
       files.push({ filename: part.filename, path: resolved })
     } catch (error) {

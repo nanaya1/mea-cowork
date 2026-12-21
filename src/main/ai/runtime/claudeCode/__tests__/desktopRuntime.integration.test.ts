@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -44,6 +44,7 @@ import { ClaudeCodeRuntimeDriver } from '../ClaudeCodeRuntimeDriver'
 import type { ClaudeCodeProcessDiagnostics } from '../processExitDiagnostics'
 import { createClaudeCodeQueryOptions } from '../queryOptions'
 import type * as SettingsBuilder from '../settingsBuilder'
+import { WindowsAttachmentCopies } from '../windowsAttachmentCopies'
 
 vi.mock(
   '@cherrystudio/agent-runtime-claude-code',
@@ -749,53 +750,70 @@ it.each(['managed', 'external', 'failure', 'history'])(
 )
 
 // Switching input ownership to the package must retain native images and tool-readable attachment paths.
-it('submits native image blocks and local document paths through the common owner', async () => {
-  const test = await desktop()
-  const attachment = `${test.options.cwd}/details.txt`
-  await writeFile(attachment, 'Local attachment')
-  const image = (
-    await sharp({ create: { width: 20, height: 20, channels: 3, background: '#123456' } })
-      .png()
-      .toBuffer()
-  ).toString('base64')
-  const input = {
-    message: messages.saveMessage({
-      sessionId: test.sessionId,
-      message: {
-        role: 'user',
-        status: 'success',
-        data: {
-          parts: [
-            { type: 'text', text: 'Inspect these attachments' },
-            { type: 'file', mediaType: 'image/png', url: `data:image/png;base64,${image}` },
-            { type: 'file', mediaType: 'text/plain', filename: 'details.txt', url: pathToFileURL(attachment).href }
-          ]
+it.each(['off', 'enabled', 'unavailable'])(
+  'submits native images and document paths with Windows copies %s',
+  async (mode) => {
+    const test = await desktop()
+    const attachment = `${test.options.cwd}/details.txt`
+    await writeFile(attachment, 'Local attachment')
+    const image = (
+      await sharp({ create: { width: 20, height: 20, channels: 3, background: '#123456' } })
+        .png()
+        .toBuffer()
+    ).toString('base64')
+    const input = {
+      message: messages.saveMessage({
+        sessionId: test.sessionId,
+        message: {
+          role: 'user',
+          status: 'success',
+          data: {
+            parts: [
+              { type: 'text', text: 'Inspect these attachments' },
+              { type: 'file', mediaType: 'image/png', url: `data:image/png;base64,${image}` },
+              { type: 'file', mediaType: 'text/plain', filename: 'details.txt', url: pathToFileURL(attachment).href }
+            ]
+          }
         }
-      }
-    })
-  }
-  const connection = await test.connect()
-  await connection.send(input)
-  const request = await test.request()
-  const content = request.body.messages.flatMap((message) => (Array.isArray(message.content) ? message.content : []))
-  const sentText = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
-  expect(sentText).toContain(path.resolve(attachment))
-  expect(content).toContainEqual(
-    expect.objectContaining({
-      type: 'image',
-      source: expect.objectContaining({ type: 'base64', media_type: 'image/png', data: image })
-    })
-  )
-  expect(sentText).toContain('Inspect these attachments')
-  request.reply.block({ type: 'text', text: 'Attachments received' })
-  request.reply.finish()
-  await test.wait('turn-complete')
-  const saved = dbh.db.select().from(sessionMessagesTable).where(eq(sessionMessagesTable.id, input.message.id)).get()
-  expect(saved).toMatchObject({ inputContextId: expect.any(String), nativeInputId: expect.any(String) })
-  expect(test.nativeInputs.some((state) => state.inputId === input.message.id && state.outcome === 'completed')).toBe(
-    true
-  )
-}, 30000)
+      })
+    }
+    const connection = await test.connect()
+    const copies = new WindowsAttachmentCopies(mode === 'unavailable' ? attachment : test.options.cwd, mode !== 'off')
+    const create = vi.spyOn(copies, 'create')
+    Object.assign(connection, { copies })
+    await connection.send(input)
+    const request = await test.request()
+    const content = request.body.messages.flatMap((message) => (Array.isArray(message.content) ? message.content : []))
+    const sentText = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+    expect(sentText).toContain(path.resolve(attachment))
+    expect(content).toContainEqual(
+      expect.objectContaining({
+        type: 'image',
+        source: expect.objectContaining({ type: 'base64', media_type: 'image/png', data: image })
+      })
+    )
+    expect(sentText).toContain('Inspect these attachments')
+    const copy = mode === 'enabled' ? await create.mock.results[0].value : undefined
+    if (copy) {
+      expect(sentText).toContain(JSON.stringify(copy))
+      expect(await readFile(copy)).toEqual(Buffer.from(image, 'base64'))
+    } else {
+      expect(create).toHaveBeenCalledTimes(mode === 'off' ? 0 : 1)
+      expect(sentText).not.toContain('Read-only attachment paths')
+    }
+    request.reply.block({ type: 'text', text: 'Attachments received' })
+    request.reply.finish()
+    await test.wait('turn-complete')
+    const saved = dbh.db.select().from(sessionMessagesTable).where(eq(sessionMessagesTable.id, input.message.id)).get()
+    expect(saved).toMatchObject({ inputContextId: expect.any(String), nativeInputId: expect.any(String) })
+    expect(test.nativeInputs.some((state) => state.inputId === input.message.id && state.outcome === 'completed')).toBe(
+      true
+    )
+    await connection.close()
+    if (copy) expect(existsSync(copy)).toBe(false)
+  },
+  30000
+)
 
 it.each(['rejected', 'unsupported', 'unknown'] as const)(
   'retains only uncertain Claude input bindings after %s',

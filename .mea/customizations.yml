@@ -8,6 +8,17 @@ policy:
   require_tests: true
   preserve_original_code_by_comment: true
 customizations:
+  - id: windows-attachment-copies
+    title: Windows Agent 附件短路径副本
+    owner: main
+    behavior: Windows Claude Code 遇到图片缓存长路径风险时优先使用账号内只读受管原图的短路径，其他情况使用账号隔离的临时副本。副本仅在同一连接内校验复用，关闭时清理，按进程回收异常退出残留。
+    touchpoints:
+      - src/main/ai/runtime/claudeCode/ClaudeCodeRuntimeDriver.ts
+      - src/main/ai/runtime/claudeCode/windowsAttachmentCopies.ts
+    tests:
+      - src/main/ai/runtime/claudeCode/__tests__/windowsAttachmentCopies.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/desktopRuntime.integration.test.ts
+
   - id: mini-app-protocol
     title: MEA installed mini app protocol
     owner: main
