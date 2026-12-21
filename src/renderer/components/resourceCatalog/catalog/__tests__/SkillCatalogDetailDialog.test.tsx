@@ -38,7 +38,10 @@ it('opens a featured skill without installing it and shows its version even when
     updateTime: '2026-12-01 12:00:00',
     downloadCount: 156,
     categories: [{ code: 'office', name: 'Office' }],
-    tags: [{ code: 'writing', name: 'Writing' }]
+    tags: [
+      { code: 'writing', name: 'Writing' },
+      { code: 'design', name: 'Design' }
+    ]
   }
   MockUseDataApiUtils.mockQueryData('/skills', [
     {
@@ -67,7 +70,7 @@ it('opens a featured skill without installing it and shows its version even when
   render(
     <OrgSkillCatalogViewContent
       catalog={{
-        skills: [{ ...skill, slug: 'notes', name: 'Notes' }, skill],
+        skills: [{ ...skill, slug: 'notes', name: 'Notes', author: '   ' }, skill],
         loading: false,
         error: null,
         install,
@@ -103,7 +106,7 @@ it('opens a featured skill without installing it and shows its version even when
     skill.description,
     'v1.0.0',
     'Office',
-    'Writing',
+    'Writing · Design',
     'River',
     '2026-12-01',
     '下载量',
@@ -115,6 +118,8 @@ it('opens a featured skill without installing it and shows its version even when
   expect(install).not.toHaveBeenCalled()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Notes' }))
+  expect(within(screen.getByRole('dialog')).getByText('雪浪云')).toBeVisible()
 })
 
 it('offers a manual update in Picks only for a newer installed resource', async () => {

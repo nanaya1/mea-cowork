@@ -202,7 +202,10 @@ describe('OrgSkillCatalogView', () => {
     render(<OrgSkillCatalogView />)
 
     expect(screen.getByRole('button', { name: 'workspace.skill_catalog.all' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'workspace.skill_catalog.uncategorized' })).toBeVisible()
+    const uncategorized = screen.getByRole('button', { name: 'workspace.skill_catalog.uncategorized' })
+    expect(uncategorized).toBeVisible()
+    expect(uncategorized.previousElementSibling).toHaveTextContent('航天航空')
+    expect(uncategorized.nextElementSibling).toBeNull()
     expect(screen.getByRole('button', { name: '通用行业' })).toBeVisible()
     expect(screen.getByRole('button', { name: '航天航空' })).toBeVisible()
     // 去重：'通用行业' 只出现一次

@@ -151,7 +151,7 @@ export function OrgSkillDetailDialog({
       fields={
         actions.onInstall
           ? marketFields({
-              author: skill.author,
+              author: skill.author?.trim() || '雪浪云',
               industry: skill.categories?.map((item) => item.name).join(' · '),
               domain: skill.tags?.map((item) => item.name).join(' · '),
               updated: skill.updateTime,

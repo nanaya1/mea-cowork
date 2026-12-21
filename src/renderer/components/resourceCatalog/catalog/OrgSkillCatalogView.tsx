@@ -13,7 +13,7 @@ import { OrgSkillDetailDialog } from './SkillCatalogDetailDialog'
 
 // [enterprise] 组织技能卡片视图（技能首页「组织」二级 tab）
 // 卡片形态对齐 RecommendedSkillCatalogView：网格 + 右上角操作按钮 + 已装 ✓ 状态。
-// [enterprise] 分类/标签对齐推荐视图分工：categories 做筛选 tab（全部/待分类/并集），tags 做卡片标签行。
+// [enterprise] 分类/标签对齐推荐视图分工：categories 做筛选 tab（全部/并集/待分类），tags 做卡片标签行。
 // 分类筛选值：'all' / 'uncategorized'（待分类）/ 具体分类 code
 type CategoryFilter = 'all' | 'uncategorized' | string
 
@@ -169,7 +169,7 @@ export function OrgSkillCatalogViewContent({
           </Button>
         </div>
       ) : null}
-      {/* [enterprise] 分类筛选 tab：全部 / 待分类 固定，其余为分类并集（对齐推荐视图 tab 栏形态） */}
+      {/* [enterprise] 分类筛选 tab：全部 / 分类并集 / 待分类 */}
       {skills.length > 0 ? (
         <div className="mb-4 flex shrink-0 gap-1 overflow-x-auto">
           <Button
@@ -180,18 +180,6 @@ export function OrgSkillCatalogViewContent({
               categoryFilter === 'all' ? 'h-7 bg-muted px-2.5 text-xs' : 'h-7 px-2.5 text-muted-foreground text-xs'
             }>
             {t('workspace.skill_catalog.all')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setCategoryFilter('uncategorized')}
-            aria-pressed={categoryFilter === 'uncategorized'}
-            className={
-              categoryFilter === 'uncategorized'
-                ? 'h-7 bg-muted px-2.5 text-xs'
-                : 'h-7 px-2.5 text-muted-foreground text-xs'
-            }>
-            {t('workspace.skill_catalog.uncategorized')}
           </Button>
           {categoryFacets.map((item) => (
             <Button
@@ -207,6 +195,18 @@ export function OrgSkillCatalogViewContent({
               {item.name}
             </Button>
           ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCategoryFilter('uncategorized')}
+            aria-pressed={categoryFilter === 'uncategorized'}
+            className={
+              categoryFilter === 'uncategorized'
+                ? 'h-7 bg-muted px-2.5 text-xs'
+                : 'h-7 px-2.5 text-muted-foreground text-xs'
+            }>
+            {t('workspace.skill_catalog.uncategorized')}
+          </Button>
         </div>
       ) : null}
       {skills.length === 0 ? (
