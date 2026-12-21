@@ -1108,7 +1108,7 @@ customizations:
   - id: task-mcp-selection
     title: 按任务保存连接器选择
     owner: renderer
-    behavior: 保留默认智能体自动绑定，新建任务默认不勾选。运行时只加载当前任务选中且仍绑定的连接器，工具栏临时显示 MCP 图标并保留手动固定偏好。
+    behavior: 保留默认智能体自动绑定，内置助手新建任务默认勾选全部已绑定连接器，已有任务保留原选择，自定义智能体默认不勾选。运行时只加载当前任务选中且仍绑定的连接器，工具栏临时显示 MCP 图标并保留手动固定偏好。
     markers:
       - MEA:task-mcp-selection
     touchpoints:

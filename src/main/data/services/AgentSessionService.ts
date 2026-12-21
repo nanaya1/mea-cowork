@@ -14,6 +14,7 @@ import {
 } from '@data/db/schemas/agentSession'
 import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { type AgentWorkspaceRow, agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
+import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { pinTable } from '@data/db/schemas/pin'
 import { defaultHandlersFor, withSqliteErrors } from '@data/db/sqliteErrors'
 import type { DbOrTx } from '@data/db/types'
@@ -29,7 +30,7 @@ import { Emitter, type Event } from '@main/core/lifecycle'
 import { getAppLanguage } from '@main/i18n'
 import { parseJsonSortKey, selectNamePage } from '@main/utils/listOrdering'
 import { buildSearchSnippet } from '@main/utils/searchSnippet'
-import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { BUILTIN_AGENT_ROLE, SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { isPiCompatibleModel } from '@shared/ai/piModelCompatibility'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
@@ -432,14 +433,15 @@ export class AgentSessionService {
     if (updated.length !== 1) throw DataApiErrorFactory.notFound('Session', sessionId)
   }
 
-  private assertAgentExistsTx(tx: DbOrTx, agentId: string): void {
+  private assertAgentExistsTx(tx: DbOrTx, agentId: string) {
     const [agent] = tx
-      .select({ id: agentsTable.id })
+      .select({ configuration: agentsTable.configuration })
       .from(agentsTable)
       .where(and(eq(agentsTable.id, agentId), isNull(agentsTable.deletedAt)))
       .limit(1)
       .all()
     if (!agent) throw DataApiErrorFactory.notFound('Agent', agentId)
+    return agent
   }
 
   getConversationById(id: string, query: GetAgentSessionQuery = {}): AgentSessionEntity {
@@ -678,7 +680,17 @@ export class AgentSessionService {
       () =>
         application.get('DbService').withWriteTx((tx) => {
           assertSessionTargetAvailable(dto.agentId)
-          this.assertAgentExistsTx(tx, dto.agentId)
+          const agent = this.assertAgentExistsTx(tx, dto.agentId)
+          const selectedMcpIds =
+            agent.configuration.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT
+              ? tx
+                  .select({ id: agentMcpServerTable.mcpServerId })
+                  .from(agentMcpServerTable)
+                  .where(eq(agentMcpServerTable.agentId, dto.agentId))
+                  .orderBy(asc(agentMcpServerTable.createdAt))
+                  .all()
+                  .map(({ id }) => id)
+              : []
 
           const workspaceFilter = (() => {
             if (dto.workspace.type === AGENT_WORKSPACE_TYPE.SYSTEM) {
@@ -726,7 +738,7 @@ export class AgentSessionService {
           if (reusable) {
             const now = Date.now()
             this.advanceLastActivityAtTx(tx, reusable.session.id, now)
-            tx.update(sessionsTable).set({ selectedMcpIds: [] }).where(eq(sessionsTable.id, reusable.session.id)).run()
+            tx.update(sessionsTable).set({ selectedMcpIds }).where(eq(sessionsTable.id, reusable.session.id)).run()
             const updatedSession = tx
               .select({ session: sessionsTable, workspace: agentWorkspaceTable })
               .from(sessionsTable)
@@ -753,7 +765,7 @@ export class AgentSessionService {
             name: '',
             workspace: dto.workspace
           })
-          tx.update(sessionsTable).set({ selectedMcpIds: [] }).where(eq(sessionsTable.id, reservedId)).run()
+          tx.update(sessionsTable).set({ selectedMcpIds }).where(eq(sessionsTable.id, reservedId)).run()
           const [created] = tx
             .select({ session: sessionsTable, workspace: agentWorkspaceTable })
             .from(sessionsTable)

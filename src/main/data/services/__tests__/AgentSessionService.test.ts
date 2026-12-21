@@ -9,7 +9,9 @@ import { agentTable } from '@data/db/schemas/agent'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
 import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
+import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { jobTable } from '@data/db/schemas/job'
+import { mcpServerTable } from '@data/db/schemas/mcpServer'
 import { pinTable } from '@data/db/schemas/pin'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -630,6 +632,26 @@ describe('AgentSessionService', () => {
         deletedDuplicateSessionIds: ['system-empty-old']
       })
       expect(() => agentSessionService.getById('system-empty-old')).toThrow()
+    })
+
+    it('snapshots builtin bindings for new tasks and preserves existing selections', async () => {
+      const agentId = 'agent-session-test'
+      await dbh.db
+        .update(agentTable)
+        .set({ configuration: { builtin_role: 'assistant' } })
+        .where(eq(agentTable.id, agentId))
+      await dbh.db.insert(mcpServerTable).values({ id: 'weather', name: 'Weather' })
+      await dbh.db.insert(agentMcpServerTable).values({ agentId, mcpServerId: 'weather' })
+      const create = async (name: string) =>
+        agentSessionService.reuseOrCreatePlaceholderWithImpact({
+          agentId,
+          workspace: { type: 'user', workspaceId: (await createWorkspace(name)).id }
+        })
+      const first = await create('builtin-first')
+      expect(first.session.selectedMcpIds).toEqual(['weather'])
+      agentSessionService.update(first.session.id, { selectedMcpIds: [] })
+      expect((await create('builtin-second')).session.selectedMcpIds).toEqual(['weather'])
+      expect(agentSessionService.getById(first.session.id).selectedMcpIds).toEqual([])
     })
 
     it('creates at most one reusable placeholder for repeated exact targets', async () => {

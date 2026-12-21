@@ -571,7 +571,7 @@ describe('NewTaskPage', () => {
     expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
-  it('starts without selected connectors and saves the draft selection only on the task', async () => {
+  it('starts with all builtin bindings and saves the draft selection only on the task', async () => {
     mocks.bindings = ['weather', 'other']
     render(<NewTaskPage />)
     await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
@@ -579,7 +579,7 @@ describe('NewTaskPage', () => {
       selectedMcpIds: string[]
       onDraftMcpChange: (ids: string[]) => void
     }
-    expect(draft.selectedMcpIds).toEqual([])
+    expect(draft.selectedMcpIds).toEqual(mocks.bindings)
     act(() => draft.onDraftMcpChange(['weather']))
     expect(mocks.updateSession).not.toHaveBeenCalled()
     await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
@@ -588,6 +588,23 @@ describe('NewTaskPage', () => {
       { showSuccessToast: false }
     )
     expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('respects deselecting all and restores builtin defaults when switching back', async () => {
+    mocks.bindings = ['weather']
+    render(<NewTaskPage />)
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+    const draft = () =>
+      mocks.agentProps?.sessionOverride as {
+        selectedMcpIds: string[]
+        onDraftMcpChange: (ids: string[]) => void
+      }
+    act(() => draft().onDraftMcpChange([]))
+    expect(draft().selectedMcpIds).toEqual([])
+    act(() => getAgentOnChange()('agent-1'))
+    expect(draft().selectedMcpIds).toEqual([])
+    act(() => getAgentOnChange()('craftsman-agent'))
+    expect(draft().selectedMcpIds).toEqual(['weather'])
   })
 
   it('adds an active connector only on send and keeps other bindings', async () => {
@@ -600,6 +617,10 @@ describe('NewTaskPage', () => {
     expect(mocks.updateAgent).not.toHaveBeenCalled()
     await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
     expect(mocks.updateAgent).toHaveBeenCalledWith({ mcps: ['other', 'weather'] })
+    expect(mocks.updateSession).toHaveBeenCalledWith(
+      { id: 'session-1', selectedMcpIds: ['other', 'weather'] },
+      { showSuccessToast: false }
+    )
   })
 
   it.each(['weather', 'missing'])(

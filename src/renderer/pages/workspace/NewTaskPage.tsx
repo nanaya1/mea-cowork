@@ -154,7 +154,11 @@ export default function NewTaskPage() {
   })
   const connector = mcpServers.find((server) => server.id === routeSearch.mcpServerId)
   const [draftMcpIds, setDraftMcpIds] = useState<string[] | undefined>()
-  const selectedMcpIds = useMemo(() => draftMcpIds ?? (connector ? [connector.id] : []), [draftMcpIds, connector])
+  const selectedMcpIds = useMemo(() => {
+    if (draftMcpIds) return draftMcpIds
+    const bound = agent?.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT ? (agent.mcps ?? []) : []
+    return connector && !bound.includes(connector.id) ? [...bound, connector.id] : bound
+  }, [draftMcpIds, agent, connector])
   const [agentWorkspaceId, setAgentWorkspaceId] = useState<string | null>(null)
   const { data: agentWorkspaces = [] } = useQuery('/agent-workspaces')
   const selectedWorkspace = useMemo(
@@ -503,7 +507,7 @@ export default function NewTaskPage() {
     agentEpochRef.current += 1
     agentPlaceholderRef.current = null
     setDraftAgentModelId(null)
-    setDraftMcpIds([])
+    setDraftMcpIds(undefined)
     setAgentId(nextAgentId)
   }, [])
   const handleDraftModelSelect = useCallback((model: Model) => {
