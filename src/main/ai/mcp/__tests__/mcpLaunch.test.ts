@@ -14,7 +14,7 @@ const commandMock = vi.hoisted(() => ({
 vi.mock('@main/utils/binaryResolver', () => binaryMock)
 vi.mock('@main/utils/commandResolver', () => commandMock)
 
-const { resolveLaunchCommand } = await import('../mcpLaunch')
+const { resolveLaunchCommand, resolveNpxFallback } = await import('../mcpLaunch')
 
 const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as any
 
@@ -244,6 +244,31 @@ describe('resolveLaunchCommand', () => {
     await expect(resolve('npx')).rejects.toBe(error)
     expect(binaryMock.getBinaryPath).not.toHaveBeenCalled()
     expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  it.each(['/opt/bin/npx', 'C:\\Program Files\\nodejs\\NPX.CMD', 'C:\\tools\\npx.exe'])(
+    'keeps package version, arguments and registry when falling back from %s',
+    async (command) => {
+      commandMock.findExecutableInEnv.mockResolvedValue(command)
+      binaryMock.isBinaryExists.mockResolvedValue(true)
+      binaryMock.getBinaryPath.mockResolvedValue('C:\\Program Files\\MEA\\bun.exe')
+      const launch = await resolve('npx', ['--yes', '@org/server@1.2.3', 'a b', '-y'], 'https://registry.example')
+      expect(await resolveNpxFallback(launch)).toEqual({
+        command: 'C:\\Program Files\\MEA\\bun.exe',
+        args: ['x', '-y', '@org/server@1.2.3', 'a b', '-y'],
+        resolution: 'bundled',
+        env: { NPM_CONFIG_REGISTRY: 'https://registry.example' }
+      })
+    }
+  )
+
+  it.each([
+    ['node', 'script.js'],
+    ['npx', '--no-install'],
+    ['npx', '--package']
+  ])('does not replace %s %s with Bun', async (command, arg) => {
+    expect(await resolveNpxFallback({ command, args: [arg, 'foo'], env: {}, resolution: 'system' })).toBeUndefined()
+    expect(binaryMock.isBinaryExists).not.toHaveBeenCalled()
   })
 
   it('prefers the user’s own npx over the bundled runtime', async () => {

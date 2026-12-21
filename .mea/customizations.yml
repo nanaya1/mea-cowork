@@ -731,7 +731,7 @@ customizations:
   - id: mcp-connector-discovery
     title: MCP 发现与管理沿用 MEA 连接器目录
     owner: renderer
-    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。设备管理兼容旧版 PHM 发现路径并保留 issuer 校验。不同服务的 MCP OAuth 授权共享本地端口，按一次性 state 分发，取消和超时互不影响。连接器市场按全部、已连接、未连接筛选，等待浏览器授权的卡片归入未连接并标记需授权。市场与技能共用详情弹窗，市场支持原地连接、取消连接、授权和断开，「我的连接器」列表隔离市场配置。自定义连接器的通用表单独立滚动，底部删除和保存按钮保持可见。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
+    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。设备管理兼容旧版 PHM 发现路径并保留 issuer 校验。不同服务的 MCP OAuth 授权共享本地端口，按一次性 state 分发，取消和超时互不影响。连接器市场按全部、已连接、未连接筛选，等待浏览器授权的卡片归入未连接并标记需授权。市场与技能共用详情弹窗，市场支持原地连接、取消连接、授权和断开，「我的连接器」列表隔离市场配置。自定义连接器的通用表单独立滚动，底部删除和保存按钮保持可见。系统 npx 启动失败时，常规包命令使用内置 Bun 兜底一次，取消或超时后不重试。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
     touchpoints:
       - src/renderer/components/resourceCatalog/CatalogDetailDialog.tsx
       - src/renderer/components/resourceCatalog/catalog/SkillCatalogDetailDialog.tsx
@@ -739,6 +739,7 @@ customizations:
       - src/main/ai/mcp/oauth/callback.ts
       - src/main/ai/mcp/oauth/provider.ts
       - src/main/ai/mcp/connections/ExternalMcpConnection.ts
+      - src/main/ai/mcp/mcpLaunch.ts
       - src/renderer/pages/settings/McpSettings/FeaturedConnectorCard.tsx
       - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
       - src/renderer/pages/settings/McpSettings/McpCatalog.tsx
@@ -749,6 +750,8 @@ customizations:
       - src/renderer/utils/sidebar.ts
     tests:
       - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
+      - src/main/ai/mcp/__tests__/mcpLaunch.test.ts
+      - src/main/ai/mcp/connections/__tests__/ExternalMcpConnection.test.ts
       - src/main/ai/mcp/oauth/__tests__/phmDiscovery.test.ts
       - src/main/ai/mcp/oauth/__tests__/callback.test.ts
       - src/main/ai/mcp/oauth/__tests__/provider.test.ts

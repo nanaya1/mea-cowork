@@ -1,3 +1,5 @@
+import { win32 } from 'node:path'
+
 import type { LoggerService } from '@logger'
 import { getBinaryPath, isBinaryExists } from '@main/utils/binaryResolver'
 import { findCommandInShellEnv, findExecutableInEnv } from '@main/utils/commandResolver'
@@ -20,12 +22,16 @@ const uvRunner: Runner = {
     `3. Restart the application if you recently installed ${command}`
 }
 
+function bunxArgs(args: string[]): string[] {
+  if (!args.length) return []
+  if (args[0] === '-y' || args[0] === '--yes') return ['x', '-y', ...args.slice(1)]
+  return ['x', '-y', ...args]
+}
+
 const RUNNERS: Record<string, Runner> = {
   npx: {
     bundled: 'bun',
-    // `bun x -y <pkg>` is bun's npx equivalent. Prefix by position, not membership: a package
-    // argument that happens to be `x` or `-y` must not suppress it.
-    transformArgs: (args) => (args.length === 0 ? args : args[0] === '-y' ? ['x', ...args] : ['x', '-y', ...args]),
+    transformArgs: bunxArgs,
     registryEnv: (url) => ({ NPM_CONFIG_REGISTRY: url }),
     notFound: () =>
       'npx not found in PATH and bundled bun is not available. This may indicate an installation issue.\n' +
@@ -47,6 +53,21 @@ export type LaunchCommand = {
   unavailableReason?: string
   /** Original lookup error when resolution falls back to the configured command. */
   lookupError?: unknown
+}
+
+// win32.basename also accepts POSIX separators. Keep the resolved executable and arguments separate.
+export async function resolveNpxFallback(launch: LaunchCommand): Promise<LaunchCommand | undefined> {
+  if (launch.resolution !== 'system' || !/^npx(?:\.cmd|\.exe)?$/i.test(win32.basename(launch.command))) return
+  const args = bunxArgs(launch.args)
+  const pkg = args[2]
+  // Do not reinterpret npm-specific options (e.g. --no-install or --package) as Bun options.
+  if (!pkg || pkg.startsWith('-') || !(await isBinaryExists('bun'))) return
+  return {
+    command: await getBinaryPath('bun'),
+    args,
+    env: launch.env,
+    resolution: 'bundled'
+  }
 }
 
 type CommandResolution = Pick<LaunchCommand, 'command' | 'resolution' | 'unavailableReason' | 'lookupError'>

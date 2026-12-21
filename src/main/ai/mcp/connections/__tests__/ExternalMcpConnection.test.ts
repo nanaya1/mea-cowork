@@ -22,14 +22,17 @@ vi.mock('electron', () => ({
 }))
 
 import { application } from '@application'
+import * as binaryResolver from '@main/utils/binaryResolver'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import { shouldReportFailure } from '@shared/utils/errorReporting'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { classifyMcpFailure } from '../../failureFacts'
+import * as stdioLaunch from '../../mcpStdioLaunch'
 import { McpAuthorizationCompleted, McpOAuthCoordinator } from '../../oauth/McpOAuthCoordinator'
 import { McpOAuthClientProvider } from '../../oauth/provider'
 import { oauthServerUrlHash } from '../../oauth/storage'
+import { ClientMcpConnection } from '../ClientMcpConnection'
 import { createExternalMcpConnection, externalMcpConnectionInternals } from '../ExternalMcpConnection'
 import { fetchMcpHandler } from './fetchMcpHandler'
 
@@ -77,6 +80,78 @@ function createLegacyHandler() {
 
 beforeEach(() => {
   fetchMock.mockReset()
+})
+
+describe('system npx startup fallback', () => {
+  const closed = new SdkError(SdkErrorCode.ConnectionClosed, 'closed')
+  const start = (signal?: AbortSignal) =>
+    createExternalMcpConnection({
+      server: { ...server, type: 'stdio', baseUrl: undefined, command: 'npx', args: ['-y', 'example'] },
+      appVersion: 'test',
+      events,
+      log: createLog(),
+      connectTimeoutMs: 5000,
+      signal
+    })
+
+  beforeEach(() => {
+    vi.spyOn(stdioLaunch, 'resolveStdioLaunch').mockResolvedValue({
+      launch: { command: 'C:\\Program Files\\nodejs\\npx.cmd', args: ['-y', 'example'], resolution: 'system', env: {} },
+      serverEnv: {},
+      loginShellEnv: {}
+    })
+    vi.spyOn(binaryResolver, 'isBinaryExists').mockResolvedValue(true)
+    vi.spyOn(binaryResolver, 'getBinaryPath').mockResolvedValue('C:\\Program Files\\MEA\\bun.exe')
+    return () => {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('reconnects with a fresh client after npx.cmd exits before initialization', async () => {
+    const connect = vi
+      .spyOn(ClientMcpConnection.prototype, 'connect')
+      .mockRejectedValueOnce(closed)
+      .mockResolvedValueOnce()
+    vi.spyOn(ClientMcpConnection.prototype, 'era', 'get').mockReturnValue('legacy')
+    const connection = await start()
+    await connection.close()
+    expect(binaryResolver.getBinaryPath).toHaveBeenCalledWith('bun')
+    expect(connect).toHaveBeenCalledTimes(2)
+    expect(connect.mock.contexts[0]).not.toBe(connect.mock.contexts[1])
+    expect(connect.mock.calls[0][1]?.signal).toBe(connect.mock.calls[1][1]?.signal)
+  })
+
+  it('keeps the original failure when Bun is unavailable', async () => {
+    vi.mocked(binaryResolver.isBinaryExists).mockResolvedValue(false)
+    const connect = vi.spyOn(ClientMcpConnection.prototype, 'connect').mockRejectedValue(closed)
+    await expect(start()).rejects.toBe(closed)
+    expect(connect).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not switch runners for protocol timeouts', async () => {
+    const timeout = new SdkError(SdkErrorCode.RequestTimeout, 'timeout')
+    vi.spyOn(ClientMcpConnection.prototype, 'connect').mockRejectedValue(timeout)
+    await expect(start()).rejects.toBe(timeout)
+    expect(binaryResolver.isBinaryExists).not.toHaveBeenCalled()
+  })
+
+  it('stops after one Bun attempt', async () => {
+    const connect = vi
+      .spyOn(ClientMcpConnection.prototype, 'connect')
+      .mockRejectedValue(Object.assign(new Error('spawn'), { code: 'ENOENT' }))
+    await expect(start()).rejects.toThrow('spawn')
+    expect(connect).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not launch Bun after cancellation', async () => {
+    const controller = new AbortController()
+    vi.spyOn(ClientMcpConnection.prototype, 'connect').mockImplementation(async () => {
+      controller.abort()
+      throw closed
+    })
+    await expect(start(controller.signal)).rejects.toBeDefined()
+    expect(binaryResolver.isBinaryExists).not.toHaveBeenCalled()
+  })
 })
 
 describe('ExternalMcpConnection transport fallback policy', () => {

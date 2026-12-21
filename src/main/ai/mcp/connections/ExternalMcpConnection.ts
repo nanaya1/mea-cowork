@@ -21,7 +21,7 @@ import type { McpServer, McpServerType } from '@shared/data/types/mcpServer'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { McpConfigurationError, normalizeMcpTransportError } from '../failureFacts'
-import { buildStdioEnvironment } from '../mcpLaunch'
+import { buildStdioEnvironment, type LaunchCommand, resolveNpxFallback } from '../mcpLaunch'
 import { resolveStdioLaunch } from '../mcpStdioLaunch'
 import { CallBackServer } from '../oauth/callback'
 import {
@@ -60,6 +60,20 @@ function prefersOAuth(server: Pick<McpServer, 'installSource' | 'name' | 'header
   if (server.installSource === 'builtin' && server.name === BuiltinMcpServerNames.qveris) return true
   // `headers` reaches here unnormalized, so match Authorization case-insensitively.
   return !Object.keys(server.headers ?? {}).some((key) => key.toLowerCase() === 'authorization')
+}
+
+function isStdioStartupFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const { code } = error as NodeJS.ErrnoException
+  return (
+    code === SdkErrorCode.ConnectionClosed ||
+    code === 'ENOENT' ||
+    code === 'EACCES' ||
+    code === 'EPERM' ||
+    code === 'ENOEXEC' ||
+    code === 'EINVAL' ||
+    code === 'EPIPE'
+  )
 }
 
 function isTransportFallbackError(error: unknown): boolean {
@@ -177,6 +191,7 @@ export async function createExternalMcpConnection({
     }
   }
 
+  let retryWithBun: (() => Promise<Transport | undefined>) | undefined
   const createTransport = async (typeOverride?: McpServerType): Promise<Transport> => {
     if (server.baseUrl) {
       const serverUrl = new URL(server.baseUrl)
@@ -259,6 +274,7 @@ export async function createExternalMcpConnection({
     const { launch, loginShellEnv, serverEnv } = await resolveStdioLaunch({
       server,
       args,
+      signal: initialAuthorization.signal,
       logger: loggerService.withContext('ExternalMcpConnection', { serverId: server.id })
     })
     if (launch.unavailableReason) throw new McpConfigurationError(launch.unavailableReason)
@@ -266,18 +282,26 @@ export async function createExternalMcpConnection({
       log.warn('Could not resolve the stdio command; attempting the configured command', { command: launch.command })
     }
     Object.assign(serverEnv, launch.env, getBuiltinAutoInstallEnv(server))
-    if (launch.command.includes('bun')) removeEnvProxy(loginShellEnv)
-
-    const parameters: StdioServerParameters = {
-      command: launch.command,
-      args: launch.args,
-      env: buildStdioEnvironment(loginShellEnv, serverEnv),
-      stderr: 'pipe',
-      ...(server.dxtPath ? { cwd: server.dxtPath } : {})
+    const createStdio = (runner: LaunchCommand) => {
+      const shellEnv = { ...loginShellEnv }
+      if (runner.command.includes('bun')) removeEnvProxy(shellEnv)
+      const parameters: StdioServerParameters = {
+        command: runner.command,
+        args: runner.args,
+        env: buildStdioEnvironment(shellEnv, serverEnv),
+        stderr: 'pipe',
+        ...(server.dxtPath ? { cwd: server.dxtPath } : {})
+      }
+      const transport = new StdioClientTransport(parameters)
+      transport.stderr?.on('data', (data) => log.stdio(data.toString().trim()))
+      return transport
     }
-    const transport = new StdioClientTransport(parameters)
-    transport.stderr?.on('data', (data) => log.stdio(data.toString().trim()))
-    return transport
+    retryWithBun = async () => {
+      const fallback = await resolveNpxFallback(launch)
+      initialAuthorization.signal.throwIfAborted()
+      return fallback && createStdio(fallback)
+    }
+    return createStdio(launch)
   }
 
   authProvider.prepareAuthorization = async (state) => {
@@ -416,6 +440,22 @@ export async function createExternalMcpConnection({
         }
 
         await connection.close().catch(() => undefined)
+        if (retryWithBun && !initialAuthorization.signal.aborted && isStdioStartupFailure(error)) {
+          const fallback = await retryWithBun()
+          if (fallback) {
+            log.warn('System npx failed during startup; retrying with bundled Bun', error)
+            const retry = createClient(appVersion, events)
+            activeConnection = retry
+            try {
+              await retry.connect(fallback, { timeout: connectTimeoutMs, signal: initialAuthorization.signal })
+              log.info('Server connected with bundled Bun', { era: retry.era, serverVersion: retry.serverVersion })
+              return finishConnection(retry)
+            } catch (retryError) {
+              await retry.close().catch(() => undefined)
+              throw retryError
+            }
+          }
+        }
         if (
           isLegacyProbeRejection(error) &&
           (transport instanceof SSEClientTransport || transport instanceof StreamableHTTPClientTransport)
