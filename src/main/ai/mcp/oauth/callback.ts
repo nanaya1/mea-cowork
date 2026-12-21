@@ -1,4 +1,3 @@
-import type EventEmitter from 'events'
 import http from 'http'
 import { URL } from 'url'
 
@@ -11,41 +10,33 @@ import type { OAuthCallbackServerOptions } from './types'
 
 const logger = loggerService.withContext('Mcp:OAuthCallbackServer')
 
-export class CallBackServer {
-  private server: Promise<http.Server>
-  private events: EventEmitter
-  private authCallback?: URLSearchParams
+// MEA:mcp-connector-discovery One loopback listener per port, one registration per OAuth flow.
+class CallbackListener {
+  readonly sessions = new Map<string, CallBackServer>()
+  readonly ready: Promise<http.Server>
 
-  constructor(options: OAuthCallbackServerOptions) {
-    const { port, path, events } = options
-    this.events = events
-    this.server = this.initialize(port, path)
-  }
-
-  initialize(port: number, path: string): Promise<http.Server> {
+  constructor(port: number) {
     const server = http.createServer((req, res) => {
-      // Only handle requests to the callback path
-      if (req.url?.startsWith(path)) {
-        try {
-          // Keep every callback parameter so the SDK can validate `iss` and
-          // complete the authorization-server-bound exchange.
-          const url = new URL(req.url, `http://127.0.0.1:${port}`)
-          if (url.searchParams.has('code') || url.searchParams.has('error')) {
-            this.authCallback = new URLSearchParams(url.searchParams)
-            logger.info('OAuth callback received', {
-              path,
-              hasCode: url.searchParams.has('code'),
-              hasError: url.searchParams.has('error'),
-              hasIssuer: url.searchParams.has('iss'),
-              hasState: url.searchParams.has('state')
-            })
-            this.events.emit('auth-callback-received', this.authCallback)
-            // Send success response to browser
-            const title = t('settings.mcp.oauth.callback.title')
-            const message = t('settings.mcp.oauth.callback.message')
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Connection', 'close')
+      if (req.method !== 'GET' || !req.url?.startsWith('/')) {
+        res.writeHead(400).end()
+        return
+      }
+      try {
+        const url = new URL(req.url, `http://127.0.0.1:${port}`)
+        const params = url.searchParams
+        const states = params.getAll('state')
+        const session = states.length === 1 ? this.sessions.get(states[0]) : undefined
+        if (!session || !session.accept(url.pathname, params)) {
+          res.writeHead(400).end('Invalid or expired OAuth callback')
+          return
+        }
+        const title = t('settings.mcp.oauth.callback.title')
+        const message = t('settings.mcp.oauth.callback.message')
 
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-            res.end(`
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        res.end(`
               <!DOCTYPE html>
               <html>
                 <head>
@@ -86,95 +77,90 @@ export class CallBackServer {
                 </body>
               </html>
             `)
-          } else {
-            logger.warn('OAuth callback missing expected parameters', { path })
-            res.writeHead(400, { 'Content-Type': 'text/plain' })
-            res.end('Missing OAuth callback parameters')
-          }
-        } catch (error) {
-          logger.error('Error processing OAuth callback:', error as Error)
-          res.writeHead(500, { 'Content-Type': 'text/plain' })
-          res.end('Internal Server Error')
-        }
-      } else {
-        logger.debug('OAuth callback request ignored', { requestPath: req.url?.split('?')[0], expectedPath: path })
-        // Not a callback request
-        res.writeHead(404, { 'Content-Type': 'text/plain' })
-        res.end('Not Found')
+      } catch {
+        res.writeHead(500).end('Internal Server Error')
       }
     })
-
-    // Handle server errors
-    server.on('error', (error) => {
-      logger.error('OAuth callback server error:', error)
-    })
-
-    return new Promise<http.Server>((resolve, reject) => {
+    this.ready = new Promise((resolve, reject) => {
+      server.once('error', reject)
       server.listen(port, '127.0.0.1', () => {
-        logger.info(`OAuth callback server listening on 127.0.0.1:${port}`)
+        server.off('error', reject)
+        server.on('error', (error) => logger.error('OAuth callback server error:', error))
         resolve(server)
-      })
-
-      server.on('error', (error) => {
-        reject(error)
       })
     })
   }
+}
 
-  get getServer(): Promise<http.Server> {
-    return this.server
+const listeners = new Map<number, CallbackListener>()
+
+export class CallBackServer {
+  private readonly listener: CallbackListener
+  private readonly result = Promise.withResolvers<URLSearchParams>()
+  private consumed = false
+
+  constructor(private readonly options: OAuthCallbackServerOptions) {
+    const { port, state, signal } = options
+    signal?.throwIfAborted()
+    if (!state) throw new Error('Missing OAuth state')
+    this.listener = listeners.get(port) ?? new CallbackListener(port)
+    if (this.listener.sessions.has(state)) throw new Error('Duplicate OAuth state')
+    listeners.set(port, this.listener)
+    this.listener.sessions.set(state, this)
+    // Cancellation can precede the SDK attaching its waiter.
+    void this.result.promise.catch(() => undefined)
+    signal?.addEventListener('abort', this.abort, { once: true })
+    void this.listener.ready.catch(() => this.close())
+  }
+
+  get getServer() {
+    return this.listener.ready
+  }
+
+  accept(path: string, params: URLSearchParams): boolean {
+    if (this.consumed || path !== this.options.path) return false
+    const values = [...params.getAll('code'), ...params.getAll('error')]
+    if (values.length !== 1 || !values[0]) return false
+    this.consumed = true
+    // Preserve iss and all other parameters for the SDK's issuer validation.
+    this.result.resolve(params)
+    return true
+  }
+
+  private abort = () => {
+    const reason = this.options.signal?.reason
+    this.result.reject(
+      reason instanceof DOMException && reason.name === 'TimeoutError'
+        ? new UnauthorizedError(t('settings.mcp.oauth.not_completed'))
+        : reason
+    )
+    void this.close()
   }
 
   async close(): Promise<void> {
-    const server = await this.server.catch(() => undefined)
-    if (!server?.listening) return
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => {
-        if (error) reject(error)
-        else resolve()
-      })
-    })
+    const { port, state, signal } = this.options
+    signal?.removeEventListener('abort', this.abort)
+    const { sessions, ready } = this.listener
+    if (sessions.get(state) !== this) return
+    sessions.delete(state)
+    this.result.reject(new UnauthorizedError())
+    if (sessions.size) return
+    const server = await ready.catch(() => undefined)
+    // Another flow may have registered while the listener was starting.
+    if (sessions.size || listeners.get(port) !== this.listener) return
+    listeners.delete(port)
+    server?.close()
   }
 
-  /**
-   * Resolve with the OAuth authorization code, or reject if none arrives within
-   * `timeoutMs`. Without the reject path the caller's `await` hangs forever on a
-   * cancelled / never-completed callback, leaking the connect attempt and its status.
-   */
-  async waitForAuthCallback(timeoutMs = 300_000, signal?: AbortSignal): Promise<URLSearchParams> {
-    signal?.throwIfAborted()
-    if (this.authCallback) return new URLSearchParams(this.authCallback)
-    logger.info('Waiting for MCP OAuth callback', { timeoutMs })
-    return new Promise((resolve, reject) => {
-      const cleanup = () => {
-        clearTimeout(timer)
-        this.events.off('auth-callback-received', onCallback)
-        signal?.removeEventListener('abort', onAbort)
-      }
-      // Consent pages often close without redirecting on cancel, so an expired wait means abandoned.
-      const notCompleted = () => new UnauthorizedError(t('settings.mcp.oauth.not_completed'))
-      const onAbort = () => {
-        cleanup()
-        const reason = signal?.reason
-        reject(reason instanceof DOMException && reason.name === 'TimeoutError' ? notCompleted() : reason)
-      }
-      const onCallback = (params: URLSearchParams) => {
-        cleanup()
-        logger.info('MCP OAuth callback received by waiter', {
-          hasCode: params.has('code'),
-          hasError: params.has('error'),
-          hasIssuer: params.has('iss'),
-          hasState: params.has('state')
-        })
-        resolve(params)
-      }
-      const timer = setTimeout(() => {
-        cleanup()
-        logger.warn('MCP OAuth callback timed out', { timeoutMs })
-        reject(notCompleted())
-      }, timeoutMs)
-      this.events.once('auth-callback-received', onCallback)
-      signal?.addEventListener('abort', onAbort, { once: true })
-    })
+  async waitForAuthCallback(timeoutMs = 300_000): Promise<URLSearchParams> {
+    const timer = setTimeout(() => {
+      this.result.reject(new UnauthorizedError(t('settings.mcp.oauth.not_completed')))
+    }, timeoutMs)
+    try {
+      return await this.result.promise
+    } finally {
+      clearTimeout(timer)
+      await this.close()
+    }
   }
 }

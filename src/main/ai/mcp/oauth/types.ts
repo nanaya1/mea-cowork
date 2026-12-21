@@ -1,5 +1,3 @@
-import type EventEmitter from 'events'
-
 import type {
   OAuthClientInformationContext,
   OAuthDiscoveryState,
@@ -75,7 +73,8 @@ export interface IOAuthStorage {
 export interface OAuthCallbackServerOptions {
   port: number
   path: string
-  events: EventEmitter
+  state: string
+  signal?: AbortSignal
 }
 
 export interface OAuthProviderOptions {

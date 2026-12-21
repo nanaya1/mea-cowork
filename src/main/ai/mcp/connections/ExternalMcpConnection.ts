@@ -1,4 +1,3 @@
-import { EventEmitter } from 'events'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 import {
@@ -30,6 +29,7 @@ import {
   McpOAuthCoordinator,
   type McpAuthorizationLease
 } from '../oauth/McpOAuthCoordinator'
+import { withPhmDiscovery } from '../oauth/phmDiscovery'
 import { McpOAuthClientProvider } from '../oauth/provider'
 import { oauthServerUrlHash } from '../oauth/storage'
 import { getBuiltinAutoInstallEnv } from '../servers/factory'
@@ -147,7 +147,7 @@ export async function createExternalMcpConnection({
     : headers
   const args = [...(server.args || [])]
   const lifetime = new AbortController()
-  type AuthOperation = { signal: AbortSignal; lease?: McpAuthorizationLease }
+  type AuthOperation = { signal: AbortSignal; lease?: McpAuthorizationLease; callback?: CallBackServer }
   const authOperations = new AsyncLocalStorage<AuthOperation>()
   const initialAuthorization: AuthOperation = {
     signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(connectTimeoutMs), ...(signal ? [signal] : [])])
@@ -180,6 +180,7 @@ export async function createExternalMcpConnection({
   const createTransport = async (typeOverride?: McpServerType): Promise<Transport> => {
     if (server.baseUrl) {
       const serverUrl = new URL(server.baseUrl)
+      const request = withPhmDiscovery(serverUrl, fetchFromDataSpace)
       const fetchUrl = async (input: RequestInfo | URL, init?: RequestInit) => {
         const target = input.toString()
         const method = init?.method ?? 'GET'
@@ -210,7 +211,7 @@ export async function createExternalMcpConnection({
           transport: typeOverride ?? server.type ?? 'sse'
         })
         try {
-          const response = await fetchFromDataSpace(target, requestInit)
+          const response = await request(target, requestInit)
           requestLogger.debug('MCP HTTP response received', {
             method,
             url: safeTarget,
@@ -279,16 +280,19 @@ export async function createExternalMcpConnection({
     return transport
   }
 
-  let callbackServer: CallBackServer | undefined
-  authProvider.prepareAuthorization = async () => {
-    callbackServer ??= new CallBackServer({
+  authProvider.prepareAuthorization = async (state) => {
+    const operation = authOperations.getStore() ?? initialAuthorization
+    if (!operation.lease || operation.callback) throw new UnauthorizedError()
+    operation.callback = new CallBackServer({
       port: authProvider.config.callbackPort,
       path: authProvider.config.callbackPath,
-      events: new EventEmitter()
+      state,
+      signal: operation.lease.signal
     })
     try {
-      await callbackServer.getServer
+      await operation.callback.getServer
     } catch (error) {
+      operation.callback = undefined
       const code = (error as NodeJS.ErrnoException)?.code
       throw new Error(
         t('settings.mcp.oauth.callback.listen_error', {
@@ -298,26 +302,24 @@ export async function createExternalMcpConnection({
         { cause: error }
       )
     }
+    operation.lease.signal.throwIfAborted()
   }
 
   const authenticate = async (transport: UrlTransport, operation: AuthOperation): Promise<void> => {
-    const callback = callbackServer
-    const lease = operation.lease
-    if (!callback || !lease) throw new UnauthorizedError()
+    const { callback, lease } = operation
+    if (!lease) throw new UnauthorizedError()
     try {
-      const params = await callback.waitForAuthCallback(300_000, lease.signal)
+      if (!callback) throw new UnauthorizedError()
+      const params = await callback.waitForAuthCallback()
       await authProvider.validateCallbackState(params)
       lease.signal.throwIfAborted()
       await authProvider.withAuthorizationCallback(() => transport.finishAuth(params))
-      await callback.close()
-      callbackServer = undefined
       lease.finish()
     } catch (error) {
-      await callback.close().catch(() => undefined)
-      callbackServer = undefined
       lease.finish(error)
       throw error
     } finally {
+      operation.callback = undefined
       operation.lease = undefined
     }
   }
@@ -348,8 +350,7 @@ export async function createExternalMcpConnection({
                 continue
               }
               if (operation.lease) {
-                await callbackServer?.close().catch(() => undefined)
-                callbackServer = undefined
+                operation.callback = undefined
                 operation.lease.finish(error)
                 operation.lease = undefined
               }
@@ -370,7 +371,6 @@ export async function createExternalMcpConnection({
       lifetime.abort()
       authProvider.prepareAuthorization = undefined
       authProvider.beginAuthorization = undefined
-      await callbackServer?.close()
     })
     return connection
   }
@@ -394,7 +394,8 @@ export async function createExternalMcpConnection({
 
         if (
           (transport instanceof SSEClientTransport || transport instanceof StreamableHTTPClientTransport) &&
-          ((callbackServer && UnauthorizedError.isInstance(error)) || error instanceof McpAuthorizationCompleted)
+          ((initialAuthorization.callback && UnauthorizedError.isInstance(error)) ||
+            error instanceof McpAuthorizationCompleted)
         ) {
           try {
             if (error instanceof McpAuthorizationCompleted) authProvider.reloadCredentials()
@@ -453,7 +454,6 @@ export async function createExternalMcpConnection({
       initialAuthorization.lease?.finish(new Error('MCP connection authorization failed'))
       authProvider.prepareAuthorization = undefined
       authProvider.beginAuthorization = undefined
-      await callbackServer?.close()
     }
   }
 }

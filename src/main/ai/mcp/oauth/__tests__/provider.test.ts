@@ -1,5 +1,6 @@
 import fs from 'fs/promises'
 import http from 'http'
+import type { AddressInfo } from 'node:net'
 import os from 'os'
 import path from 'path'
 
@@ -15,6 +16,10 @@ import {
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { CallBackServer } from '../callback'
+
+vi.mock('open', () => ({ default: vi.fn() }))
+
 // The provider constructor reads application.getPath('feature.mcp.oauth'); the
 // unified mock supplies a deterministic path so construction never touches Electron.
 // We pass an explicit configDir per test, so storage actually lands in a temp dir.
@@ -23,6 +28,7 @@ vi.mock('@application', async () => {
   return mockApplicationFactory({})
 })
 vi.mock('electron', () => ({
+  app: { getLocale: () => 'en-US' },
   safeStorage: {
     isEncryptionAvailable: () => true,
     encryptString: (value: string) => Buffer.from(value),
@@ -170,6 +176,41 @@ describe('McpOAuthClientProvider.invalidateCredentials', () => {
       )
     }
   )
+
+  it('binds overlapping browser redirects to separate state and PKCE verifiers', async () => {
+    const sessions: CallBackServer[] = []
+    async function start(id: string) {
+      const provider = new McpOAuthClientProvider({ serverUrlHash: id, configDir })
+      const state = await provider.state()
+      await provider.saveCodeVerifier('verifier-' + id)
+      let session: CallBackServer | undefined
+      provider.prepareAuthorization = async (registeredState) => {
+        session = new CallBackServer({ port: 0, path: '/oauth/callback', state: registeredState })
+        sessions.push(session)
+        await session.getServer
+      }
+      await provider.redirectToAuthorization(new URL('https://example.com/authorize?state=' + state))
+      if (!session) throw new Error('Missing callback session')
+      const { port } = (await session.getServer).address() as AddressInfo
+      return { provider, session, url: `http://127.0.0.1:${port}/oauth/callback?state=${state}&code=${id}` }
+    }
+    try {
+      const [a, b] = await Promise.all([start('first'), start('second')])
+      expect(await a.session.getServer).toBe(await b.session.getServer)
+      for (const { url } of [b, a]) {
+        const response = await fetch(url)
+        await response.text()
+        expect(response.status).toBe(200)
+      }
+      for (const { provider, session } of [a, b]) {
+        const params = await session.waitForAuthCallback(1000)
+        await provider.validateCallbackState(params)
+        expect(await provider.codeVerifier()).toBe('verifier-' + params.get('code'))
+      }
+    } finally {
+      await Promise.all(sessions.map((session) => session.close()))
+    }
+  })
 
   it('rejects a callback with a mismatched state and consumes the saved state', async () => {
     const provider = makeProvider()

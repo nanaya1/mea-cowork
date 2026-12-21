@@ -1,95 +1,103 @@
-import { EventEmitter } from 'events'
-import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 import { UnauthorizedError } from '@modelcontextprotocol/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CallBackServer } from '../callback'
 
-describe('CallBackServer.waitForAuthCallback', () => {
-  let events: EventEmitter
-  let server: CallBackServer
+describe('shared MCP OAuth callback listener', () => {
+  const sessions: CallBackServer[] = []
+  function register(state: string, signal?: AbortSignal, port = 0) {
+    const session = new CallBackServer({ port, path: '/oauth/callback', state, signal })
+    sessions.push(session)
+    return session
+  }
 
-  beforeEach(() => {
-    vi.useFakeTimers()
-    events = new EventEmitter()
-    // Port 0 lets the OS pick a free ephemeral port, so the real HTTP server in
-    // the constructor never collides with another test or a running app.
-    server = new CallBackServer({ port: 0, path: '/oauth/callback', events })
-  })
+  async function send(session: CallBackServer, query: string, path = '/oauth/callback') {
+    const { port } = (await session.getServer).address() as AddressInfo
+    const response = await fetch(`http://127.0.0.1:${port}${path}?${query}`)
+    await response.text()
+    return response.status
+  }
 
   afterEach(async () => {
     vi.useRealTimers()
-    await server.close()
+    await Promise.all(sessions.splice(0).map((session) => session.close()))
   })
 
-  it('cancels authorization immediately and removes the callback waiter', async () => {
-    const controller = new AbortController()
-    const waiting = server.waitForAuthCallback(300_000, controller.signal)
-    controller.abort(new Error('request cancelled'))
-    await expect(waiting).rejects.toThrow('request cancelled')
-    expect(events.listenerCount('auth-callback-received')).toBe(0)
-  })
-
-  it('resolves with all callback parameters before the timeout', async () => {
-    const promise = server.waitForAuthCallback(1000)
-
-    events.emit('auth-callback-received', new URLSearchParams('code=the-auth-code&iss=https%3A%2F%2Fissuer&state=s'))
-
-    const params = await promise
-    expect(Object.fromEntries(params)).toEqual({
-      code: 'the-auth-code',
-      iss: 'https://issuer',
-      state: 's'
+  it('routes out-of-order callbacks, including one before its waiter, retaining issuer and errors', async () => {
+    const a = register('a')
+    const b = register('b')
+    const listener = await a.getServer
+    expect(await b.getServer).toBe(listener)
+    const first = a.waitForAuthCallback()
+    expect(await send(a, 'state=b&code=second&iss=https%3A%2F%2Fissuer')).toBe(200)
+    expect(await send(a, 'state=b&code=replay')).toBe(400)
+    expect(Object.fromEntries(await b.waitForAuthCallback())).toEqual({
+      state: 'b',
+      code: 'second',
+      iss: 'https://issuer'
     })
+    expect(listener.listening).toBe(true)
+    expect(await send(a, 'state=a&error=access_denied')).toBe(200)
+    expect((await first).get('error')).toBe('access_denied')
+    expect(listener.listening).toBe(false)
   })
 
-  it.each(['own timer', 'connect deadline'])(
-    'reports an abandoned consent page as unauthorized when the %s expires',
-    async (source) => {
-      const controller = new AbortController()
-      const promise = server.waitForAuthCallback(1000, controller.signal)
-      const assertion = expect(promise).rejects.toBeInstanceOf(UnauthorizedError)
-
-      if (source === 'own timer') await vi.advanceTimersByTimeAsync(1000)
-      else controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
-
-      await assertion
+  it('rejects ambiguous, unknown and malformed callbacks without consuming a valid session', async () => {
+    const a = register('a')
+    expect(() => register('a')).toThrow(/Duplicate/)
+    for (const query of [
+      'code=x',
+      'state=unknown&code=x',
+      'state=a&state=b&code=x',
+      'state=a',
+      'state=a&code=x&error=y'
+    ]) {
+      expect(await send(a, query)).toBe(400)
     }
-  )
-
-  it('does not reject after resolving (timer is cleared on success)', async () => {
-    const promise = server.waitForAuthCallback(1000)
-    events.emit('auth-callback-received', new URLSearchParams('code=first-code'))
-
-    await expect(promise).resolves.toBeInstanceOf(URLSearchParams)
-
-    // Advancing past the original timeout must not trigger any late rejection,
-    // and the listener must have been removed (no leak for a second emit).
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(events.listenerCount('auth-callback-received')).toBe(0)
+    expect(await send(a, 'state=a&code=x', '/oauth/callback-extra')).toBe(400)
+    expect(await send(a, 'state=a&code=ok')).toBe(200)
+    expect((await a.waitForAuthCallback()).get('code')).toBe('ok')
   })
 
-  it('retains a callback received before the authorization-code waiter is attached', async () => {
+  it.each(['cancel', 'timeout', 'deadline'])('isolates %s from other authorizations', async (source) => {
+    const controller = new AbortController()
+    const a = register('a', controller.signal)
+    const b = register('b')
+    await b.getServer
+    vi.useFakeTimers()
+    const waiting = a.waitForAuthCallback(1000)
+    const assertion =
+      source === 'cancel'
+        ? expect(waiting).rejects.toThrow('request cancelled')
+        : expect(waiting).rejects.toBeInstanceOf(UnauthorizedError)
+    if (source === 'timeout') await vi.advanceTimersByTimeAsync(1000)
+    else
+      controller.abort(
+        source === 'cancel' ? new Error('request cancelled') : new DOMException('timeout', 'TimeoutError')
+      )
+    await assertion
+    expect(vi.getTimerCount()).toBe(0)
     vi.useRealTimers()
-    const listener = await server.getServer
-    const { port } = listener.address() as AddressInfo
-    const status = await new Promise<number | undefined>((resolve, reject) => {
-      http
-        .get(`http://127.0.0.1:${port}/oauth/callback?code=early-code`, (response) => {
-          response.resume()
-          response.on('end', () => resolve(response.statusCode))
-        })
-        .on('error', reject)
-    })
-
-    expect(status).toBe(200)
-    expect((await server.waitForAuthCallback(100)).get('code')).toBe('early-code')
+    expect(await send(b, 'state=a&code=late')).toBe(400)
+    expect(await send(b, 'state=b&code=ok')).toBe(200)
+    expect((await b.waitForAuthCallback()).get('code')).toBe('ok')
   })
 
-  it('close resolves when listen failed so a bind failure can reject first', async () => {
-    const failed = new CallBackServer({ port: 99999, path: '/oauth/callback', events: new EventEmitter() })
+  it('releases the port for another flow after cancellation before waiting', async () => {
+    const controller = new AbortController()
+    const a = register('a', controller.signal)
+    const listener = await a.getServer
+    const { port } = listener.address() as AddressInfo
+    controller.abort()
+    await expect(a.waitForAuthCallback()).rejects.toThrow()
+    const next = register('next', undefined, port)
+    expect(await send(next, 'state=next&code=ok')).toBe(200)
+  })
+
+  it('cleans up failed listeners so later attempts can retry', async () => {
+    const failed = register('a', undefined, 99999)
     await expect(failed.getServer).rejects.toThrow()
     await expect(failed.close()).resolves.toBeUndefined()
   })

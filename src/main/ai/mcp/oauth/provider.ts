@@ -24,7 +24,7 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   private storage: JsonFileStorage
   private readonly authorizationFlow = new AsyncLocalStorage<{ discovery?: OAuthDiscoveryState; callback: boolean }>()
   public readonly config: Required<OAuthProviderOptions>
-  public prepareAuthorization?: () => Promise<void>
+  public prepareAuthorization?: (state: string) => Promise<void>
   public beginAuthorization?: () => Promise<void>
 
   constructor(options: OAuthProviderOptions & { serverUrl?: string }) {
@@ -106,7 +106,9 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     // Only an active authorized request can consume the callback and finish authorization.
     const prepareAuthorization = this.prepareAuthorization
     if (!prepareAuthorization) throw new UnauthorizedError()
-    await prepareAuthorization()
+    const state = await this.storage.getState()
+    if (!state) throw new UnauthorizedError()
+    await prepareAuthorization(state)
     if (this.prepareAuthorization !== prepareAuthorization) throw new UnauthorizedError()
     logger.info('MCP OAuth authorization redirect requested', {
       authorizationEndpoint: `${authorizationUrl.origin}${authorizationUrl.pathname}`,
