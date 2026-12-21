@@ -6774,6 +6774,7 @@
   "workspace.skill_catalog.empty": "Nessuna competenza corrispondente",
   "workspace.skill_catalog.install": "Installa {{name}}",
   "workspace.skill_catalog.installed": "Installata",
+  "workspace.skill_catalog.latest_version": "Ultima versione",
   "workspace.skill_catalog.load_failed": "Caricamento delle competenze consigliate non riuscito",
   "workspace.skill_catalog.loading": "Caricamento delle competenze consigliate…",
   "workspace.skill_catalog.my_installed": "Le mie installazioni",

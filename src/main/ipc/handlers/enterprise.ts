@@ -92,9 +92,9 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     const plugin = application.get('EnterprisePlugin')
     return { skills: await plugin.skills.list(force === true), installedSlugs: plugin.skills.installedSlugs() }
   },
-  'enterprise.skills.install': async ({ slug }) => {
-    if (isPersonalAccount()) await installPersonalSkill(slug)
-    else await application.get('EnterprisePlugin').skills.install(slug)
+  'enterprise.skills.install': async ({ slug, expectedVersion }) => {
+    if (isPersonalAccount()) await installPersonalSkill(slug, expectedVersion)
+    else await application.get('EnterprisePlugin').skills.install(slug, expectedVersion)
     return { ok: true }
   },
   'enterprise.skills.reportExec': async ({ slug, detail }) => {

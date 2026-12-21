@@ -6774,6 +6774,7 @@
   "workspace.skill_catalog.empty": "ไม่พบทักษะที่ตรงกัน",
   "workspace.skill_catalog.install": "ติดตั้ง {{name}}",
   "workspace.skill_catalog.installed": "ติดตั้งแล้ว",
+  "workspace.skill_catalog.latest_version": "เวอร์ชันล่าสุด",
   "workspace.skill_catalog.load_failed": "โหลดทักษะแนะนำไม่สำเร็จ",
   "workspace.skill_catalog.loading": "กำลังโหลดทักษะแนะนำ…",
   "workspace.skill_catalog.my_installed": "รายการที่ฉันติดตั้ง",

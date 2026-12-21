@@ -27,6 +27,7 @@ const orgSkillFacetSchema = z.strictObject({
 })
 
 const orgSkillItemSchema = z.strictObject({
+  installedVersion: z.string().optional(),
   resourceId: z.string().optional(),
   slug: z.string(),
   name: z.string(),
@@ -163,7 +164,7 @@ export const enterpriseRequestSchemas = {
     output: z.strictObject({ skills: z.array(orgSkillItemSchema), installedSlugs: z.array(z.string()) })
   }),
   'enterprise.skills.install': defineRoute({
-    input: z.strictObject({ slug: z.string() }),
+    input: z.strictObject({ slug: z.string(), expectedVersion: z.string().optional() }),
     output: z.strictObject({ ok: z.boolean() })
   }),
   // eslint-disable-next-line data-schema-key/valid-key -- Preserve the existing IPC route name.

@@ -146,6 +146,20 @@ describe('personal Cowork resource catalog', () => {
     })
     expect(await filterUsablePersonalSkills(installed)).toEqual(installed)
 
+    const first = installed.find((skill) => skill.sourceUrl?.endsWith(':42'))!
+    agentGlobalSkillService.updateGlobalEnabled(first.id, false)
+    item.version = '1.1.0'
+    expect((await listPersonalSkills()).skills[0].installedVersion).toBe('1.0.0')
+    await expect(installPersonalSkill('42', '1.0.0')).rejects.toThrow('版本已变化')
+    expect(agentGlobalSkillService.getById(first.id)?.version).toBe('1.0.0')
+    await installPersonalSkill('42', item.version)
+    expect(agentGlobalSkillService.getById(first.id)).toMatchObject({
+      version: item.version,
+      folderName: first.folderName,
+      isGlobalEnabled: false
+    })
+    expect((await listPersonalSkills()).skills[0].installedVersion).toBe(item.version)
+
     granted = false
     const local = { sourceUrl: 'file:///local/skill' }
     expect(await filterUsablePersonalSkills([...installed, local])).toEqual([local])

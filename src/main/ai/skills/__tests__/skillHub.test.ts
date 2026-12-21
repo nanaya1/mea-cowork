@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { setupTestDatabase } from '@test-helpers/db'
 import { net } from 'electron'
 import JSZip from 'jszip'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { application } from '@application'
+import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 
 import { listSkillHub, withSkillHubPackages } from '../skillHub'
 import type * as MockedModule from '../skillPaths'
@@ -17,7 +21,7 @@ vi.mock('../skillPaths', async (importOriginal) => ({
 
 const target = { id: 'target', version: '1.0.0' }
 
-async function mockDownload(corruptDependency = false) {
+async function mockDownload(corruptDependency = false, version = target.version) {
   vi.stubEnv('MAIN_VITE_SKILLHUB_BASE_URL', 'https://skillhub.example')
   const outer = new JSZip()
   const skills: Array<typeof target & { path: string; sha256: string }> = []
@@ -29,7 +33,7 @@ async function mockDownload(corruptDependency = false) {
     outer.file(entry, bytes)
     skills.push({
       id,
-      version: target.version,
+      version: id === target.id ? version : target.version,
       path: entry,
       sha256:
         corruptDependency && id === 'dependency' ? '0'.repeat(64) : createHash('sha256').update(bytes).digest('hex')
@@ -47,6 +51,36 @@ async function mockDownload(corruptDependency = false) {
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.mocked(net.fetch).mockReset()
+})
+
+describe('SkillHub manual updates', () => {
+  setupTestDatabase()
+  it('updates in place, preserves disabled state and rejects a downgrade', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'skillhub-update-'))
+    const spy = vi.spyOn(application, 'getPath').mockImplementation((key: string) => path.join(root, key))
+    try {
+      const { skillService } = await import('../SkillService')
+      async function install(version: string) {
+        vi.mocked(net.fetch).mockRejectedValueOnce(new Error('detail offline'))
+        await mockDownload(false, version)
+        return skillService.installSkillHub({ ...target, version })
+      }
+      await install(target.version)
+      const local = agentGlobalSkillService.listAll().find((skill) => skill.sourceUrl === 'skillhub:target@1.0.0')!
+      agentGlobalSkillService.updateGlobalEnabled(local.id, false)
+      await install('1.1.0')
+      await expect(install(target.version)).rejects.toThrow('different version')
+      expect(agentGlobalSkillService.getById(local.id)).toMatchObject({
+        folderName: local.folderName,
+        isGlobalEnabled: false,
+        sourceUrl: 'skillhub:target@1.1.0'
+      })
+      expect(agentGlobalSkillService.listAll()).toHaveLength(2)
+    } finally {
+      spy.mockRestore()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('SkillHub catalog URLs', () => {

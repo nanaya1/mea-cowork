@@ -159,9 +159,11 @@ export class OrgSkillCatalog {
   }
 
   /** 安装企业技能：下载（服务端校验）→ 解包 → SkillService.installSkillDir(source='org') → 上报 */
-  async install(slug: string): Promise<void> {
+  async install(slug: string, expectedVersion?: string): Promise<void> {
     // [enterprise] C1：install 复用 downloadAndInstall（含 state 记录 + install 上报）
-    await this.downloadAndInstall(slug)
+    const item = expectedVersion ? (await this.list(true)).find((skill) => skill.slug === slug) : undefined
+    if (expectedVersion && expectedVersion !== item?.version) throw new Error('技能版本已变化，请刷新目录后重试')
+    await this.downloadAndInstall(slug, item)
   }
 
   /** [enterprise] 将旧托管技能就地转成 local；ID、文件和 Agent 关联不变。 */
@@ -210,6 +212,7 @@ export class OrgSkillCatalog {
             source: string,
             sourceUrl: string | null,
             provenance?: {
+              remoteVersion?: string
               catalogDisplayMetadata?: {
                 displayName: string
                 displayNameEn: string
@@ -220,6 +223,7 @@ export class OrgSkillCatalog {
           ) => Promise<{ id?: string; folderName?: string }>
         }
       ).installSkillDir(skillDir, 'local', `org-skill:${slug}`, {
+        remoteVersion: item.version,
         catalogDisplayMetadata: {
           displayName: item.name,
           displayNameEn: '',

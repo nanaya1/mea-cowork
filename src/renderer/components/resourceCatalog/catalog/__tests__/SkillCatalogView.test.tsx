@@ -249,6 +249,7 @@ describe('SkillCatalogView', () => {
           name: 'Report',
           description: 'Catalog text',
           version: '3.0',
+          installedVersion: resourceId ? '1.0.1' : undefined,
           contentHash: '',
           downloadUrl: '',
           categories: [{ code: 'work', name: 'Work' }],
@@ -260,7 +261,9 @@ describe('SkillCatalogView', () => {
     render(<SkillCatalogView controller={data as never} secondary showDialogs={false} catalog={catalog} />)
     await userEvent.click(screen.getByRole('listitem', { name: 'Local' }))
     const dialog = within(screen.getByRole('dialog', { name: 'Report' }))
-    for (const value of ['Catalog text', 'v3.0', 'Work', 'PDF']) expect(dialog.getByText(value)).toBeVisible()
+    expect(dialog.queryByText('v3.0')).not.toBeInTheDocument()
+    for (const value of ['Catalog text', resourceId ? 'v1.0.1' : 'v1.0.0', 'Work', 'PDF'])
+      expect(dialog.getByText(value)).toBeVisible()
     expect(mocks.ipcRequest).not.toHaveBeenCalled()
   })
 

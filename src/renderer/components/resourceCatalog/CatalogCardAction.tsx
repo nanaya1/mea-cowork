@@ -1,4 +1,4 @@
-import { Check, LoaderCircle, MessageSquareMore, Plus, Trash2 } from 'lucide-react'
+import { Check, LoaderCircle, MessageSquareMore, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Tooltip } from '@cherrystudio/ui'
@@ -35,6 +35,7 @@ interface CatalogActionProps {
   busy: boolean
   disabled?: boolean
   status?: string
+  updateAvailable?: boolean
   installLabel?: string
   installedLabel?: string
   onInstall: () => void
@@ -42,7 +43,8 @@ interface CatalogActionProps {
 }
 
 export function CatalogCardAction({
-  installed,
+  installed: isInstalled,
+  updateAvailable,
   target,
   busy,
   disabled,
@@ -53,14 +55,17 @@ export function CatalogCardAction({
   onRemove
 }: CatalogActionProps) {
   const { t } = useTranslation()
+  const installed = isInstalled && !updateAvailable
   const label = onRemove
     ? t('library.org_skill.remove')
     : installed
       ? (installedLabel ?? t('library.org_skill.installed'))
       : busy
         ? t('library.org_skill.installing')
-        : (installLabel ?? t('library.org_skill.install'))
-  const Icon = onRemove ? Trash2 : installed ? Check : Plus
+        : updateAvailable
+          ? t('settings.skills.remote.update')
+          : (installLabel ?? t('library.org_skill.install'))
+  const Icon = onRemove ? Trash2 : installed ? Check : updateAvailable ? RefreshCw : Plus
 
   return installed && target && !onRemove ? (
     <div className="self-start">
