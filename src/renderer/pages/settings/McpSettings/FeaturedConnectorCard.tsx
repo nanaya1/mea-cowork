@@ -1,4 +1,4 @@
-import { Check, Hourglass, LoaderCircle, Plus, RotateCcw, Unlink } from 'lucide-react'
+import { Check, ChevronDown, CircleAlert, Hourglass, LoaderCircle, Plus, RotateCcw, Unlink } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -14,8 +14,10 @@ import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import type { McpRuntimeStatus } from '@shared/data/cache/cacheValueTypes'
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { redactSecretText } from '@shared/utils/redaction'
 
 import { ConnectorMetadata } from './ConnectorMetadata'
+import McpLogsTab from './McpLogsTab'
 
 export function matchesConnector(connector: OrgConnectorItem, server: McpServer) {
   if (connector.sourceReference) return server.reference === connector.sourceReference
@@ -67,15 +69,15 @@ export function FeaturedConnectorCard({
     serverId?: string
   }>()
   const [stopping, setStopping] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<string>()
   const { trigger: update } = useMutation('PATCH', '/mcp-servers/:id', { refresh: ['/mcp-servers'] })
   // Persist any trust change together with activation for the resolved server ID.
   const { ensureServerTrusted } = useMcpServerTrust(() => {})
   const active = server?.isActive
   const waiting = active && runtime?.authorizing
   const connected = active && runtime?.state === 'connected'
-  const busy = stopping || !!attempt || installing || (active && runtime?.state === 'connecting' && !failed)
-  const error = failed || (active && runtime?.state === 'error')
+  const busy = stopping || !!attempt || installing || (active && runtime?.state === 'connecting' && !failure)
+  const error = failure || (active && runtime?.state === 'error')
   const status = ambiguous
     ? 'unavailable'
     : waiting
@@ -167,7 +169,7 @@ export function FeaturedConnectorCard({
     const { signal } = controller
     if (disconnect) setStopping(true)
     else setAttempt({ controller })
-    setFailed(false)
+    setFailure(undefined)
     try {
       if (disconnect && server) {
         await ipcApi.request('mcp.server.remove', { serverId: server.id })
@@ -196,9 +198,9 @@ export function FeaturedConnectorCard({
       await activation
       if (signal.aborted) return
       await ipcApi.request('mcp.server.refresh_tools', { serverId: target.id })
-    } catch {
+    } catch (cause) {
       if (signal.aborted) return
-      setFailed(true)
+      setFailure((cause instanceof Error ? cause.message : String(cause ?? '')) || t('error.unknown'))
       toast.error(
         disconnect ? t('settings.mcp.runtimeStatus.error') : t('settings.mcp.addServer.importFrom.connectionFailed')
       )
@@ -282,9 +284,39 @@ export function FeaturedConnectorCard({
                 </Button>
               )}
             </div>
-          }
-        />
+          }>
+          {status === 'error' && (
+            <ConnectorFailure key={server?.id} serverId={server?.id} reason={runtime?.lastError || failure} />
+          )}
+        </CatalogDetailDialog>
       )}
     </>
+  )
+}
+
+function ConnectorFailure({ serverId, reason }: { serverId?: string; reason?: string }) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const message = reason?.includes('Dynamic Client Registration rejected (HTTP 429)')
+    ? t('settings.mcp.connector.registrationLimited')
+    : redactSecretText(reason || t('error.unknown'))
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 font-semibold">
+          <CircleAlert className="size-4" />
+          {t('settings.mcp.connector.failureReason')}
+        </h3>
+        {serverId && (
+          <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? t('settings.mcp.connector.collapseLogs') : t('settings.mcp.connector.viewLogs')}
+            <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} />
+          </Button>
+        )}
+      </div>
+      <p className="selectable leading-6">{message}</p>
+      {expanded && serverId && <McpLogsTab serverId={serverId} />}
+    </section>
   )
 }

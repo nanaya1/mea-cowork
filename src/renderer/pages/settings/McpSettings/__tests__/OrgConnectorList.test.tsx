@@ -8,8 +8,9 @@ vi.unmock('@cherrystudio/ui')
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   request: vi.fn(),
+  unsubscribe: vi.fn(),
   confirm: vi.fn(),
-  status: { state: 'connected' } as { state: string; authorizing?: boolean },
+  status: { state: 'connected' } as { state: string; lastError?: string; authorizing?: boolean },
   servers: [] as { id: string; name: string; reference?: string; isActive: boolean }[],
   install: vi.fn(),
   refetchMcpServers: vi.fn(),
@@ -33,7 +34,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@renderer/hooks/useMcpRuntimeStatus', () => ({ useMcpRuntimeStatusMap: () => ({ local: mocks.status }) }))
 vi.mock('@renderer/services/popup', () => ({ popup: { confirm: mocks.confirm } }))
-vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.request } }))
+vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.request, on: () => mocks.unsubscribe } }))
 vi.mock('@data/hooks/useDataApi', () => ({ useMutation: () => ({ trigger: mocks.update }) }))
 vi.mock('@renderer/hooks/useOrgConnectors', () => ({
   useOrgConnectors: () => ({
@@ -182,14 +183,27 @@ describe('OrgConnectorList', () => {
     const user = userEvent.setup()
     mocks.servers = [{ id: 'local', name: 'Weather', reference: 'source', isActive: true }]
     Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
-    mocks.status = { state: 'error' }
+    mocks.status = { state: 'error', lastError: 'Dynamic Client Registration rejected (HTTP 429)' }
+    mocks.request.mockResolvedValueOnce([{ timestamp: 1, level: 'error', message: 'Registration rejected' }])
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
     const view = render(<OrgConnectorList filter="disconnected" />)
     await user.click(screen.getByRole('button', { name: 'Weather' }))
     const dialog = within(screen.getByRole('dialog'))
     expect(dialog.getByRole('button', { name: 'common.retry' })).toBeEnabled()
     expect(dialog.getByRole('button', { name: 'settings.mcp.connector.disconnect' })).toBeEnabled()
+    expect(dialog.getByText('settings.mcp.connector.registrationLimited')).toBeVisible()
+    expect(mocks.request).not.toHaveBeenCalledWith('mcp.server.get_logs', expect.anything())
+    await user.click(dialog.getByText('settings.mcp.connector.viewLogs'))
+    expect(await dialog.findByText('Registration rejected')).toBeVisible()
+    expect(mocks.request).toHaveBeenCalledWith('mcp.server.get_logs', { serverId: 'local' })
+    await user.click(dialog.getByRole('button', { name: 'settings.mcp.copyLogs' }))
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining('Registration rejected'))
+    await user.click(dialog.getByText('settings.mcp.connector.collapseLogs'))
+    expect(mocks.unsubscribe).toHaveBeenCalledOnce()
+    expect(dialog.queryByText('Registration rejected')).toBeNull()
     mocks.status = { state: 'connected' }
     view.rerender(<OrgConnectorList filter="disconnected" />)
+    expect(dialog.queryByText('settings.mcp.connector.failureReason')).toBeNull()
     expect(dialog.getByText('settings.mcp.runtimeStatus.connected')).toBeVisible()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Weather' })).not.toBeInTheDocument())
