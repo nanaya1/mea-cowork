@@ -270,8 +270,9 @@ customizations:
     title: MEA application identity and protocol
     owner: main
     # behavior: Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790.
-    behavior: Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790. Preserve the blue-green brand icon across application packages, UI logos, default avatar, and tray icons; macOS tray artwork must retain a transparent monochrome mask. Use 雪浪工匠 for user-facing product and default assistant names, personal login introductions, model diagnostics and provider authorization labels in every locale. Use 雪浪工匠 in data reset warnings and CLI version mismatch messages for system and bundled tools. Display built-in MEA Cowork MCP providers as 雪浪工匠 and support both search terms without changing stored values. Use 雪浪工匠 in the relocation target_in_use message. Use 雪浪工匠 in restore errors while keeping MEA Cowork as the backup appName. Use 雪浪工匠 in Windows CLI titles and launch banners. Use 雪浪工匠 for the Linux AppImage URL handler and autostart names, and 雪浪工匠 AI 助手 for the autostart comment. Use 雪浪工匠 as the Joplin export source and the default editable Obsidian export source. Use 雪浪工匠统一网关 and 雪浪工匠：<provider> for DeepSeek Harness display names. Preserve technical MEA Cowork identifiers and custom assistant names. Use MEA Cowork for both company and product in local crash reports with uploads disabled. Resolve meacowork.home, meacowork.bin and meacowork.config under the existing MEA profile root.
+    behavior: Use com.xuelangyun.gongjiangai only for Mac App Store builds. Keep MEACowork productName, com.meacowork.desktop appId, meacowork:// protocol, API gateway port 24333, and OpenClaw port 19790. Preserve the blue-green brand icon across application packages, UI logos, default avatar, and tray icons; macOS tray artwork must retain a transparent monochrome mask. Use 雪浪工匠 for user-facing product and default assistant names, personal login introductions, model diagnostics and provider authorization labels in every locale. Use 雪浪工匠 in data reset warnings and CLI version mismatch messages for system and bundled tools. Display built-in MEA Cowork MCP providers as 雪浪工匠 and support both search terms without changing stored values. Use 雪浪工匠 in the relocation target_in_use message. Use 雪浪工匠 in restore errors while keeping MEA Cowork as the backup appName. Use 雪浪工匠 in Windows CLI titles and launch banners. Use 雪浪工匠 for the Linux AppImage URL handler and autostart names, and 雪浪工匠 AI 助手 for the autostart comment. Use 雪浪工匠 as the Joplin export source and the default editable Obsidian export source. Use 雪浪工匠统一网关 and 雪浪工匠：<provider> for DeepSeek Harness display names. Preserve technical MEA Cowork identifiers and custom assistant names. Use MEA Cowork for both company and product in local crash reports with uploads disabled. Resolve meacowork.home, meacowork.bin and meacowork.config under the existing MEA profile root.
     touchpoints:
+      - scripts/packaging/mas.zsh
       - src/main/services/deepSeekHarness/DeepSeekHarnessService.ts
       - src/renderer/components/ObsidianExportDialog.tsx
       - src/renderer/services/ExportService.ts
@@ -339,7 +340,7 @@ customizations:
   - id: branded-native-helpers-and-settings
     title: MEA Cowork 原生组件与设置文案
     owner: main
-    behavior: 正式版的 macOS 电脑操作组件从固定 fork 提交构建，使用 MEA Cowork 名称并保留 Bundle ID。语音授权、搜索测试、API 网关和设置帮助采用 MEA Cowork 品牌。保留旧 GitHub Token 配置兼容并从助理产品清单隐藏 CherryIN。两套回归 CLI 的判定和错误输出统一使用 MEA Cowork。
+    behavior: 正式版的 macOS 电脑操作组件从固定 fork 提交构建，使用 MEA Cowork 名称并保留 Bundle ID。macOS 语音助手嵌入 com.xuelangyun.gongjiangai.system-speech 作为 CFBundleIdentifier。语音授权、搜索测试、API 网关和设置帮助采用 MEA Cowork 品牌。保留旧 GitHub Token 配置兼容并从助理产品清单隐藏 CherryIN。两套回归 CLI 的判定和错误输出统一使用 MEA Cowork。
     touchpoints:
       - scripts/packaging/after-pack.js
       - scripts/packaging/build-mac-computer-use.js

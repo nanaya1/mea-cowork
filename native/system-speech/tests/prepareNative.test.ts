@@ -21,6 +21,7 @@ function fixture(platform = 'win32', arch = 'x64') {
     source,
     join(packageRoot, platform === 'win32' ? 'windows/build.cmd' : 'native/Package.swift')
   ]
+  if (platform === 'darwin') files.push(join(packageRoot, 'native/Info.plist'))
   for (const file of files) {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, 'initial source')
@@ -69,6 +70,15 @@ describe('development native speech preparation', () => {
     })
     expect(result).toEqual({ helperPath: input.helperPath, rebuilt: false })
     expect(readFileSync(input.helperPath, 'utf8')).toBe('win32-x64: initial source')
+  })
+
+  it('rebuilds the macOS helper when its embedded Info.plist changes', () => {
+    const input = fixture('darwin', 'arm64')
+    input.build(input.arch, input.platform)
+    utimesSync(input.helperPath, 2, 2)
+    expect(prepareNativeHelper(input).rebuilt).toBe(false)
+    utimesSync(join(input.packageRoot, 'native/Info.plist'), 3, 3)
+    expect(prepareNativeHelper(input).rebuilt).toBe(true)
   })
 
   it('rebuilds after a native source change instead of launching an outdated helper', () => {

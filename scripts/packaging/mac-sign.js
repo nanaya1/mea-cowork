@@ -15,6 +15,7 @@ function createOptionsForFile(appPath, originalOptionsForFile) {
 }
 
 async function signMacApp(configuration, signer = signAsync) {
+  if (configuration.platform === 'mas') return signer(configuration)
   await signer({
     ...configuration,
     optionsForFile: createOptionsForFile(configuration.app, configuration.optionsForFile)

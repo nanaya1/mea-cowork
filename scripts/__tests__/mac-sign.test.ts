@@ -111,6 +111,19 @@ describe('macOS signing policy', () => {
     })
   })
 
+  it('preserves sandbox inheritance for MAS speech helpers', async () => {
+    const configuration = {
+      platform: 'mas',
+      app: appPath,
+      optionsForFile: () => ({ entitlements: 'build/entitlements.mas.inherit.plist' })
+    }
+    let received: typeof configuration | undefined
+    await signMacApp(configuration, async (options: typeof configuration) => {
+      received = options
+    })
+    expect(received?.optionsForFile).toBe(configuration.optionsForFile)
+  })
+
   it('wires the custom signer without weakening the inherited Electron policy', () => {
     const builder = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8')) as {
       mac: { entitlementsInherit?: string; sign?: string; signIgnore?: string | string[] }

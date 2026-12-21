@@ -30,7 +30,11 @@ function prepareNativeHelper({
     join(packageRoot, 'scripts', 'build-native.cjs'),
     ...(platform === 'win32'
       ? [join(packageRoot, 'windows', 'SystemSpeechHelper.cpp'), join(packageRoot, 'windows', 'build.cmd')]
-      : [join(packageRoot, 'native', 'Package.swift'), ...swiftSources(join(packageRoot, 'native', 'Sources'))])
+      : [
+          join(packageRoot, 'native', 'Package.swift'),
+          join(packageRoot, 'native', 'Info.plist'),
+          ...swiftSources(join(packageRoot, 'native', 'Sources'))
+        ])
   ]
   const helper = statSync(helperPath, { throwIfNoEntry: false })
   if (

@@ -72,7 +72,9 @@ function copyComputerUseRuntime(context, runtimeRoot, noticesRoot) {
 exports.installComputerUseRuntime = installComputerUseRuntime
 
 exports.default = async function (context) {
-  installComputerUseRuntime(context)
+  const runtimeContext =
+    context.electronPlatformName === 'mas' ? { ...context, electronPlatformName: 'darwin' } : context
+  installComputerUseRuntime(runtimeContext)
   const platform = context.packager.platform.name
   if (platform === 'windows') {
     fs.rmSync(path.join(context.appOutDir, 'LICENSE.electron.txt'), { force: true })

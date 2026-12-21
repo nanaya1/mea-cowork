@@ -29,6 +29,8 @@
     "build:mac:arm64": "dotenv pnpm run build && electron-builder --mac --arm64",
     "build:mac:arm64:cn": "pnpm run build:cn && electron-builder --config electron-builder.cn.config.cjs --mac --arm64",
     "build:mac:cn": "pnpm run build:cn && electron-builder --config electron-builder.cn.config.cjs --mac --arm64 --x64",
+    "build:mac:mas": "pnpm run build && zsh scripts/packaging/mas.zsh prod",
+    "build:mac:mas:dev": "pnpm run build && zsh scripts/packaging/mas.zsh dev",
     "build:mac:x64": "dotenv pnpm run build && electron-builder --mac --x64",
     "build:mac:x64:cn": "pnpm run build:cn && electron-builder --config electron-builder.cn.config.cjs --mac --x64",
     "build:release": "node scripts/release/js-bundle.js build global",
