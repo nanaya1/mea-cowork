@@ -14,6 +14,7 @@ const mcpCatalogMock = vi.hoisted(() => ({
   refreshTools: vi.fn().mockResolvedValue(undefined)
 }))
 const interactionMocks = vi.hoisted(() => ({
+  showMainWindow: vi.fn(),
   getWindow: vi.fn<() => object | undefined>(() => ({})),
   send: vi.fn(),
   broadcastToType: vi.fn()
@@ -26,6 +27,7 @@ vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   return mockApplicationFactory({
     McpCatalogService: mcpCatalogMock,
+    MainWindowService: { showMainWindow: interactionMocks.showMainWindow },
     WindowManager: { getWindow: interactionMocks.getWindow },
     IpcApiService: { send: interactionMocks.send, broadcastToType: interactionMocks.broadcastToType }
   } as Record<string, unknown>)
@@ -465,6 +467,29 @@ describe('McpRuntimeService connect retry gate', () => {
     await expect(service.listTools(server.id)).rejects.toBe(rejected)
     await service.restartServer(server.id)
     expect(create).toHaveBeenCalledTimes(3)
+  })
+
+  it('raises the main window once only for successful interactive authorization', async () => {
+    const service = new McpRuntimeService()
+    interactionMocks.showMainWindow.mockReset()
+    connectionFactoryMocks.createExternal.mockResolvedValue(connection)
+    await service.getServerVersion(server.id)
+    const { oauthCoordinator } = connectionFactoryMocks.createExternal.mock.calls[0][0]
+    const controller = new AbortController()
+    const failed = await oauthCoordinator.begin(server.id, controller.signal)
+    failed.finish(new Error('token exchange failed'))
+    const cancelled = await oauthCoordinator.begin(server.id, controller.signal)
+    controller.abort()
+    cancelled.finish()
+    expect(interactionMocks.showMainWindow).not.toHaveBeenCalled()
+
+    const success = await oauthCoordinator.begin(server.id, new AbortController().signal)
+    interactionMocks.showMainWindow.mockImplementationOnce(() => {
+      throw new Error('window unavailable')
+    })
+    success.finish()
+    success.finish()
+    expect(interactionMocks.showMainWindow).toHaveBeenCalledTimes(1)
   })
 
   it('shows browser authorization and stops reconnecting after the user cancels it', async () => {

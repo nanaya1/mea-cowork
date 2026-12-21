@@ -9,6 +9,8 @@ export interface McpAuthorizationLease {
 export class McpOAuthCoordinator {
   private readonly pending = new Map<string, { done: Promise<void>; lease: McpAuthorizationLease }>()
 
+  constructor(private readonly onAuthorized?: () => void) {}
+
   async begin(target: string, signal: AbortSignal): Promise<McpAuthorizationLease> {
     signal.throwIfAborted()
     const existing = this.pending.get(target)
@@ -34,6 +36,7 @@ export class McpOAuthCoordinator {
         if (error === undefined) resolve()
         else reject(error)
         controller.abort(error)
+        if (error === undefined) this.onAuthorized?.()
       }
     }
     this.pending.set(target, { done, lease })

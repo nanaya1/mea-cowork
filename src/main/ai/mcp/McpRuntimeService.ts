@@ -241,7 +241,13 @@ export class McpRuntimeService extends BaseService {
   private pendingInteractions = new Map<string, PendingInteraction>()
   private desktopRequests = new Map<string, AbortController>()
   private serverLogs = new ServerLogBuffer(200)
-  private readonly oauthCoordinator = new McpOAuthCoordinator()
+  private readonly oauthCoordinator = new McpOAuthCoordinator(() => {
+    try {
+      application.get('MainWindowService').showMainWindow()
+    } catch (error) {
+      logger.warn('Failed to show the main window after MCP authorization', { error })
+    }
+  })
   private stopping = false
   private readonly _onToolListChanged = new Emitter<McpToolListChangedEvent>()
   readonly onToolListChanged: Event<McpToolListChangedEvent> = this._onToolListChanged.event
