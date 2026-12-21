@@ -58,6 +58,27 @@ describe('QueuedFollowupsDock', () => {
     await i18n.changeLanguage('en-US')
   })
 
+  it('shows the full queued filename on hover', async () => {
+    const user = userEvent.setup()
+    const label = '长文件名'.repeat(30) + '.jpg'
+    const file = { id: 'file:1', kind: 'file', label, description: 'attachment', index: 0, textOffset: 0 }
+    render(
+      <QueuedFollowupsDock
+        items={[{ ...items[0], draft: { text: '', tokens: [file] } }]}
+        paused={false}
+        onTogglePause={vi.fn()}
+        onSteer={vi.fn()}
+        onEdit={vi.fn()}
+        onRemove={vi.fn()}
+        onReorder={vi.fn()}
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Queued (1)' }))
+    await user.hover(screen.getByText(label))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(label)
+  })
+
   it('keeps folded actions out of keyboard navigation and toggles from the focused header', async () => {
     const user = userEvent.setup()
     const onTogglePause = vi.fn()

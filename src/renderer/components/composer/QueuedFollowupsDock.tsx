@@ -32,10 +32,11 @@ function DraftTokenChips({ item, hasText }: { item: FollowupQueueItem; hasText: 
   const tokens = (item.draft?.tokens ?? []).filter((token) => isComposerInputTokenKind(token.kind))
   if (tokens.length === 0) return null
   return (
-    <div className={cn('flex flex-wrap gap-1', hasText && 'mt-1')}>
+    <div className={cn('flex flex-wrap gap-1 *:min-w-0', hasText && 'mt-1')}>
       {tokens.map((token) => (
         <ComposerToken
           key={token.id}
+          readOnly={token.kind === 'file'}
           token={
             {
               id: token.id,
@@ -83,8 +84,8 @@ function QueuedFollowupRow({
         className="text-muted-foreground flex shrink-0 cursor-grab items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 data-[dragging=true]:opacity-100">
         <GripVertical className="size-4" />
       </span>
-      <div className="min-w-0 flex-1">
-        {previewText ? <span className="line-clamp-2 text-sm text-foreground">{previewText}</span> : null}
+      <div className="min-w-0 flex-1 overflow-hidden">
+        {previewText ? <span className="line-clamp-2 text-sm wrap-anywhere text-foreground">{previewText}</span> : null}
         <DraftTokenChips item={item} hasText={Boolean(previewText)} />
       </div>
       <div className="text-muted-foreground flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
@@ -180,17 +181,17 @@ export function QueuedFollowupsDock({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-muted-foreground h-6 min-h-0 flex-1 justify-start gap-1 px-0 text-xs font-normal shadow-none transition-colors hover:bg-transparent"
+          className="text-muted-foreground h-6 min-h-0 min-w-0 flex-1 justify-start gap-1 px-0 text-xs font-normal shadow-none transition-colors hover:bg-transparent"
           aria-expanded={isExpanded}
           aria-controls={listId}
           onClick={(event) => {
             setShouldAnimate(event.detail > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
             setIsExpanded((value) => !value)
           }}>
-          {t('chat.input.followup_queue.title', { count: items.length })}
+          <span className="truncate">{t('chat.input.followup_queue.title', { count: items.length })}</span>
           <span
             aria-hidden
-            className="inline-flex"
+            className="inline-flex shrink-0"
             style={{
               transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)',
               transitionProperty: 'transform',
