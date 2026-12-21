@@ -22797,6 +22797,72 @@
       }
     },
     {
+      "capabilities": [
+        "function-call",
+        "reasoning",
+        "image-recognition",
+        "video-recognition",
+        "structured-output",
+        "file-input"
+      ],
+      "contextWindow": 1000000,
+      "family": "mem",
+      "id": "mem-1-0",
+      "inputModalities": ["text", "image", "video"],
+      "maxOutputTokens": 131072,
+      "metadata": {},
+      "name": "MEM-1.0",
+      "outputModalities": ["text"],
+      "ownedBy": "xuelang",
+      "reasoning": {
+        "controls": [
+          {
+            "kind": "effort",
+            "values": ["low", "high", "max"]
+          }
+        ],
+        "supportedEfforts": ["low", "high", "max"]
+      }
+    },
+    {
+      "capabilities": [
+        "function-call",
+        "reasoning",
+        "image-recognition",
+        "video-recognition",
+        "structured-output",
+        "file-input"
+      ],
+      "contextWindow": 1000000,
+      "family": "mem",
+      "id": "mem-1-0-flash",
+      "inputModalities": ["text", "image", "video"],
+      "maxInputTokens": 1000000,
+      "maxOutputTokens": 131072,
+      "metadata": {},
+      "name": "MEM-1.0-Flash",
+      "outputModalities": ["text"],
+      "ownedBy": "xuelang",
+      "reasoning": {
+        "controls": [
+          {
+            "kind": "effort",
+            "values": ["none", "low", "medium", "xhigh"]
+          },
+          {
+            "kind": "budget",
+            "max": 38912,
+            "min": 1024
+          }
+        ],
+        "supportedEfforts": ["none", "low", "medium", "xhigh"],
+        "thinkingTokenLimits": {
+          "max": 38912,
+          "min": 1024
+        }
+      }
+    },
+    {
       "capabilities": ["embedding"],
       "contextWindow": 512,
       "id": "bce-embedding-base-v1",
@@ -24001,5 +24067,5 @@
       }
     }
   ],
-  "version": "5768b59296f4a91b"
+  "version": "a09cae4b9fe3870f"
 }

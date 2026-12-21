@@ -287,6 +287,9 @@ export const REASONING_FAMILY_RULES: readonly ReasoningFamilyRule[] = [
     toggle: true
   },
   { pattern: 'mimo-v2[.-]5-pro-ultraspeed' },
+  // xuelang
+  { pattern: '^mem-1[.-]0$', effort: ['low', 'high', 'max'], toggle: false },
+  { pattern: '^mem-1[.-]0-flash$', toggle: true },
   // zhipu
   { pattern: 'glm-5[.-]3(?:-|$)', effort: ['low', 'high', 'max'], toggle: false },
   { pattern: 'glm-?5|glm-4[.-][567]', toggle: true },

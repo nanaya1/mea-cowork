@@ -40,19 +40,21 @@ describe('xuelang provider registry entry', () => {
     expect(provider.endpointConfigs?.['openai-chat-completions']?.reasoningFormat?.type).toBe('openai-chat')
   })
 
-  it('maps MEM-27B to Qwen metadata in both source and generated catalogs', () => {
+  it('maps MEM-1.0-Flash to its own preset in both source and generated catalogs', () => {
     expect(provider.overrides).toContainEqual(
-      expect.objectContaining({ apiModelId: 'MEM-27B', modelId: 'qwen3-8-27b', name: 'MEM 27B' })
+      expect.objectContaining({ apiModelId: 'MEM-1.0-Flash', modelId: 'mem-1-0-flash', name: 'MEM-1.0-Flash' })
     )
     const resolved = lookupRegistryModel(
       ModelListSchema.parse(models).models,
       ProviderModelListSchema.parse(providerModels).overrides,
       'xuelang',
-      'MEM-27B'
+      'MEM-1.0-Flash'
     )
-    expect(resolved.registryOverride).toMatchObject({ apiModelId: 'MEM-27B', modelId: 'qwen3-8-27b' })
+    expect(resolved.registryOverride).toMatchObject({ apiModelId: 'MEM-1.0-Flash', modelId: 'mem-1-0-flash' })
     expect(resolved.presetModel).toMatchObject({
-      id: 'qwen3-8-27b',
+      id: 'mem-1-0-flash',
+      ownedBy: 'xuelang',
+      maxInputTokens: 1_000_000,
       capabilities: expect.arrayContaining(['function-call', 'reasoning']),
       inputModalities: ['text', 'image', 'video'],
       contextWindow: 1_000_000,
@@ -62,15 +64,21 @@ describe('xuelang provider registry entry', () => {
 
   it('keeps serving the configured models in both editions', () => {
     expect(provider.availableInEditions).toEqual(['global', 'cn'])
-    expect(provider.overrides?.map((o) => o.apiModelId)).toEqual(['MEM-27B', 'Qwen3.8-27B', 'chemindustry'])
+    expect(provider.overrides?.map((o) => o.apiModelId)).toEqual([
+      'MEM-1.0',
+      'MEM-1.0-Flash',
+      'Qwen3.8-27B',
+      'chemindustry'
+    ])
   })
 })
 
-it('resolves the canonical Qwen model and the MEM alias independently of catalog order', () => {
+it('resolves the canonical Qwen model and the MEM model independently of catalog order', () => {
   const rows = ProviderModelListSchema.parse(providerModels).overrides.filter((row) => row.providerId === 'xuelang')
+  expect(rows.map((row) => row.apiModelId)).not.toContain('MEM-27B')
   for (const ordered of [rows, [...rows].reverse()]) {
     const index = new ProviderModelIndex(ordered)
     expect(index.findOverride('xuelang', 'qwen3-8-27b')?.apiModelId).toBe('Qwen3.8-27B')
-    expect(index.findOverride('xuelang', 'MEM-27B')?.apiModelId).toBe('MEM-27B')
+    expect(index.findOverride('xuelang', 'MEM-1.0-Flash')?.apiModelId).toBe('MEM-1.0-Flash')
   }
 })

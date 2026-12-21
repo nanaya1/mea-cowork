@@ -32,12 +32,11 @@ export default defineProvider({
     }
   },
   overrides: [
+    { apiModelId: 'MEM-1.0', modelId: 'mem-1-0', name: 'MEM-1.0' },
     {
-      apiModelId: 'MEM-27B',
-      modelId: 'qwen3-8-27b',
-      name: 'MEM 27B',
-      capabilities: { force: ['function-call', 'reasoning', 'image-recognition'] },
-      limits: { maxInputTokens: 1_000_000 }
+      apiModelId: 'MEM-1.0-Flash',
+      modelId: 'mem-1-0-flash',
+      name: 'MEM-1.0-Flash'
     },
     {
       apiModelId: 'Qwen3.8-27B',

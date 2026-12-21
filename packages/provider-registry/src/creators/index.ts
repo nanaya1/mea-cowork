@@ -60,6 +60,7 @@ import voyage from './voyage'
 import writer from './writer'
 import xai from './xai'
 import xiaomi from './xiaomi'
+import xuelang from './xuelang'
 import youdao from './youdao'
 import zhipu from './zhipu'
 
@@ -120,6 +121,7 @@ export const CREATORS: Creator[] = [
   writer,
   xai,
   xiaomi,
+  xuelang,
   youdao,
   zhipu
 ]

@@ -146,8 +146,8 @@ describe('personal Xuelang model sync', () => {
   it.each([
     ['gpt-5-mini', false],
     ['gpt-5-mini', true],
-    ['MEM-27B', false],
-    ['MEM-27B', true]
+    ['MEM-1.0-Flash', false],
+    ['MEM-1.0-Flash', true]
   ] as const)('refreshes %s legacy capability defaults (explicit edit: %s)', async (modelId, explicit) => {
     modelService.create([
       {
@@ -211,22 +211,36 @@ describe('personal Xuelang model sync', () => {
     expect(preferences.get('chat.default_model_id')).toBe('openai::gpt-4o')
   })
 
-  it.each([false, true])('resolves MEM-27B metadata after sync (legacy row: %s)', async (legacy) => {
+  it('keeps MEM-1.0 and Flash presets distinct after sync', async () => {
+    const models = ['MEM-1.0', 'MEM-1.0-Flash'].map((id) => ({ id, endpointTypes: ['openai-responses' as const] }))
+    await applyPersonalModelSnapshot({ ...snapshot, providers: [{ ...assignment, models }] }, identity)
+    expect(modelService.getByKey('xuelang', 'MEM-1.0')).toMatchObject({
+      apiModelId: 'MEM-1.0',
+      presetModelId: 'mem-1-0',
+      contextWindow: 1_000_000,
+      maxOutputTokens: 131_072,
+      inputModalities: ['text', 'image', 'video'],
+      reasoning: { selectableEfforts: ['low', 'high', 'max'] }
+    })
+    expect(modelService.getByKey('xuelang', 'MEM-1.0-Flash')?.presetModelId).toBe('mem-1-0-flash')
+  })
+
+  it.each([false, true])('resolves MEM-1.0-Flash metadata after sync (legacy row: %s)', async (legacy) => {
     if (legacy) {
-      modelService.create([{ dto: { providerId: 'xuelang', modelId: 'MEM-27B', name: 'MEM 27B' } }])
+      modelService.create([{ dto: { providerId: 'xuelang', modelId: 'MEM-1.0-Flash', name: 'MEM-1.0-Flash' } }])
     }
     const known = {
       ...snapshot,
-      providers: [{ ...assignment, models: [{ id: 'MEM-27B', endpointTypes: ['openai-responses'] }] }]
+      providers: [{ ...assignment, models: [{ id: 'MEM-1.0-Flash', endpointTypes: ['openai-responses'] }] }]
     }
     await applyPersonalModelSnapshot(known, identity)
     await applyPersonalModelSnapshot(known, identity)
 
-    const model = modelService.getByKey('xuelang', 'MEM-27B')
+    const model = modelService.getByKey('xuelang', 'MEM-1.0-Flash')
     expect(model).toMatchObject({
-      id: 'xuelang::MEM-27B',
-      apiModelId: 'MEM-27B',
-      presetModelId: 'qwen3-8-27b',
+      id: 'xuelang::MEM-1.0-Flash',
+      apiModelId: 'MEM-1.0-Flash',
+      presetModelId: 'mem-1-0-flash',
       capabilities: expect.arrayContaining(['reasoning', 'function-call']),
       inputModalities: ['text', 'image', 'video'],
       contextWindow: 1_000_000,

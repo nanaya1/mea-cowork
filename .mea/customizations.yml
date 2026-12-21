@@ -646,7 +646,7 @@ customizations:
   - id: provider-branding
     title: Xuelang provider branding and catalog
     owner: provider
-    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Resolve MEM-27B through Qwen3.8-27B metadata while retaining the MEM API ID; personal sync repairs legacy empty defaults without overwriting explicit input modality edits. Keep the local registry and snapshots without a remote update source or registry probe. Omit referral parameters from AIHubMix and PPIO billing and authorization URLs. Keep client identifiers off billing links and preserve the PPIO OAuth client ID. Never seed retired CherryAI providers or models. Disable existing legacy provider and default model rows without deleting them.
+    behavior: Keep Xuelang provider identity, icons, generated catalog data, and MEA adapter family. Resolve MEM-1.0 and MEM-1.0-Flash through independent mem-1-0 and mem-1-0-flash presets; personal sync repairs legacy empty defaults without overwriting explicit input modality edits. Keep the local registry and snapshots without a remote update source or registry probe. Omit referral parameters from AIHubMix and PPIO billing and authorization URLs. Keep client identifiers off billing links and preserve the PPIO OAuth client ID. Never seed retired CherryAI providers or models. Disable existing legacy provider and default model rows without deleting them.
     touchpoints:
       - src/main/data/db/seeding/seeders/legacyDefaultModelSeeder.ts
       - src/main/data/db/seeding/seeders/presetProviderSeeder.ts
@@ -1077,7 +1077,7 @@ customizations:
   - id: xuelang-model-alias
     title: Resolve canonical model IDs independently of alias order
     owner: provider
-    behavior: Prefer the matching normalized API spelling for Qwen3.8-27B while preserving explicit MEM-27B lookups.
+    behavior: Prefer the matching normalized API spelling for Qwen3.8-27B while preserving explicit MEM-1.0-Flash lookups.
     markers:
       - MEA:xuelang-model-alias
     touchpoints:

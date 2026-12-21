@@ -45287,15 +45287,15 @@
       "providerId": "dashscope"
     },
     {
-      "apiModelId": "MEM-27B",
-      "capabilities": {
-        "force": ["function-call", "reasoning", "image-recognition"]
-      },
-      "limits": {
-        "maxInputTokens": 1000000
-      },
-      "modelId": "qwen3-8-27b",
-      "name": "MEM 27B",
+      "apiModelId": "MEM-1.0",
+      "modelId": "mem-1-0",
+      "name": "MEM-1.0",
+      "providerId": "xuelang"
+    },
+    {
+      "apiModelId": "MEM-1.0-Flash",
+      "modelId": "mem-1-0-flash",
+      "name": "MEM-1.0-Flash",
       "providerId": "xuelang"
     },
     {
@@ -45311,5 +45311,5 @@
       "providerId": "xuelang"
     }
   ],
-  "version": "685f28ccf6fbf1a7"
+  "version": "b8d75c7dff07ecb4"
 }
