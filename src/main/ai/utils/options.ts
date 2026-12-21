@@ -146,8 +146,8 @@ export function buildCapabilityProviderOptions(
     case SystemProviderIds.ollama:
       providerSpecificOptions = buildOllamaProviderOptions(model, reasoningOptions.options)
       break
-    case 'cherryin':
-    case 'cherryin-chat':
+    case 'meacowork':
+    case 'meacowork-chat':
     case 'newapi':
     case 'aihubmix':
     case SystemProviderIds.dmxapi:

@@ -1,5 +1,6 @@
 import { createUniqueModelId } from '@shared/data/types/model'
 
+// Historical database and backup identities only. Never use these IDs as runtime defaults.
 export const CHERRYAI_PROVIDER_ID = 'cherryai' as const
 export const CHERRY_CLOUD_PROVIDER_ID = 'cherryai-subscription' as const
 export const CHERRYAI_DEFAULT_MODEL_ID = 'qwen' as const

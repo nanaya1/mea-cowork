@@ -44,7 +44,7 @@ function normalizeArtifactFilePath(file, productName, version, platform, release
 
 function artifactBuildCompleted(buildResult) {
   const oldFilePath = buildResult.file
-  const edition = buildResult.packager.config.extraMetadata?.cherryEdition ?? 'global'
+  const edition = buildResult.packager.config.extraMetadata?.meaEdition ?? 'global'
   const newFilePath = normalizeArtifactFilePath(
     oldFilePath,
     buildResult.packager.appInfo.productName,

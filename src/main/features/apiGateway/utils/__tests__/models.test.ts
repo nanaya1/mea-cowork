@@ -249,44 +249,20 @@ describe('api gateway model listing', () => {
     expect(response.data.map((model) => model.id)).toEqual(['openai:gpt-4o'])
   })
 
-  describe('Cherry Cloud module availability', () => {
-    const cloudModel = {
-      id: `${CHERRY_CLOUD_PROVIDER_ID}::deepseek-free`,
-      providerId: CHERRY_CLOUD_PROVIDER_ID,
-      apiModelId: 'deepseek-free',
-      ownedBy: 'CherryAI',
-      capabilities: []
+  it.each([CHERRYAI_PROVIDER_ID, CHERRY_CLOUD_PROVIDER_ID, 'cherryin'])(
+    'excludes %s and its derived instances',
+    async (preset) => {
+      for (const id of [preset, 'legacy-relay']) {
+        const retired = { id, presetProviderId: preset, isEnabled: true }
+        mocks.listProviders.mockReturnValue([retired, { id: 'openai', isEnabled: true }])
+        mocks.listModels.mockImplementation(({ providerId }: { providerId: string }) => [
+          { id: `${providerId}::other`, providerId, apiModelId: 'other', capabilities: [] }
+        ])
+        mocks.getProvider.mockReturnValue(retired)
+        expect((await getModels()).data.map((m) => m.id)).toEqual(['openai:other'])
+        for (const internal of [false, true])
+          await expect(resolveGatewayModelAddress(`${id}:other`, internal)).rejects.toMatchObject({ status: 400 })
+      }
     }
-
-    beforeEach(() => {
-      mocks.listProviders.mockReturnValue([
-        { id: CHERRY_CLOUD_PROVIDER_ID, name: 'CherryAI', isEnabled: true },
-        { id: 'openai', name: 'OpenAI', isEnabled: true }
-      ])
-      mocks.listModels.mockImplementation(({ providerId }: { providerId: string }) =>
-        providerId === CHERRY_CLOUD_PROVIDER_ID
-          ? [cloudModel]
-          : [{ id: 'openai::gpt-4o', providerId: 'openai', apiModelId: 'gpt-4o', ownedBy: 'OpenAI', capabilities: [] }]
-      )
-      mocks.getProvider.mockReturnValue({ id: CHERRY_CLOUD_PROVIDER_ID, name: 'CherryAI', isEnabled: true })
-    })
-
-    it('lists and resolves Cherry Cloud models through the public gateway', async () => {
-      const response = await getModels()
-      expect(response.data.map((model) => model.id)).toEqual([
-        `${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`,
-        'openai:gpt-4o'
-      ])
-
-      await expect(resolveGatewayModelAddress(`${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`)).resolves.toMatchObject({
-        model: cloudModel
-      })
-    })
-
-    it('serves Cherry Cloud models to internal requests', async () => {
-      await expect(
-        resolveGatewayModelAddress(`${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`, true)
-      ).resolves.toMatchObject({ model: cloudModel })
-    })
-  })
+  )
 })

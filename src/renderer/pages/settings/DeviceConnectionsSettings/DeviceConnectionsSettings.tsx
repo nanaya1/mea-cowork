@@ -43,7 +43,7 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { cn } from '@renderer/utils/style'
 import type { OutputFor } from '@shared/ipc/types'
-import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
+import { ENABLE_MEA_DEVICE_PAIRING, MEA_MOBILE_DOWNLOADS } from '@shared/utils/constants'
 
 import { MobileAppDownload } from './MobileAppDownload'
 import { MobileAppShowcase } from './MobileAppShowcase'
@@ -88,8 +88,9 @@ const DeviceConnectionsSettings: FC = () => {
   })
 
   const onboardingComplete = step === 'complete' || devices.length > 0
-  const showDownloadStep = ENABLE_CHERRY_OFFICIAL_SERVICES && !onboardingComplete && step === 'download'
-  const pairingActive = ENABLE_CHERRY_OFFICIAL_SERVICES && !showDownloadStep
+  const downloadsEnabled = ENABLE_MEA_DEVICE_PAIRING && MEA_MOBILE_DOWNLOADS != null
+  const showDownloadStep = downloadsEnabled && !onboardingComplete && step === 'download'
+  const pairingActive = ENABLE_MEA_DEVICE_PAIRING && !showDownloadStep
 
   useEffect(() => {
     if (devices.length > 0 && step !== 'complete') setStep('complete')
@@ -356,7 +357,7 @@ const DeviceConnectionsSettings: FC = () => {
                         <SettingRowTitle>{t('deviceConnections.pairing.title')}</SettingRowTitle>
                         <div className="mt-1 text-foreground-tertiary text-xs leading-5">
                           {t('deviceConnections.pairing.hint')}{' '}
-                          {ENABLE_CHERRY_OFFICIAL_SERVICES && onboardingComplete && (
+                          {downloadsEnabled && onboardingComplete && (
                             <Dialog>
                               <DialogTrigger asChild>
                                 <Button variant="link" className="h-auto p-0 text-xs">
@@ -603,7 +604,7 @@ const DeviceConnectionsSettings: FC = () => {
                 </SectionFields>
               </SettingGroup>
             </Sections>
-            {ENABLE_CHERRY_OFFICIAL_SERVICES && !onboardingComplete && (
+            {downloadsEnabled && !onboardingComplete && (
               <div className="mt-4 text-center">
                 <Button variant="ghost" size="sm" onClick={() => setStep('download')}>
                   {t('deviceConnections.downloadMobile')}
@@ -612,7 +613,7 @@ const DeviceConnectionsSettings: FC = () => {
             )}
           </div>
         )}
-        {ENABLE_CHERRY_OFFICIAL_SERVICES && <MobileAppShowcase />}
+        {downloadsEnabled && <MobileAppShowcase />}
       </div>
     </SettingsContentColumn>
   )

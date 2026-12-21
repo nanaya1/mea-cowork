@@ -28,8 +28,8 @@ vi.mock('electron', () => ({
 }))
 
 import { mockMainLoggerService } from '../../../../../tests/__mocks__/MainLoggerService'
-import { GatewayOAuthService } from '../CherryInOAuthService'
 import { OAuthTransientError } from '../errors'
+import { GatewayOAuthService } from '../GatewayOAuthService'
 
 describe('GatewayOAuthService', () => {
   let gatewayOAuthService: GatewayOAuthService

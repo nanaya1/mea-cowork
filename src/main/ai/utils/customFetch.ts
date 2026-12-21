@@ -2,7 +2,7 @@ import type { FetchFunction } from '@ai-sdk/provider-utils'
 import { net } from 'electron'
 
 import { getDataSpaceSession, getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
-import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
+import { isBlockedCherryServiceUrl, MODEL_SERVICE_DISABLED_MESSAGE } from '@shared/utils/cherryServiceUrl'
 import { classifyErrorCategory } from '@shared/utils/errorCategory'
 
 /** A transport failure identified at Electron's provider network boundary. */
@@ -170,7 +170,7 @@ export const customFetch: FetchFunction = (input: RequestInfo | URL, init?: Requ
   ]
   const sendRequest = async (requestTarget: string | Request, requestInit?: RequestInit) => {
     if (isBlockedCherryServiceUrl(typeof requestTarget === 'string' ? requestTarget : requestTarget.url)) {
-      throw new Error('雪浪工匠已禁用该模型服务')
+      throw new Error(MODEL_SERVICE_DISABLED_MESSAGE)
     }
     if (finalBodySlot) finalBodySlot.body = requestInit?.body ?? null
     try {

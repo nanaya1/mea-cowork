@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { Button } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
-import { CherryCloudModelSelector as ModelSelector } from '@renderer/components/cherryCloud/CherryCloudModelSelector'
+import { AvailableModelSelector as ModelSelector } from '@renderer/components/availableModels/AvailableModelSelector'
 import { type ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { useModels } from '@renderer/hooks/useModel'
 import { isUniqueModelId, type UniqueModelId } from '@shared/data/types/model'

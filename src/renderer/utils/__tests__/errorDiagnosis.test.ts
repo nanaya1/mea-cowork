@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SerializedError } from '@renderer/types/error'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
+
+import type { DiagnosisContext } from '../errorDiagnosis'
 
 vi.mock('@renderer/utils/aiGeneration', () => ({
   fetchGenerate: vi.fn()
@@ -32,7 +33,11 @@ vi.mock('@logger', () => ({
 import { fetchGenerate } from '@renderer/utils/aiGeneration'
 import { readDefaultModel } from '@renderer/utils/model'
 
-import { classifyErrorByAI, diagnoseError } from '../errorDiagnosis'
+import { classifyErrorByAI, diagnoseError as runDiagnosis } from '../errorDiagnosis'
+
+const diagnosisModelId = 'xuelang::test' as const
+const diagnoseError = (error: SerializedError, language: string, context?: DiagnosisContext) =>
+  runDiagnosis(error, language, { ...context, diagnosisModelId })
 
 const mockFetchGenerate = vi.mocked(fetchGenerate)
 const mockReadDefaultModel = vi.mocked(readDefaultModel)
@@ -57,9 +62,10 @@ describe('ErrorDiagnosisService', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetDiagnosisModel.mockResolvedValue({
-      id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+      id: diagnosisModelId,
       name: 'Qwen',
-      providerId: 'cherryai',
+      providerId: 'xuelang',
+      isEnabled: true,
       apiModelId: 'qwen'
     })
   })
@@ -135,7 +141,7 @@ required service tier.`,
       await expect(diagnoseError(makeError(), 'en')).rejects.toThrow('Free diagnosis model is unavailable')
     })
 
-    it('uses persisted Qwen without falling back to the default model', async () => {
+    it('uses the explicitly selected model without falling back to the default model', async () => {
       const defaultModel = { id: 'dashscope::deepseek-v3', name: 'DeepSeek V3', providerId: 'dashscope' }
       mockReadDefaultModel.mockResolvedValueOnce(defaultModel as any)
 
@@ -148,11 +154,11 @@ required service tier.`,
       mockFetchGenerate.mockResolvedValue(JSON.stringify(mockResult))
 
       await diagnoseError(makeError(), 'en')
-      expect(mockGetDiagnosisModel).toHaveBeenCalledWith(`/models/${CHERRYAI_DEFAULT_UNIQUE_MODEL_ID}`)
+      expect(mockGetDiagnosisModel).toHaveBeenCalledWith(`/models/${diagnosisModelId}`)
       expect(mockFetchGenerate).toHaveBeenCalledTimes(1)
       expect(mockFetchGenerate).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: expect.objectContaining({ id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }),
+          model: expect.objectContaining({ id: diagnosisModelId }),
           throwOnError: true
         })
       )
@@ -161,7 +167,7 @@ required service tier.`,
       expect(mockIpcRequest).not.toHaveBeenCalled()
     })
 
-    it('does not fall back when persisted Qwen is missing', async () => {
+    it('does not fall back when the explicitly selected model is missing', async () => {
       mockGetDiagnosisModel.mockResolvedValueOnce(undefined)
       mockReadDefaultModel.mockResolvedValueOnce({
         id: 'dashscope::deepseek-v3',
@@ -303,14 +309,20 @@ required service tier.`,
   })
 
   describe('classifyErrorByAI', () => {
-    it('returns an empty result instead of falling back when free Qwen fails', async () => {
+    it('does not transmit errors or look up a default model without explicit selection', async () => {
+      await expect(classifyErrorByAI(makeError(), 'en')).resolves.toBe('')
+      expect(mockGetDiagnosisModel).not.toHaveBeenCalled()
+      expect(mockFetchGenerate).not.toHaveBeenCalled()
+    })
+
+    it('does not retry another model when the selected diagnostic model fails', async () => {
       mockFetchGenerate.mockRejectedValue(new Error('network unavailable'))
 
-      await expect(classifyErrorByAI(makeError(), 'en')).resolves.toBe('')
+      await expect(classifyErrorByAI(makeError(), 'en', diagnosisModelId)).resolves.toBe('')
       expect(mockFetchGenerate).toHaveBeenCalledTimes(1)
       expect(mockFetchGenerate).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: expect.objectContaining({ id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }),
+          model: expect.objectContaining({ id: diagnosisModelId }),
           throwOnError: true
         })
       )

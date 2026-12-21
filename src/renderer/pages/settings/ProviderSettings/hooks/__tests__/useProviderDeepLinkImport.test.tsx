@@ -64,6 +64,25 @@ describe('useProviderDeepLinkImport', () => {
     expect(onSelectProvider).not.toHaveBeenCalled()
   })
 
+  it('rejects a blocked URL on an unrelated id before showing the import dialog', () => {
+    const data = { id: 'custom', apiKey: 'fake-key', baseUrl: 'https://open.cherryin.net' }
+    renderHook(() => useProviderDeepLinkImport(JSON.stringify(data), vi.fn()))
+    expect(popupShowMock).not.toHaveBeenCalled()
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/provider', replace: true })
+  })
+
+  it('checks the final address before saving a provider or key', async () => {
+    const data = { id: 'custom', apiKey: 'fake-key', baseUrl: 'https://example.com' }
+    popupShowMock.mockResolvedValueOnce({
+      updatedProvider: { ...data, apiHost: 'https://open.cherryin.dev' },
+      isNew: true
+    })
+    renderHook(() => useProviderDeepLinkImport(JSON.stringify(data), vi.fn()))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    expect(createProviderMock).not.toHaveBeenCalled()
+    expect(addApiKeyTriggerMock).not.toHaveBeenCalled()
+  })
+
   it('creates a provider, posts the API key, and navigates for a valid deep link', async () => {
     const onSelectProvider = vi.fn()
 

@@ -11,6 +11,7 @@ import { ProviderTypeSchema } from '@renderer/types/provider'
 import { validateApiHost } from '@renderer/utils/api'
 import { isProviderVisibleInMea } from '@renderer/utils/providerSettings'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
+import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
 import UrlSchemaInfoPopup from '../UrlSchemaInfoPopup'
 
@@ -80,8 +81,12 @@ export function useProviderDeepLinkImport(
 
         const providerId = updatedProvider.id
         const defaultChatEndpoint = resolveDefaultEndpoint(updatedProvider.type)
-        if (updatedProvider.apiHost && !validateApiHost(updatedProvider.apiHost)) {
-          logger.warn('Rejected deep-link apiHost with invalid scheme', { providerId })
+        if (
+          !canImportProvider(providerId) ||
+          (updatedProvider.apiHost &&
+            (!validateApiHost(updatedProvider.apiHost) || isBlockedCherryServiceUrl(updatedProvider.apiHost)))
+        ) {
+          logger.warn('Rejected provider deep-link configuration', { providerId })
           toast.error(t('settings.models.provider_key_add_failed_by_invalid_data'))
           void navigate({ to: '/settings/provider' })
           return
@@ -137,7 +142,7 @@ export function useProviderDeepLinkImport(
       }
 
       // MEA:hidden-cherryin-provider
-      if (!canImportProvider(parsed.data.id)) {
+      if (!canImportProvider(parsed.data.id) || isBlockedCherryServiceUrl(parsed.data.baseUrl)) {
         void navigate({ to: '/settings/provider', replace: true })
         return
       }

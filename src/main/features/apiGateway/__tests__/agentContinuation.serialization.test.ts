@@ -2,7 +2,7 @@ import type { MessageCreateParams } from '@anthropic-ai/sdk/resources/messages'
 import { generateText } from 'ai'
 import { describe, expect, it } from 'vitest'
 
-import { createCherryIn } from '@cherrystudio/ai-sdk-provider'
+import { createMeaGateway } from '@cherrystudio/ai-sdk-provider'
 import { toModelMessages } from '@main/ai/messages/messageRules'
 
 import { AnthropicMessageConverter } from '../adapters/converters/AnthropicMessageConverter'
@@ -29,7 +29,8 @@ async function serialize(input: MessageCreateParams, internal = true) {
   const tools = converter.toAiSdkTools(input)
   const prompt = await toModelMessages(messages, undefined, tools)
   let requestBody: { contents: GeminiContent[]; tools?: unknown[] } = { contents: [] }
-  const model = createCherryIn({
+  const model = createMeaGateway({
+    baseURL: 'https://capture.example/v1',
     apiKey: 'test-key',
     endpointType: 'gemini',
     geminiBaseURL: 'https://capture.example/v1beta',

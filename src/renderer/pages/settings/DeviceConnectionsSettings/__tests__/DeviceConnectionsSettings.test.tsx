@@ -23,11 +23,22 @@ const { androidDownloadMock, invitationMock, requestMock, navigateMock, useApiGa
   })
 )
 
-const officialServices = vi.hoisted(() => ({ enabled: true }))
+const officialServices = vi.hoisted(() => ({ enabled: true, downloads: true, stores: true }))
 vi.mock('@shared/utils/constants', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  get ENABLE_CHERRY_OFFICIAL_SERVICES() {
+  ENABLE_CHERRY_OFFICIAL_SERVICES: true,
+  get ENABLE_MEA_DEVICE_PAIRING() {
     return officialServices.enabled
+  },
+  get MEA_MOBILE_DOWNLOADS() {
+    return officialServices.downloads
+      ? {
+          ios: 'https://example.com/ios',
+          testFlight: officialServices.stores ? 'https://example.com/beta' : undefined,
+          googlePlay: officialServices.stores ? 'https://example.com/play' : undefined,
+          androidRepository: 'example/mobile'
+        }
+      : null
   }
 }))
 
@@ -62,8 +73,7 @@ vi.mock('react-i18next', () => {
 
 import DeviceConnectionsSettings from '../DeviceConnectionsSettings'
 
-const androidDownloadUrl =
-  'https://github.com/CherryHQ/cherry-studio-app/releases/download/v0.1.2/cherry-studio-0.1.2-android.apk'
+const androidDownloadUrl = 'https://github.com/example/mobile/releases/download/v0.1.2/mea-0.1.2-android.apk'
 
 function render(ui: ReactElement) {
   const provider = () => new Map()
@@ -242,6 +252,8 @@ describe('DeviceConnectionsSettings', () => {
 
   beforeEach(() => {
     officialServices.enabled = true
+    officialServices.downloads = true
+    officialServices.stores = true
     MockUsePreferenceUtils.resetMocks()
     vi.stubGlobal('__APP_EDITION__', 'global')
     MockUseDataApiUtils.resetMocks()
@@ -266,6 +278,31 @@ describe('DeviceConnectionsSettings', () => {
     })
   })
 
+  it('starts pairing without a download step when no release is configured', async () => {
+    officialServices.downloads = false
+    MockUseCacheUtils.setPersistCacheValue('settings.device_connections.step', 'download')
+    render(<DeviceConnectionsSettings />)
+    expect(await screen.findByRole('img', { name: enUS['deviceConnections.pairing.title'] })).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Android' })).not.toBeInTheDocument()
+    expect(androidDownloadMock).not.toHaveBeenCalled()
+  })
+
+  it('omits unconfigured store links on both platforms', async () => {
+    officialServices.stores = false
+    MockUseCacheUtils.setPersistCacheValue('settings.device_connections.step', 'download')
+    const user = userEvent.setup()
+    render(<DeviceConnectionsSettings />)
+    expect(screen.getByRole('button', { name: enUS['deviceConnections.download.ios'] })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: enUS['deviceConnections.download.testFlight'] })
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Android' }))
+    expect(await screen.findByRole('img', { name: enUS['deviceConnections.download.android'] })).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: enUS['deviceConnections.download.googlePlay'] })
+    ).not.toBeInTheDocument()
+  })
+
   it.each(['download', 'connect', 'complete'] as const)(
     'keeps device management without pairing in MEA at %s',
     (step) => {
@@ -287,7 +324,7 @@ describe('DeviceConnectionsSettings', () => {
       ['gitcode.com', 'github.com'].map((host) => ({
         edition,
         host,
-        androidDownloadUrl: `https://${host}/CherryHQ/cherry-studio-app/releases/download/v0.1.2/cherry-studio-0.1.2-android.apk`
+        androidDownloadUrl: `https://${host}/example/mobile/releases/download/v0.1.2/mea-0.1.2-android.apk`
       }))
     )
   )(
@@ -303,19 +340,13 @@ describe('DeviceConnectionsSettings', () => {
       expect(screen.queryByText(enUS['deviceConnections.pairing.title'])).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: enUS['deviceConnections.download.ios'] }))
-      expect(requestMock).toHaveBeenCalledWith(
-        'system.shell.open_external_website',
-        'https://apps.apple.com/app/id6809783714'
-      )
+      expect(requestMock).toHaveBeenCalledWith('system.shell.open_external_website', 'https://example.com/ios')
       expect(screen.getByRole('img', { name: enUS['deviceConnections.download.ios'] })).toHaveAttribute(
         'data-value',
-        'https://apps.apple.com/app/id6809783714'
+        'https://example.com/ios'
       )
       await user.click(screen.getByRole('button', { name: enUS['deviceConnections.download.testFlight'] }))
-      expect(requestMock).toHaveBeenLastCalledWith(
-        'system.shell.open_external_website',
-        'https://testflight.apple.com/join/2ryzjB66'
-      )
+      expect(requestMock).toHaveBeenLastCalledWith('system.shell.open_external_website', 'https://example.com/beta')
       expect(screen.queryByRole('img', { name: enUS['deviceConnections.download.android'] })).not.toBeInTheDocument()
       expect(requestMock).not.toHaveBeenCalledWith('app.mobile.get_android_download_url')
       await user.click(screen.getByRole('tab', { name: 'Android' }))
@@ -329,10 +360,7 @@ describe('DeviceConnectionsSettings', () => {
         const googlePlay = screen.getByRole('button', { name: enUS['deviceConnections.download.googlePlay'] })
         expect(googlePlay).toBeVisible()
         await user.click(googlePlay)
-        expect(requestMock).toHaveBeenLastCalledWith(
-          'system.shell.open_external_website',
-          'https://play.google.com/store/apps/details?id=com.cherryai.cherrystudio_app'
-        )
+        expect(requestMock).toHaveBeenLastCalledWith('system.shell.open_external_website', 'https://example.com/play')
       } else {
         expect(
           screen.queryByRole('button', { name: enUS['deviceConnections.download.googlePlay'] })
@@ -425,13 +453,10 @@ describe('DeviceConnectionsSettings', () => {
     const dialog = within(screen.getByRole('dialog', { name: enUS['deviceConnections.downloadMobile'] }))
     expect(dialog.getByRole('img', { name: enUS['deviceConnections.download.ios'] })).toHaveAttribute(
       'data-value',
-      'https://apps.apple.com/app/id6809783714'
+      'https://example.com/ios'
     )
     await user.click(dialog.getByRole('button', { name: enUS['deviceConnections.download.testFlight'] }))
-    expect(requestMock).toHaveBeenLastCalledWith(
-      'system.shell.open_external_website',
-      'https://testflight.apple.com/join/2ryzjB66'
-    )
+    expect(requestMock).toHaveBeenLastCalledWith('system.shell.open_external_website', 'https://example.com/beta')
     await user.click(dialog.getByRole('tab', { name: 'Android' }))
     expect(await dialog.findByRole('img', { name: enUS['deviceConnections.download.android'] })).toHaveAttribute(
       'data-value',
@@ -439,10 +464,7 @@ describe('DeviceConnectionsSettings', () => {
     )
     expect(dialog.queryByRole('button', { name: enUS['deviceConnections.download.android'] })).not.toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: enUS['deviceConnections.download.googlePlay'] }))
-    expect(requestMock).toHaveBeenLastCalledWith(
-      'system.shell.open_external_website',
-      'https://play.google.com/store/apps/details?id=com.cherryai.cherrystudio_app'
-    )
+    expect(requestMock).toHaveBeenLastCalledWith('system.shell.open_external_website', 'https://example.com/play')
     await user.click(dialog.getByRole('button', { name: enUS['common.close'] }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

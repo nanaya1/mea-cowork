@@ -11,10 +11,7 @@ import type { EnterpriseStatus } from '@shared/ipc/schemas/enterprise'
 
 const mocks = vi.hoisted(() => ({
   appEdition: 'cn' as 'cn' | 'global',
-  ipcRequest: vi.fn(
-    async (route: string): Promise<unknown> =>
-      route === 'cherry_cloud.status.get' ? { phase: 'signed-out', displayName: null } : undefined
-  ),
+  ipcRequest: vi.fn<(route: string) => Promise<unknown>>(),
   statusListener: null as ((status: EnterpriseStatus) => void) | null
 }))
 
@@ -193,7 +190,6 @@ describe('UserPopup', () => {
     mocks.appEdition = 'cn'
     mocks.statusListener = null
     mocks.ipcRequest.mockImplementation(async (route: string) => {
-      if (route === 'cherry_cloud.status.get') return { phase: 'signed-out', displayName: null }
       if (route === 'enterprise.status.get') {
         return {
           phase: 'signed-out',

@@ -27,6 +27,11 @@ describe('claudeUserFacingTools', () => {
   const tools = claudeUserFacingTools()
   const byName = new Map(tools.map((tool) => [tool.name, tool]))
 
+  it('uses MEA translation keys without changing MCP wire names', () => {
+    expect(byName.get('mcp__meacowork-tools__web_search')?.key).toBe('MeaWebSearch')
+    expect(tools.some(({ key }) => key.startsWith('Cherry'))).toBe(false)
+  })
+
   it('exposes only `user` tools, hiding internal and disabled ones', () => {
     expect(byName.has('Bash')).toBe(true) // user
     expect(byName.has('Agent')).toBe(false) // internal

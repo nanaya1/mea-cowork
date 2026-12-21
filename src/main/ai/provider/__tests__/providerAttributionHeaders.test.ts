@@ -136,7 +136,7 @@ describe('provider attribution headers on the chat request boundary', () => {
 
   it('rejects a retired provider before adding attribution headers', async () => {
     const provider = makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
-    await expect(captureRequestHeaders(provider)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    await expect(captureRequestHeaders(provider)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   })
 
   it('keeps default attribution for a provider outside the registry', async () => {

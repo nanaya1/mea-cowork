@@ -31,6 +31,7 @@ import type {
   DoctorAgentWrite
 } from '@shared/types/doctorAgent'
 import { Sequencer } from '@shared/utils/async'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import {
   doctorAgentKey,
   doctorAgentStateCacheKey,
@@ -281,7 +282,12 @@ export class DoctorAgentService extends BaseService {
       const { providerId, modelId: rawModelId } = parseUniqueModelId(modelId)
       const provider = providerService.getByProviderId(providerId)
       const model = modelService.getByKey(providerId, rawModelId)
-      return provider.isEnabled && model.isEnabled && isGatewayRoutableModel(model)
+      return (
+        provider.isEnabled &&
+        !isBlockedCherryProvider(provider.id, provider.presetProviderId) &&
+        model.isEnabled &&
+        isGatewayRoutableModel(model)
+      )
     } catch {
       return false
     }

@@ -1,4 +1,4 @@
-import { isManagedCherryAiDefaultModel } from '@shared/data/presets/cherryai'
+import { isBlockedCherryProvider, MODEL_SERVICE_DISABLED_MESSAGE } from '@shared/utils/cherryServiceUrl'
 
 /**
  * Separator in the custom-model path Antigravity CLI carries (`gemini-api://<providerId>/models/<apiModelId>`).
@@ -24,7 +24,7 @@ export function gatewayClientOrigin(host: string, port: number): string {
  * (single colon, `apiModelId` — NOT the `::`-separated internal `UniqueModelId`). The gateway
  * splits on the first `:` (see `apiGateway/proxyStream.ts`) and advertises the same shape from
  * `/v1/models` (see `apiGateway/utils/models.ts`), so both the CLI-config writer and the in-app
- * Claude Code runtime must format ids identically. CherryAI managed default models are not
+ * Claude Code runtime must format ids identically. Retired providers are not
  * routable through the gateway and throw, mirroring the gateway's own guard.
  */
 export function formatGatewayModelId(providerId: string, apiModelId: string): string {
@@ -34,8 +34,8 @@ export function formatGatewayModelId(providerId: string, apiModelId: string): st
   if (providerId.includes(':')) {
     throw new Error(`Provider id "${providerId}" contains ":" and cannot be addressed through the API gateway`)
   }
-  if (isManagedCherryAiDefaultModel(providerId, apiModelId)) {
-    throw new Error('CherryAI managed default model is not available through the API gateway')
+  if (isBlockedCherryProvider(providerId)) {
+    throw new Error(MODEL_SERVICE_DISABLED_MESSAGE)
   }
   return `${providerId}:${apiModelId}`
 }

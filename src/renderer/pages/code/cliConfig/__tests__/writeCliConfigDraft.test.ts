@@ -437,8 +437,8 @@ describe('writeCliConfigDraft', () => {
         }
       } as Provider
       mockGet({
-        '/providers/cherryin': () => versionedCherryinProvider,
-        '/providers/cherryin/api-keys': () => ({ keys: [enabledKey] }),
+        '/providers/xuelang': () => versionedCherryinProvider,
+        '/providers/xuelang/api-keys': () => ({ keys: [enabledKey] }),
         '/models/': () => null
       })
 
@@ -1283,8 +1283,8 @@ describe('writeCliConfigDraft', () => {
 
     it('resolves a CherryIN-style aggregator base URL from its default chat endpoint', async () => {
       mockGet({
-        '/providers/cherryin': () => cherryinProvider,
-        '/providers/cherryin/api-keys': () => ({ keys: [enabledKey] }),
+        '/providers/xuelang': () => cherryinProvider,
+        '/providers/xuelang/api-keys': () => ({ keys: [enabledKey] }),
         '/models/': () => null
       })
 

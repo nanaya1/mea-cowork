@@ -15,7 +15,7 @@ import type { XaiProvider, XaiProviderSettings } from '@ai-sdk/xai'
 import type { OpenRouterProvider, OpenRouterProviderSettings } from '@openrouter/ai-sdk-provider'
 import { customProvider, type LanguageModel } from 'ai'
 
-import type { CherryInProvider, CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
+import type { MeaGatewayProvider, MeaGatewayProviderSettings } from '@cherrystudio/ai-sdk-provider'
 
 import type {
   ExtensionConfigToIdResolutionMap,
@@ -138,19 +138,15 @@ const AzureExtension = ProviderExtension.create({
   ] as const
 } as const satisfies ProviderExtensionConfig<AzureOpenAIProviderSettings, AzureOpenAIProvider, 'azure'>)
 
-const CherryInExtension = ProviderExtension.create({
-  name: 'cherryin',
-  // `meacowork` is the adapterFamily declared by the 雪浪工匠 registry entry —
-  // it must resolve to this same gateway runtime (resolveAiSdkProviderId looks
-  // adapterFamily up in appProviderIds and falls back to openai-compatible).
-  aliases: ['meacowork'] as const,
+const MeaGatewayExtension = ProviderExtension.create({
+  name: 'meacowork',
   supportsImageGeneration: true,
-  create: async (settings) => (await import('@cherrystudio/ai-sdk-provider')).createCherryIn(settings),
+  create: async (settings) => (await import('@cherrystudio/ai-sdk-provider')).createMeaGateway(settings),
 
   variants: [
     {
       suffix: 'chat',
-      name: 'CherryIN Chat',
+      name: 'MEA Cowork Chat',
       transform: (provider): ProviderV3 =>
         customProvider({
           fallbackProvider: {
@@ -160,7 +156,7 @@ const CherryInExtension = ProviderExtension.create({
         })
     }
   ] as const
-} as const satisfies ProviderExtensionConfig<CherryInProviderSettings, CherryInProvider, 'cherryin'>)
+} as const satisfies ProviderExtensionConfig<MeaGatewayProviderSettings, MeaGatewayProvider, 'meacowork'>)
 
 const DeepSeekExtension = ProviderExtension.create({
   name: 'deepseek',
@@ -304,7 +300,7 @@ type CoreExtensions = readonly [
   typeof DeepSeekExtension,
   typeof OpenRouterExtension,
   typeof OpenAICompatibleExtension,
-  typeof CherryInExtension
+  typeof MeaGatewayExtension
 ]
 
 export const coreExtensions: CoreExtensions = [
@@ -316,7 +312,7 @@ export const coreExtensions: CoreExtensions = [
   DeepSeekExtension,
   OpenRouterExtension,
   OpenAICompatibleExtension,
-  CherryInExtension
+  MeaGatewayExtension
 ]
 
 /**

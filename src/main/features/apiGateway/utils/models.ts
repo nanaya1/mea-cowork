@@ -1,10 +1,10 @@
 import { modelService } from '@data/services/ModelService'
 import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
-import { isManagedCherryAiDefaultModel } from '@shared/data/presets/cherryai'
 import { type Model, parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import { isGatewayRoutableModel, isPublicGatewayRoutableModel } from '@shared/utils/model'
 import { isAgentOnlyProvider, isExternalCliProvider } from '@shared/utils/provider'
 
@@ -49,7 +49,7 @@ function gatewayModelError(message: string, status: number): Error & { status: n
 /** Enabled providers from the data layer (`ProviderService`, not Redux). */
 function getAvailableProviders(): Provider[] {
   try {
-    return providerService.list({ enabled: true })
+    return providerService.list({ enabled: true }).filter((p) => !isBlockedCherryProvider(p.id, p.presetProviderId))
   } catch (error) {
     logger.error('Failed to list providers', error as Error)
     return []
@@ -108,8 +108,8 @@ export async function resolveGatewayModelAddress(
 
   const providerId = modelAddress.slice(0, sepIdx)
   const apiModelId = modelAddress.slice(sepIdx + 1)
-  if (isManagedCherryAiDefaultModel(providerId, apiModelId)) {
-    throw gatewayModelError('CherryAI managed default model is not available through the API gateway', 400)
+  if (isBlockedCherryProvider(providerId)) {
+    throw gatewayModelError('This model is not available through the API gateway', 400)
   }
 
   let provider: Provider
@@ -118,7 +118,11 @@ export async function resolveGatewayModelAddress(
   } catch {
     throw gatewayModelError(`Model "${modelAddress}" is not available through the API gateway`, 400)
   }
-  if (!provider.isEnabled || isExternalCliProvider(provider)) {
+  if (
+    !provider.isEnabled ||
+    isBlockedCherryProvider(provider.id, provider.presetProviderId) ||
+    isExternalCliProvider(provider)
+  ) {
     throw gatewayModelError(`Model "${modelAddress}" is not available through the API gateway`, 400)
   }
 
@@ -158,7 +162,7 @@ export async function getModels(filter: ModelsFilter = {}): Promise<ApiModelsRes
     for (const model of models) {
       const provider = providers.find((p) => p.id === model.providerId)
       // External-CLI providers carry no app-side credentials and cannot be proxied.
-      if (provider && isAgentOnlyProvider(provider)) {
+      if (!provider || isAgentOnlyProvider(provider)) {
         continue
       }
       // Same routable-model predicate as the renderer's gateway picker — the

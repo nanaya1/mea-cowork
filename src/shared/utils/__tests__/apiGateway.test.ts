@@ -42,8 +42,12 @@ describe('formatGatewayModelId', () => {
     expect(() => formatGatewayModelId('corp:west', 'model')).toThrow(/cannot be addressed/)
   })
 
+  it.each(['cherryai', 'cherryin', 'cherryai-subscription'])('rejects any model of %s', (id) => {
+    expect(() => formatGatewayModelId(id, 'other')).toThrow(/MEA Cowork/)
+  })
+
   it('rejects the CherryAI managed default model (mirrors the gateway guard)', () => {
-    expect(() => formatGatewayModelId(CHERRYAI_PROVIDER_ID, CHERRYAI_DEFAULT_MODEL_ID)).toThrow(/CherryAI/)
+    expect(() => formatGatewayModelId(CHERRYAI_PROVIDER_ID, CHERRYAI_DEFAULT_MODEL_ID)).toThrow(/MEA Cowork/)
   })
 
   it('formats a colon address for a provider id containing the Antigravity separator', () => {

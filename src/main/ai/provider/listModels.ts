@@ -634,7 +634,6 @@ const newApiFetcher: ModelFetcher = {
   match: (p) =>
     p.id === SystemProviderIds['new-api'] ||
     p.presetProviderId === 'new-api' ||
-    p.id === SystemProviderIds.cherryin ||
     p.id === SystemProviderIds.xuelang ||
     p.presetProviderId === SystemProviderIds.xuelang ||
     p.id === SystemProviderIds.aionly,
@@ -1258,7 +1257,7 @@ export async function listModels(
   options?: { throwOnError?: boolean }
 ): Promise<ListedModels> {
   try {
-    assertModelServiceEnabled(provider.id, formatApiHost(getBaseUrl(provider)))
+    assertModelServiceEnabled(provider.id, formatApiHost(getBaseUrl(provider)), provider.presetProviderId)
     const fetcher = fetchers.find((f) => f.match(provider))!
     return await fetcher.fetch(provider, abortSignal, options)
   } catch (error) {

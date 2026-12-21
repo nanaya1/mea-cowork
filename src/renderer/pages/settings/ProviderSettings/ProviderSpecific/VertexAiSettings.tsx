@@ -10,6 +10,7 @@ import { toast } from '@renderer/services/toast'
 import { DEFAULT_VERTEX_AI_LOCATIONS, parseVertexAIServiceAccountJson } from '@renderer/utils/vertexAi'
 
 import { ProviderHelpLink, ProviderSettingsSubtitle } from '../primitives/ProviderSettingsPrimitives'
+import { getVisibleProviderWebsite } from '../utils/providerDisplay'
 
 const logger = loggerService.withContext('VertexAiSettings')
 
@@ -73,7 +74,7 @@ const VertexAiSettings: FC<Props> = ({ providerId }) => {
     isDraftDirtyRef.current = true
   }
 
-  const apiKeyWebsite = provider?.websites?.apiKey
+  const apiKeyWebsite = getVisibleProviderWebsite(provider?.websites?.apiKey)
 
   const saveAuthConfig = async () => {
     activeSaveRequestsRef.current++

@@ -96,7 +96,7 @@ export function isCherryAIProvider(provider: Provider): boolean {
 }
 
 export function isNewApiProvider(provider: Provider): boolean {
-  return matchesPreset(provider, 'new-api') || matchesPreset(provider, 'cherryin') || matchesPreset(provider, 'aionly')
+  return matchesPreset(provider, 'new-api') || matchesPreset(provider, 'aionly')
 }
 
 export function isAIGatewayProvider(provider: Provider): boolean {

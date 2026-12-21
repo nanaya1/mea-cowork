@@ -11,12 +11,12 @@ import { providerService } from '@main/data/services/ProviderService'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import { parseUniqueModelId } from '@shared/data/types/model'
 
-const logger = loggerService.withContext('CherryInModelSyncService')
+const logger = loggerService.withContext('GatewayModelSyncService')
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 
-@Injectable('CherryInModelSyncService')
+@Injectable('GatewayModelSyncService')
 @ServicePhase(Phase.WhenReady)
-export class CherryInModelSyncService extends BaseService {
+export class GatewayModelSyncService extends BaseService {
   private controller: AbortController | null = null
   private stopped = false
 

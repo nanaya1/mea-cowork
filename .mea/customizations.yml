@@ -255,6 +255,33 @@ customizations:
     tests:
       - src/main/ai/runtime/pi/PiMessageMetadata.test.ts
 
+  - id: mea-package-and-tool-keys
+    title: MEA edition metadata and agent tool keys
+    owner: main
+    behavior: Emit meaEdition for global and cn packages. Read legacy metadata only as fallback. Keep MCP wire names stable when changing translation keys.
+    touchpoints:
+      - electron-builder.yml
+      - electron-builder.cn.config.cjs
+      - scripts/packaging/artifact-build-completed.js
+      - src/main/utils/appEdition.ts
+      - src/shared/ai/claudecode/toolRegistry.ts
+      - src/renderer/i18n/locales
+    tests:
+      - scripts/__tests__/edition-packaging.test.ts
+      - scripts/__tests__/artifact-build-completed.test.ts
+      - scripts/__tests__/release-workflow.test.ts
+      - src/main/utils/__tests__/appEdition.test.ts
+      - src/shared/ai/claudecode/__tests__/toolRegistry.test.ts
+
+  - id: mcp-prompt-identity
+    title: Neutral MCP guidance attribution
+    owner: main
+    behavior: Attribute source labels to the host application without changing server content or permission boundaries.
+    touchpoints:
+      - src/main/ai/mcp/serverInstructions.ts
+    tests:
+      - src/main/ai/mcp/__tests__/serverInstructions.test.ts
+
   - id: product-identity
     title: MEA application identity and protocol
     owner: main
@@ -294,8 +321,8 @@ customizations:
       - src/renderer/windows/selection/agent/index.html
       - src/renderer/windows/selection/capsule/index.html
       - src/renderer/utils/naming.ts
-      - packages/ui/icons/providers/light/cherryin.svg
-      - packages/ui/src/components/icons/providers/cherryin
+      - packages/ui/icons/providers/light/xuelang.svg
+      - packages/ui/src/components/icons/providers/xuelang
       - resources/meacowork/release-history.json
       - package.json
       - electron-builder.yml
@@ -426,7 +453,7 @@ customizations:
     markers:
       - MEA:oauth-branding
     touchpoints:
-      - src/main/services/oauth/CherryInOAuthConfig.ts
+      - src/main/services/oauth/GatewayOAuthConfig.ts
       - src/main/services/oauth/runtime/LoopbackCallbackTransport.ts
       - build/logo.png
       - src/main/ai/mcp/oauth/provider.ts
@@ -448,10 +475,9 @@ customizations:
       - src/main/services/MainWindowService.ts
       - src/main/services/mediaProtocol/MediaProtocolService.ts
       - src/main/services/webview/WebviewService.ts
-      - src/main/ipc/handlers/cherryCloud.ts
       - src/main/utils/mobileAppDownload.ts
       - src/main/utils/remoteFetch.ts
-      - src/main/services/oauth/CherryInOAuthConfig.ts
+      - src/main/services/oauth/GatewayOAuthConfig.ts
       - src/main/ai/skills/skillHub.ts
       - src/main/ai/provider/config.ts
       - src/main/ai/provider/listModels.ts
@@ -480,6 +506,67 @@ customizations:
       - src/main/ai/localModel/acquisition/__tests__/downloadEngine.test.ts
       - src/shared/utils/__tests__/cherryServiceUrl.test.ts
       - src/main/utils/__tests__/mobileAppDownload.test.ts
+
+  - id: mobile-distribution
+    title: MEA Cowork 移动分发与设备配对
+    owner: renderer
+    behavior: 配对默认关闭，未配置分发时不展示下载入口，不查询地区或发布服务。保留已配对设备管理。
+    markers:
+      - MEA:mobile-distribution
+    touchpoints:
+      - src/shared/utils/constants.ts
+      - src/main/ipc/handlers/app.ts
+      - src/main/utils/mobileAppDownload.ts
+      - src/renderer/pages/settings/DeviceConnectionsSettings/DeviceConnectionsSettings.tsx
+      - src/renderer/pages/settings/DeviceConnectionsSettings/MobileAppDownload.tsx
+    tests:
+      - src/main/utils/__tests__/mobileAppDownload.test.ts
+      - src/renderer/pages/settings/DeviceConnectionsSettings/__tests__/DeviceConnectionsSettings.test.tsx
+
+  - id: retired-model-services
+    title: Remove official provider registrations and cloud IPC
+    owner: main
+    behavior: Only register the MEA gateway; keep retired identities for historical records and deny outbound access.
+    touchpoints:
+      - packages/provider-registry/src/providers/index.ts
+      - packages/ai-sdk-provider/src/mea-gateway-provider.ts
+      - packages/aiCore/src/core/providers/core/initialization.ts
+      - src/main/services/oauth/runtime/providers/xuelang.ts
+      - src/main/services/oauth/runtime/providerDefinitions.ts
+      - src/main/ipc/handlers/ipcHandlers.ts
+      - src/shared/ipc/schemas/ipcSchemas.ts
+      - src/renderer/utils/errorDiagnosis.ts
+    tests:
+      - src/main/ipc/handlers/__tests__/cherryCloud.test.ts
+      - src/main/features/apiGateway/utils/__tests__/models.test.ts
+      - src/main/ai/runtime/pi/gatewayModelBinding.test.ts
+      - src/main/ai/provider/__tests__/endpoint.test.ts
+      - src/main/ai/provider/__tests__/serverToolDelivery.test.ts
+      - src/main/services/oauth/runtime/__tests__/providerDefinitions.test.ts
+      - src/renderer/utils/__tests__/errorDiagnosis.test.ts
+
+  - id: provider-display-isolation
+    title: 历史服务商展示与模型选择
+    owner: renderer
+    behavior: 禁用服务商不映射为自身品牌，模型入口过滤禁用服务，内置读取不借用第三方图标。
+    touchpoints:
+      - src/renderer/utils/webSearchProviderMeta.ts
+      - src/renderer/utils/naming.ts
+      - src/renderer/components/availableModels/AvailableModelSelector.tsx
+      - src/renderer/components/availableModels/useAvailableModelSelectorData.ts
+      - src/renderer/components/composer/variants/AgentComposer.tsx
+      - src/renderer/components/composer/variants/ChatComposer.tsx
+      - src/renderer/pages/translate/TranslatePage.tsx
+      - src/renderer/pages/workspace/NewTaskPage.tsx
+    tests:
+      - src/renderer/utils/__tests__/webSearchProviderMeta.test.ts
+      - src/renderer/utils/__tests__/naming.test.ts
+      - src/renderer/components/availableModels/__tests__/AvailableModelSelector.test.tsx
+      - src/renderer/components/availableModels/__tests__/useAvailableModelSelectorData.test.ts
+      - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
+      - src/renderer/components/composer/variants/__tests__/ChatComposer.test.tsx
+      - src/renderer/pages/translate/__tests__/TranslatePage.test.tsx
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx
 
   - id: manual-update-download
     title: MEA Cowork unpublished update guidance
@@ -581,16 +668,32 @@ customizations:
   - id: hidden-cherryin-provider
     title: 隐藏 CherryIN 提供方入口
     owner: renderer
-    behavior: 设置列表和详情沿用 MEA 提供方可见性规则，配置导入链接也拒绝隐藏的官方提供方及其预设实例。
+    behavior: MEA Cowork 按服务商 ID、预设 ID 和地址限制官方服务，覆盖设置外链、深链确认前后、新增与编辑、授权、模型列表和调用。保留历史识别与地址拦截。自有网关使用独立 meacowork 适配器；禁止重新注册官方预设、OAuth 或云订阅 IPC。
     markers:
       - MEA:hidden-cherryin-provider
     touchpoints:
+      - src/shared/utils/cherryServiceUrl.ts
+      - src/main/ai/provider/cherryai.ts
+      - src/main/ai/provider/config.ts
+      - src/main/ai/provider/listModels.ts
+      - src/main/ai/utils/customFetch.ts
+      - src/main/services/oauth/GatewayOAuthConfig.ts
+      - src/main/data/services/ProviderService.ts
+      - src/renderer/pages/settings/ProviderSettings/utils/providerDisplay.ts
+      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/AwsBedrockSettings.tsx
+      - src/renderer/pages/settings/ProviderSettings/ProviderSpecific/VertexAiSettings.tsx
       - src/renderer/utils/providerSettings.ts
       - src/renderer/pages/settings/ProviderSettings/ProviderSettingsPage.tsx
       - src/renderer/pages/settings/ProviderSettings/hooks/useProviderDeepLinkImport.ts
     tests:
       - src/renderer/pages/settings/ProviderSettings/__tests__/ProviderSettingsPage.test.tsx
       - src/renderer/pages/settings/ProviderSettings/hooks/__tests__/useProviderDeepLinkImport.test.tsx
+      - src/renderer/pages/settings/ProviderSettings/utils/__tests__/providerDisplay.test.ts
+      - src/main/ai/provider/__tests__/cherryai.test.ts
+      - src/main/ai/provider/__tests__/config.test.ts
+      - src/main/ai/provider/__tests__/listModels.test.ts
+      - src/main/data/services/__tests__/ProviderService.create.test.ts
+      - src/main/services/oauth/__tests__/GatewayOAuthService.test.ts
 
   - id: new-task-composer-layout
     title: Preserve MEA new-task composer controls

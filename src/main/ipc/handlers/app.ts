@@ -18,7 +18,7 @@ import type { appRequestSchemas } from '@shared/ipc/schemas/app'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
 export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
-  'app.mobile.get_android_download_url': async () => getAndroidDownloadUrl(await regionService.getCountry()),
+  'app.mobile.get_android_download_url': async () => getAndroidDownloadUrl(() => regionService.getCountry()),
   'app.client_update': async (input, { senderId }) => {
     const manager = application.get('WindowManager')
     const sender = senderId && manager.getWindow(senderId)

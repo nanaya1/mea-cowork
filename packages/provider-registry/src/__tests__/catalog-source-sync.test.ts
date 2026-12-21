@@ -100,15 +100,17 @@ describe('catalog ↔ source sync (regenerate guard)', () => {
     }
   )
 
-  it('keeps AMD GPU Cloud after the leading Xuelang preset and the original nineteen providers', () => {
+  it('keeps AMD GPU Cloud after the leading Xuelang preset and the remaining eighteen providers', () => {
     expect(PROVIDERS[0]?.id).toBe('xuelang')
     expect(providers[0]?.id).toBe('xuelang')
-    expect(PROVIDERS[20]?.id).toBe('radeon-cloud')
-    expect(providers[20]?.id).toBe('radeon-cloud')
+    expect(PROVIDERS[19]?.id).toBe('radeon-cloud')
+    expect(providers[19]?.id).toBe('radeon-cloud')
   })
 
-  it('makes CherryIN available in the China edition', () => {
-    expect(PROVIDERS.find((provider) => provider.id === 'cherryin')?.availableInEditions).toContain('cn')
+  it.each(['cherryai', 'cherryin', 'cherryai-subscription'])('excludes retired provider %s from all editions', (id) => {
+    expect(PROVIDERS.some((p) => p.id === id)).toBe(false)
+    expect(providerById.has(id)).toBe(false)
+    expect(overrides.some((row) => row.providerId === id)).toBe(false)
   })
 
   it('classifies every source provider by supported application edition', () => {

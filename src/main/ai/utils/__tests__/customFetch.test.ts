@@ -12,7 +12,7 @@ const SENTINEL_HEADER = 'x-meacowork-user-agent'
 
 describe('customFetch', () => {
   it('reports the 雪浪工匠 restriction for blocked services', async () => {
-    await expect(customFetch('https://api.cherry-ai.com')).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    await expect(customFetch('https://api.cherry-ai.com')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   })
 
   beforeEach(() => {

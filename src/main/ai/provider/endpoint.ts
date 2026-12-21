@@ -92,6 +92,10 @@ export function resolveProviderVariant(
 
 export function resolveAiSdkProviderId(provider: Provider, endpointType: EndpointType | undefined): AppProviderId {
   const adapterFamily = endpointType ? provider.endpointConfigs?.[endpointType]?.adapterFamily : undefined
+  // Read pre-migration enterprise endpoints without registering the retired adapter globally.
+  if (adapterFamily === 'cherryin' && (provider.id === 'xuelang' || provider.presetProviderId === 'xuelang')) {
+    return resolveProviderVariant(appProviderIds.meacowork, endpointType)
+  }
   if (adapterFamily && adapterFamily in appProviderIds) {
     return resolveProviderVariant(appProviderIds[adapterFamily], endpointType)
   }
@@ -144,8 +148,8 @@ export function resolveProviderOptionsKey(
     case 'github-copilot-openai-compatible':
     case 'openai-compatible':
       return context?.actualProviderId ?? providerId
-    case 'cherryin':
-    case 'cherryin-chat':
+    case 'meacowork':
+    case 'meacowork-chat':
     case 'newapi':
     case 'aihubmix':
     case SystemProviderIds.dmxapi:

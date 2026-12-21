@@ -237,8 +237,8 @@ export function buildProviderBuiltinWebSearchConfig(
       }
       return { openrouter: openrouterWebConfig }
     }
-    case 'cherryin': {
-      // cherryin proxies to a real endpoint forced via model.endpointTypes[0];
+    case 'meacowork': {
+      // meacowork proxies to a real endpoint forced via model.endpointTypes[0];
       // map it to the AppProviderId whose web-search case applies.
       const endpoint = model?.endpointTypes?.[0]
       const proxied: AppProviderId | undefined =

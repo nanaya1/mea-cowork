@@ -10,7 +10,6 @@ import { backupHandlers } from './backup'
 import { binaryHandlers } from './binary'
 import { browserHandlers } from './browser'
 import { channelHandlers } from './channel'
-import { cherryCloudHandlers } from './cherryCloud'
 import { citationHandlers } from './citation'
 import { codeCliHandlers } from './codeCli'
 import { computerUseHandlers } from './computerUse'
@@ -76,7 +75,6 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...browserHandlers,
   ...channelHandlers,
   ...xuelangHandlers,
-  ...cherryCloudHandlers,
   ...enterpriseHandlers, // [enterprise]
   ...citationHandlers,
   ...codeCliHandlers,

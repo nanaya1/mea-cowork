@@ -3,9 +3,9 @@ import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
 import { checkPersonalAccountCredential, getPersonalModelSyncStatus } from '@main/enterprise/personalAccountRuntime'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
-import { isManagedCherryAiProviderId, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import { parseUniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import { isLoginBasedProvider } from '@shared/utils/provider'
 
 import { defaultChatModel, defaultChatModelId } from '../subjectDefaults'
@@ -152,7 +152,7 @@ export const providerApiKey = defineDoctorCheck({
       }
     }
 
-    if (isManagedCherryCloudModel(provider.id)) {
+    if (isBlockedCherryProvider(provider.id, provider.presetProviderId)) {
       return {
         status: 'fail',
         attribution: 'user-fixable',
@@ -161,13 +161,7 @@ export const providerApiKey = defineDoctorCheck({
       }
     }
 
-    // CherryAI authenticates with an app-issued key, never a user key.
-    if (
-      isManagedCherryAiProviderId(provider.id) ||
-      isLoginBasedProvider(provider) ||
-      provider.authOptional ||
-      provider.apiKeys.some((key) => key.isEnabled)
-    ) {
+    if (isLoginBasedProvider(provider) || provider.authOptional || provider.apiKeys.some((key) => key.isEnabled)) {
       return { status: 'pass' }
     }
 

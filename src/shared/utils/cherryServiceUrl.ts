@@ -1,4 +1,10 @@
-import { ENABLE_CHERRY_OFFICIAL_SERVICES } from './constants'
+import { isManagedCherryProviderId } from '@shared/data/presets/cherryai'
+
+export const MODEL_SERVICE_DISABLED_MESSAGE = 'MEA Cowork 已禁用该模型服务'
+
+export function isBlockedCherryProvider(id: string, presetId?: string | null): boolean {
+  return [id, presetId].some((value) => value != null && (value === 'cherryin' || isManagedCherryProviderId(value)))
+}
 
 const domains = ['cherry-ai.com', 'cherryai.com', 'cherryai.com.cn', 'cherryin.ai', 'cherryin.dev', 'cherryin.net']
 const repositoryHosts = [
@@ -11,7 +17,6 @@ const repositoryHosts = [
 ]
 
 export function isBlockedCherryServiceUrl(value: string): boolean {
-  if (ENABLE_CHERRY_OFFICIAL_SERVICES) return false
   const url = URL.parse(value)
   if (!url) return false
   const host = url.hostname.replace(/\.$/, '')

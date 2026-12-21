@@ -9,15 +9,15 @@ import { createUniqueModelId, type ListedModels } from '@shared/data/types/model
 
 import { listModels } from '../../ai/provider/listModels'
 import { BaseService } from '../../core/lifecycle'
-import { CherryInModelSyncService } from '../CherryInModelSyncService'
+import { GatewayModelSyncService } from '../GatewayModelSyncService'
 
 vi.mock('@main/ai/provider/listModels', () => ({ listModels: vi.fn() }))
 
 const SIX_HOURS = 6 * 60 * 60 * 1000
 
-describe('CherryInModelSyncService', () => {
+describe('GatewayModelSyncService', () => {
   const dbh = setupTestDatabase()
-  let service: CherryInModelSyncService
+  let service: GatewayModelSyncService
 
   function seedProvider(providerId = 'xuelang', isEnabled = true, hasKey = true) {
     dbh.db
@@ -61,7 +61,7 @@ describe('CherryInModelSyncService', () => {
     vi.mocked(listModels).mockResolvedValue({
       models: [{ apiModelId: 'test-model', name: 'Test', endpointTypes: ['openai-responses'] }]
     })
-    service = new CherryInModelSyncService()
+    service = new GatewayModelSyncService()
   })
 
   afterEach(async () => {

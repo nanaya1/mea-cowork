@@ -36,49 +36,6 @@
     {
       "availableInEditions": ["global", "cn"],
       "defaultChatEndpoint": "openai-chat-completions",
-      "description": "CherryIN - AI model provider",
-      "endpointConfigs": {
-        "anthropic-messages": {
-          "adapterFamily": "cherryin",
-          "baseUrl": "https://open.cherryin.net"
-        },
-        "google-generate-content": {
-          "adapterFamily": "cherryin",
-          "baseUrl": "https://open.cherryin.net"
-        },
-        "openai-chat-completions": {
-          "adapterFamily": "cherryin",
-          "baseUrl": "https://open.cherryin.net",
-          "reasoningFormat": {
-            "type": "openai-chat"
-          }
-        },
-        "openai-responses": {
-          "adapterFamily": "cherryin",
-          "baseUrl": "https://open.cherryin.net"
-        }
-      },
-      "id": "cherryin",
-      "metadata": {
-        "website": {}
-      },
-      "name": "CherryIN",
-      "serverTools": [
-        {
-          "id": "web-search",
-          "modelScope": "model-dependent",
-          "vendors": ["anthropic", "gemini", "openai"]
-        },
-        {
-          "id": "url-context",
-          "modelScope": "model-dependent",
-          "vendors": ["anthropic", "gemini"]
-        }
-      ]
-    },
-    {
-      "availableInEditions": ["global", "cn"],
-      "defaultChatEndpoint": "openai-chat-completions",
       "description": "Silicon - AI model provider",
       "endpointConfigs": {
         "anthropic-messages": {
@@ -2995,5 +2952,5 @@
       "presetProviderId": "minimax"
     }
   ],
-  "version": "4068971ad4629878"
+  "version": "1fc3ebefd9f1d6e5"
 }

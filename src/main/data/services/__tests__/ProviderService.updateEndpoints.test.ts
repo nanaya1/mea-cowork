@@ -8,7 +8,7 @@ import { userProviderTable } from '@data/db/schemas/userProvider'
 import { providerService } from '@data/services/ProviderService'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 
-// Stub the registry loader so the preset lookup returns a minimal CherryIN row
+// Stub the registry loader so the preset lookup returns a minimal MEA gateway row
 // (its anthropic / gemini / OpenAI endpoints tagged `cherryin`) without
 // reading the shipped providers.json, whose path is mocked away in the harness.
 vi.mock('@cherrystudio/provider-registry/node', () => {
@@ -16,7 +16,7 @@ vi.mock('@cherrystudio/provider-registry/node', () => {
     loadProviders() {
       return [
         {
-          id: 'cherryin',
+          id: 'xuelang',
           endpointConfigs: {
             'anthropic-messages': { adapterFamily: 'cherryin', baseUrl: 'https://open.cherryin.net' },
             'google-generate-content': { adapterFamily: 'cherryin', baseUrl: 'https://open.cherryin.net' },
@@ -73,11 +73,11 @@ describe('ProviderService.update — endpoint config overrides', () => {
     // A correctly-created preset-derived instance (openai-chat tagged `cherryin`).
     providerService.create({
       providerId: 'cherryin-express',
-      presetProviderId: 'cherryin',
+      presetProviderId: 'xuelang',
       name: 'CherryIn Express',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://express-ent-admin.cherryin.ai' }
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://relay.example' }
       }
     })
 
@@ -85,9 +85,9 @@ describe('ProviderService.update — endpoint config overrides', () => {
     providerService.update('cherryin-express', {
       endpointConfigs: {
         [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-          baseUrl: 'https://express-ent-admin.cherryin.ai'
+          baseUrl: 'https://relay.example'
         },
-        [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: 'https://express-ent-admin.cherryin.ai/v1' }
+        [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: 'https://relay.example/v1' }
       }
     })
 
@@ -99,10 +99,10 @@ describe('ProviderService.update — endpoint config overrides', () => {
     // Rows persist only the user-owned override shape — the echoed
     // adapterFamily is stripped for preset-linked providers.
     expect(row.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]).toEqual({
-      baseUrl: 'https://express-ent-admin.cherryin.ai/v1'
+      baseUrl: 'https://relay.example/v1'
     })
     expect(row.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]).toEqual({
-      baseUrl: 'https://express-ent-admin.cherryin.ai'
+      baseUrl: 'https://relay.example'
     })
     // The runtime read supplies the preset family for the newly-added
     // endpoint instead of the openai-compatible fallback.
@@ -142,20 +142,20 @@ describe('ProviderService.update — endpoint config overrides', () => {
     expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.adapterFamily).toBe('newapi')
   })
 
-  it('uses the preset adapter family when adding the CherryIN Responses endpoint', async () => {
+  it('uses the preset adapter family when adding the MEA gateway Responses endpoint', async () => {
     providerService.create({
       providerId: 'cherryin-express-2',
-      presetProviderId: 'cherryin',
+      presetProviderId: 'xuelang',
       name: 'CherryIn Express 2',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://express-ent-admin.cherryin.ai' }
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://relay.example' }
       }
     })
 
     providerService.update('cherryin-express-2', {
       endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_RESPONSES]: { baseUrl: 'https://express-ent-admin.cherryin.ai' }
+        [ENDPOINT_TYPE.OPENAI_RESPONSES]: { baseUrl: 'https://relay.example' }
       }
     })
 
@@ -164,7 +164,7 @@ describe('ProviderService.update — endpoint config overrides', () => {
       .from(userProviderTable)
       .where(eq(userProviderTable.providerId, 'cherryin-express-2'))
     expect(row.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_RESPONSES]).toEqual({
-      baseUrl: 'https://express-ent-admin.cherryin.ai'
+      baseUrl: 'https://relay.example'
     })
     const runtime = providerService.getByProviderId('cherryin-express-2')
     expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_RESPONSES]?.adapterFamily).toBe('cherryin')

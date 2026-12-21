@@ -4,25 +4,6 @@ import { setupTestDatabase } from '@test-helpers/db'
 import { net, shell } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
-import type * as GatewayConfig from '../../CherryInOAuthConfig'
-
-// Exercise the shared loopback transport with test-only hosts. Production has no CherryIN hosts.
-vi.mock('../../CherryInOAuthConfig', async (importOriginal) => {
-  const actual = await importOriginal<typeof GatewayConfig>()
-  const hosts = ['https://gateway.example', 'https://secondary.example']
-  return {
-    ...actual,
-    GATEWAY_OAUTH_CONFIGS: {
-      ...actual.GATEWAY_OAUTH_CONFIGS,
-      cherryin: { ...actual.CHERRYIN_CONFIG, ALLOWED_HOSTS: hosts }
-    },
-    validateGatewayApiHost(providerId: GatewayConfig.GatewayProviderId, host: string) {
-      if (providerId === 'cherryin' && hosts.includes(host)) return
-      actual.validateGatewayApiHost(providerId, host)
-    }
-  }
-})
-
 import '@data/services/ProviderRegistryService'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { BaseService } from '@main/core/lifecycle'
@@ -36,12 +17,33 @@ import type * as ProviderDefinitions from '../providerDefinitions'
 
 vi.mock('../providerDefinitions', async (importOriginal) => {
   const actual = await importOriginal<typeof ProviderDefinitions>()
-  const cherryin = actual.oauthProviderDefinitions.cherryin
+  const gateway = actual.oauthProviderDefinitions.xuelang
   return {
     ...actual,
     oauthProviderDefinitions: {
       ...actual.oauthProviderDefinitions,
-      cherryin: { ...cherryin, transport: { ...cherryin.transport, port: 0 } }
+      testGateway: {
+        ...gateway,
+        providerId: 'testGateway',
+        transport: {
+          type: 'loopback',
+          config: {
+            hosts: ['127.0.0.1'],
+            port: 0,
+            path: '/oauth/callback',
+            redirectUri: 'http://127.0.0.1/oauth/callback'
+          }
+        },
+        matchesSignInContext: (a: { apiHost?: string }, b: { apiHost?: string }) => a.apiHost === b.apiHost,
+        createClient: () =>
+          new PkceOAuthClient({
+            clientId: 'test',
+            authorizeUrl: 'https://gateway.example/oauth2/auth',
+            tokenUrl: 'https://gateway.example/oauth2/token',
+            redirectUri: 'http://127.0.0.1/oauth/callback',
+            scope: 'test'
+          })
+      }
     }
   }
 })
@@ -61,7 +63,7 @@ describe('OAuth login with a real callback server and token store', () => {
   beforeEach(() => {
     BaseService.resetInstances()
     service = new TestOAuthRuntimeService()
-    dbh.db.insert(userProviderTable).values({ providerId: 'cherryin', name: 'CherryIN', orderKey: 'a0' }).run()
+    dbh.db.insert(userProviderTable).values({ providerId: 'testGateway', name: 'test gateway', orderKey: 'a0' }).run()
     vi.mocked(shell.openExternal).mockReset().mockResolvedValue()
     vi.mocked(net.fetch)
       .mockReset()
@@ -210,12 +212,12 @@ describe('OAuth login with a real callback server and token store', () => {
   })
 
   it('delivers API keys only to the initiating window and account information to observers', async () => {
-    const login = service.signIn('window-a', 'cherryin', 'owner')
+    const login = service.signIn('window-a', 'testGateway', 'owner')
     void login.catch(() => {})
-    const repeated = service.signIn('window-a', 'cherryin', 'repeated')
-    const observer = service.joinActiveSignIn('window-b', 'cherryin', 'observer')
+    const repeated = service.signIn('window-a', 'testGateway', 'repeated')
+    const observer = service.joinActiveSignIn('window-b', 'testGateway', 'observer')
     void observer.catch(() => {})
-    await expect(service.signIn('window-b', 'cherryin', 'other')).rejects.toThrow(/another window/)
+    await expect(service.signIn('window-b', 'testGateway', 'other')).rejects.toThrow(/another window/)
 
     await authorize()
 
@@ -228,13 +230,13 @@ describe('OAuth login with a real callback server and token store', () => {
     })
   })
 
-  it('rejects a second CherryIN login to a different server without interrupting the first', async () => {
-    const login = service.signIn('window-a', 'cherryin', 'owner', { apiHost: 'https://gateway.example' })
+  it('rejects a second test gateway login to a different server without interrupting the first', async () => {
+    const login = service.signIn('window-a', 'testGateway', 'owner', { apiHost: 'https://gateway.example' })
     void login.catch(() => {})
     await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
 
     await expect(
-      service.signIn('window-a', 'cherryin', 'other', { apiHost: 'https://secondary.example' })
+      service.signIn('window-a', 'testGateway', 'other', { apiHost: 'https://secondary.example' })
     ).rejects.toThrow(/another server/)
 
     await authorize()
@@ -242,9 +244,9 @@ describe('OAuth login with a real callback server and token store', () => {
   })
 
   it('rejects callers without a managed window before starting or observing a login', async () => {
-    await expect(service.signIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
-    await expect(service.joinActiveSignIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
-    await expect(service.cancelSignIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.signIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.joinActiveSignIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.cancelSignIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
     expect(shell.openExternal).not.toHaveBeenCalled()
     expect(dbh.db.select().from(userProviderTable).get()?.authConfig).toBeNull()
   })
@@ -253,24 +255,26 @@ describe('OAuth login with a real callback server and token store', () => {
     'allows a registered %s to cancel without trusting another window’s request id',
     async (windowId) => {
       let outcome: unknown = 'pending'
-      const login = service.signIn('window-a', 'cherryin', 'owner').catch((error: unknown) => {
+      const login = service.signIn('window-a', 'testGateway', 'owner').catch((error: unknown) => {
         outcome = error
         return error
       })
       await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
-      await service.cancelSignIn('window-b', 'cherryin', 'owner')
+      await service.cancelSignIn('window-b', 'testGateway', 'owner')
       expect(outcome).toBe('pending')
 
-      const remounted = service.joinActiveSignIn('window-a', 'cherryin', 'remounted').catch((error: unknown) => error)
-      const observer = service.joinActiveSignIn('window-b', 'cherryin', 'owner').catch((error: unknown) => error)
-      await service.cancelSignIn(windowId, 'cherryin', windowId === 'window-a' ? 'remounted' : 'owner')
+      const remounted = service
+        .joinActiveSignIn('window-a', 'testGateway', 'remounted')
+        .catch((error: unknown) => error)
+      const observer = service.joinActiveSignIn('window-b', 'testGateway', 'owner').catch((error: unknown) => error)
+      await service.cancelSignIn(windowId, 'testGateway', windowId === 'window-a' ? 'remounted' : 'owner')
       for (const result of await Promise.all([login, remounted, observer])) {
         expect(result).toBeInstanceOf(OAuthSignInCancelledError)
       }
 
-      const retry = service.signIn('window-a', 'cherryin', 'retry')
+      const retry = service.signIn('window-a', 'testGateway', 'retry')
       void retry.catch(() => {})
-      await service.cancelSignIn('window-a', 'cherryin', 'owner')
+      await service.cancelSignIn('window-a', 'testGateway', 'owner')
       await authorize(1)
       await expect(retry).resolves.toEqual({ accountId: null, apiKeys: 'private-key' })
     }
@@ -281,9 +285,9 @@ describe('OAuth login with a real callback server and token store', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(staleTimeout.signal)
     const browserError = new Error('Browser launch failed')
     vi.mocked(shell.openExternal).mockRejectedValueOnce(browserError)
-    await expect(service.signIn('window-a', 'cherryin', 'failed')).rejects.toHaveProperty('cause', browserError)
+    await expect(service.signIn('window-a', 'testGateway', 'failed')).rejects.toHaveProperty('cause', browserError)
 
-    const retry = service.signIn('window-a', 'cherryin', 'retry')
+    const retry = service.signIn('window-a', 'testGateway', 'retry')
     void retry.catch(() => {})
     await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledTimes(2))
     staleTimeout.abort()
@@ -309,7 +313,7 @@ describe('OAuth login with a real callback server and token store', () => {
             signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
           })
       )
-    const login = service.signIn('window-a', 'cherryin', 'timeout')
+    const login = service.signIn('window-a', 'testGateway', 'timeout')
     void login.catch(() => {})
     await authorize()
     await vi.waitFor(() => expect(keyTimeout).toBeDefined())
@@ -322,7 +326,7 @@ describe('OAuth login with a real callback server and token store', () => {
       refreshToken: 'private-refresh'
     })
 
-    const retry = service.signIn('window-a', 'cherryin', 'retry')
+    const retry = service.signIn('window-a', 'testGateway', 'retry')
     void retry.catch(() => {})
     await authorize(1)
     await expect(retry).resolves.toEqual({ accountId: null, apiKeys: 'private-key' })

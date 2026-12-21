@@ -382,7 +382,7 @@ describe('hotfix release notes', () => {
     expect(() => extractHotfixReleaseNote(hotfixBody(english, chinese))).toThrow('one [Component] release-note line')
   })
 
-  it.each(['\n', '', '\nextraMetadata:\n  cherryEdition: global\n'])(
+  it.each(['\n', '', '\nextraMetadata:\n  meaEdition: global\n'])(
     'adds hotfix notes idempotently while keeping valid YAML formatting (suffix %j)',
     (suffix) => {
       const fixture = createGitFixture()
@@ -400,7 +400,7 @@ describe('hotfix release notes', () => {
       const firstUpdate = fs.readFileSync(builderPath, 'utf8')
       expect(firstUpdate.endsWith('\n')).toBe(true)
       if (suffix.includes('extraMetadata')) {
-        expect(parse(firstUpdate).extraMetadata).toEqual({ cherryEdition: 'global' })
+        expect(parse(firstUpdate).extraMetadata).toEqual({ meaEdition: 'global' })
       }
       updateHotfixReleaseMetadata({ builderPath, historyPath, prBody: HOTFIX_BODY, version: '1.0.0' })
       expect(fs.readFileSync(builderPath, 'utf8')).toBe(firstUpdate)

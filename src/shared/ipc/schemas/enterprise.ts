@@ -2,7 +2,7 @@ import * as z from 'zod'
 
 import { defineRoute } from '../define'
 
-// [enterprise] T0 企业扩展 IPC 契约。参考 cherryCloud.ts 模式。
+// [enterprise] T0 企业扩展 IPC 契约。
 
 export const enterpriseStatusSchema = z.strictObject({
   phase: z.enum(['signed-out', 'authorizing', 'signed-in']),

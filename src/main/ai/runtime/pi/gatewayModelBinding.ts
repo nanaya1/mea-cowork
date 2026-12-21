@@ -75,9 +75,7 @@ export async function createPiGatewayModelBinding(
         input: modalities,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: resolveAgentContextWindow(model),
-        maxTokens: model.maxOutputTokens ?? 8_192,
-        // CherryIN can omit the signature delta on thinking blocks that must be replayed.
-        ...(provider.id === 'cherryin' && api === 'anthropic-messages' ? { compat: { allowEmptySignature: true } } : {})
+        maxTokens: model.maxOutputTokens ?? 8_192
       }
     ],
     // Pi's session retry policy owns retries; neither gateway nor HTTP client retries a step.

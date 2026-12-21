@@ -306,7 +306,7 @@ required service tier.`
     ['the agent runtime status prefix', `API Error: Request rejected (429) · ${planText}`],
     ['the last attempt of a retried request', 'Failed after 3 attempts. Last error: Too Many Requests'],
     ['the Pi agent status prefix', `429: ${JSON.stringify({ message: planText, type: 'rate_limit_error' })}`]
-  ])('shows only the Cherry AI plan wording from %s, without a settings shortcut', (_case, body) => {
+  ])('uses the standard quota presentation for a historical error from %s', (_case, body) => {
     const navigateErrorTarget = vi.fn()
     mocks.actions = { navigateErrorTarget }
     const cloudMessage = {
@@ -339,10 +339,8 @@ required service tier.`
       />
     )
 
-    expect(screen.getByText('models.detail.quota_insufficient_for_request')).toBeInTheDocument()
-    expect(screen.getByText(planText)).toBeInTheDocument()
-    expect(screen.queryByText(/API Error|HTTP 429/)).toBeNull()
-    expect(screen.queryByText(GO_TO_SETTINGS_LABEL)).toBeNull()
+    expect(screen.queryByText('models.detail.quota_insufficient_for_request')).toBeNull()
+    expect(screen.getByText('error.diagnosis.quota')).toBeInTheDocument()
   })
 
   it('keeps an unspecified Cloud HTTP 429 as a rate limit', () => {

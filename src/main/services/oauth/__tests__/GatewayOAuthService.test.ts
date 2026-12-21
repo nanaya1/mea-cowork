@@ -27,7 +27,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { GatewayOAuthService } from '../CherryInOAuthService'
+import { GatewayOAuthService } from '../GatewayOAuthService'
 
 // The gateway service is one implementation behind per-provider hosts: xuelang
 // must drive the runtime with ITS provider id and only ITS own host.
@@ -90,15 +90,20 @@ describe('GatewayOAuthService (gateway providers)', () => {
   })
 
   it('rejects a cherryin host used against the xuelang allowlist', async () => {
-    await expect(service.getBalance('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('雪浪工匠已禁用该服务商')
-    await expect(service.logout('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    await expect(service.getBalance('https://open.cherryin.ai', 'xuelang')).rejects.toThrow(
+      'MEA Cowork 已禁用该模型服务'
+    )
+    await expect(service.logout('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   })
 
   it('rejects the disabled provider even when given the Xuelang host', async () => {
     const host = 'https://api.xuelanglm.com'
-    await expect(service.getToken(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
-    await expect(service.getBalance(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
-    await expect(service.logout(host, 'cherryin')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    // @ts-expect-error Retired provider must not be available to typed callers either.
+    await expect(service.getToken(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    // @ts-expect-error Reject stale clients at the runtime boundary.
+    await expect(service.getBalance(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    // @ts-expect-error Reject stale clients at the runtime boundary.
+    await expect(service.logout(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
     expect(runtimeMocks.getValidAccessToken).not.toHaveBeenCalled()
     expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
     expect(runtimeMocks.logout).not.toHaveBeenCalled()
@@ -106,7 +111,7 @@ describe('GatewayOAuthService (gateway providers)', () => {
 
   it('rejects calls without a provider before accessing the gateway', async () => {
     // @ts-expect-error Runtime callers must also supply a provider ID.
-    await expect(service.getBalance('https://api.xuelanglm.com')).rejects.toThrow('雪浪工匠已禁用该服务商')
+    await expect(service.getBalance('https://api.xuelanglm.com')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
     expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
   })
 })

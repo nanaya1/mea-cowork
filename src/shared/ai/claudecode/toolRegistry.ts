@@ -49,7 +49,7 @@ export interface ClaudeToolDescriptorDef {
 
 /**
  * The registry. Keys are stable friendly identifiers; `name` is the runtime tool name.
- * For SDK tools key === name; for MCP tools key is friendly (e.g. `CherryWebSearch`).
+ * For SDK tools key === name; for MCP tools key is friendly (e.g. `MeaWebSearch`).
  */
 const CLAUDE_TOOL_REGISTRY = {
   // ── shell ────────────────────────────────────────────────────────
@@ -271,21 +271,21 @@ const CLAUDE_TOOL_REGISTRY = {
 
   // ── in-process MCP tools ─────────────────────────────────────────
   // cherry-tools (always injected today)
-  CherryWebSearch: {
+  MeaWebSearch: {
     name: 'mcp__meacowork-tools__web_search',
     category: 'context',
     exposure: 'user',
     description: 'Searches the web via your configured provider',
     mcpServer: 'meacowork-tools'
   },
-  CherryWebFetch: {
+  MeaWebFetch: {
     name: 'mcp__meacowork-tools__web_fetch',
     category: 'context',
     exposure: 'user',
     description: 'Fetches and reads a web page',
     mcpServer: 'meacowork-tools'
   },
-  CherryKbSearch: {
+  MeaKbSearch: {
     name: 'mcp__meacowork-tools__kb_search',
     category: 'context',
     exposure: 'user',
@@ -296,7 +296,7 @@ const CLAUDE_TOOL_REGISTRY = {
   // Lists the bases, or outlines one base's structure when given a baseId. No separate toggle, but it
   // follows the visible "Knowledge Search" toggle (dependsOn kb_search): disabling search also revokes
   // browsing, so the user-facing toggle honestly covers all knowledge-base read access.
-  CherryKbList: {
+  MeaKbList: {
     name: 'mcp__meacowork-tools__kb_list',
     category: 'context',
     exposure: 'internal',
@@ -308,7 +308,7 @@ const CLAUDE_TOOL_REGISTRY = {
   // Deep-read tool (infrastructure the agent reaches for after a search) — internal, no separate
   // toggle. It returns whole documents (more than kb_search's chunks), so it follows the visible
   // "Knowledge Search" toggle (dependsOn kb_search): disabling search also revokes document reads.
-  CherryKbRead: {
+  MeaKbRead: {
     name: 'mcp__meacowork-tools__kb_read',
     category: 'context',
     exposure: 'internal',
@@ -319,7 +319,7 @@ const CLAUDE_TOOL_REGISTRY = {
   },
   // The one mutating KB tool (add/delete/refresh sources) — exposed as its own toggle so the user
   // can see and disable write access; it still requires per-call approval at runtime.
-  CherryKbManage: {
+  MeaKbManage: {
     name: 'mcp__meacowork-tools__kb_manage',
     category: 'context',
     exposure: 'user',
@@ -330,7 +330,7 @@ const CLAUDE_TOOL_REGISTRY = {
   // Converts a local document (pdf/office/epub/csv/…) the ordinary text tools cannot read. Its own
   // toggle because it reads local files outside the workspace, so disabling Read must not leave a
   // second, unrelated door open.
-  CherryToMarkdown: {
+  MeaToMarkdown: {
     name: 'mcp__meacowork-tools__to_markdown',
     category: 'file',
     exposure: 'user',
@@ -338,7 +338,7 @@ const CLAUDE_TOOL_REGISTRY = {
     mcpServer: 'meacowork-tools'
   },
   // agent autonomy / channels (hosted by cherry-tools). notify needs a connected channel to do anything.
-  CherryCron: {
+  MeaCron: {
     name: 'mcp__meacowork-tools__cron',
     category: 'orchestration',
     exposure: 'user',
@@ -348,14 +348,14 @@ const CLAUDE_TOOL_REGISTRY = {
   // notify is user-exposed and NOT channel-gated: it self-degrades at call time (reports "no connected
   // channels") when the agent has none — see cherryAutonomyTools.ts sendNotification. Do not re-add a
   // channel enable-predicate, or an agent can't notify in the same run it uses config to add its first channel.
-  CherryNotify: {
+  MeaNotify: {
     name: 'mcp__meacowork-tools__notify',
     category: 'orchestration',
     exposure: 'user',
     description: 'Sends a notification through a connected channel',
     mcpServer: 'meacowork-tools'
   },
-  CherryConfig: {
+  MeaConfig: {
     name: 'mcp__meacowork-tools__config',
     category: 'orchestration',
     exposure: 'user',
@@ -364,7 +364,7 @@ const CLAUDE_TOOL_REGISTRY = {
   },
   // media (image generation). Hosted by cherry-tools; requires per-call approval and returns a
   // "configure a painting model" note at runtime when none is set (see builtinToolPolicy.ts).
-  CherryGenerateImage: {
+  MeaGenerateImage: {
     name: 'mcp__meacowork-tools__generate_image',
     category: 'media',
     exposure: 'user',

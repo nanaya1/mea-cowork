@@ -9,6 +9,7 @@ import googlePlayLogo from '@renderer/assets/images/deviceConnections/google-pla
 import iosLogo from '@renderer/assets/images/deviceConnections/ios.svg'
 import { ipcApi } from '@renderer/ipc'
 import { getAppEdition } from '@renderer/utils/appEdition'
+import { MEA_MOBILE_DOWNLOADS } from '@shared/utils/constants'
 
 export function MobileAppDownload() {
   const { t } = useTranslation()
@@ -20,17 +21,19 @@ export function MobileAppDownload() {
     isValidating,
     mutate
   } = useSWR(
-    platform === 'android' ? 'app.mobile.get_android_download_url' : null,
+    MEA_MOBILE_DOWNLOADS && platform === 'android' ? 'app.mobile.get_android_download_url' : null,
     () => ipcApi.request('app.mobile.get_android_download_url'),
     { shouldRetryOnError: false }
   )
+  if (!MEA_MOBILE_DOWNLOADS) return null
+  const { ios, googlePlay, testFlight } = MEA_MOBILE_DOWNLOADS
   const mobileDownloads = [
     {
       platform: 'ios',
       name: 'deviceConnections.download.platform.ios',
       label: 'deviceConnections.download.ios',
       logo: iosLogo,
-      url: 'https://apps.apple.com/app/id6809783714'
+      url: ios
     },
     {
       platform: 'android',
@@ -77,7 +80,7 @@ export function MobileAppDownload() {
             {platform === 'android' && (
               <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                 <span>{t(url ? 'deviceConnections.download.scanApk' : label)}</span>
-                {edition === 'global' && (
+                {edition === 'global' && googlePlay && (
                   <>
                     <span aria-hidden="true" className="h-3 border-s border-border" />
                     <Tooltip content={t('deviceConnections.download.googlePlay')} asChild>
@@ -85,12 +88,7 @@ export function MobileAppDownload() {
                         variant="ghost"
                         size="icon-sm"
                         aria-label={t('deviceConnections.download.googlePlay')}
-                        onClick={() =>
-                          void ipcApi.request(
-                            'system.shell.open_external_website',
-                            'https://play.google.com/store/apps/details?id=com.cherryai.cherrystudio_app'
-                          )
-                        }>
+                        onClick={() => void ipcApi.request('system.shell.open_external_website', googlePlay)}>
                         <img src={googlePlayLogo} alt="" className="size-4" />
                       </Button>
                     </Tooltip>
@@ -106,18 +104,15 @@ export function MobileAppDownload() {
                   onClick={() => void ipcApi.request('system.shell.open_external_website', url)}>
                   {t(label)}
                 </Button>
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="text-muted-foreground shadow-none"
-                  onClick={() =>
-                    void ipcApi.request(
-                      'system.shell.open_external_website',
-                      'https://testflight.apple.com/join/2ryzjB66'
-                    )
-                  }>
-                  {t('deviceConnections.download.testFlight')}
-                </Button>
+                {testFlight && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-muted-foreground shadow-none"
+                    onClick={() => void ipcApi.request('system.shell.open_external_website', testFlight)}>
+                    {t('deviceConnections.download.testFlight')}
+                  </Button>
+                )}
               </>
             )}
           </div>

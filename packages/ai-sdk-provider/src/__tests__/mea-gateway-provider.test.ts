@@ -7,7 +7,7 @@ import type {
 } from '@ai-sdk/provider'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCherryIn } from '../cherryin-provider'
+import { createMeaGateway } from '../mea-gateway-provider'
 
 function captureRequest() {
   type WireBody = {
@@ -80,18 +80,23 @@ function callOptions(tool = exampleTool()): LanguageModelV3CallOptions {
 
 const advancedBeta = 'advanced-tool-use-2025-11-20'
 
-describe('CherryIN Anthropic tool streaming', () => {
+describe('MEA Cowork Anthropic tool streaming', () => {
   it.each(['anthropic/claude-sonnet-4.5', 'claude-sonnet-4-5-20250929'])(
     'omits default and explicitly enabled eager streaming for %s',
     async (modelId) => {
       const { requests, fetch } = captureRequest()
-      const model = createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })(modelId)
+      const model = createMeaGateway({
+        baseURL: 'https://gateway.example/v1',
+        apiKey: 'test-key',
+        endpointType: 'anthropic',
+        fetch
+      })(modelId)
       const tool = exampleTool()
       const optedIn = { ...tool, name: 'opted_in', providerOptions: { anthropic: { eagerInputStreaming: true } } }
       const options = {
         ...callOptions(),
         tools: [tool, optedIn],
-        providerOptions: { anthropic: { toolStreaming: true }, cherryin: { toolStreaming: true } }
+        providerOptions: { anthropic: { toolStreaming: true }, meacowork: { toolStreaming: true } }
       }
       await expect(model.doStream(options)).rejects.toThrow()
       await expect(model.doGenerate(options)).rejects.toThrow()
@@ -107,13 +112,15 @@ describe('CherryIN Anthropic tool streaming', () => {
 
   it('preserves eager streaming for another Sonnet version', async () => {
     const { requests, fetch } = captureRequest()
-    const model = createCherryIn({ apiKey: 'test-key', fetch })('anthropic/claude-sonnet-4.6')
+    const model = createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', fetch })(
+      'anthropic/claude-sonnet-4.6'
+    )
     await expect(model.doStream(callOptions())).rejects.toThrow()
     expect(requests[0].body.tools[0].eager_input_streaming).toBe(true)
   })
 })
 
-describe('CherryIN Anthropic tool input examples', () => {
+describe('MEA Cowork Anthropic tool input examples', () => {
   it('omits unsupported Anthropic tool fields while preserving schema and metadata', async () => {
     const { requests, fetch } = captureRequest()
     const tool = exampleTool()
@@ -121,7 +128,12 @@ describe('CherryIN Anthropic tool input examples', () => {
     tool.providerOptions = {
       anthropic: { cacheControl: { type: 'ephemeral' }, deferLoading: true, allowedCallers: ['direct'] }
     }
-    const model = createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5')
+    const model = createMeaGateway({
+      baseURL: 'https://gateway.example/v1',
+      apiKey: 'test-key',
+      endpointType: 'anthropic',
+      fetch
+    })('claude-haiku-5.5')
     await expect(model.doGenerate(callOptions(tool))).rejects.toMatchObject({ statusCode: 400 })
     expect(requests).toHaveLength(1)
     expect(requests[0].body.model).toBe('claude-haiku-5.5')
@@ -143,7 +155,9 @@ describe('CherryIN Anthropic tool input examples', () => {
   it('omits examples when the model id automatically routes to Anthropic', async () => {
     const { requests, fetch } = captureRequest()
     await expect(
-      createCherryIn({ apiKey: 'test-key', fetch })('anthropic/claude-haiku-5.5').doGenerate(callOptions())
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', fetch })(
+        'anthropic/claude-haiku-5.5'
+      ).doGenerate(callOptions())
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests).toHaveLength(1)
     expect(new URL(requests[0].url).pathname).toBe('/v1/messages')
@@ -157,9 +171,9 @@ describe('CherryIN Anthropic tool input examples', () => {
     const tool = exampleTool()
     tool.inputExamples = []
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(
-        callOptions(tool)
-      )
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-haiku-5.5'
+      ).doGenerate(callOptions(tool))
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests[0].body.tools).toEqual([
       {
@@ -175,7 +189,13 @@ describe('CherryIN Anthropic tool input examples', () => {
     const { requests, fetch } = captureRequest()
     const modelId = endpointType === 'openai' ? 'gpt-5' : 'gemini-3.5-flash'
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType, fetch })(modelId).doGenerate(callOptions())
+      createMeaGateway({
+        baseURL: 'https://gateway.example/v1',
+        geminiBaseURL: 'https://gateway.example/v1beta/models',
+        apiKey: 'test-key',
+        endpointType,
+        fetch
+      })(modelId).doGenerate(callOptions())
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests).toHaveLength(1)
     const { body, url } = requests[0]
@@ -221,7 +241,12 @@ describe('CherryIN Anthropic tool input examples', () => {
     const spy = vi.spyOn(AnthropicMessagesLanguageModel.prototype, 'doGenerate')
     try {
       await expect(
-        createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(options)
+        createMeaGateway({
+          baseURL: 'https://gateway.example/v1',
+          apiKey: 'test-key',
+          endpointType: 'anthropic',
+          fetch
+        })('claude-haiku-5.5').doGenerate(options)
       ).rejects.toMatchObject({ statusCode: 400 })
       const forwarded = spy.mock.calls[0][0]
       expect(forwarded).not.toBe(options)
@@ -247,7 +272,12 @@ describe('CherryIN Anthropic tool input examples', () => {
     const spy = vi.spyOn(AnthropicMessagesLanguageModel.prototype, 'doGenerate')
     try {
       await expect(
-        createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(options)
+        createMeaGateway({
+          baseURL: 'https://gateway.example/v1',
+          apiKey: 'test-key',
+          endpointType: 'anthropic',
+          fetch
+        })('claude-haiku-5.5').doGenerate(options)
       ).rejects.toMatchObject({ statusCode: 400 })
       expect(spy.mock.calls[0][0]).toBe(options)
       expect(requests[0].body.model).toBe('claude-haiku-5.5')
@@ -263,7 +293,9 @@ describe('CherryIN Anthropic tool input examples', () => {
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const before = structuredClone(options)
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(options)
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-haiku-5.5'
+      ).doGenerate(options)
     ).rejects.toMatchObject({ statusCode: 400 })
     await expect(
       createAnthropic({ apiKey: 'test-key', fetch })('claude-haiku-5.5').doGenerate(options)
@@ -290,7 +322,12 @@ describe('CherryIN Anthropic tool input examples', () => {
     const spy = vi.spyOn(AnthropicMessagesLanguageModel.prototype, 'doGenerate')
     try {
       await expect(
-        createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(options)
+        createMeaGateway({
+          baseURL: 'https://gateway.example/v1',
+          apiKey: 'test-key',
+          endpointType: 'anthropic',
+          fetch
+        })('claude-haiku-5.5').doGenerate(options)
       ).rejects.toMatchObject({ statusCode: 400 })
       expect(spy.mock.calls[0][0].tools![1]).toBe(providerTool)
       expect(requests[0].body.tools[0]).not.toHaveProperty('input_examples')
@@ -312,9 +349,9 @@ describe('CherryIN Anthropic tool input examples', () => {
       }
     }
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doGenerate(
-        callOptions(tool)
-      )
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-haiku-5.5'
+      ).doGenerate(callOptions(tool))
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests[0].body.tools[0].input_schema).toEqual({ ...tool.inputSchema, additionalProperties: false })
     expect(requests[0].body.tools[0]).not.toHaveProperty('input_examples')
@@ -323,9 +360,9 @@ describe('CherryIN Anthropic tool input examples', () => {
   it('omits examples on doStream requests', async () => {
     const { requests, fetch } = captureRequest()
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-haiku-5.5').doStream(
-        callOptions()
-      )
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-haiku-5.5'
+      ).doStream(callOptions())
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests[0].body.stream).toBe(true)
     expect(requests[0].body.tools[0].name).toBe('lookup')
@@ -335,7 +372,8 @@ describe('CherryIN Anthropic tool input examples', () => {
   it.each([false, true])('removes example-only beta while preserving explicit headers: %s', async (explicit) => {
     const { requests, fetch } = captureRequest()
     await expect(
-      createCherryIn({
+      createMeaGateway({
+        baseURL: 'https://gateway.example/v1',
         apiKey: 'test-key',
         endpointType: 'anthropic',
         fetch,
@@ -353,11 +391,12 @@ describe('CherryIN Anthropic tool input examples', () => {
   })
 })
 
-describe('CherryIN Anthropic strict tools', () => {
+describe('MEA Cowork Anthropic strict tools', () => {
   it.each(['doGenerate', 'doStream'] as const)(
     'reports unsupported strict when a tool declares one (%s)',
     async (method) => {
-      const model = createCherryIn({
+      const model = createMeaGateway({
+        baseURL: 'https://gateway.example/v1',
         apiKey: 'test-key',
         endpointType: 'anthropic',
         fetch: successfulAnthropicFetch()
@@ -408,7 +447,8 @@ describe('CherryIN Anthropic strict tools', () => {
     delete tool.inputExamples
     tool.strict = strict
     const modelId = route === 'explicit' ? 'claude-fable-5' : 'anthropic/claude-fable-5'
-    const model = createCherryIn({
+    const model = createMeaGateway({
+      baseURL: 'https://gateway.example/v1',
       apiKey: 'test-key',
       fetch,
       ...(route === 'explicit' ? { endpointType: 'anthropic' } : {})
@@ -417,7 +457,7 @@ describe('CherryIN Anthropic strict tools', () => {
     await expect(model[method](callOptions(tool))).rejects.toMatchObject({ statusCode: 400 })
 
     expect(requests).toHaveLength(1)
-    expect(requests[0].url).toBe('https://open.cherryin.net/v1/messages')
+    expect(requests[0].url).toBe('https://gateway.example/v1/messages')
     expect(requests[0].body.model).toBe(modelId)
     expect(requests[0].body.tools[0].name).toBe('lookup')
     expect(requests[0].body.tools[0]).not.toHaveProperty('strict')
@@ -430,9 +470,9 @@ describe('CherryIN Anthropic strict tools', () => {
     const tool = exampleTool()
     delete tool.inputExamples
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-fable-5')[method](
-        callOptions(tool)
-      )
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-fable-5'
+      )[method](callOptions(tool))
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests[0].body.tools[0].name).toBe('lookup')
     expect(requests[0].body.tools[0]).not.toHaveProperty('strict')
@@ -444,9 +484,9 @@ describe('CherryIN Anthropic strict tools', () => {
     tool.strict = true
     tool.inputSchema = { type: 'object', properties: { strict: { type: 'string' } } }
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-fable-5').doGenerate(
-        callOptions(tool)
-      )
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-fable-5'
+      ).doGenerate(callOptions(tool))
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests[0].body.tools[0].input_schema).toMatchObject({ properties: { strict: { type: 'string' } } })
     expect(requests[0].body.tools[0]).not.toHaveProperty('strict')
@@ -461,7 +501,9 @@ describe('CherryIN Anthropic strict tools', () => {
     // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
     const before = structuredClone(options)
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: 'anthropic', fetch })('claude-fable-5').doGenerate(options)
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: 'anthropic', fetch })(
+        'claude-fable-5'
+      ).doGenerate(options)
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(options).toEqual(before)
     await expect(
@@ -478,12 +520,14 @@ describe('CherryIN Anthropic strict tools', () => {
     (['openai', 'openai-response'] as const).flatMap((endpoint) =>
       [true, false].map((strict) => ({ endpoint, strict }))
     )
-  )('preserves explicit strict on CherryIN $endpoint tools ($strict)', async ({ endpoint, strict }) => {
+  )('preserves explicit strict on MEA Cowork $endpoint tools ($strict)', async ({ endpoint, strict }) => {
     const { requests, fetch } = captureRequest()
     const tool = exampleTool()
     tool.strict = strict
     await expect(
-      createCherryIn({ apiKey: 'test-key', endpointType: endpoint, fetch })('gpt-5').doGenerate(callOptions(tool))
+      createMeaGateway({ baseURL: 'https://gateway.example/v1', apiKey: 'test-key', endpointType: endpoint, fetch })(
+        'gpt-5'
+      ).doGenerate(callOptions(tool))
     ).rejects.toMatchObject({ statusCode: 400 })
     expect(requests).toHaveLength(1)
     if (endpoint === 'openai') {

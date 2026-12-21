@@ -8,7 +8,6 @@ import { type BackupEventSchemas, backupRequestSchemas } from './backup'
 import { type BinaryEventSchemas, binaryRequestSchemas } from './binary'
 import { type BrowserEventSchemas, browserRequestSchemas } from './browser'
 import { type ChannelEventSchemas, channelRequestSchemas } from './channel'
-import { type CherryCloudEventSchemas, cherryCloudRequestSchemas } from './cherryCloud'
 import { citationRequestSchemas } from './citation'
 import { codeCliRequestSchemas } from './codeCli'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
@@ -73,7 +72,6 @@ export const ipcRequestSchemas = {
   ...browserRequestSchemas,
   ...channelRequestSchemas,
   ...xuelangRequestSchemas,
-  ...cherryCloudRequestSchemas,
   ...enterpriseRequestSchemas, // [enterprise]
   ...citationRequestSchemas,
   ...codeCliRequestSchemas,
@@ -135,7 +133,6 @@ export type IpcEventSchemas = AiEventSchemas &
   BinaryEventSchemas &
   BrowserEventSchemas &
   ChannelEventSchemas &
-  CherryCloudEventSchemas &
   ComputerUseEventSchemas &
   EnterpriseEventSchemas & // [enterprise]
   FileEventSchemas &

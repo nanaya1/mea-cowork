@@ -1,7 +1,7 @@
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
+vi.mock('@renderer/components/availableModels/AvailableModelSelector', async () => {
   const selector = await import('@renderer/components/ModelSelector')
   return {
-    CherryCloudModelSelector: selector.ModelSelector
+    AvailableModelSelector: selector.ModelSelector
   }
 })
 
