@@ -207,7 +207,7 @@ export function SkillCatalogView({
 
   const visibleResources = resources.filter(({ raw }) =>
     secondary
-      ? matchesInstalledFilter(installedFilter, raw.isGlobalEnabled, raw.source === 'builtin', raw.source === 'system')
+      ? matchesInstalledFilter(installedFilter, raw.isGlobalEnabled, raw.source === 'builtin')
       : sourceFilter === 'all' || getSkillSourceFilter(raw.source, raw.sourceUrl) === sourceFilter
   )
 
@@ -241,7 +241,7 @@ export function SkillCatalogView({
         <>
           {secondary ? (
             <div className="shrink-0 px-6 pb-4">
-              <InstalledResourceFilters value={installedFilter} onChange={setInstalledFilter} includeSystem />
+              <InstalledResourceFilters value={installedFilter} onChange={setInstalledFilter} />
             </div>
           ) : (
             <div className="shrink-0 px-6 pt-7 pb-4">

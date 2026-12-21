@@ -191,7 +191,7 @@ export default function MarketplacePage() {
                 onClick={() =>
                   void navigate({ to: '/app/marketplace', search: { mcpView: 'curated' }, replace: true })
                 }>
-                {t('marketplace.curated')}
+                {t('title.marketplace')}
               </Button>
               <Button
                 size="sm"

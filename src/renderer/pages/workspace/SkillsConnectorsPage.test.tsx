@@ -113,7 +113,7 @@ vi.mock('react-i18next', () => ({
         'workspace.resources.connectors': 'Connectors',
         'workspace.resources.connectorsDescription': 'Manage existing connectors.',
         'workspace.skill_catalog.my_installed': 'My installed',
-        'marketplace.curated': 'Picks'
+        'title.marketplace': 'Marketplace'
       })[key] ?? key
   })
 }))
@@ -146,10 +146,10 @@ describe('SkillsConnectorsPage', () => {
 
     await userEvent.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     expect(screen.getByText('SkillHub search: 周报')).toBeVisible()
-    expect(screen.queryByRole('tab', { name: 'Picks' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Marketplace' })).not.toBeInTheDocument()
   })
 
-  it('defaults to Picks and keeps installed skills in the third tab with primary navigation available', async () => {
+  it('defaults to Marketplace and keeps installed skills in the third tab with primary navigation available', async () => {
     const user = userEvent.setup()
     personalSession.signedIn = true
     skillsCatalogMock.available = false
@@ -158,7 +158,7 @@ describe('SkillsConnectorsPage', () => {
     expect(screen.getAllByRole('tab')).toEqual([
       screen.getByRole('tab', { name: 'Skills' }),
       screen.getByRole('tab', { name: 'Connectors' }),
-      screen.getByRole('tab', { name: 'Picks', selected: true }),
+      screen.getByRole('tab', { name: 'Marketplace', selected: true }),
       screen.getByRole('tab', { name: 'SkillHub' }),
       screen.getByRole('tab', { name: 'My installed' })
     ])

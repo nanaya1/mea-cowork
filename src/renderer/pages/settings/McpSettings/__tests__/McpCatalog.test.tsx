@@ -83,7 +83,7 @@ vi.mock('react-i18next', () => ({
       ({
         'common.close': 'Close',
         'workspace.resources.myConnectors': 'My Connectors',
-        'marketplace.curated': 'Picks'
+        'title.marketplace': 'Marketplace'
       })[key] ?? key
   })
 }))
@@ -103,12 +103,12 @@ describe('McpCatalog', () => {
     expect(screen.getByText('installed catalog false')).toBeVisible()
   })
 
-  it('defaults to Picks with My Connectors as the only other tab', async () => {
+  it('defaults to Marketplace with My Connectors as the only other tab', async () => {
     personalSession.signedIn = true
     connectorsCatalogMock.available = false
     render(<McpCatalog />)
     const mine = screen.getByRole('tab', { name: 'My Connectors' })
-    expect(screen.getByRole('tab', { name: 'Picks', selected: true })).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'Marketplace', selected: true })).toBeVisible()
     for (const [name, filter] of [
       ['common.all', 'all'],
       ['settings.mcp.runtimeStatus.connected', 'connected'],

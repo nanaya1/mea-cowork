@@ -76,7 +76,7 @@ export default function McpCatalog({
         <TabsList className={catalogSecondaryListClass}>
           {account ? (
             <TabsTrigger value="org" className={secondaryTabClassName}>
-              {t('marketplace.curated')}
+              {t('title.marketplace')}
             </TabsTrigger>
           ) : null}
           <TabsTrigger value="mine" className={secondaryTabClassName}>

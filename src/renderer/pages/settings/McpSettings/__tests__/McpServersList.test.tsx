@@ -400,7 +400,7 @@ describe('MCP JSON export', () => {
     await user.click(header.getByRole('button', { name: 'common.clear' }))
     await waitFor(() => expect(screen.queryByText('No results')).not.toBeInTheDocument())
     await openImport()
-    await user.click(screen.getByRole('tab', { name: 'marketplace.curated' }))
+    await user.click(screen.getByRole('tab', { name: 'title.marketplace' }))
     expect(search).toHaveValue('forecast')
   })
 

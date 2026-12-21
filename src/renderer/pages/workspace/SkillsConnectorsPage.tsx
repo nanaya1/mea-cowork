@@ -85,7 +85,7 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
           <TabsList className={`${catalogSecondaryListClass} px-6`}>
             {account && (
               <TabsTrigger value="org" className={secondaryTabClassName}>
-                {t('marketplace.curated')}
+                {t('title.marketplace')}
               </TabsTrigger>
             )}
             <TabsTrigger value="skillhub" className={secondaryTabClassName}>

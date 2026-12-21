@@ -9,17 +9,9 @@ const options = [
   ['builtin', 'workspace.skillsConnectors.sources.builtin']
 ] as const
 
-const optionsWithSystem = [...options, ['system', 'workspace.skillsConnectors.sources.system']] as const
-type FilterOption = (typeof optionsWithSystem)[number]
+export type InstalledResourceFilter = (typeof options)[number][0]
 
-export type InstalledResourceFilter = FilterOption[0]
-
-export function matchesInstalledFilter(
-  filter: InstalledResourceFilter,
-  enabled: boolean,
-  builtin: boolean,
-  system = false
-) {
+export function matchesInstalledFilter(filter: InstalledResourceFilter, enabled: boolean, builtin: boolean) {
   switch (filter) {
     case 'enabled':
       return enabled
@@ -27,8 +19,6 @@ export function matchesInstalledFilter(
       return !enabled
     case 'builtin':
       return builtin
-    case 'system':
-      return system
     case 'all':
       return true
   }
@@ -37,15 +27,13 @@ export function matchesInstalledFilter(
 interface Props {
   value: InstalledResourceFilter
   onChange: (value: InstalledResourceFilter) => void
-  includeSystem?: boolean
 }
 
-export function InstalledResourceFilters({ value, onChange, includeSystem = false }: Props) {
+export function InstalledResourceFilters({ value, onChange }: Props) {
   const { t } = useTranslation()
-  const filters: readonly FilterOption[] = includeSystem ? optionsWithSystem : options
   return (
     <div role="tablist" aria-label={t('settings.mcp.filter.label')} className="flex min-w-0 flex-wrap gap-1">
-      {filters.map(([id, label]) => (
+      {options.map(([id, label]) => (
         <Button
           key={id}
           type="button"

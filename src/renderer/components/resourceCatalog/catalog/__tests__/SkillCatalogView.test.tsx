@@ -324,16 +324,14 @@ describe('SkillCatalogView', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('filters system-imported skills in My installed and shows their system tag', async () => {
-    const user = userEvent.setup()
+  it('keeps system skill tags without a dedicated filter in My installed', () => {
     render(<SkillCatalogView controller={controller() as never} secondary />)
 
-    await user.click(screen.getByRole('tab', { name: 'System' }))
-
+    expect(screen.queryByRole('tab', { name: 'System' })).not.toBeInTheDocument()
     const systemSkill = screen.getByRole('listitem', { name: 'System skill' })
     expect(systemSkill).toBeVisible()
     expect(within(systemSkill).getByText('System')).toBeVisible()
-    expect(screen.queryByRole('listitem', { name: 'Local skill' })).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Local skill' })).toBeVisible()
   })
 
   it('[enterprise] shows an organization tag for a copied organization skill', () => {
@@ -357,8 +355,7 @@ describe('SkillCatalogView', () => {
       'All',
       'common.enabled',
       'library.config.tools.inactive_badge',
-      'Built-in',
-      'System'
+      'Built-in'
     ])
     await user.click(tabs[1])
     expect(screen.queryByText('Builtin skill')).not.toBeInTheDocument()

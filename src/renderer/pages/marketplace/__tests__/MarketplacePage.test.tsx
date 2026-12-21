@@ -99,7 +99,7 @@ it('shows subscriptions without an official catalog or automatic source selectio
   const navigation = within(await screen.findByRole('navigation'))
   expect(screen.queryByRole('group', { name: 'Categories' })).not.toBeInTheDocument()
   await user.click(navigation.getByRole('button', { name: /^Skill/ }))
-  expect(screen.queryByRole('button', { name: 'Picks' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Marketplace' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Document helper Read files/ })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Team skills' }))
   expect(screen.getByRole('button', { name: /Document helper Read files/ })).toBeVisible()
@@ -137,7 +137,7 @@ it('keeps resource and MCP source choices in sync with the route when reopened',
   expect(navigation.getByRole('button', { name: /MCP/ })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'More sources' })).toHaveAttribute('aria-pressed', 'true')
 
-  await user.click(screen.getByRole('button', { name: 'Picks' }))
+  await user.click(screen.getByRole('button', { name: 'Marketplace' }))
   await waitFor(() => expect(router.state.location.search).toEqual({ mcpView: 'curated' }))
   await act(async () => {
     await router.navigate({ to: '/app/marketplace', search: { mcpView: 'sources' } })

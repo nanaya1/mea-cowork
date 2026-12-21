@@ -171,7 +171,7 @@ export function OrgSkillCatalogViewContent({
       ) : null}
       {/* [enterprise] 分类筛选 tab：全部 / 待分类 固定，其余为分类并集（对齐推荐视图 tab 栏形态） */}
       {skills.length > 0 ? (
-        <div className="mb-4 flex gap-1 overflow-x-auto">
+        <div className="mb-4 flex shrink-0 gap-1 overflow-x-auto">
           <Button
             variant="ghost"
             size="sm"
