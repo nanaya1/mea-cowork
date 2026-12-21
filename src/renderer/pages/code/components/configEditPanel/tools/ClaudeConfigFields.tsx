@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Checkbox } from '@cherrystudio/ui'
-import { CherryCloudModelSelector as ModelSelector } from '@renderer/components/cherryCloud/CherryCloudModelSelector'
+import { AvailableModelSelector as ModelSelector } from '@renderer/components/availableModels/AvailableModelSelector'
 import {
   CLAUDE_MODEL_ROLES,
   CLAUDE_PERMISSION_MODES,

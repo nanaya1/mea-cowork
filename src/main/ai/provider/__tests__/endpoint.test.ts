@@ -21,6 +21,21 @@ const ENDPOINT_TYPES_USED = [
   ENDPOINT_TYPE.OLLAMA_CHAT
 ] as const
 
+it('registers the MEA gateway directly without legacy runtime aliases', () => {
+  expect(appProviderIds.meacowork).toBe('meacowork')
+  expect(appProviderIds['meacowork-chat']).toBe('meacowork-chat')
+  expect(appProviderIds).not.toHaveProperty('cherryin')
+  expect(appProviderIds).not.toHaveProperty('cherryin-chat')
+})
+
+it('reads an old adapter name only for the enterprise gateway', () => {
+  const endpoint = ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
+  const endpointConfigs = { [endpoint]: { baseUrl: 'https://relay.example', adapterFamily: 'cherryin' } }
+  const provider = makeProvider({ id: 'custom', presetProviderId: 'xuelang', endpointConfigs })
+  expect(resolveAiSdkProviderId(provider, endpoint)).toBe('meacowork-chat')
+  expect(resolveAiSdkProviderId(makeProvider({ id: 'other', endpointConfigs }), endpoint)).not.toBe('meacowork-chat')
+})
+
 describe('resolveWireModelId', () => {
   // `@ai-sdk/google` matches its feature allowlists (googleSearch, urlContext, …)
   // against the exact id, so a `models/`-prefixed id — how Gemini's /models listing
@@ -180,7 +195,7 @@ describe('resolveAiSdkProviderId', () => {
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_RESPONSES,
         endpointConfigs: {
           [ENDPOINT_TYPE.OPENAI_RESPONSES]: {
-            baseUrl: 'https://express-ent-admin.cherryin.net/v1'
+            baseUrl: 'https://express-ent-admin.meacowork.net/v1'
           }
         }
       })
@@ -189,7 +204,7 @@ describe('resolveAiSdkProviderId', () => {
 
       expect(resolvedEndpoint).toEqual({
         endpointType: ENDPOINT_TYPE.OPENAI_RESPONSES,
-        baseUrl: 'https://express-ent-admin.cherryin.net/v1',
+        baseUrl: 'https://express-ent-admin.meacowork.net/v1',
         providerOptionsKey: undefined
       })
       expect(resolveAiSdkProviderId(provider, resolvedEndpoint.endpointType)).toBe('open-responses')

@@ -1,6 +1,5 @@
 import { getToastUtilities, type ToastLabels } from '@cherrystudio/ui'
 import i18n from '@renderer/i18n/resolver'
-import { getCherryCloudErrorPresentation } from '@renderer/utils/cherryCloudErrorPresentation'
 import { isAbortError, providerErrorText } from '@renderer/utils/error'
 import { classifyError, type ErrorCategory } from '@renderer/utils/errorClassifier'
 import {
@@ -10,6 +9,7 @@ import {
   serializeToastError
 } from '@renderer/utils/errorToast'
 import type { Provider } from '@shared/data/types/provider'
+import { isBlockedCherryProvider, isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
 import { openRoute, openSettingsTab } from './mainWindowNavigation'
 import { openExternalWebsite } from './website'
@@ -51,14 +51,14 @@ function errorFromException(error: unknown, context: ErrorToastContext = {}): st
   const classification = classifyError(serialized, context.provider?.id)
   const category = context.category ?? classification.category
   const provider = context.provider
-  const cloudPresentation = getCherryCloudErrorPresentation(serialized, provider?.id, category)
-  const planQuota = cloudPresentation.quota
-  const presentation: ErrorToastPresentation = planQuota ? { type: 'warning' } : errorToastPresentations[category]
-  const details = planQuota ? cloudPresentation.text : providerErrorText(serialized)
-  const configure = provider
-    ? () => openSettingsTab(`/settings/provider?id=${encodeURIComponent(provider.id)}`)
+  const presentation: ErrorToastPresentation = errorToastPresentations[category]
+  const details = providerErrorText(serialized)
+  const activeProvider = provider && !isBlockedCherryProvider(provider.id) ? provider : undefined
+  const configure = activeProvider
+    ? () => openSettingsTab(`/settings/provider?id=${encodeURIComponent(activeProvider.id)}`)
     : undefined
-  const billing = provider?.websites?.billing
+  const billingUrl = activeProvider?.websites?.billing
+  const billing = billingUrl && !isBlockedCherryServiceUrl(billingUrl) ? billingUrl : undefined
   const actions = {
     configure,
     billing: billing ? () => openExternalWebsite(billing) : configure,
@@ -72,11 +72,7 @@ function errorFromException(error: unknown, context: ErrorToastContext = {}): st
   let running = false
   const key = notifications[presentation.type]({
     key: context.key,
-    title: planQuota
-      ? i18n.t('models.detail.quota_insufficient_for_request')
-      : category === 'unknown'
-        ? details || i18n.t('error.unknown')
-        : i18n.t(diagnosisKey),
+    title: category === 'unknown' ? details || i18n.t('error.unknown') : i18n.t(diagnosisKey),
     description:
       [
         context.mcpServer?.name ?? provider?.name,

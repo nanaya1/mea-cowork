@@ -3,9 +3,8 @@ import removeMarkdown from 'remove-markdown'
 
 import { getProviderLabelKey } from '@renderer/i18n/label'
 import i18n from '@renderer/i18n/resolver'
-import { CHERRY_CLOUD_PROVIDER_ID, isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import type { Provider } from '@shared/data/types/provider'
-import { APP_NAME } from '@shared/utils/constants'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import { sanitizeFilename } from '@shared/utils/file'
 import { isSystemProviderId } from '@shared/utils/systemProviderId'
 
@@ -110,7 +109,7 @@ export const getLowerBaseModelName = (id: string, delimiter: string = '/'): stri
  * Custom provider ids remain unchanged until provider metadata is available.
  */
 export function getProviderDisplayNameById(providerId: string): string {
-  if (isManagedCherryProviderId(providerId) || providerId === 'cherryin') return APP_NAME
+  if (isBlockedCherryProvider(providerId)) return i18n.t('common.disabled')
   const labelKey = getProviderLabelKey(providerId, '')
   return labelKey ? i18n.t(labelKey) : providerId
 }
@@ -119,9 +118,11 @@ export function getProviderDisplayNameById(providerId: string): string {
  * Resolve a provider's user-facing name from its runtime metadata.
  * System providers use their canonical label; custom providers keep their user-set name.
  */
-export function getProviderDisplayName(provider: Pick<Provider, 'id' | 'name'> | undefined): string {
+export function getProviderDisplayName(
+  provider: Pick<Provider, 'id' | 'name' | 'presetProviderId'> | undefined
+): string {
   if (!provider) return ''
-  if (provider.id === CHERRY_CLOUD_PROVIDER_ID) return APP_NAME
+  if (isBlockedCherryProvider(provider.id, provider.presetProviderId)) return i18n.t('common.disabled')
   return isSystemProviderId(provider.id) ? getProviderDisplayNameById(provider.id) : provider.name
 }
 

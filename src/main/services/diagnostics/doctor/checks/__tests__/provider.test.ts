@@ -144,12 +144,13 @@ describe('provider-api-key-present', () => {
     await expect(providerApiKey.run(global)).resolves.toEqual({ status: 'pass' })
   })
 
-  it('passes for CherryAI, whose key is issued by the app', async () => {
+  it('reports the retired provider as unavailable instead of assuming an app-issued key', async () => {
     services.getByProviderId.mockReturnValue(
       provider({ id: 'cherryai', name: 'CherryAI', authMethods: undefined, authOptional: undefined, apiKeys: [] })
     )
-    await expect(providerApiKey.run({ ...ctx, subject: { providerId: 'cherryai' } })).resolves.toEqual({
-      status: 'pass'
+    await expect(providerApiKey.run({ ...ctx, subject: { providerId: 'cherryai' } })).resolves.toMatchObject({
+      status: 'fail',
+      detail: { variant: 'provider_unavailable' }
     })
   })
 

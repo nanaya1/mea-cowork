@@ -9,6 +9,7 @@ import {
   getFirstCharacter,
   getLeadingEmoji,
   getLowerBaseModelName,
+  getProviderDisplayName,
   getProviderDisplayNameById,
   isEmoji,
   normalizeGeneratedNoteName,
@@ -295,9 +296,12 @@ describe('naming', () => {
 
   describe('getProviderDisplayNameById', () => {
     it.each(['cherryai', 'cherryai-subscription', 'cherryin'])(
-      'uses 雪浪工匠 branding for the historical %s provider',
+      'does not attribute disabled %s services to MEA Cowork',
       (id) => {
-        expect(getProviderDisplayNameById(id)).toBe('雪浪工匠')
+        expect(getProviderDisplayNameById(id)).toBe('Disabled')
+        expect(getProviderDisplayName({ id, name: 'Old' })).toBe('Disabled')
+        expect(getProviderDisplayName({ id: 'copy', name: 'Old', presetProviderId: id })).toBe('Disabled')
+        expect(getProviderDisplayName({ id: 'custom', name: 'My relay' })).toBe('My relay')
       }
     )
 

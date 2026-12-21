@@ -1,10 +1,10 @@
-vi.mock('@renderer/components/cherryCloud/useCherryCloudModelSelectorData', () => ({
-  useCherryCloudModelSelectorData: () => mockUseModelSelectorData()
+vi.mock('@renderer/components/availableModels/useAvailableModelSelectorData', () => ({
+  useAvailableModelSelectorData: () => mockUseModelSelectorData()
 }))
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
+vi.mock('@renderer/components/availableModels/AvailableModelSelector', async () => {
   const selector = await import('@renderer/components/ModelSelector')
   return {
-    CherryCloudModelSelector: selector.ModelSelector
+    AvailableModelSelector: selector.ModelSelector
   }
 })
 
@@ -24,9 +24,7 @@ const mockUseModelSelectorData = vi.fn(() => ({
   resolvedSelectedModelIds: [] as UniqueModelId[],
   isLoading: false,
   modelsError: undefined as Error | undefined,
-  providersError: undefined as Error | undefined,
-  cloudAvailabilityReady: true,
-  cloudAvailabilityError: undefined as Error | undefined
+  providersError: undefined as Error | undefined
 }))
 const defaultPreferenceImplementation = mockUsePreference.getMockImplementation()!
 const { ipcRequestMock, translationSpy } = vi.hoisted(() => ({ ipcRequestMock: vi.fn(), translationSpy: vi.fn() }))
@@ -195,9 +193,7 @@ describe('GeneralSettings', () => {
       resolvedSelectedModelIds: [],
       isLoading: false,
       modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
+      providersError: undefined
     })
     MockUsePreferenceUtils.resetMocks()
     MockUsePreferenceUtils.setMultiplePreferenceValues({
@@ -461,9 +457,7 @@ describe('GeneralSettings', () => {
       resolvedSelectedModelIds: ['openai::gpt-4o'],
       isLoading: false,
       modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
+      providersError: undefined
     })
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'chat.retry.enabled': true,
@@ -503,9 +497,7 @@ describe('GeneralSettings', () => {
       resolvedSelectedModelIds: [],
       isLoading: true,
       modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
+      providersError: undefined
     })
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'chat.retry.enabled': true,
@@ -527,9 +519,7 @@ describe('GeneralSettings', () => {
       resolvedSelectedModelIds: [],
       isLoading: false,
       modelsError: new Error('network'),
-      providersError: undefined,
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
+      providersError: undefined
     })
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'chat.retry.enabled': true,
@@ -551,9 +541,7 @@ describe('GeneralSettings', () => {
       resolvedSelectedModelIds: [],
       isLoading: false,
       modelsError: undefined,
-      providersError: new Error('network'),
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
+      providersError: new Error('network')
     })
     MockUsePreferenceUtils.setMultiplePreferenceValues({
       'chat.retry.enabled': true,
@@ -570,62 +558,12 @@ describe('GeneralSettings', () => {
     )
   })
 
-  it('defers stale fallback classification while the Cherry Cloud availability snapshot is pending', () => {
+  it('warns once for duplicate stale selections and preserves their IDs', () => {
     mockUseModelSelectorData.mockReturnValue({
       resolvedSelectedModelIds: [],
       isLoading: false,
       modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: false,
-      cloudAvailabilityError: undefined
-    })
-    MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'chat.retry.enabled': true,
-      'chat.retry.fallback_model_ids': ['cherryai-subscription::managed-model']
-    })
-
-    render(<GeneralSettings />)
-
-    expect(screen.getByText('settings.models.retry.fallback_models_count')).toBeInTheDocument()
-    expect(screen.queryByText('settings.models.retry.fallback_models_unavailable')).not.toBeInTheDocument()
-    expect(screen.getByText('settings.models.retry.fallback_models_count').closest('button')).not.toHaveAttribute(
-      'aria-invalid',
-      'true'
-    )
-  })
-
-  it('defers stale fallback classification when the Cherry Cloud availability sync failed', () => {
-    mockUseModelSelectorData.mockReturnValue({
-      resolvedSelectedModelIds: [],
-      isLoading: false,
-      modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: false,
-      cloudAvailabilityError: new Error('sync failed')
-    })
-    MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'chat.retry.enabled': true,
-      'chat.retry.fallback_model_ids': ['cherryai-subscription::managed-model']
-    })
-
-    render(<GeneralSettings />)
-
-    expect(screen.getByText('settings.models.retry.fallback_models_count')).toBeInTheDocument()
-    expect(screen.queryByText('settings.models.retry.fallback_models_unavailable')).not.toBeInTheDocument()
-  })
-
-  it.each([
-    { ready: false, error: undefined },
-    { ready: false, error: new Error('sync failed') },
-    { ready: true, error: new Error('refresh failed') }
-  ])('still warns on known stale non-Cloud selections with Cloud state %j', ({ ready, error }) => {
-    mockUseModelSelectorData.mockReturnValue({
-      resolvedSelectedModelIds: [],
-      isLoading: false,
-      modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: ready,
-      cloudAvailabilityError: error
+      providersError: undefined
     })
     const configuredIds: UniqueModelId[] = ['openai::deleted-model', 'openai::deleted-model']
     MockUsePreferenceUtils.setMultiplePreferenceValues({
@@ -644,15 +582,13 @@ describe('GeneralSettings', () => {
   })
 
   it.each([false, true])(
-    'keeps unknown Cloud IDs neutral alongside known stale IDs (resolved non-Cloud: %s)',
+    'counts retired and stale IDs once each without changing preferences (resolved model: %s)',
     (hasResolved) => {
       mockUseModelSelectorData.mockReturnValue({
         resolvedSelectedModelIds: hasResolved ? ['openai::available-model'] : [],
         isLoading: false,
         modelsError: undefined,
-        providersError: undefined,
-        cloudAvailabilityReady: false,
-        cloudAvailabilityError: new Error('sync failed')
+        providersError: undefined
       })
       const configuredIds = [
         ...(hasResolved ? ['openai::available-model'] : []),
@@ -669,38 +605,37 @@ describe('GeneralSettings', () => {
 
       render(<GeneralSettings />)
 
-      expect(
-        screen.getByText('settings.models.retry.fallback_models_count_with_invalid').closest('button')
-      ).toHaveAttribute('aria-invalid', 'true')
-      expect(translationSpy).toHaveBeenCalledWith('settings.models.retry.fallback_models_count_with_invalid', {
-        valid: hasResolved ? 2 : 1,
-        invalid: 2
-      })
-      expect(screen.queryByText('settings.models.retry.fallback_models_unavailable')).not.toBeInTheDocument()
+      const label = hasResolved
+        ? 'settings.models.retry.fallback_models_count_with_invalid'
+        : 'settings.models.retry.fallback_models_unavailable'
+      expect(screen.getByText(label).closest('button')).toHaveAttribute('aria-invalid', 'true')
+      expect(translationSpy).toHaveBeenCalledWith(label, hasResolved ? { valid: 1, invalid: 3 } : { count: 3 })
       expect(MockUsePreferenceUtils.getPreferenceValue('chat.retry.fallback_model_ids')).toEqual(configuredIds)
     }
   )
 
-  it('marks configured Cherry Cloud fallback models unavailable once availability is ready', () => {
-    mockUseModelSelectorData.mockReturnValue({
-      resolvedSelectedModelIds: [],
-      isLoading: false,
-      modelsError: undefined,
-      providersError: undefined,
-      cloudAvailabilityReady: true,
-      cloudAvailabilityError: undefined
-    })
-    MockUsePreferenceUtils.setMultiplePreferenceValues({
-      'chat.retry.enabled': true,
-      'chat.retry.fallback_model_ids': ['cherryai-subscription::managed-model']
-    })
+  it.each(['cherryai-subscription::managed-model', 'cherryai::other', 'cherryin::chat'] as const)(
+    'marks retired fallback %s unavailable without rewriting it',
+    (id) => {
+      mockUseModelSelectorData.mockReturnValue({
+        resolvedSelectedModelIds: [],
+        isLoading: false,
+        modelsError: undefined,
+        providersError: undefined
+      })
+      MockUsePreferenceUtils.setMultiplePreferenceValues({
+        'chat.retry.enabled': true,
+        'chat.retry.fallback_model_ids': [id]
+      })
 
-    render(<GeneralSettings />)
+      render(<GeneralSettings />)
 
-    const fallbackTrigger = screen.getByText('settings.models.retry.fallback_models_unavailable').closest('button')
-    expect(fallbackTrigger).toBeInTheDocument()
-    expect(fallbackTrigger).toHaveAttribute('aria-invalid', 'true')
-  })
+      const fallbackTrigger = screen.getByText('settings.models.retry.fallback_models_unavailable').closest('button')
+      expect(MockUsePreferenceUtils.getPreferenceValue('chat.retry.fallback_model_ids')).toEqual([id])
+      expect(fallbackTrigger).toBeInTheDocument()
+      expect(fallbackTrigger).toHaveAttribute('aria-invalid', 'true')
+    }
+  )
 
   it('turns off every tray-dependent preference when the tray is disabled', async () => {
     render(<GeneralSettings />)

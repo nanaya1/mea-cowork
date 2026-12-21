@@ -14,7 +14,6 @@ import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
 import { GROK_CLI_PROVIDER_ID } from '@shared/data/presets/grokCli'
 
 import { oauthProviderDefinitions } from '../providerDefinitions'
-import { cherryInOAuthProvider } from '../providers/cherryin'
 
 function discoveryResponse(authorizationEndpoint: string, tokenEndpoint: string): Response {
   return {
@@ -127,9 +126,9 @@ describe('Xuelang gateway callback contract', () => {
     })
   })
 
-  it('rejects an untrusted authorization host before opening a browser', () => {
-    expect(() => cherryInOAuthProvider.createClient({ oauthServer: 'https://evil.example' })).toThrow(
-      '雪浪工匠已禁用该服务商'
-    )
+  it('does not register retired providers', () => {
+    for (const id of ['cherryin', 'cherryai', 'cherryai-subscription'])
+      expect(oauthProviderDefinitions).not.toHaveProperty(id)
+    expect(oauthProviderDefinitions.xuelang).toBeDefined()
   })
 })

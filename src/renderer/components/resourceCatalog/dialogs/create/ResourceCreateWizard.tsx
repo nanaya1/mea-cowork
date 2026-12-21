@@ -9,8 +9,8 @@ import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviderById } from '@renderer/hooks/useProvider'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { UniqueModelId } from '@shared/data/types/model'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 
 import {
   resourceDialogCloseButtonClassName,
@@ -160,7 +160,7 @@ export function ResourceCreateWizard({
     availableModels.some((model) => model.id === defaultModel.id) &&
     defaultModelProvider?.isEnabled &&
     (!activeModelFilter || activeModelFilter(defaultModel, defaultModelProvider)) &&
-    !isManagedCherryCloudModel(defaultModel.providerId)
+    !isBlockedCherryProvider(defaultModel.providerId)
       ? defaultModel.id
       : null
   const autoSelectedDefaultModelIdRef = useRef<UniqueModelId | null>(null)

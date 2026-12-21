@@ -6,6 +6,15 @@ export const GB = 1024 * MB
 
 export const ENABLE_CHERRY_OFFICIAL_SERVICES: boolean = false
 
+// MEA:mobile-distribution Keep pairing separate from publishing download links.
+export const ENABLE_MEA_DEVICE_PAIRING: boolean = false
+export const MEA_MOBILE_DOWNLOADS: {
+  ios: string
+  androidRepository: string
+  googlePlay?: string
+  testFlight?: string
+} | null = null
+
 export const APP_NAME = '雪浪工匠'
 export const APP_FILE_NAME_PREFIX = 'meacowork'
 export const BACKUP_FILE_NAME_PREFIX = APP_FILE_NAME_PREFIX

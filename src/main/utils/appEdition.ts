@@ -27,10 +27,11 @@ function resolveAppEdition(): AppEdition {
   }
 
   const packageMetadata = JSON.parse(readFileSync(application.getPath('app.root', 'package.json'), 'utf8')) as {
+    meaEdition?: unknown
     cherryEdition?: unknown
   }
 
-  return parseAppEdition(packageMetadata.cherryEdition)
+  return parseAppEdition('meaEdition' in packageMetadata ? packageMetadata.meaEdition : packageMetadata.cherryEdition)
 }
 
 let cachedAppEdition: AppEdition | undefined

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { StreamListener } from '@main/ai/streamManager/types'
 import { BaseService } from '@main/core/lifecycle'
-import { CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { createUniqueModelId } from '@shared/data/types/model'
 
 /**
@@ -236,13 +235,13 @@ describe('processMessage model-id parsing', () => {
     expect(await resolveValid('sophnet:DeepSeek-v3')).toBe(createUniqueModelId('sophnet', 'deepseek-v3'))
   })
 
-  it('routes Cherry Cloud messages for an internal request and attributes Agent session usage', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free', 'deepseek-free', 'Cherry Cloud')
+  it('routes MEA Cowork messages for an internal request and attributes Agent session usage', async () => {
+    mockAvailableModel('xuelang', 'deepseek-free', 'deepseek-free', 'MEA Cowork')
     mockIsInternalRequest.mockReturnValue(true)
     mockGetAgentSessionId.mockReturnValue('session-1')
     const responsePromise = processMessage({
       params: {
-        model: `${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`,
+        model: `xuelang:deepseek-free`,
         max_tokens: 64,
         messages: [{ role: 'user', content: 'hello' }]
       },
@@ -252,7 +251,7 @@ describe('processMessage model-id parsing', () => {
     })
 
     await vi.waitFor(() => expect(captured.opts).toBeDefined())
-    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free'))
+    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId('xuelang', 'deepseek-free'))
     expect(captured.opts).toMatchObject({ tokenUsageSource: 'agent' })
     void captured.opts!.listener!.onDone({} as any)
 
@@ -277,12 +276,12 @@ describe('processMessage model-id parsing', () => {
 })
 
 describe('internal requests without an Agent session', () => {
-  it('serves a Cherry Cloud model without Agent usage attribution', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'translation-model', 'translation-model', 'Cherry Cloud')
+  it('serves a MEA Cowork model without Agent usage attribution', async () => {
+    mockAvailableModel('xuelang', 'translation-model', 'translation-model', 'MEA Cowork')
     mockIsInternalRequest.mockReturnValue(true)
     const responsePromise = processMessage({
       params: {
-        model: `${CHERRY_CLOUD_PROVIDER_ID}:translation-model`,
+        model: `xuelang:translation-model`,
         messages: [{ role: 'user', content: 'translate' }]
       },
       inputFormat: 'openai',
@@ -290,7 +289,7 @@ describe('internal requests without an Agent session', () => {
       requestHeaders: new Headers()
     })
     await vi.waitFor(() => expect(captured.opts).toBeDefined())
-    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, 'translation-model'))
+    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId('xuelang', 'translation-model'))
     expect(captured.opts).not.toHaveProperty('tokenUsageSource', 'agent')
     void captured.opts!.listener!.onDone({} as any)
     await expect(responsePromise.then((response) => response.json())).resolves.toEqual({ ok: true })

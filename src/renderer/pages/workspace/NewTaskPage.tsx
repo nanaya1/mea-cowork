@@ -54,8 +54,12 @@ import {
   type AgentWorkspaceEntity
 } from '@shared/data/api/schemas/agentWorkspaces'
 import { getSkillDescription, getSkillDisplayName } from '@shared/data/api/schemas/skills'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
-import type { Model, UniqueModelId } from '@shared/data/types/model'
+import { isUniqueModelId, parseUniqueModelId, type Model, type UniqueModelId } from '@shared/data/types/model'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
+
+function isBlockedDefaultModel(id: string): boolean {
+  return isUniqueModelId(id) && isBlockedCherryProvider(parseUniqueModelId(id).providerId)
+}
 
 const logger = loggerService.withContext('NewTaskPage')
 
@@ -131,7 +135,7 @@ export default function NewTaskPage() {
     chatAssistant.builtinRole === 'assistant' &&
     !chatAssistant.modelId &&
     !!defaultModelId &&
-    defaultModelId !== CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+    !isBlockedDefaultModel(defaultModelId)
   const { model: defaultChatModel } = useModelById(shouldProvisionChatModel ? (defaultModelId as UniqueModelId) : null)
   const { model: agentModel, isLoading: agentModelLoading } = useModelById(draftAgentModelId ?? agent?.model)
   const {
@@ -303,7 +307,7 @@ export default function NewTaskPage() {
     if (agentId !== defaultAgentId || !agentId || agentsLoading) return
     if (agent?.model || agentLoading) return
     const fallbackModelId = (defaultModelId ?? null) as UniqueModelId | null
-    if (!fallbackModelId || fallbackModelId === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID) return
+    if (!fallbackModelId || isBlockedDefaultModel(fallbackModelId)) return
     agentModelProvisionedRef.current = agentId
     updateModel({ agentId, modelId: fallbackModelId }, { showSuccessToast: false }).catch(() => {
       if (agentModelProvisionedRef.current === agentId) agentModelProvisionedRef.current = null

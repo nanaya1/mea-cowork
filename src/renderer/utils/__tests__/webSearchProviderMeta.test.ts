@@ -7,6 +7,7 @@ import {
   createWebSearchMenuEntry,
   getWebSearchFeatureSections,
   getWebSearchProviderApiKeyWebsite,
+  getWebSearchProviderIconRef,
   getWebSearchProviderOfficialWebsite
 } from '../webSearchProviderMeta'
 
@@ -47,6 +48,10 @@ const providers: WebSearchProvider[] = [
 ]
 
 describe('webSearchProviderMeta', () => {
+  it('does not borrow a third-party icon for the built-in reader', () => {
+    expect(getWebSearchProviderIconRef('fetch')).toBeUndefined()
+  })
+
   it('links Yuanbao API key onboarding to Tencent key management', () => {
     expect(getWebSearchProviderApiKeyWebsite('yuanbao')).toBe(
       'https://console.cloud.tencent.com/wsapi/index?tab=apikey'

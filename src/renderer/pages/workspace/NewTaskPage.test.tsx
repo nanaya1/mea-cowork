@@ -482,7 +482,9 @@ describe('NewTaskPage', () => {
   it.each([
     { builtinRole: null, modelId: null, defaultModelId: 'xuelang::default-model' },
     { builtinRole: 'assistant' as const, modelId: 'xuelang::existing', defaultModelId: 'xuelang::default-model' },
-    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryai::qwen' }
+    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryai::qwen' },
+    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryin::legacy' },
+    { builtinRole: 'assistant' as const, modelId: null, defaultModelId: 'cherryai-subscription::legacy' }
   ])('preserves the chat model binding for %j', ({ builtinRole, modelId, defaultModelId }) => {
     mocks.routeSearch = { mode: 'chat' }
     const assistant = { id: 'assistant-2', builtinRole, modelId }

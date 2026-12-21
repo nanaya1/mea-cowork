@@ -22,15 +22,12 @@ import {
   type SpeechModelV3,
   type TranscriptionModelV3
 } from '@ai-sdk/provider'
-import { type FetchFunction, loadApiKey, withoutTrailingSlash } from '@ai-sdk/provider-utils'
+import { type FetchFunction, withoutTrailingSlash } from '@ai-sdk/provider-utils'
 
 import { OpenAICompatibleRerankingModel } from './openai-compatible-reranking-model'
 import { applyReasoningModelMaxTokensConversion } from './reasoningModelTransform'
 
-export const CHERRYIN_PROVIDER_NAME = 'cherryin' as const
-export const DEFAULT_CHERRYIN_BASE_URL = 'https://open.cherryin.net/v1'
-export const DEFAULT_CHERRYIN_ANTHROPIC_BASE_URL = 'https://open.cherryin.net/v1'
-export const DEFAULT_CHERRYIN_GEMINI_BASE_URL = 'https://open.cherryin.net/v1beta/models'
+export const MEA_GATEWAY_PROVIDER_NAME = 'meacowork' as const
 
 const ANTHROPIC_PREFIX = /^anthropic\//i
 const GEMINI_PREFIX = /^google\//i
@@ -40,11 +37,10 @@ type HeaderValue = string | undefined
 
 type HeadersInput = Record<string, HeaderValue> | (() => Record<string, HeaderValue>)
 
-export interface CherryInProviderSettings {
+export interface MeaGatewayProviderSettings {
   /**
-   * CherryIN API key.
+   * MEA Cowork API key.
    *
-   * If omitted, the provider will read the `CHERRYIN_API_KEY` environment variable.
    */
   apiKey?: string
   /**
@@ -52,21 +48,18 @@ export interface CherryInProviderSettings {
    */
   fetch?: FetchFunction
   /**
-   * Base URL for OpenAI-compatible CherryIN endpoints.
+   * Base URL for OpenAI-compatible MEA Cowork endpoints.
    *
-   * Defaults to `https://open.cherryin.net/v1`.
    */
   baseURL?: string
   /**
    * Base URL for Anthropic-compatible endpoints.
    *
-   * Defaults to `https://open.cherryin.net/anthropic`.
    */
   anthropicBaseURL?: string
   /**
    * Base URL for Gemini-compatible endpoints.
    *
-   * Defaults to `https://open.cherryin.net/gemini/v1beta`.
    */
   geminiBaseURL?: string
   /**
@@ -87,7 +80,7 @@ export interface CherryInProviderSettings {
     | 'embedding'
 }
 
-export interface CherryInProvider extends ProviderV3 {
+export interface MeaGatewayProvider extends ProviderV3 {
   (modelId: string, settings?: OpenAIProviderSettings): LanguageModelV3
   languageModel(modelId: string, settings?: OpenAIProviderSettings): LanguageModelV3
   chat(modelId: string, settings?: OpenAIProviderSettings): LanguageModelV3
@@ -104,12 +97,12 @@ export interface CherryInProvider extends ProviderV3 {
   rerankingModel(modelId: string): RerankingModelV3
 }
 
-const resolveApiKey = (options: CherryInProviderSettings): string =>
-  loadApiKey({
-    apiKey: options.apiKey,
-    environmentVariableName: 'CHERRYIN_API_KEY',
-    description: 'CherryIN'
-  })
+const resolveApiKey = (options: MeaGatewayProviderSettings): string => requireGatewayValue(options.apiKey, 'API key')
+
+function requireGatewayValue(value: string | undefined, field: string): string {
+  if (!value?.trim()) throw new Error(`MEA Cowork gateway requires an explicit ${field}`)
+  return value
+}
 
 const isAnthropicModel = (modelId: string) => ANTHROPIC_PREFIX.test(modelId)
 const isGeminiModel = (modelId: string) => GEMINI_PREFIX.test(modelId)
@@ -142,7 +135,7 @@ const createCustomFetch = (originalFetch?: any) => {
   }
 }
 
-class CherryInOpenAIChatLanguageModel extends OpenAICompatibleChatLanguageModel {
+class MeaGatewayOpenAIChatLanguageModel extends OpenAICompatibleChatLanguageModel {
   constructor(modelId: string, settings: any) {
     super(modelId, {
       ...settings,
@@ -235,21 +228,21 @@ const withGoogleImageOptions = (model: ImageModelV3, providerKey: string, isGemi
   }
 })
 
-const createJsonHeadersGetter = (options: CherryInProviderSettings): (() => Record<string, HeaderValue>) => {
+const createJsonHeadersGetter = (options: MeaGatewayProviderSettings): (() => Record<string, HeaderValue>) => {
   return () => ({
     Authorization: `Bearer ${resolveApiKey(options)}`,
     ...resolveConfiguredHeaders(options.headers)
   })
 }
 
-const createAuthHeadersGetter = (options: CherryInProviderSettings): (() => Record<string, HeaderValue>) => {
+const createAuthHeadersGetter = (options: MeaGatewayProviderSettings): (() => Record<string, HeaderValue>) => {
   return () => ({
     Authorization: `Bearer ${resolveApiKey(options)}`,
     ...resolveConfiguredHeaders(options.headers)
   })
 }
 
-// CherryIN's Anthropic upstream rejects input_examples (#21994).
+// MEA Cowork's Anthropic upstream rejects input_examples (#21994).
 function omitToolInputExamples(options: LanguageModelV3CallOptions): LanguageModelV3CallOptions {
   if (!options.tools?.some((tool) => tool.type === 'function' && tool.inputExamples != null)) return options
 
@@ -264,18 +257,18 @@ function omitToolInputExamples(options: LanguageModelV3CallOptions): LanguageMod
   }
 }
 
-class CherryInAnthropicMessagesLanguageModel extends AnthropicMessagesLanguageModel {
+class MeaGatewayAnthropicMessagesLanguageModel extends AnthropicMessagesLanguageModel {
   private prepareOptions(options: LanguageModelV3CallOptions): LanguageModelV3CallOptions {
     const prepared = omitToolInputExamples(options)
     if (!/^(?:anthropic\/)?claude-sonnet-4[.-]5(?:-\d{8})?$/i.test(this.modelId)) return prepared
 
-    // CherryIN's Bedrock route for Sonnet 4.5 rejects the per-tool wire field.
+    // MEA Cowork's Bedrock route for Sonnet 4.5 rejects the per-tool wire field.
     return {
       ...prepared,
       providerOptions: {
         ...prepared.providerOptions,
-        [CHERRYIN_PROVIDER_NAME]: {
-          ...prepared.providerOptions?.[CHERRYIN_PROVIDER_NAME],
+        [MEA_GATEWAY_PROVIDER_NAME]: {
+          ...prepared.providerOptions?.[MEA_GATEWAY_PROVIDER_NAME],
           toolStreaming: false
         }
       },
@@ -301,23 +294,20 @@ class CherryInAnthropicMessagesLanguageModel extends AnthropicMessagesLanguageMo
   }
 }
 
-export const createCherryIn = (options: CherryInProviderSettings = {}): CherryInProvider => {
-  const {
-    baseURL = DEFAULT_CHERRYIN_BASE_URL,
-    anthropicBaseURL = DEFAULT_CHERRYIN_ANTHROPIC_BASE_URL,
-    geminiBaseURL = DEFAULT_CHERRYIN_GEMINI_BASE_URL,
-    fetch,
-    endpointType
-  } = options
+export const createMeaGateway = (options: MeaGatewayProviderSettings = {}): MeaGatewayProvider => {
+  const { fetch, endpointType } = options
 
+  const baseURL = requireGatewayValue(options.baseURL, 'base URL')
+  const anthropicBaseURL = options.anthropicBaseURL || baseURL
+  const geminiBaseURL = options.geminiBaseURL || baseURL
   const getJsonHeaders = createJsonHeadersGetter(options)
   const getAuthHeaders = createAuthHeadersGetter(options)
 
   const url = ({ path }: { path: string; modelId: string }) => `${withoutTrailingSlash(baseURL)}${path}`
 
   const createAnthropicModel = (modelId: string) =>
-    new CherryInAnthropicMessagesLanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.anthropic`,
+    new MeaGatewayAnthropicMessagesLanguageModel(modelId, {
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.anthropic`,
       baseURL: anthropicBaseURL,
       supportsStrictTools: false,
       headers: () => {
@@ -336,7 +326,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createGeminiModel = (modelId: string) =>
     new GoogleGenerativeAILanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.google`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.google`,
       baseURL: geminiBaseURL,
       headers: () => {
         const headers = getJsonHeaders()
@@ -347,13 +337,13 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
         }
       },
       fetch,
-      generateId: () => `${CHERRYIN_PROVIDER_NAME}-${Date.now()}`,
+      generateId: () => `${MEA_GATEWAY_PROVIDER_NAME}-${Date.now()}`,
       supportedUrls: () => ({})
     })
 
   const createOpenAIChatModel = (modelId: string, settings: OpenAIProviderSettings = {}) =>
-    new CherryInOpenAIChatLanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.openai-chat`,
+    new MeaGatewayOpenAIChatLanguageModel(modelId, {
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.openai-chat`,
       url,
       headers: () => ({
         ...getJsonHeaders(),
@@ -370,7 +360,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
       return createGeminiModel(modelId)
     }
     return new OpenAIResponsesLanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.openai`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.openai`,
       url,
       headers: () => ({
         ...getJsonHeaders(),
@@ -396,7 +386,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
       case 'openai-response':
       default:
         return new OpenAIResponsesLanguageModel(modelId, {
-          provider: `${CHERRYIN_PROVIDER_NAME}.openai`,
+          provider: `${MEA_GATEWAY_PROVIDER_NAME}.openai`,
           url,
           headers: () => ({
             ...getJsonHeaders(),
@@ -409,7 +399,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createCompletionModel = (modelId: string, settings: OpenAIProviderSettings = {}) =>
     new OpenAICompletionLanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.completion`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.completion`,
       url,
       headers: () => ({
         ...getJsonHeaders(),
@@ -420,7 +410,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createEmbeddingModel = (modelId: string, settings: OpenAIProviderSettings = {}) =>
     new OpenAIEmbeddingModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.embeddings`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.embeddings`,
       url,
       headers: () => ({
         ...getJsonHeaders(),
@@ -431,7 +421,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createResponsesModel = (modelId: string) =>
     new OpenAIResponsesLanguageModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.responses`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.responses`,
       url,
       headers: () => ({
         ...getJsonHeaders()
@@ -449,15 +439,15 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
           ...settings.headers
         },
         fetch,
-        name: `${CHERRYIN_PROVIDER_NAME}.google`
+        name: `${MEA_GATEWAY_PROVIDER_NAME}.google`
       })
       const isGeminiImage = isGoogleGeminiImageModel(modelId)
       const googleImageModel = googleProvider.image(modelId)
-      return withGoogleImageOptions(googleImageModel, CHERRYIN_PROVIDER_NAME, isGeminiImage)
+      return withGoogleImageOptions(googleImageModel, MEA_GATEWAY_PROVIDER_NAME, isGeminiImage)
     }
 
     const config = {
-      provider: `${CHERRYIN_PROVIDER_NAME}.image`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.image`,
       url,
       headers: () => ({
         ...getJsonHeaders(),
@@ -472,7 +462,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createTranscriptionModel = (modelId: string) =>
     new OpenAITranscriptionModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.transcription`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.transcription`,
       url,
       headers: () => ({
         ...getAuthHeaders()
@@ -482,7 +472,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createSpeechModel = (modelId: string) =>
     new OpenAISpeechModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.speech`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.speech`,
       url,
       headers: () => ({
         ...getJsonHeaders()
@@ -492,7 +482,7 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   const createRerankingModel = (modelId: string) =>
     new OpenAICompatibleRerankingModel(modelId, {
-      provider: `${CHERRYIN_PROVIDER_NAME}.rerank`,
+      provider: `${MEA_GATEWAY_PROVIDER_NAME}.rerank`,
       url,
       headers: getJsonHeaders,
       fetch
@@ -522,5 +512,3 @@ export const createCherryIn = (options: CherryInProviderSettings = {}): CherryIn
 
   return provider
 }
-
-export const cherryIn = createCherryIn()

@@ -21,6 +21,7 @@ describe('server instruction context', () => {
       id === 'docs' ? { serverId: id, serverName: 'Documents', text: 'Read the URI.', truncated: false } : undefined
     )
     const context = buildMcpInstructionsContext(['docs', 'offline', 'docs'])!
+    expect(context.slice(0, context.indexOf('[{'))).not.toMatch(/cherry/i)
     expect(context).toContain('does not override user or host instructions')
     expect(JSON.parse(context.slice(context.indexOf('[{')))).toEqual([
       { serverId: 'docs', serverName: 'Documents', text: 'Read the URI.', truncated: false }

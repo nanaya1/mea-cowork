@@ -56,7 +56,7 @@ required service tier.`
     })
   })
 
-  it('shows a Cherry AI plan quota rejection in the plan wording without provider settings', () => {
+  it('uses the generic quota message for a retired plan', () => {
     const planText = '套餐「Cherry Plus」额度已耗尽或不足以完成本次请求，建议 30天8小时后重试。'
     const key = toast.errorFromException(
       {
@@ -69,9 +69,7 @@ required service tier.`
     )
 
     expect(toast.getToastQueue().toasts.find((item) => item.key === key)).toMatchObject({
-      title: enUS['models.detail.quota_insufficient_for_request'],
-      details: planText,
-      action: undefined
+      title: enUS['error.diagnosis.quota']
     })
   })
 })

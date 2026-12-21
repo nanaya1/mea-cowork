@@ -70,7 +70,7 @@ describe('AGENT_RUNTIME_CAPABILITIES', () => {
     })
   })
 
-  it('offers synchronized Cherry Cloud models to every Work runtime', () => {
+  it('excludes retired subscription models from every Work runtime', () => {
     const provider = makeProvider({ id: CHERRY_CLOUD_PROVIDER_ID })
     const cloudModel = makeModel({
       id: `${CHERRY_CLOUD_PROVIDER_ID}::deepseek-free`,
@@ -81,8 +81,8 @@ describe('AGENT_RUNTIME_CAPABILITIES', () => {
       maxOutputTokens: 8_192
     })
 
-    expect(AGENT_RUNTIME_CAPABILITIES['claude-code'].isModelCompatible(provider, cloudModel)).toBe(true)
-    expect(AGENT_RUNTIME_CAPABILITIES.pi.isModelCompatible(provider, cloudModel)).toBe(true)
+    expect(AGENT_RUNTIME_CAPABILITIES['claude-code'].isModelCompatible(provider, cloudModel)).toBe(false)
+    expect(AGENT_RUNTIME_CAPABILITIES.pi.isModelCompatible(provider, cloudModel)).toBe(false)
   })
 
   it('does not grant Cloud compatibility from the display group alone', () => {

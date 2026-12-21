@@ -8,7 +8,7 @@ import { isEmpty } from 'es-toolkit/compat'
 
 import { application } from '@application'
 import { formatPrivateKey, hasProviderConfig, type StringKeys } from '@cherrystudio/ai-core/provider'
-import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
+import type { MeaGatewayProviderSettings } from '@cherrystudio/ai-sdk-provider'
 import { providerService, type ResolvedProviderApiKey } from '@main/data/services/ProviderService'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
@@ -219,7 +219,7 @@ export async function resolveProviderAiSdkConfig(
   const aiSdkProviderId = appProviderIds[resolveAiSdkProviderId(provider, endpointType)]
 
   const formattedBaseUrl = formatBaseURL(baseUrl, provider, endpointType)
-  assertModelServiceEnabled(provider.id, formattedBaseUrl)
+  assertModelServiceEnabled(provider.id, formattedBaseUrl, provider.presetProviderId)
   const { baseURL, endpoint } = routeToEndpoint(formattedBaseUrl)
   const imageExtensionPreset = IMAGE_EXTENSION_PRESETS.find((preset) => matchesPreset(provider, preset))
 
@@ -390,9 +390,9 @@ export async function resolveProviderAiSdkConfig(
       build: withProviderAuth('iam-gcp', buildVertexConfig)
     },
     {
-      // Gateway stack shared by CherryIN and 雪浪工匠.
-      match: (p) => matchesPreset(p, SystemProviderIds.cherryin) || matchesPreset(p, SystemProviderIds.xuelang),
-      build: withSelectedApiKey(buildCherryinConfig)
+      // MEA Cowork enterprise gateway.
+      match: (p) => matchesPreset(p, SystemProviderIds.xuelang),
+      build: withSelectedApiKey(buildMeaGatewayConfig)
     },
     { match: (_, id) => id === 'newapi', build: withSelectedApiKey(buildNewApiConfig) },
     { match: (_, id) => id === 'aihubmix', build: withSelectedApiKey(buildAiHubMixConfig) },
@@ -712,7 +712,7 @@ function buildVertexConfig(
   } as ProviderConfig<'google-vertex'>
 }
 
-function mapCherryinEndpointType(epType: string | undefined): CherryInProviderSettings['endpointType'] {
+function mapGatewayEndpointType(epType: string | undefined): MeaGatewayProviderSettings['endpointType'] {
   if (!epType) return undefined
 
   switch (epType) {
@@ -734,19 +734,19 @@ function mapCherryinEndpointType(epType: string | undefined): CherryInProviderSe
   }
 }
 
-function buildCherryinConfig(ctx: BuilderContext): ProviderConfig {
+function buildMeaGatewayConfig(ctx: BuilderContext): ProviderConfig {
   const provider = ctx.actualProvider
   const anthropicBaseURL = formatApiHost(provider.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]?.baseUrl)
   const geminiBaseURL = formatApiHost(getBaseUrl(provider, ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT), true, 'v1beta')
 
-  const cherryinEndpointType = mapCherryinEndpointType(ctx.endpointType)
+  const gatewayEndpointType = mapGatewayEndpointType(ctx.endpointType)
 
   return {
     providerId: ctx.aiSdkProviderId,
     endpoint: ctx.endpoint,
     providerSettings: {
       ...ctx.baseConfig,
-      endpointType: cherryinEndpointType,
+      endpointType: gatewayEndpointType,
       anthropicBaseURL,
       geminiBaseURL,
       headers: { ...getProviderAppHeaders(ctx.actualProvider), ...getExtraHeaders(ctx.actualProvider) }
@@ -968,7 +968,7 @@ function buildNewApiConfig(ctx: BuilderContext): ProviderConfig<'newapi'> {
     providerSettings: {
       ...ctx.baseConfig,
       baseURL,
-      endpointType: mapCherryinEndpointType(endpointType),
+      endpointType: mapGatewayEndpointType(endpointType),
       headers: { ...getProviderAppHeaders(ctx.actualProvider), ...getExtraHeaders(ctx.actualProvider) }
     }
   }

@@ -3,9 +3,9 @@ import { loggerService } from '@logger'
 import i18n from '@renderer/i18n/resolver'
 import type { SerializedError } from '@renderer/types/error'
 import { fetchGenerate } from '@renderer/utils/aiGeneration'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
-import type { Model } from '@shared/data/types/model'
+import type { Model, UniqueModelId } from '@shared/data/types/model'
 import type { DiagnosisResult } from '@shared/data/types/uiParts'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import {
   classifyErrorCategory,
   isGroqServiceTierPermissionErrorMessage,
@@ -24,13 +24,14 @@ export interface DiagnosisContext {
   errorSource?: string
   providerId?: string
   modelId?: string
+  /** Explicit opt-in only. Never forward errors to the failed or default model implicitly. */
+  diagnosisModelId?: UniqueModelId
 }
 
-async function getCherryAiDefaultFreeModel(): Promise<Model> {
-  const model = await dataApiService.get(`/models/${CHERRYAI_DEFAULT_UNIQUE_MODEL_ID}`)
-  if (!model) {
-    throw new Error(`Diagnosis model not found: ${CHERRYAI_DEFAULT_UNIQUE_MODEL_ID}`)
-  }
+async function getDiagnosisModel(id?: UniqueModelId): Promise<Model> {
+  if (!id) throw new Error('No diagnosis model selected')
+  const model = await dataApiService.get(`/models/${id}`)
+  if (!model?.isEnabled || isBlockedCherryProvider(model.providerId)) throw new Error('Diagnosis model unavailable')
   return model
 }
 
@@ -68,7 +69,7 @@ function buildContextHint(errorInfo: Record<string, unknown>, context?: Diagnosi
   // a refused request out of the invalid-key bucket.
   if (status === 401 || msg.includes('api_key') || msg.includes('unauthorized')) {
     const provider = errorInfo.provider || context?.providerId || 'the provider'
-    return `## Context\nThe user is calling ${provider} API and got an authentication error. 雪浪工匠 lets users configure API keys per provider in provider settings.\n`
+    return `## Context\nThe user is calling ${provider} API and got an authentication error. MEA Cowork lets users configure API keys per provider in provider settings.\n`
   }
 
   const serviceTierPermission =
@@ -154,7 +155,7 @@ function buildContextHint(errorInfo: Record<string, unknown>, context?: Diagnosi
     isProxyErrorMessage(msg) ||
     msg.includes('certificate')
   ) {
-    return `## Context\nNetwork or proxy error. 雪浪工匠 supports HTTP/SOCKS proxy configuration in system settings. The user may be behind a firewall or using a custom API endpoint.\n`
+    return `## Context\nNetwork or proxy error. MEA Cowork supports HTTP/SOCKS proxy configuration in system settings. The user may be behind a firewall or using a custom API endpoint.\n`
   }
 
   // Knowledge base
@@ -163,7 +164,7 @@ function buildContextHint(errorInfo: Record<string, unknown>, context?: Diagnosi
   }
 
   // Generic
-  return `## Context\n雪浪工匠 is an AI chat app connecting to LLM providers (OpenAI, Anthropic, Google, Ollama, etc.) with API keys. Error occurred during ${source || 'chat'}.\n`
+  return `## Context\nMEA Cowork is an AI chat app connecting to LLM providers (OpenAI, Anthropic, Google, Ollama, etc.) with API keys. Error occurred during ${source || 'chat'}.\n`
 }
 
 function parseResponse(raw: string): DiagnosisResult {
@@ -253,7 +254,7 @@ export async function diagnoseError(
   // Build context hint based on error source
   const contextHint = buildContextHint(errorInfo, context)
 
-  const prompt = `You are an error diagnosis assistant for 雪浪工匠, an AI chat desktop app.
+  const prompt = `You are an error diagnosis assistant for MEA Cowork, an AI chat desktop app.
 Analyze the error and return a JSON diagnosis in ${language}.
 
 ${contextHint}
@@ -285,14 +286,14 @@ The examples above demonstrate structure only. Write all four diagnosis fields i
   const content = JSON.stringify(errorInfo)
 
   try {
-    const model = await getCherryAiDefaultFreeModel()
+    const model = await getDiagnosisModel(context?.diagnosisModelId)
     const response = await fetchGenerate({ prompt, content, model, throwOnError: true })
     if (!response) {
       throw new Error(`Empty response from model: ${model.id}`)
     }
     return parseResponse(response)
   } catch (error) {
-    logger.error('Free diagnosis model unavailable', error as Error)
+    logger.error('Selected diagnosis model unavailable', error as Error)
     throw new Error(i18n.t('error.diagnosis.free_model_unavailable'))
   }
 }
@@ -301,16 +302,21 @@ The examples above demonstrate structure only. Write all four diagnosis fields i
  * Lightweight AI classification for errors that don't match any rule.
  * Returns a one-line summary in the user's language, or empty string on failure.
  */
-export async function classifyErrorByAI(error: SerializedError, language: string): Promise<string> {
-  const prompt = `You are an error diagnosis assistant for 雪浪工匠. Summarize this error in one sentence (max 30 words) in ${language}. Return ONLY the summary text, no JSON, no markdown, no quotes.`
+export async function classifyErrorByAI(
+  error: SerializedError,
+  language: string,
+  diagnosisModelId?: UniqueModelId
+): Promise<string> {
+  if (!diagnosisModelId) return ''
+  const prompt = `You are an error diagnosis assistant for MEA Cowork. Summarize this error in one sentence (max 30 words) in ${language}. Return ONLY the summary text, no JSON, no markdown, no quotes.`
   const content = `Error: ${error.name}: ${error.message}`
 
   try {
-    const model = await getCherryAiDefaultFreeModel()
+    const model = await getDiagnosisModel(diagnosisModelId)
     const response = await fetchGenerate({ prompt, content, model, throwOnError: true })
     return response?.trim() || ''
   } catch (error) {
-    logger.warn('Free diagnosis model unavailable for error classification', error as Error)
+    logger.warn('Selected diagnosis model unavailable for error classification', error as Error)
     return ''
   }
 }

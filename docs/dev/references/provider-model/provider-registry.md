@@ -3,7 +3,7 @@ description: How preset provider and model registry data is loaded, normalized, 
 sources:
   - packages/provider-registry
   - src/main/data/services/ProviderRegistryService.ts
-  - src/main/services/CherryInModelSyncService.ts
+  - src/main/services/GatewayModelSyncService.ts
   - src/main/data/services/ModelService.ts
   - src/main/data/db/seeding
 ---
@@ -100,13 +100,11 @@ SDK only provides model IDs. All other data (capabilities, pricing, etc.)
 comes from the registry — SDK data does not overwrite curated registry data.
 ```
 
-### 4. CherryIN Endpoint Refresh
+### 4. MEA Gateway Catalog Refresh
 
-`CherryInModelSyncService` checks the enabled built-in CherryIN provider 30 seconds after startup and every six hours afterward. It skips providers without an enabled API key or without local models. The last request attempt is stored in Main's persist cache, so restarts and failed or empty requests do not bypass the six-hour limit.
+`GatewayModelSyncService` checks the enabled `xuelang` provider 30 seconds after startup and every six hours afterward. It requires an enabled API key. Requests time out after 30 seconds and are cancelled on shutdown. A changed provider configuration discards an in-flight response.
 
-The service reads the provider's model list and updates only the endpoint types of existing models with matching raw API model IDs and non-empty recognized endpoints. Server endpoint types are authoritative, including their order: a later refresh replaces manually changed endpoint types too. Other model settings and model membership remain unchanged. Failed requests, empty lists, missing models, and absent or unrecognized endpoint types preserve local data.
-
-Requests time out after 30 seconds and are cancelled on shutdown. A changed provider configuration discards an in-flight response. Updates commit atomically through `ModelService`, then notify mounted model queries to refetch. The service does not replay active generation requests.
+Failed, empty or wholly invalid responses leave local data unchanged. For a non-empty valid catalog, the service adds new models, enables matching models, refreshes applicable registry metadata and endpoint types, and marks absent models deprecated, hidden and disabled. It calls `ModelService.create` and `ModelService.bulkUpdate` separately and notifies model queries when the catalog changes.
 
 ## Merge Functions
 

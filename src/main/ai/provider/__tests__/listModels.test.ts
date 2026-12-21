@@ -128,15 +128,21 @@ function makeGeminiProvider() {
   })
 }
 
-it('blocks legacy provider IDs before listing models on a custom host', async () => {
+it.each([
+  { id: 'cherryai', presetProviderId: undefined },
+  { id: 'cherryin', presetProviderId: undefined },
+  { id: 'custom-relay', presetProviderId: 'cherryin' },
+  { id: 'old-cloud', presetProviderId: 'cherryai-subscription' }
+])('blocks $id before listing models on a custom host', async ({ id, presetProviderId }) => {
   const provider = makeProvider({
-    id: 'cherryai',
+    id,
+    presetProviderId,
     endpointConfigs: {
       [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://gateway.example/v1' }
     }
   })
 
-  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   expect(aiSdkGetFromApiMock).not.toHaveBeenCalled()
 })
 
@@ -148,7 +154,7 @@ it('rejects a disabled model service before requesting its model list', async ()
     }
   })
 
-  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('雪浪工匠已禁用该模型服务')
+  await expect(listModels(provider, undefined, { throwOnError: true })).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   expect(aiSdkGetFromApiMock).not.toHaveBeenCalled()
 })
 

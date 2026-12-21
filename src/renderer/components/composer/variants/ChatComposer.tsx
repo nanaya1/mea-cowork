@@ -65,7 +65,6 @@ import {
   resolveReasoningEffortForModel
 } from '@renderer/utils/model'
 import type { ComposerChatTarget, ComposerQueuedMessagePayload } from '@shared/ai/transport'
-import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
 import type { CherryMessagePart } from '@shared/data/types/message'
 import {
@@ -77,6 +76,7 @@ import {
 import type { Provider } from '@shared/data/types/provider'
 import { getKnowledgeBaseIdsFromParts, withKnowledgeScopePart } from '@shared/data/types/uiParts'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import { imageExts } from '@shared/utils/file'
 
 import { createComposerUserMessageParts, trimComposerDraftBoundaryBlankLines } from '../composerDraft'
@@ -918,7 +918,7 @@ const ChatComposerInner = ({
       ? t('code.model_required')
       : undefined
   const legacyModelBlocked = Boolean(
-    effectiveSubmittedModel && isManagedCherryCloudModel(effectiveSubmittedModel.providerId)
+    effectiveSubmittedModel && isBlockedCherryProvider(effectiveSubmittedModel.providerId)
   )
   const isModelUnavailable =
     !missingAssistantMessage &&

@@ -95,14 +95,14 @@ describe('RuntimeExecutor.rerank', () => {
     })
   })
 
-  it('resolves CherryIN rerank models through the provider registry', async () => {
-    const cherryInExecutor = await createExecutor('cherryin', {
+  it('resolves MEA Cowork rerank models through the provider registry', async () => {
+    const meaGatewayExecutor = await createExecutor('meacowork', {
       apiKey: 'test-key',
-      baseURL: 'https://open.cherryin.net/v1',
+      baseURL: 'https://gateway.example/v1',
       endpointType: 'jina-rerank'
     })
 
-    await cherryInExecutor.rerank({
+    await meaGatewayExecutor.rerank({
       model: 'BAAI/bge-reranker-v2-m3(free)',
       query: 'test',
       documents: ['test'],
@@ -112,7 +112,7 @@ describe('RuntimeExecutor.rerank', () => {
     expect(aiRerank).toHaveBeenLastCalledWith(
       expect.objectContaining({
         model: expect.objectContaining({
-          provider: 'cherryin.rerank',
+          provider: 'meacowork.rerank',
           modelId: 'BAAI/bge-reranker-v2-m3(free)'
         }),
         query: 'test',

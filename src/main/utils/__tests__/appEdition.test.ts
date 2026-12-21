@@ -39,7 +39,9 @@ describe('getAppEdition', () => {
 
   it.each([
     ['legacy package metadata', {}, 'global'],
-    ['global package metadata', { cherryEdition: 'global' }, 'global'],
+    ['global package metadata', { meaEdition: 'global' }, 'global'],
+    ['MEA China package metadata', { meaEdition: 'cn' }, 'cn'],
+    ['MEA metadata before legacy metadata', { meaEdition: 'global', cherryEdition: 'cn' }, 'global'],
     ['China package metadata', { cherryEdition: 'cn' }, 'cn']
   ])('reads %s', async (_label, packageMetadata, expected) => {
     readFileSyncMock.mockReturnValue(JSON.stringify(packageMetadata))
@@ -98,7 +100,7 @@ describe('getAppEdition', () => {
     for (const edition of APP_EDITIONS) {
       vi.resetModules()
       setPackaged(true)
-      readFileSyncMock.mockReturnValue(JSON.stringify({ cherryEdition: edition }))
+      readFileSyncMock.mockReturnValue(JSON.stringify({ meaEdition: edition }))
       const getApplicationId = await loadGetApplicationId()
 
       expect(getApplicationId()).toBe(applicationIds[edition])

@@ -33,7 +33,6 @@ import { getAppEdition } from '@main/utils/appEdition'
 import { DataApiError, DataApiErrorFactory, ErrorCode } from '@shared/data/api/errors'
 import type { OrderBatchRequest, OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import type { CreateProviderDto, ListProvidersQuery, UpdateProviderDto } from '@shared/data/api/schemas/providers'
-import { isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import type { EndpointType } from '@shared/data/types/model'
 import type {
   ApiKeyEntry,
@@ -46,6 +45,11 @@ import type {
 import { DEFAULT_PROVIDER_SETTINGS } from '@shared/data/types/provider'
 import { ProviderBillingSchema } from '@shared/data/types/providerBilling'
 import { maskApiKey } from '@shared/utils/api'
+import {
+  isBlockedCherryProvider,
+  isBlockedCherryServiceUrl,
+  MODEL_SERVICE_DISABLED_MESSAGE
+} from '@shared/utils/cherryServiceUrl'
 import { resolveEndpointDialect } from '@shared/utils/provider'
 
 import { isRetiredProvider } from '../retiredProviders'
@@ -156,7 +160,7 @@ function maskApiKeyForSnapshot(key: string): string {
 }
 
 function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProviderDto): void {
-  if (!isManagedCherryProviderId(providerId) || Object.keys(dto).length === 0) {
+  if (!isBlockedCherryProvider(providerId) || Object.keys(dto).length === 0) {
     return
   }
 
@@ -164,7 +168,7 @@ function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProvid
 }
 
 function assertManagedProviderMutationAllowed(providerId: string, operation: string): void {
-  if (!isManagedCherryProviderId(providerId)) {
+  if (!isBlockedCherryProvider(providerId)) {
     return
   }
 
@@ -261,6 +265,9 @@ function projectEndpointConfigOverrides(
   const result: Partial<Record<EndpointType, StoredEndpointConfigOverride>> = {}
   for (const [key, config] of Object.entries(configs)) {
     if (!config) continue
+    if (config.baseUrl && isBlockedCherryServiceUrl(config.baseUrl)) {
+      throw DataApiErrorFactory.invalidOperation('save provider endpoint', MODEL_SERVICE_DISABLED_MESSAGE)
+    }
     const ep = key as EndpointType
     const presetConfig = presetConfigs?.[ep]
     const override: StoredEndpointConfigOverride = {}
@@ -494,6 +501,9 @@ class ProviderService {
    */
   create(dto: CreateProviderDto): Provider {
     if (dto.providerSettings?.billing) ProviderBillingSchema.parse(dto.providerSettings.billing)
+    if (isBlockedCherryProvider(dto.providerId, dto.presetProviderId)) {
+      throw DataApiErrorFactory.invalidOperation('create provider', MODEL_SERVICE_DISABLED_MESSAGE)
+    }
     if (isRetiredProvider(dto.providerId, dto.presetProviderId)) {
       throw DataApiErrorFactory.invalidOperation(`create provider ${dto.providerId}`, 'provider is retired')
     }
@@ -580,6 +590,9 @@ class ProviderService {
         .all()
 
       assertProviderAvailable(current, providerId)
+      if (isBlockedCherryProvider(providerId, current.presetProviderId)) {
+        throw DataApiErrorFactory.invalidOperation('update provider', MODEL_SERVICE_DISABLED_MESSAGE)
+      }
 
       const updates: Partial<InsertUserProviderRow> = {}
 

@@ -12,7 +12,7 @@ import { LoopbackCallbackTransport } from './LoopbackCallbackTransport'
 import { ProviderAuthConfigOAuthTokenStore } from './OAuthTokenStore'
 import { OAuthHttpError } from './PkceOAuthClient'
 import { oauthProviderDefinitions } from './providerDefinitions'
-import type { CherryInOAuthContext, CherryInSignInResult } from './providers/cherryin'
+import type { GatewayOAuthContext, GatewaySignInResult } from './providers/xuelang'
 import type {
   OAuthAccount,
   OAuthRuntimeProviderContext,
@@ -243,10 +243,10 @@ export class OAuthRuntimeService extends BaseService {
 
   public signIn(
     initiatorWindowId: WindowId | null,
-    providerId: typeof SystemProviderIds.cherryin,
+    providerId: typeof SystemProviderIds.xuelang,
     requestId: string,
-    context?: CherryInOAuthContext
-  ): Promise<CherryInSignInResult>
+    context?: GatewayOAuthContext
+  ): Promise<GatewaySignInResult>
   public signIn(
     initiatorWindowId: WindowId | null,
     providerId: string,
@@ -517,8 +517,8 @@ export class OAuthRuntimeService extends BaseService {
   }
 
   public getValidAccessToken(
-    providerId: typeof SystemProviderIds.cherryin,
-    context?: CherryInOAuthContext
+    providerId: typeof SystemProviderIds.xuelang,
+    context?: GatewayOAuthContext
   ): Promise<OAuthTokenCredentials | null>
   public getValidAccessToken(
     providerId: string,
@@ -576,15 +576,15 @@ export class OAuthRuntimeService extends BaseService {
    * fresh token; this owns token fetch, the not-signed-in guard, and the retry —
    * keeping that logic in one place instead of per-provider fetch wrappers.
    *
-   * `options.context` is threaded into token fetch/refresh (CherryIN needs its
+   * `options.context` is threaded into token fetch/refresh (the gateway needs its
    * `apiHost`); `options.onUnauthorized` runs when the request is still 401 after
    * the retry, for the caller's diagnostic logging.
    */
   public authenticatedFetch(
-    providerId: typeof SystemProviderIds.cherryin,
+    providerId: typeof SystemProviderIds.xuelang,
     buildRequest: (creds: OAuthTokenCredentials) => { input: RequestInfo | URL; init: RequestInit },
     doFetch: (input: RequestInfo | URL, init: RequestInit) => Promise<Response>,
-    options?: OAuthFetchOptions<CherryInOAuthContext>
+    options?: OAuthFetchOptions<GatewayOAuthContext>
   ): Promise<Response>
   public authenticatedFetch(
     providerId: string,

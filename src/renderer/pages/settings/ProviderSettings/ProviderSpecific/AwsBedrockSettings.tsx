@@ -14,6 +14,7 @@ import {
   ProviderHelpTextRow,
   ProviderSettingsSubtitle
 } from '../primitives/ProviderSettingsPrimitives'
+import { getVisibleProviderWebsite } from '../utils/providerDisplay'
 
 const logger = loggerService.withContext('AwsBedrockSettings')
 
@@ -33,7 +34,7 @@ const AwsBedrockSettings: FC<Props> = ({ providerId }) => {
   // Region lives on both variants — read whichever one is active.
   const currentRegion = iamConfig?.region ?? apiKeyAwsConfig?.region ?? ''
 
-  const apiKeyWebsite = provider?.websites?.apiKey
+  const apiKeyWebsite = getVisibleProviderWebsite(provider?.websites?.apiKey)
 
   const [localAccessKeyId, setLocalAccessKeyId] = useState(iamConfig?.accessKeyId ?? '')
   const [localSecretAccessKey, setLocalSecretAccessKey] = useState(iamConfig?.secretAccessKey ?? '')

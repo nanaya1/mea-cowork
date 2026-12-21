@@ -46,6 +46,23 @@ vi.mock('@cherrystudio/provider-registry/node', async () => {
           availableInEditions: ['global', 'cn']
         },
         {
+          id: 'xuelang',
+          defaultChatEndpoint: 'openai-chat-completions',
+          endpointConfigs: {
+            'openai-chat-completions': { adapterFamily: 'meacowork', baseUrl: 'https://gateway.example' },
+            'google-generate-content': { adapterFamily: 'meacowork', baseUrl: 'https://gateway.example' },
+            'openai-responses': { adapterFamily: 'meacowork', baseUrl: 'https://gateway.example' }
+          }
+        },
+        {
+          id: 'test-gateway',
+          defaultChatEndpoint: 'openai-chat-completions',
+          endpointConfigs: {
+            'openai-chat-completions': { adapterFamily: 'cherryin', baseUrl: 'https://gateway.example' },
+            'google-generate-content': { adapterFamily: 'cherryin', baseUrl: 'https://gateway.example' }
+          }
+        },
+        {
           id: 'my-relay',
           description: 'Future registry provider',
           supplementModelsFromRegistry: true,
@@ -327,31 +344,26 @@ describe('ProviderService read-time registry merge (#17096)', () => {
     // Stale seed: only openai-chat persisted; google-generate-content added to
     // the registry after this row was seeded.
     await dbh.db.insert(userProviderTable).values({
-      providerId: 'cherryin',
-      presetProviderId: 'cherryin',
-      name: 'CherryIN',
+      providerId: 'xuelang',
+      presetProviderId: 'xuelang',
+      name: 'MEA Cowork',
       endpointConfigs: {
         [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-          baseUrl: 'https://open.cherryin.net',
+          baseUrl: 'https://gateway.example',
           adapterFamily: 'cherryin'
         }
       },
       orderKey: 'a0'
     })
 
-    const provider = providerService.getByProviderId('cherryin')
-
-    expect(provider.endpointConfigs?.[ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]).toEqual({
-      adapterFamily: 'cherryin',
-      baseUrl: 'https://open.cherryin.net'
-    })
-    expect(provider.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_RESPONSES]).toEqual({
-      adapterFamily: 'cherryin',
-      baseUrl: 'https://open.cherryin.net'
-    })
-    // End to end: the resolver no longer falls through to openai-compatible.
-    expect(resolveAiSdkProviderId(provider, ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT)).not.toBe('openai-compatible')
-    expect(resolveAiSdkProviderId(provider, ENDPOINT_TYPE.OPENAI_RESPONSES)).toBe('cherryin')
+    const provider = providerService.getByProviderId('xuelang')
+    for (const endpoint of [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT, ENDPOINT_TYPE.OPENAI_RESPONSES]) {
+      expect(provider.endpointConfigs?.[endpoint]).toEqual({
+        adapterFamily: 'meacowork',
+        baseUrl: 'https://gateway.example'
+      })
+      expect(resolveAiSdkProviderId(provider, endpoint)).toBe('meacowork')
+    }
   })
 
   it('keeps the user-owned baseUrl while refreshing registry-owned fields', async () => {
@@ -477,83 +489,83 @@ describe('ProviderService read-time registry merge (#17096)', () => {
 
   it('persists an endpoint dialect as a delta: deviations stick, registry echoes vanish', async () => {
     await dbh.db.insert(userProviderTable).values({
-      providerId: 'cherryin',
-      presetProviderId: 'cherryin',
-      name: 'CherryIN',
+      providerId: 'test-gateway',
+      presetProviderId: 'test-gateway',
+      name: 'Gateway',
       orderKey: 'a0'
     })
     const chat = ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
 
     // A deviation from the registry (which declares no dialect, so developerRole defaults false).
-    providerService.update('cherryin', { endpointConfigs: { [chat]: { dialect: { developerRole: true } } } })
-    let [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    providerService.update('test-gateway', { endpointConfigs: { [chat]: { dialect: { developerRole: true } } } })
+    let [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.endpointConfigs?.[chat]?.dialect).toEqual({ developerRole: true })
-    expect(providerService.getByProviderId('cherryin').endpointConfigs?.[chat]?.dialect).toEqual({
+    expect(providerService.getByProviderId('test-gateway').endpointConfigs?.[chat]?.dialect).toEqual({
       developerRole: true
     })
 
     // Echoing the registry's own value is not an override — the row keeps no dialect.
-    providerService.update('cherryin', { endpointConfigs: { [chat]: { dialect: { developerRole: false } } } })
-    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    providerService.update('test-gateway', { endpointConfigs: { [chat]: { dialect: { developerRole: false } } } })
+    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.endpointConfigs?.[chat]?.dialect).toBeUndefined()
   })
 
   it('drops a defaultChatEndpoint echo that matches the registry baseline', async () => {
     await dbh.db.insert(userProviderTable).values({
-      providerId: 'cherryin',
-      presetProviderId: 'cherryin',
-      name: 'CherryIN',
+      providerId: 'test-gateway',
+      presetProviderId: 'test-gateway',
+      name: 'Gateway',
       orderKey: 'a0'
     })
 
     // The provider editor echoes the current runtime endpoint while renaming.
     // That baseline value must not become a stored override.
-    providerService.update('cherryin', {
+    providerService.update('test-gateway', {
       name: 'Renamed CherryIN',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
     })
-    let [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    let [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.defaultChatEndpoint).toBeNull()
 
     // A real user override persists, then disappears again when reset to the
     // registry baseline.
-    providerService.update('cherryin', {
+    providerService.update('test-gateway', {
       defaultChatEndpoint: ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT
     })
-    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.defaultChatEndpoint).toBe(ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT)
 
-    providerService.update('cherryin', {
+    providerService.update('test-gateway', {
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
     })
-    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    ;[row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.defaultChatEndpoint).toBeNull()
   })
 
   it('drops endpoint baseUrls that match the registry default on write', async () => {
     await dbh.db.insert(userProviderTable).values({
-      providerId: 'cherryin',
-      presetProviderId: 'cherryin',
-      name: 'CherryIN',
+      providerId: 'test-gateway',
+      presetProviderId: 'test-gateway',
+      name: 'Gateway',
       orderKey: 'a0'
     })
 
     // Renderer echo of the merged snapshot: one registry-default baseUrl, one
     // genuine user override.
-    providerService.update('cherryin', {
+    providerService.update('test-gateway', {
       endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://open.cherryin.net' },
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://gateway.example' },
         [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://proxy.corp.example' }
       }
     })
 
-    const [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'cherryin'))
+    const [row] = await dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'test-gateway'))
     expect(row.endpointConfigs).toEqual({
       [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://proxy.corp.example' }
     })
     // The runtime still sees both endpoints — the dropped one from the registry.
-    const runtime = providerService.getByProviderId('cherryin')
-    expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe('https://open.cherryin.net')
+    const runtime = providerService.getByProviderId('test-gateway')
+    expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe('https://gateway.example')
     expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]?.baseUrl).toBe('https://proxy.corp.example')
   })
 

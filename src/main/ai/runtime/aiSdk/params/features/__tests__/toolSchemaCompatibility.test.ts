@@ -9,7 +9,7 @@ import { asSchema, generateText, jsonSchema, streamText, tool, wrapLanguageModel
 import { describe, expect, it } from 'vitest'
 import * as z from 'zod'
 
-import { createCherryIn } from '@cherrystudio/ai-sdk-provider'
+import { createMeaGateway } from '@cherrystudio/ai-sdk-provider'
 import { createAihubmix } from '@main/ai/provider/custom/aihubmix/aihubmixProvider'
 import { createNewApi } from '@main/ai/provider/custom/newapiProvider'
 import { createMcpInputSchema } from '@main/ai/tools/adapters/aiSdk/mcpSchema'
@@ -100,10 +100,11 @@ function captureRequest() {
 
 const ANTHROPIC_PROVIDER_CASES = [
   {
-    provider: 'cherryin',
+    provider: 'meacowork',
     modelId: 'anthropic/claude-haiku-5.5',
     createModel: (fetch: typeof globalThis.fetch) =>
-      createCherryIn({
+      createMeaGateway({
+        baseURL: 'https://relay.invalid/v1',
         apiKey: 'test-key',
         endpointType: 'anthropic',
         anthropicBaseURL: 'http://127.0.0.1:1',

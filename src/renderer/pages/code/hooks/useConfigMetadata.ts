@@ -32,7 +32,9 @@ export function useConfigMetadata(selectedCliTool: CodeCli, providers: Provider[
     () =>
       new Set(
         providers
-          .filter((provider) => provider.isEnabled && !isAgentOnlyProvider(provider))
+          .filter(
+            (provider) => provider.isEnabled && isProviderVisibleInMea(provider) && !isAgentOnlyProvider(provider)
+          )
           .map((provider) => provider.id)
       ),
     [providers]

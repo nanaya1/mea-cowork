@@ -1,7 +1,7 @@
 appId: com.meacowork.desktop
 productName: 雪浪工匠
 extraMetadata:
-  cherryEdition: global
+  meaEdition: global
 electronLanguages:
   - zh-CN
   - zh-TW

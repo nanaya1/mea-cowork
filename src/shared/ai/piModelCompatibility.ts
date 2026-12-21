@@ -1,6 +1,7 @@
 import type { Model } from '@shared/data/types/model'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
 import { isGatewayRoutableModel } from '@shared/utils/model'
 import { isExternalCliProvider } from '@shared/utils/provider'
 
@@ -39,5 +40,9 @@ export function mapEndpointToPiApi(
 
 /** Shared by the Pi and Durable model pickers, child catalog and gateway binding. */
 export function isPiCompatibleModel(provider: Provider, model: Model): boolean {
-  return !isExternalCliProvider(provider) && isGatewayRoutableModel(model)
+  return (
+    !isBlockedCherryProvider(provider.id, provider.presetProviderId) &&
+    !isExternalCliProvider(provider) &&
+    isGatewayRoutableModel(model)
+  )
 }

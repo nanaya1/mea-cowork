@@ -389,10 +389,10 @@ vi.mock('../SelectedModelsTrigger', () => ({
   )
 }))
 
-vi.mock('@renderer/components/cherryCloud/CherryCloudModelSelector', async () => {
+vi.mock('@renderer/components/availableModels/AvailableModelSelector', async () => {
   const selector = await import('@renderer/components/ModelSelector')
   return {
-    CherryCloudModelSelector: selector.ModelSelector
+    AvailableModelSelector: selector.ModelSelector
   }
 })
 
@@ -587,9 +587,9 @@ vi.mock('@renderer/hooks/useProvider', async (importOriginal) => {
   }
 })
 
-vi.mock('@shared/data/presets/cherryai', async (importOriginal) => ({
+vi.mock('@shared/utils/cherryServiceUrl', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  isManagedCherryCloudModel: () => mocks.legacyModelBlocked
+  isBlockedCherryProvider: () => mocks.legacyModelBlocked
 }))
 
 vi.mock('@renderer/hooks/command', () => ({

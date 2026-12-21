@@ -6,9 +6,9 @@ import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import type { XuelangBalance, XuelangProfile } from '@shared/ipc/schemas/xuelang'
 import { isSensitiveKey, REDACTED, redactSecretText } from '@shared/utils/redaction'
 
-import type { GatewayProviderId } from './CherryInOAuthConfig'
-import { GatewayOAuthServiceError, GATEWAY_OAUTH_CONFIGS, validateGatewayApiHost } from './CherryInOAuthConfig'
 import { describeOAuthError, OAuthTransientError } from './errors'
+import type { GatewayProviderId } from './GatewayOAuthConfig'
+import { GatewayOAuthServiceError, GATEWAY_OAUTH_CONFIGS, validateGatewayApiHost } from './GatewayOAuthConfig'
 
 const logger = loggerService.withContext('GatewayOAuthService')
 

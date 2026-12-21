@@ -1,4 +1,4 @@
-import { gatewayOAuthService } from '@main/services/oauth/CherryInOAuthService'
+import { gatewayOAuthService } from '@main/services/oauth/GatewayOAuthService'
 import type { xuelangRequestSchemas } from '@shared/ipc/schemas/xuelang'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 

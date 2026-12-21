@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const gatewayOAuthService = vi.hoisted(() => ({ getBalance: vi.fn(), logout: vi.fn() }))
-vi.mock('@main/services/oauth/CherryInOAuthService', () => ({ gatewayOAuthService }))
+vi.mock('@main/services/oauth/GatewayOAuthService', () => ({ gatewayOAuthService }))
 import { xuelangRequestSchemas } from '@shared/ipc/schemas/xuelang'
 
 import { xuelangHandlers } from '../xuelang'

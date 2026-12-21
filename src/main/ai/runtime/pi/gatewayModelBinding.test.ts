@@ -526,7 +526,7 @@ it('preserves each model route and usage owner when a child shares the native ga
 })
 
 // A direct-provider replay workaround must not invent a thinking signature from a gateway message ID.
-it.each([false, true])('replays CherryIN thinking only when present (empty signature: %s)', async (hasThinking) => {
+it.each([false, true])('replays Test Gateway thinking only when present (signed thinking: %s)', async (hasThinking) => {
   let body: { messages: Array<{ role: string; content: unknown[] }> } | undefined
   const server = createServer(async (req, res) => {
     let raw = ''
@@ -539,7 +539,7 @@ it.each([false, true])('replays CherryIN thinking only when present (empty signa
           id: 'msg_gateway_answer',
           type: 'message',
           role: 'assistant',
-          model: 'cherryin:anthropic/claude-sonnet-4.6',
+          model: 'test-gateway:anthropic/claude-sonnet-4.6',
           content: [],
           usage: { input_tokens: 10, output_tokens: 0 }
         }
@@ -562,8 +562,8 @@ it.each([false, true])('replays CherryIN thinking only when present (empty signa
   if (!address || typeof address === 'string') throw new Error('No test listener')
   gateway.baseUrl = `http://127.0.0.1:${address.port}`
   const provider = ProviderSchema.parse({
-    id: 'cherryin',
-    name: 'CherryIN',
+    id: 'test-gateway',
+    name: 'Test Gateway',
     reportsActualCost: false,
     isEnabled: true,
     apiKeys: [],
@@ -571,8 +571,8 @@ it.each([false, true])('replays CherryIN thinking only when present (empty signa
     settings: {}
   })
   const model = ModelSchema.parse({
-    id: 'cherryin::anthropic/claude-sonnet-4.6',
-    providerId: 'cherryin',
+    id: 'test-gateway::anthropic/claude-sonnet-4.6',
+    providerId: 'test-gateway',
     name: 'Claude Sonnet 4.6',
     apiModelId: 'anthropic/claude-sonnet-4.6',
     endpointTypes: [ENDPOINT_TYPE.ANTHROPIC_MESSAGES],
@@ -591,11 +591,13 @@ it.each([false, true])('replays CherryIN thinking only when present (empty signa
           {
             role: 'assistant',
             api: 'anthropic-messages',
-            provider: 'cherryin',
+            provider: 'test-gateway',
             model: binding.model.id,
             responseId: 'msg_gateway_generated_id',
             content: [
-              ...(hasThinking ? [{ type: 'thinking' as const, thinking: 'Read the file', thinkingSignature: '' }] : []),
+              ...(hasThinking
+                ? [{ type: 'thinking' as const, thinking: 'Read the file', thinkingSignature: 'fixture-signature' }]
+                : []),
               { type: 'toolCall', id: 'call_read', name: 'read', arguments: { path: 'facts.txt' } }
             ],
             stopReason: 'toolUse',
@@ -623,7 +625,7 @@ it.each([false, true])('replays CherryIN thinking only when present (empty signa
     .result()
   expect(answer.stopReason, answer.errorMessage).toBe('stop')
   expect(body?.messages.find((message) => message.role === 'assistant')?.content).toEqual([
-    ...(hasThinking ? [{ type: 'thinking', thinking: 'Read the file', signature: '' }] : []),
+    ...(hasThinking ? [{ type: 'thinking', thinking: 'Read the file', signature: 'fixture-signature' }] : []),
     { type: 'tool_use', id: 'call_read', name: 'read', input: { path: 'facts.txt' } }
   ])
 })

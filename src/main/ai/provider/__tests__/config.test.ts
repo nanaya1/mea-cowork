@@ -87,7 +87,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         endpointTypes: [endpointType]
       })
 
-      await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     }
   )
@@ -106,7 +106,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       group: 'Cherry Cloud'
     })
 
-    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
     expect(resolveApiKeyMock).not.toHaveBeenCalled()
     expect(net.fetch).not.toHaveBeenCalled()
   })
@@ -120,7 +120,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       group: 'Qwen'
     })
 
-    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    await expect(resolveProviderAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
     expect(resolveApiKeyMock).not.toHaveBeenCalled()
     expect(net.fetch).not.toHaveBeenCalled()
   })
@@ -869,12 +869,12 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         endpointTypes: undefined
       })
 
-      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
-    it('routes xuelang gateway chat models through buildCherryinConfig at the xuelang host', async () => {
-      // 雪浪工匠 declares adapterFamily 'meacowork', aliased onto the cherryin
+    it('routes xuelang gateway chat models through buildMeaGatewayConfig at the xuelang host', async () => {
+      // 雪浪工匠 declares adapterFamily 'meacowork', resolved by the MEA
       // runtime; the resolved chat variant and the relay URLs must come from
       // xuelang's own endpointConfigs.
       getByProviderIdMock.mockReturnValue(
@@ -905,7 +905,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       const config = await providerToAiSdkConfig(provider, model)
       const settings = config.providerSettings as Record<string, unknown>
 
-      expect(config.providerId).toBe('cherryin-chat')
+      expect(config.providerId).toBe('meacowork-chat')
       expect(settings.endpointType).toBe('openai')
       expect(settings.baseURL).toBe('https://api.xuelanglm.com/v1')
       expect(settings.anthropicBaseURL).toBe('')
@@ -929,7 +929,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         endpointTypes: [ENDPOINT_TYPE.OPENAI_RESPONSES]
       })
 
-      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
@@ -952,7 +952,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
       })
 
-      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
@@ -973,29 +973,31 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
       })
 
-      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
     })
 
-    it('routes a preset-derived CherryIN instance (custom host) through buildCherryinConfig with ITS OWN relay base URLs (REGRESSION)', async () => {
-      // A user-created / enterprise CherryIN instance: UUID id, presetProviderId
-      // 'cherryin', custom host. `matchesPreset` (not a bare `id === 'cherryin'`)
-      // must still dispatch to buildCherryinConfig, and its gemini/anthropic base
-      // URLs must come from THIS instance — reading the hardcoded preset would send
-      // the request to open.cherryin.net instead of the enterprise host.
+    it('rejects a hidden preset on an otherwise valid custom relay', async () => {
+      const provider = makeProvider({ id: 'custom-relay', presetProviderId: 'cherryin' })
+      await expect(providerToAiSdkConfig(provider, makeModel({ providerId: provider.id }))).rejects.toThrow(
+        '已禁用该模型服务'
+      )
+    })
+
+    it('uses the relay URLs of an allowed MEA gateway instance with the shared adapter', async () => {
       const host = 'https://relay.example.test'
       const provider = makeProvider({
         id: 'aa1dff45-uuid',
-        presetProviderId: 'cherryin',
+        presetProviderId: 'xuelang',
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
         endpointConfigs: {
-          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: host, adapterFamily: 'cherryin' },
-          [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: `${host}/v1`, adapterFamily: 'cherryin' },
-          [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: `${host}/v1beta`, adapterFamily: 'cherryin' }
+          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: host, adapterFamily: 'meacowork' },
+          [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: { baseUrl: `${host}/v1`, adapterFamily: 'meacowork' },
+          [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: `${host}/v1beta`, adapterFamily: 'meacowork' }
         }
       })
       // Gemini image model with EMPTY endpointTypes (how the instance's models are
-      // stored) → falls back to the chat endpoint → cherryin-chat variant;
+      // stored) → falls back to the chat endpoint → meacowork-chat variant;
       // createImageModel still dispatches gemini→generateContent by model id.
       const model = makeModel({
         providerId: 'aa1dff45-uuid',
@@ -1007,7 +1009,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
       const config = await providerToAiSdkConfig(provider, model)
       const settings = config.providerSettings as Record<string, unknown>
 
-      expect(config.providerId).toBe('cherryin-chat')
+      expect(config.providerId).toBe('meacowork-chat')
       // The fix: relay base URLs come from THIS instance, not open.cherryin.net.
       expect(settings.geminiBaseURL).toBe(`${host}/v1beta`)
       expect(settings.anthropicBaseURL).toBe(`${host}/v1`)
@@ -1378,7 +1380,7 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
         name: 'Qwen'
       })
 
-      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+      await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
       expect(resolveApiKeyMock).not.toHaveBeenCalled()
       expect(net.fetch).not.toHaveBeenCalled()
     })

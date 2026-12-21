@@ -4,7 +4,7 @@ import { createExecutor } from '@cherrystudio/ai-core'
 import { extensionRegistry } from '@cherrystudio/ai-core/provider'
 import {
   applyReasoningModelMaxTokensConversion,
-  createCherryIn,
+  createMeaGateway,
   isOpenAIReasoningModelId
 } from '@cherrystudio/ai-sdk-provider'
 import { CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
@@ -296,10 +296,10 @@ describe('wire-body regression through real construction paths', () => {
     expect(body.max_tokens).toBeUndefined()
   })
 
-  it('CherryIn createCherryIn path rewrites max_tokens on the wire', async () => {
+  it('MEA createMeaGateway path rewrites max_tokens on the wire', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
-    const provider = createCherryIn({
-      baseURL: 'https://open.cherryin.net/v1',
+    const provider = createMeaGateway({
+      baseURL: 'https://gateway.example/v1',
       apiKey: 'sk-test',
       fetch: fetchSpy,
       endpointType: 'openai'
@@ -326,7 +326,7 @@ describe('wire-body regression through real construction paths', () => {
     })
     const model = makeModel({ apiModelId: 'gpt-5', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
 
-    await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('雪浪工匠已禁用该模型服务')
+    await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
   })
 
   it('rewrites max_tokens on the wire for a custom GPT-5 provider', async () => {

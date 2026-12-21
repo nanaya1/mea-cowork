@@ -2,7 +2,7 @@ import { mockUseQuery } from '@test-mocks/renderer/useDataApi'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CherryCloudModelSelector } from '../CherryCloudModelSelector'
+import { AvailableModelSelector } from '../AvailableModelSelector'
 
 vi.mock('@shared/utils/constants', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -25,18 +25,17 @@ beforeEach(() => {
   })
 })
 
-describe('Cloud selector subscription entries', () => {
-  it('keeps empty capability-only pickers free of unrelated marketing', () => {
+describe('AvailableModelSelector', () => {
+  it('does not request retired services or offer subscriptions in an empty picker', () => {
     render(
-      <CherryCloudModelSelector
+      <AvailableModelSelector
         multiple={false}
         open
-
         onSelect={vi.fn()}
         trigger={<button type="button">Models</button>}
       />
     )
-    expect(request).not.toHaveBeenCalledWith('cherry_cloud.public_plans.get')
+    expect(request.mock.calls.some(([route]) => route.startsWith('cherry_cloud.'))).toBe(false)
     expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument()
   })
 })

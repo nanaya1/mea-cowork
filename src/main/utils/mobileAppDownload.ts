@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
-import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
+import { MEA_MOBILE_DOWNLOADS } from '@shared/utils/constants'
 
 const releaseSchema = z.object({
   draft: z.literal(false).optional(),
@@ -9,13 +9,17 @@ const releaseSchema = z.object({
   assets: z.array(z.object({ name: z.string(), browser_download_url: z.url() }))
 })
 
-export async function getAndroidDownloadUrl(country: string): Promise<string> {
-  if (!ENABLE_CHERRY_OFFICIAL_SERVICES) throw new Error('雪浪工匠 mobile downloads are disabled')
+export async function getAndroidDownloadUrl(getCountry: () => Promise<string>): Promise<string> {
+  const repository = MEA_MOBILE_DOWNLOADS?.androidRepository
+  if (!repository || !/^[\w-]+\/[\w-][\w.-]*$/.test(repository) || /^cherryhq\//i.test(repository)) {
+    throw new Error('MEA Cowork mobile downloads are disabled')
+  }
+  const country = await getCountry()
   const inChina = country.toUpperCase() === 'CN'
   const host = inChina ? 'gitcode.com' : 'github.com'
   const endpoint = inChina
-    ? 'https://api.gitcode.com/api/v5/repos/CherryHQ/cherry-studio-app/releases/latest'
-    : 'https://api.github.com/repos/CherryHQ/cherry-studio-app/releases/latest'
+    ? `https://api.gitcode.com/api/v5/repos/${repository}/releases/latest`
+    : `https://api.github.com/repos/${repository}/releases/latest`
   const response = await fetchFromDataSpace(endpoint, {
     headers: { Accept: 'application/json' },
     signal: AbortSignal.timeout(10_000)
@@ -35,7 +39,7 @@ export async function getAndroidDownloadUrl(country: string): Promise<string> {
     url.origin !== `https://${host}` ||
     url.username ||
     url.password ||
-    !url.pathname.startsWith('/CherryHQ/cherry-studio-app/releases/download/') ||
+    !url.pathname.startsWith(`/${repository}/releases/download/`) ||
     !url.pathname.endsWith('.apk')
   ) {
     throw new Error('Mobile release has an invalid Android download URL')

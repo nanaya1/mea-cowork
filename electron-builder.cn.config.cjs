@@ -7,7 +7,7 @@ module.exports = async function createChinaEditionConfig({ packageMetadata }) {
     extends: './electron-builder.yml',
     appId: 'com.meacowork.desktop.cn',
     extraMetadata: {
-      cherryEdition: CHINA_EDITION
+      meaEdition: CHINA_EDITION
     },
     // MEA:cherry-service-access Keep generating release manifests with a non-routable update origin.
     publish: {

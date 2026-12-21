@@ -26,6 +26,11 @@ const presetSource = (overrides: Partial<Provider> = {}): Provider =>
   }) as Provider
 
 describe('getVisibleProviderWebsite', () => {
+  it.each(['open.cherryin.net', 'cherryin.dev', 'cloud.cherryai.com', 'gitcode.com/CherryHQ/app'])(
+    'hides the blocked provider website %s',
+    (host) => expect(getVisibleProviderWebsite(`https://${host}`)).toBeUndefined()
+  )
+
   it('hides Cherry-related destinations while preserving provider-owned websites', () => {
     expect(getVisibleProviderWebsite('https://open.cherryin.ai/pricing')).toBeUndefined()
     expect(getVisibleProviderWebsite('https://docs.cherry-ai.com/providers/ppio')).toBeUndefined()

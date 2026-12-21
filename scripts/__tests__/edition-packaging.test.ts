@@ -84,7 +84,7 @@ describe('edition packaging', () => {
     expect(config.nsis.uninstallDisplayName).toBe('${productName}')
     expect({
       appId: config.appId,
-      edition: config.extraMetadata?.cherryEdition,
+      edition: config.extraMetadata?.meaEdition,
       nsisGuid: config.nsis.guid,
       productName: config.productName,
       protocol: config.protocols[0].schemes[0],
@@ -110,7 +110,7 @@ describe('edition packaging', () => {
       extends: './electron-builder.yml',
       appId: 'com.meacowork.desktop.cn',
       extraMetadata: {
-        cherryEdition: CHINA_EDITION
+        meaEdition: CHINA_EDITION
       },
       publish: expect.objectContaining({
         provider: 'generic',

@@ -8,19 +8,16 @@ vi.mock('@shared/utils/systemProviderId', () => ({
 import { net } from 'electron'
 
 import { OAuthServiceError } from '../../errors'
-import { createGatewayOAuthProvider } from '../providers/cherryin'
+import { createGatewayOAuthProvider } from '../providers/xuelang'
 
 // The gateway OAuth definition is one factory serving every gateway provider —
-// CherryIN keeps its exact legacy endpoints, xuelang points at its own host.
 describe('createGatewayOAuthProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
   it('blocks legacy authorization even without an explicit host', () => {
-    const def = createGatewayOAuthProvider('cherryin')
-    expect(() => def.createClient({})).toThrow('雪浪工匠已禁用该服务商')
-    expect(() => def.createClient({ oauthServer: 'https://open.cherryin.ai' })).toThrow('雪浪工匠已禁用该服务商')
+    expect(() => createGatewayOAuthProvider('cherryin')).toThrow(/No gateway OAuth config/)
   })
   it('builds the xuelang definition pointing at the xuelang host', () => {
     const def = createGatewayOAuthProvider('xuelang')
@@ -56,9 +53,8 @@ describe('createGatewayOAuthProvider', () => {
     expect(request.authUrl).toContain('https://api.xuelanglm.com/oauth2/auth?')
   })
 
-  it('rejects hosts outside the provider allowlist for CherryIN', () => {
-    const def = createGatewayOAuthProvider('cherryin')
-    expect(() => def.createClient({ oauthServer: 'https://api.xuelanglm.com' })).toThrow('雪浪工匠已禁用该服务商')
+  it('rejects removed providers before creating any client', () => {
+    expect(() => createGatewayOAuthProvider('other')).toThrow(/No gateway OAuth config/)
   })
 
   it('preserves gateway API error codes for renderer i18n mapping', async () => {
