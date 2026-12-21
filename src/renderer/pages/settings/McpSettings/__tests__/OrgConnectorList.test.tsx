@@ -123,6 +123,37 @@ describe('OrgConnectorList', () => {
     expect(mocks.update).toHaveBeenCalledWith({ params: { id: 'local' }, body: { isActive: true } })
   })
 
+  it('stops a pending connection without removing it and allows reconnecting', async () => {
+    const user = userEvent.setup()
+    mocks.servers = [{ id: 'local', name: 'Weather', reference: 'source', isActive: false }]
+    Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
+    const pending = Promise.withResolvers<void>()
+    mocks.request.mockReturnValueOnce(pending.promise)
+    render(<OrgConnectorList />)
+    await user.click(screen.getByRole('button', { name: 'Weather' }))
+    const dialog = within(screen.getByRole('dialog'))
+    const connect = () => dialog.getByRole('button', { name: 'settings.mcp.connector.connect' })
+    await user.click(connect())
+    await user.click(dialog.getByRole('button', { name: 'common.cancel' }))
+    expect(mocks.update).toHaveBeenLastCalledWith({ params: { id: 'local' }, body: { isActive: false } })
+    expect(mocks.request).toHaveBeenLastCalledWith('mcp.server.stop', { serverId: 'local' })
+    pending.reject(new Error('stopped'))
+    await user.click(connect())
+    expect(mocks.request).toHaveBeenLastCalledWith('mcp.server.refresh_tools', { serverId: 'local' })
+  })
+
+  it('allows cancelling an already connecting server from its details', async () => {
+    const user = userEvent.setup()
+    mocks.servers = [{ id: 'local', name: 'Weather', reference: 'source', isActive: true }]
+    Object.assign(mocks.connectorsState.connectors[0], { sourceReference: 'source' })
+    mocks.status = { state: 'connecting' }
+    render(<OrgConnectorList />)
+    await user.click(screen.getByRole('button', { name: 'Weather' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'common.cancel' }))
+    expect(mocks.update).toHaveBeenCalledWith({ params: { id: 'local' }, body: { isActive: false } })
+    expect(mocks.request).toHaveBeenCalledWith('mcp.server.stop', { serverId: 'local' })
+  })
+
   it('shares runtime status, cancels authorization and confirms removal of the exact source', async () => {
     const user = userEvent.setup()
     mocks.servers = [{ id: 'local', name: 'Renamed', reference: 'source', isActive: true }]
