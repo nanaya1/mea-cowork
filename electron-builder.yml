@@ -24,7 +24,7 @@ files:
   - "!dist*/**"
   - "!logs/**"
   - "!test-results/**"
-  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # ClaudeCodeBinaryService downloads the native runtime on demand
+  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # after-pack copies only the target Claude runtime outside ASAR
   - "!**/{.vscode,.yarn,.yarn-lock,.github,.cursorrules,.prettierrc}"
   - "!electron.vite.config.{js,ts,mjs,cjs}}"
   - "!electron-builder.cn.config.cjs"

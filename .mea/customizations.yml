@@ -277,6 +277,18 @@ customizations:
     tests:
       - src/main/ai/runtime/pi/PiMessageMetadata.test.ts
 
+  - id: mea-bundled-claude
+    title: Bundle native Claude runtime
+    owner: main
+    behavior: Ship the SDK-matched Claude binary outside ASAR and prefer it over user cache and network downloads.
+    touchpoints:
+      - scripts/packaging/after-pack.js
+      - electron-builder.yml
+      - src/main/ai/runtime/claudeCode/ClaudeCodeBinaryService.ts
+    tests:
+      - scripts/__tests__/computer-use-runtime-packaging.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/ClaudeCodeBinaryService.test.ts
+
   - id: mea-package-and-tool-keys
     title: MEA edition metadata and agent tool keys
     owner: main

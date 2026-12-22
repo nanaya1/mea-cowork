@@ -105,8 +105,20 @@ describe('packaged Computer Use runtime', () => {
   })
 
   it('runs the installation in the production afterPack hook', async () => {
-    const { resources, context } = fixture('win32')
+    const { root, resources, context } = fixture('win32')
+    const sdk = path.join(root, 'node_modules/@anthropic-ai/claude-agent-sdk')
+    const native = `${sdk}-win32-arm64`
+    mkdirSync(sdk, { recursive: true })
+    mkdirSync(native)
+    writeFileSync(path.join(sdk, 'index.js'), '')
+    writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ version: '1.2.3' }))
+    writeFileSync(path.join(native, 'package.json'), JSON.stringify({ version: '1.2.3' }))
+    writeFileSync(path.join(native, 'claude.exe'), 'arm64-cli')
+    writeFileSync(path.join(native, 'LICENSE.md'), 'license')
     await afterPack(context)
+    const bundled = path.join(resources, 'claude-code/1.2.3/win32-arm64')
+    expect(readFileSync(path.join(bundled, 'claude.exe'), 'utf8')).toBe('arm64-cli')
+    expect(readFileSync(path.join(bundled, 'LICENSE.md'), 'utf8')).toBe('license')
     expect(existsSync(path.join(resources, 'computer-use/open-computer-use.exe'))).toBe(true)
   })
 

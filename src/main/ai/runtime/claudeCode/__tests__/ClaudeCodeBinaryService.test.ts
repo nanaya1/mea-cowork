@@ -81,6 +81,24 @@ describe('Claude runtime acquisition', () => {
     expect(claudeBinaryTarget(platform, arch, glibc)).toBe(expected)
   })
 
+  it('starts from bundled Claude with an empty cache and no network', async () => {
+    const resourcesPath = path.join(root, 'resources')
+    const target = claudeBinaryTarget(process.platform, process.arch, 'glibc')
+    const dir = path.join(resourcesPath, 'claude-code', '1.2.3', target)
+    await mkdir(dir, { recursive: true })
+    const cli = path.join(dir, filename)
+    await writeFile(cli, 'bundled', { mode: 0o755 })
+    vi.stubGlobal('process', Object.create(process, { resourcesPath: { value: resourcesPath } }))
+    try {
+      await service._doAllReady()
+      expect(service.getStatus().phase).toBe('ready')
+      expect(await service.ensureExecutable()).toBe(cli)
+      expect(net.fetch).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('starts downloading after application startup without waiting for the network or opening an agent', async () => {
     let release!: () => void
     const network = new Promise<void>((resolve) => {

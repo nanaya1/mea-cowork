@@ -44,13 +44,27 @@ export class ClaudeCodeBinaryService extends BaseService {
     return path.join(application.getPath('feature.claude_code.binary'), manifest.version, this.target)
   }
 
+  private get bundledExecutable(): string | undefined {
+    if (!process.resourcesPath || !manifest.packages[this.target]) return undefined
+    const file = path.join(process.resourcesPath, 'claude-code', manifest.version, this.target, this.filename)
+    try {
+      const binary = statSync(file)
+      accessSync(file, process.platform === 'win32' ? constants.R_OK : constants.X_OK)
+      return binary.isFile() && binary.size > 0 ? file : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private readonly filename = process.platform === 'win32' ? 'claude.exe' : 'claude'
+
   private get executable(): string {
-    return path.join(this.installDir, process.platform === 'win32' ? 'claude.exe' : 'claude')
+    return path.join(this.installDir, this.filename)
   }
 
   getStatus(): ClaudeCodeBinaryStatus {
     if (!this.pending && this.status.phase !== 'error') {
-      this.status = { ...this.status, phase: this.isInstalled() ? 'ready' : 'missing' }
+      this.status = { ...this.status, phase: this.bundledExecutable || this.isInstalled() ? 'ready' : 'missing' }
     }
     return { ...this.status }
   }
@@ -72,6 +86,8 @@ export class ClaudeCodeBinaryService extends BaseService {
   }
 
   requireExecutable(): string {
+    const bundled = this.bundledExecutable
+    if (bundled) return bundled
     if (!this.isInstalled()) throw new Error(t('agent.session.claude.runtime_unavailable'))
     return this.executable
   }
@@ -86,6 +102,7 @@ export class ClaudeCodeBinaryService extends BaseService {
     if (this.pending) return this.getStatus()
     const status = this.getStatus()
     if (status.phase === 'ready') {
+      if (this.bundledExecutable) return status
       this.pending = this.cleanupOtherVersions().finally(() => {
         this.pending = undefined
       })

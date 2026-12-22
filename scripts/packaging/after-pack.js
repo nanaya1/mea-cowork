@@ -71,10 +71,32 @@ function copyComputerUseRuntime(context, runtimeRoot, noticesRoot) {
 }
 exports.installComputerUseRuntime = installComputerUseRuntime
 
+function installClaudeRuntime(context) {
+  const platform = context.electronPlatformName
+  const target = `${platform}-${Arch[context.arch]}`
+  const projectRequire = createRequire(path.join(context.packager.projectDir, 'package.json'))
+  const sdkEntry = projectRequire.resolve('@anthropic-ai/claude-agent-sdk')
+  const { version } = JSON.parse(fs.readFileSync(path.join(path.dirname(sdkEntry), 'package.json'), 'utf8'))
+  const name = `@anthropic-ai/claude-agent-sdk-${target}`
+  const metadata = createRequire(sdkEntry).resolve(`${name}/package.json`)
+  if (JSON.parse(fs.readFileSync(metadata, 'utf8')).version !== version) {
+    throw new Error(`${name} must match Claude SDK version ${version}`)
+  }
+  const source = path.dirname(metadata)
+  const filename = platform === 'win32' ? 'claude.exe' : 'claude'
+  const binary = fs.statSync(path.join(source, filename))
+  if (!binary.isFile() || !binary.size) throw new Error(`Invalid Claude runtime: ${name}`)
+  const dest = path.join(context.packager.getResourcesDir(context.appOutDir), 'claude-code', version, target)
+  fs.mkdirSync(dest, { recursive: true })
+  for (const file of [filename, 'LICENSE.md']) fs.copyFileSync(path.join(source, file), path.join(dest, file))
+  if (platform !== 'win32') fs.chmodSync(path.join(dest, filename), 0o755)
+}
+
 exports.default = async function (context) {
   const runtimeContext =
     context.electronPlatformName === 'mas' ? { ...context, electronPlatformName: 'darwin' } : context
   installComputerUseRuntime(runtimeContext)
+  installClaudeRuntime(runtimeContext)
   const platform = context.packager.platform.name
   if (platform === 'windows') {
     fs.rmSync(path.join(context.appOutDir, 'LICENSE.electron.txt'), { force: true })
