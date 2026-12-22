@@ -26,6 +26,7 @@ interface AgentComposerSlotProps {
   agentId?: string
   activeAgent?: GetAgentResponse
   activeModel?: Model
+  onModelSelect?: (model: Model) => void
   workspaceWarning?: string
   isMultiSelectMode: boolean
   session: AgentSessionEntity
@@ -51,6 +52,7 @@ function AgentComposerSlot({
   agentId,
   activeAgent,
   activeModel,
+  onModelSelect,
   workspaceWarning,
   isMultiSelectMode,
   session,
@@ -106,7 +108,9 @@ function AgentComposerSlot({
         resolvedModel={activeModel}
         resolvedWorkspaceWarning={workspaceWarning ?? null}
         externalContextControls
-        canChangeModel={!isEditing}
+        modelControlInSendAccessory
+        onDraftModelSelect={onModelSelect}
+        canChangeModel={!isEditing && !isStreaming}
         sendMessage={isEditing ? resendEditedMessage : sendMessage}
         stop={stop}
         isStreaming={!isEditing && isStreaming}

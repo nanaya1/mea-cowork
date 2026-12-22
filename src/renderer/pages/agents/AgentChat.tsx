@@ -32,6 +32,7 @@ import PermissionRequestComposer, {
 } from '@renderer/components/composer/variants/PermissionRequestComposer'
 import { DoctorPopup } from '@renderer/components/doctor'
 import { useCache, useSharedCache } from '@renderer/data/hooks/useCache'
+import { useUpdateAgent } from '@renderer/hooks/agent/useAgent'
 import { useAgentModelFilter } from '@renderer/hooks/agent/useAgentModelFilter'
 import { useAgentWorkspaceWarning } from '@renderer/hooks/agent/useAgentWorkspaceWarning'
 import { useUpdateSession } from '@renderer/hooks/agent/useSession'
@@ -239,6 +240,7 @@ const AgentChat = ({
   const activeModel = conversationBootstrap.resources.model
   const isActiveModelLoading = conversationBootstrap.resources.modelLoading
   const { updateSession } = useUpdateSession()
+  const { updateModel } = useUpdateAgent()
   const agentModelFilter = useAgentModelFilter(activeAgent?.type)
   const workspacePath = visibleWorkspace?.type === 'user' ? visibleWorkspace.path : undefined
   const workspaceWarning = useAgentWorkspaceWarning(workspacePath)
@@ -332,25 +334,36 @@ const AgentChat = ({
     },
     [sessionAgentChanging, sessionSnapshot, updateSession]
   )
+  const saveModelSwitch = useCallback(
+    async ({ sessionId, agentId, model }: ModelSwitchTarget) => {
+      const session = await updateSession({ id: sessionId, model: model.id }, { showSuccessToast: false })
+      if (!session || session.agentId !== agentId) return false
+      if (activeAgent?.model === model.id) return true
+      return Boolean(await updateModel({ agentId, modelId: model.id }, { showSuccessToast: false }))
+    },
+    [activeAgent?.model, updateModel, updateSession]
+  )
   const handleAgentModelChange = useCallback(
     async (nextModel?: Model) => {
-      if (!sessionSnapshot || !nextModel || nextModel.id === activeModel?.id) return
+      if (runtime.isPending || !sessionSnapshot || !nextModel || nextModel.id === activeModel?.id) return
+      if (!activeAgent || activeAgent.id !== sessionSnapshot.agentId) return
+      const target = { sessionId: sessionSnapshot.id, agentId: activeAgent.id, model: nextModel }
       if (!isEmptyConversation && !skipModelSwitchConfirmationsForAppRun) {
-        if (!activeAgent) return
-        setModelSwitchTarget({ sessionId: sessionSnapshot.id, agentId: activeAgent.id, model: nextModel })
+        setModelSwitchTarget(target)
         setSkipModelSwitchConfirmation(false)
         setModelSwitchConfirmOpen(true)
         return
       }
-      await updateSession({ id: sessionSnapshot.id, model: nextModel.id }, { showSuccessToast: false })
+      await saveModelSwitch(target)
     },
     [
       activeAgent,
       activeModel?.id,
       isEmptyConversation,
+      runtime.isPending,
+      saveModelSwitch,
       sessionSnapshot,
-      skipModelSwitchConfirmationsForAppRun,
-      updateSession
+      skipModelSwitchConfirmationsForAppRun
     ]
   )
   const handleSessionWorkspaceChange = useCallback(
@@ -495,6 +508,7 @@ const AgentChat = ({
               shouldAutoSelectCreatedAgent
               // MEA: 任务会话固定当前智能体，不显示智能体切换/编辑入口。
               showAgentControl={false}
+              showModelControl={false}
               agentTriggerMode={isEmptyConversation ? 'selector' : 'edit'}
               canChangeModel
               onAgentChange={handleSessionAgentChange}
@@ -535,6 +549,7 @@ const AgentChat = ({
         isMultiSelectMode={isMultiSelectMode}
         sessionMessagesEnabled={sessionMessagesEnabled}
         onAgentChange={handleSessionAgentChange}
+        onModelSelect={handleAgentModelChange}
         agentChanging={sessionAgentChanging}
         onOpenCitationsPanel={handleOpenCitationsPanel}
         onCreateEmptySession={sessionAgentId && onCreateEmptySession ? handleCreateEmptySession : undefined}
@@ -604,6 +619,7 @@ const AgentChat = ({
         cancelText={t('common.cancel')}
         onConfirm={async () => {
           if (
+            runtime.isPending ||
             !sessionSnapshot ||
             !modelSwitchTarget ||
             modelSwitchTarget.sessionId !== sessionSnapshot.id ||
@@ -612,11 +628,8 @@ const AgentChat = ({
           ) {
             return
           }
-          const updatedSession = await updateSession(
-            { id: sessionSnapshot.id, model: modelSwitchTarget.model.id },
-            { showSuccessToast: false }
-          )
-          if (updatedSession && skipModelSwitchConfirmation) {
+          const saved = await saveModelSwitch(modelSwitchTarget)
+          if (saved && skipModelSwitchConfirmation) {
             setSkipModelSwitchConfirmationsForAppRun(true)
           }
         }}
@@ -633,6 +646,7 @@ interface AgentChatSessionCenterProps {
   composerPending: boolean
   activeAgent: GetAgentResponse | undefined
   activeModel?: Model
+  onModelSelect: (model: Model) => void
   workspaceWarning?: string
   isEmptyConversation: boolean
   isMultiSelectMode: boolean
@@ -658,6 +672,7 @@ const AgentChatSessionCenter = ({
   isMultiSelectMode,
   sessionMessagesEnabled,
   onAgentChange,
+  onModelSelect,
   agentChanging,
   onOpenCitationsPanel,
   onCreateEmptySession,
@@ -682,6 +697,7 @@ const AgentChatSessionCenter = ({
         messages={runtime.uiMessages}
         sendDisabled={composerPending}
         onAgentChange={onAgentChange}
+        onModelSelect={onModelSelect}
         agentChanging={agentChanging}
         onCreateEmptySession={onCreateEmptySession}
         composerContext={runtime.composerContext}

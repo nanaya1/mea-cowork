@@ -124,6 +124,8 @@ export default function NewTaskPage() {
   )
   const [agentId, setAgentId] = useState<string | null>(null)
   const [draftAgentModelId, setDraftAgentModelId] = useState<UniqueModelId | null>(null)
+  const [savingAgentModel, setSavingAgentModel] = useState(false)
+  const savingAgentModelRef = useRef(false)
   const { agent, isLoading: agentLoading } = useAgent(agentId)
   const { updateModel } = useUpdateAgent()
   const { updateSession } = useUpdateSession()
@@ -309,14 +311,21 @@ export default function NewTaskPage() {
   const agentModelProvisionedRef = useRef<string | null>(null)
   useEffect(() => {
     if (agentId !== defaultAgentId || !agentId || agentsLoading) return
-    if (agent?.model || agentLoading) return
+    if (
+      agent?.model ||
+      agentLoading ||
+      draftAgentModelId ||
+      savingAgentModelRef.current ||
+      agentModelProvisionedRef.current === agentId
+    )
+      return
     const fallbackModelId = (defaultModelId ?? null) as UniqueModelId | null
     if (!fallbackModelId || isBlockedDefaultModel(fallbackModelId)) return
     agentModelProvisionedRef.current = agentId
-    updateModel({ agentId, modelId: fallbackModelId }, { showSuccessToast: false }).catch(() => {
-      if (agentModelProvisionedRef.current === agentId) agentModelProvisionedRef.current = null
+    void updateModel({ agentId, modelId: fallbackModelId }, { showSuccessToast: false }).then((saved) => {
+      if (!saved && agentModelProvisionedRef.current === agentId) agentModelProvisionedRef.current = null
     })
-  }, [agent, agentId, agentLoading, agentsLoading, defaultAgentId, defaultModelId, updateModel])
+  }, [agent, agentId, agentLoading, agentsLoading, defaultAgentId, defaultModelId, draftAgentModelId, updateModel])
 
   useEffect(
     () => () => {
@@ -387,7 +396,15 @@ export default function NewTaskPage() {
   const workspaceTarget = agentWorkspaceId ?? AGENT_WORKSPACE_TYPE.SYSTEM
   const handleAgentSend = useCallback(
     async (_message?: { text: string }, options?: AgentComposerSendOptions) => {
-      if (launchLoading || launchUnavailable || !agentId || !options?.body || agentInFlightRef.current) return false
+      if (
+        launchLoading ||
+        launchUnavailable ||
+        !agentId ||
+        !options?.body ||
+        agentInFlightRef.current ||
+        savingAgentModelRef.current
+      )
+        return false
       agentInFlightRef.current = true
       const epoch = agentEpochRef.current
       const isCurrent = () => agentEpochRef.current === epoch
@@ -502,7 +519,7 @@ export default function NewTaskPage() {
     [setLastUsedAssistantId]
   )
   const handleAgentChange = useCallback((nextAgentId: string | null) => {
-    if (agentInFlightRef.current) return
+    if (agentInFlightRef.current || savingAgentModelRef.current) return
     agentSelectionInitializedRef.current = true
     agentEpochRef.current += 1
     agentPlaceholderRef.current = null
@@ -510,9 +527,21 @@ export default function NewTaskPage() {
     setDraftMcpIds(undefined)
     setAgentId(nextAgentId)
   }, [])
-  const handleDraftModelSelect = useCallback((model: Model) => {
-    if (!agentInFlightRef.current) setDraftAgentModelId(model.id)
-  }, [])
+  const handleDraftModelSelect = useCallback(
+    async (model: Model) => {
+      if (!agentId || agent?.id !== agentId || agentInFlightRef.current || savingAgentModelRef.current) return
+      savingAgentModelRef.current = true
+      setSavingAgentModel(true)
+      try {
+        const saved = await updateModel({ agentId, modelId: model.id }, { showSuccessToast: false })
+        if (saved) setDraftAgentModelId(model.id)
+      } finally {
+        savingAgentModelRef.current = false
+        setSavingAgentModel(false)
+      }
+    },
+    [agentId, agent?.id, updateModel]
+  )
   const handleWorkspaceChange = useCallback((workspaceId: string | null) => {
     if (agentInFlightRef.current) return
     agentEpochRef.current += 1
@@ -600,7 +629,15 @@ export default function NewTaskPage() {
                     workspaceId={agentWorkspaceId}
                     onWorkspaceChange={handleWorkspaceChange}
                     isStreaming={false}
-                    sendDisabled={!agentId || launchLoading || launchUnavailable || agentModelLoading || !agentModel}
+                    canChangeModel={!savingAgentModel}
+                    sendDisabled={
+                      !agentId ||
+                      savingAgentModel ||
+                      launchLoading ||
+                      launchUnavailable ||
+                      agentModelLoading ||
+                      !agentModel
+                    }
                     launchOptions={!launchUnavailable && agentId ? skillLaunchOptions : undefined}
                     // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
                   />

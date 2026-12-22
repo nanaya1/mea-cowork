@@ -899,13 +899,74 @@ describe('NewTaskPage', () => {
     expect(mocks.streamOpen).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the selected model in the draft and updates only the real session before streaming', async () => {
+  it('does not overwrite a manual builtin agent choice with the fallback model', async () => {
     render(<NewTaskPage />)
     await selectAgent()
+    act(() => getAgentOnChange()('craftsman-agent'))
+    mocks.updateModel.mockClear()
+    const select = mocks.agentProps?.onDraftModelSelect as (model: { id: string }) => Promise<void>
+    await act(async () => select({ id: 'provider::selected' }))
+    expect(mocks.updateModel).toHaveBeenCalledExactlyOnceWith(
+      { agentId: 'craftsman-agent', modelId: 'provider::selected' },
+      { showSuccessToast: false }
+    )
+    act(() => getAgentOnChange()('agent-1'))
+    expect(mocks.agentProps?.resolvedModel).not.toMatchObject({ id: 'provider::selected' })
+  })
+
+  it('keeps the previous model on save failure and allows retry without starting a session', async () => {
+    mocks.agentModel = 'provider::old'
+    render(<NewTaskPage />)
+    await selectAgent()
+    mocks.updateModel.mockResolvedValueOnce(undefined)
+    const select = mocks.agentProps?.onDraftModelSelect as (model: { id: string }) => Promise<void>
+    await act(async () => select({ id: 'provider::selected' }))
+    expect(mocks.agentProps?.resolvedModel).toMatchObject({ id: 'provider::old' })
+    await act(async () => select({ id: 'provider::selected' }))
+    expect(mocks.updateModel).toHaveBeenCalledTimes(2)
+    expect(mocks.agentProps?.resolvedModel).toMatchObject({ id: 'provider::selected' })
+    expect(mocks.reuseOrCreateSession).not.toHaveBeenCalled()
+  })
+
+  it('blocks sending and duplicate picks until the selected model is saved', async () => {
+    mocks.agentModel = 'provider::old'
+    render(<NewTaskPage />)
+    await selectAgent()
+    let finish!: () => void
+    mocks.updateModel.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ id: 'agent-1' })
+      })
+    )
+    const select = mocks.agentProps?.onDraftModelSelect as (model: { id: string }) => Promise<void>
+    let pending!: Promise<void>
     act(() => {
-      const selectModel = mocks.agentProps?.onDraftModelSelect as (model: { id: string }) => void
-      selectModel({ id: 'provider::selected' })
+      pending = select({ id: 'provider::selected' })
+      void select({ id: 'provider::another' })
     })
+    expect(mocks.agentProps?.sendDisabled).toBe(true)
+    expect(mocks.agentProps?.canChangeModel).toBe(false)
+    await expect(getAgentOnSend()(undefined, { body: { userMessageParts: [] } })).resolves.toBe(false)
+    expect(mocks.reuseOrCreateSession).not.toHaveBeenCalled()
+    expect(mocks.updateModel).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      finish()
+      await pending
+    })
+    expect(mocks.agentProps?.canChangeModel).toBe(true)
+    expect(mocks.agentProps?.resolvedModel).toMatchObject({ id: 'provider::selected' })
+  })
+
+  it('saves the selected agent default immediately and applies it to the real session before streaming', async () => {
+    mocks.agentModel = 'provider::old'
+    render(<NewTaskPage />)
+    await selectAgent()
+    const selectModel = mocks.agentProps?.onDraftModelSelect as (model: { id: string }) => Promise<void>
+    await act(async () => selectModel({ id: 'provider::selected' }))
+    expect(mocks.updateModel).toHaveBeenCalledExactlyOnceWith(
+      { agentId: 'agent-1', modelId: 'provider::selected' },
+      { showSuccessToast: false }
+    )
 
     expect(mocks.agentProps?.resolvedModel).toMatchObject({ id: 'provider::selected' })
     expect(mocks.updateSession).not.toHaveBeenCalled()
@@ -917,10 +978,14 @@ describe('NewTaskPage', () => {
       )
       return { mode: 'started', reservedMessages: [] }
     })
-    await expect(
-      getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
-    ).resolves.toBe(true)
+    let sent!: Promise<boolean>
+    act(() => {
+      sent = getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
+    })
+    await waitFor(() => expect(mocks.seedAgentMessages).toHaveBeenCalled())
+    await expect(sent).resolves.toBe(true)
     expect(mocks.streamOpen).toHaveBeenCalledTimes(1)
+    expect(mocks.updateModel).toHaveBeenCalledTimes(1)
   })
 
   it('prevents duplicate agent creation and stream opening while the first send is pending', async () => {

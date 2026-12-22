@@ -403,7 +403,7 @@
   "agent.session.hover.last_activity": "Ostatnia aktywność: {{time}}",
   "agent.session.list.title": "Zadania",
   "agent.session.model_switch_confirm.confirm": "Przełącz model",
-  "agent.session.model_switch_confirm.description": "Różne modele mogą inaczej rozumieć i przetwarzać kontekst. Przełączenie może wpłynąć na ciągłość lub jakość kolejnych odpowiedzi. Czy chcesz kontynuować?",
+  "agent.session.model_switch_confirm.description": "Różne modele mogą inaczej rozumieć i przetwarzać kontekst. Przełączenie może wpłynąć na ciągłość lub jakość kolejnych odpowiedzi. Nowy model stanie się też domyślnym modelem tego agenta. Czy chcesz kontynuować?",
   "agent.session.model_switch_confirm.skip_for_app_run": "Nie pytaj ponownie do momentu zamknięcia aplikacji",
   "agent.session.model_switch_confirm.title": "Przełączyć na „{{model}}”?",
   "agent.session.new": "Nowe zadanie",

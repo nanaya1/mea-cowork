@@ -189,13 +189,9 @@ vi.mock('@renderer/components/composer/variants/agent/AgentConversationControls'
       <div
         data-testid="agent-conversation-controls"
         data-agent-trigger-mode={props.agentTriggerMode}
-        data-can-change-workspace={String(Boolean(props.onWorkspaceChange))}
-        data-can-change-model={String(Boolean(props.canChangeModel))}>
+        data-can-change-workspace={String(Boolean(props.onWorkspaceChange))}>
         <button type="button" onClick={() => void props.onWorkspaceChange?.('workspace-next')}>
           change topbar workspace
-        </button>
-        <button type="button" onClick={() => void props.onModelSelect?.({ id: 'provider::model-2', name: 'Model 2' })}>
-          change topbar model
         </button>
       </div>
     )
@@ -290,8 +286,13 @@ vi.mock('@renderer/components/composer/variants/AgentComposer', () => ({
         data-testid="agent-composer"
         data-external-context-controls={String(Boolean(props.externalContextControls))}
         data-resolved-agent-id={props.resolvedAgent?.id}
-        data-resolved-model-id={props.resolvedModel?.id}
-      />
+        data-resolved-model-id={props.resolvedModel?.id}>
+        {props.modelControlInSendAccessory && props.canChangeModel && (
+          <button type="button" onClick={() => props.onDraftModelSelect({ id: 'provider::model-2', name: 'Model 2' })}>
+            change composer model
+          </button>
+        )}
+      </div>
     )
   },
   AgentHomeComposer: () => <div data-testid="agent-home-composer" />,
@@ -396,7 +397,7 @@ describe('AgentChat settings panel', () => {
     updateAgentMock.updateModel.mockReset()
     updateAgentMock.updateModel.mockResolvedValue({ id: 'agent-1' })
     updateSessionMock.updateSession.mockReset()
-    updateSessionMock.updateSession.mockResolvedValue({ id: 'session-1' } as any)
+    updateSessionMock.updateSession.mockResolvedValue(defaultSession)
     agentRightPanePropsMock.openAgentToolFlow.mockReset()
     agentRightPanePropsMock.openArtifactFile.mockReset()
     toolApprovalRespondMock.mockReset()
@@ -456,7 +457,8 @@ describe('AgentChat settings panel', () => {
 
     expect(screen.getByTestId('agent-conversation-controls')).toHaveAttribute('data-can-change-workspace', 'true')
     expect(screen.getByTestId('agent-conversation-controls')).toHaveAttribute('data-agent-trigger-mode', 'selector')
-    expect(screen.getByTestId('agent-conversation-controls')).toHaveAttribute('data-can-change-model', 'true')
+    expect(agentConversationControlsPropsMock.last.showModelControl).toBe(false)
+    expect(screen.getByRole('button', { name: 'change composer model' })).toBeInTheDocument()
     expect(agentConversationControlsPropsMock.last?.showAgentControl).toBe(false)
     expect(screen.getByTestId('agent-composer')).toHaveAttribute('data-external-context-controls', 'true')
     expect(screen.getByTestId('agent-composer')).toHaveAttribute('data-resolved-agent-id', 'agent-1')
@@ -553,21 +555,63 @@ describe('AgentChat settings panel', () => {
     expect(screen.getByTestId('agent-conversation-controls')).toHaveAttribute('data-can-change-workspace', 'false')
   })
 
+  it('locks model selection while pending and restores it when idle', async () => {
+    topicStreamStatusMock.isPending = true
+    modelSwitchConfirmationCacheMock.value = true
+    const view = renderAgentChat()
+    expect(agentComposerPropsMock.last.canChangeModel).toBe(false)
+    await agentComposerPropsMock.last.onDraftModelSelect({ id: 'provider::model-2' })
+    expect(updateSessionMock.updateSession).not.toHaveBeenCalled()
+
+    topicStreamStatusMock.isPending = false
+    view.rerender(<AgentChat conversationBootstrap={createConversationBootstrap()} />)
+    expect(agentComposerPropsMock.last.canChangeModel).toBe(true)
+  })
+
+  it('rejects a model switch confirmed after execution starts', () => {
+    partsByMessageIdMock.value = { 'message-1': [{ type: 'text', text: 'hello' }] }
+    const view = renderAgentChat()
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
+    topicStreamStatusMock.isPending = true
+    view.rerender(<AgentChat conversationBootstrap={createConversationBootstrap()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'agent.session.model_switch_confirm.confirm' }))
+    expect(updateSessionMock.updateSession).not.toHaveBeenCalled()
+  })
+
   it('switches the model directly when the session has no messages', async () => {
     renderAgentChat()
 
-    fireEvent.click(screen.getByRole('button', { name: 'change topbar model' }))
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
 
     await waitFor(() =>
-      expect(updateSessionMock.updateSession).toHaveBeenCalledWith(
-        {
-          id: 'session-1',
-          model: 'provider::model-2'
-        },
+      expect(updateAgentMock.updateModel).toHaveBeenCalledExactlyOnceWith(
+        { agentId: 'agent-1', modelId: 'provider::model-2' },
         { showSuccessToast: false }
       )
     )
+    expect(updateSessionMock.updateSession).toHaveBeenCalledExactlyOnceWith(
+      { id: 'session-1', model: 'provider::model-2' },
+      { showSuccessToast: false }
+    )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('syncs the owning agent default only after the session switch succeeds', async () => {
+    renderAgentChat()
+    updateSessionMock.updateSession.mockResolvedValueOnce(undefined)
+    await agentComposerPropsMock.last.onDraftModelSelect({ id: 'provider::model-2' })
+    expect(updateAgentMock.updateModel).not.toHaveBeenCalled()
+    await agentComposerPropsMock.last.onDraftModelSelect({ id: 'provider::model-2' })
+    expect(updateSessionMock.updateSession).toHaveBeenCalledTimes(2)
+    expect(updateAgentMock.updateModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not update a different agent when the saved session has changed owners', async () => {
+    renderAgentChat()
+    updateSessionMock.updateSession.mockResolvedValueOnce({ ...defaultSession, agentId: 'agent-2' })
+    await agentComposerPropsMock.last.onDraftModelSelect({ id: 'provider::model-2' })
+    expect(updateSessionMock.updateSession).toHaveBeenCalledTimes(1)
+    expect(updateAgentMock.updateModel).not.toHaveBeenCalled()
   })
 
   it('asks for confirmation before switching the model when the session has messages', async () => {
@@ -577,7 +621,7 @@ describe('AgentChat settings panel', () => {
 
     renderAgentChat()
 
-    fireEvent.click(screen.getByRole('button', { name: 'change topbar model' }))
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
 
     expect(screen.getByRole('dialog')).toHaveTextContent('agent.session.model_switch_confirm.description')
     expect(updateSessionMock.updateSession).not.toHaveBeenCalled()
@@ -587,20 +631,21 @@ describe('AgentChat settings panel', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(updateSessionMock.updateSession).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'change topbar model' }))
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
     expect(
       screen.getByRole('checkbox', { name: 'agent.session.model_switch_confirm.skip_for_app_run' })
     ).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'agent.session.model_switch_confirm.confirm' }))
 
     await waitFor(() =>
-      expect(updateSessionMock.updateSession).toHaveBeenCalledWith(
-        {
-          id: 'session-1',
-          model: 'provider::model-2'
-        },
+      expect(updateAgentMock.updateModel).toHaveBeenCalledExactlyOnceWith(
+        { agentId: 'agent-1', modelId: 'provider::model-2' },
         { showSuccessToast: false }
       )
+    )
+    expect(updateSessionMock.updateSession).toHaveBeenCalledExactlyOnceWith(
+      { id: 'session-1', model: 'provider::model-2' },
+      { showSuccessToast: false }
     )
   })
 
@@ -611,11 +656,12 @@ describe('AgentChat settings panel', () => {
 
     renderAgentChat()
 
-    fireEvent.click(screen.getByRole('button', { name: 'change topbar model' }))
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'agent.session.model_switch_confirm.skip_for_app_run' }))
     fireEvent.click(screen.getByRole('button', { name: 'agent.session.model_switch_confirm.confirm' }))
 
     await waitFor(() => expect(modelSwitchConfirmationCacheMock.set).toHaveBeenCalledWith(true))
+    expect(updateSessionMock.updateSession).toHaveBeenCalledTimes(1)
   })
 
   it('skips model confirmations when the app-run shared cache is enabled', async () => {
@@ -626,7 +672,7 @@ describe('AgentChat settings panel', () => {
 
     renderAgentChat()
 
-    fireEvent.click(screen.getByRole('button', { name: 'change topbar model' }))
+    fireEvent.click(screen.getByRole('button', { name: 'change composer model' }))
 
     await waitFor(() => expect(updateSessionMock.updateSession).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

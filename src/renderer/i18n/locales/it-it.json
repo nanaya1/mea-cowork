@@ -397,7 +397,7 @@
   "agent.session.hover.last_activity": "Ultima attività: {{time}}",
   "agent.session.list.title": "Attività",
   "agent.session.model_switch_confirm.confirm": "Cambia modello",
-  "agent.session.model_switch_confirm.description": "Modelli diversi possono interpretare ed elaborare il contesto in modo diverso. Il cambio può influire sulla coerenza o sulla qualità delle risposte successive. Vuoi continuare?",
+  "agent.session.model_switch_confirm.description": "Modelli diversi possono interpretare ed elaborare il contesto in modo diverso. Il cambio può influire sulla coerenza o sulla qualità delle risposte successive. Il nuovo modello diventerà anche quello predefinito per questo agente. Vuoi continuare?",
   "agent.session.model_switch_confirm.skip_for_app_run": "Non chiedere più fino alla chiusura dell'app",
   "agent.session.model_switch_confirm.title": "Passare a \"{{model}}\"?",
   "agent.session.new": "Nuova attività",
