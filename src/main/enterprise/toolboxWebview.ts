@@ -4,6 +4,8 @@ import type { Session, WebContents, WebPreferences } from 'electron'
 
 import { getDataSpaceSession } from '@main/core/window/dataSpaceSession'
 
+import { parseToolboxUrl } from './ToolboxClient'
+
 const entries = new Map<string, { scope: string; url: string; assertCurrent: () => void }>()
 const guests = new WeakSet<Session>()
 
@@ -28,7 +30,6 @@ export function prepareToolView(code: string, src: string, prefs: WebPreferences
   } catch {
     return false
   }
-  const origin = new URL(src).origin
   const isolated = getDataSpaceSession('toolbox:' + randomUUID(), { cache: false })
   guests.add(isolated)
   isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
@@ -36,8 +37,7 @@ export function prepareToolView(code: string, src: string, prefs: WebPreferences
   isolated.on('will-download', (event) => event.preventDefault())
   isolated.webRequest.onBeforeRequest((details, callback) => {
     if (details.resourceType !== 'mainFrame') return callback({})
-    const url = URL.parse(details.url)
-    callback({ cancel: entries.get(code) !== entry || url?.protocol !== 'https:' || url.origin !== origin })
+    callback({ cancel: entries.get(code) !== entry || !parseToolboxUrl(details.url) })
   })
   delete prefs.preload
   Object.assign(prefs, {

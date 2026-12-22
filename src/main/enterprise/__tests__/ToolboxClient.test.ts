@@ -53,7 +53,8 @@ describe('ToolboxClient', () => {
     for (const change of [
       { code: 'other' },
       { tenantId: 11 },
-      { entryUrl: 'http://example.com' },
+      { entryUrl: 'http://user:pass@example.com' },
+      { entryUrl: 'file:///local' },
       { entryUrl: 'javascript:alert(1)' }
     ]) {
       await expect(launchTool(session({ ...target, ...change }), scope, item.code, false)).rejects.toThrow()

@@ -73,14 +73,15 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
   )
   if (data.code !== code || scopeOf(data) !== scope || (external && data.openMode !== 'BROWSER'))
     throw new Error('Invalid toolbox launch')
-  const url = new URL(data.entryUrl)
-  if (
-    url.username ||
-    url.password ||
-    !(url.protocol === 'https:' || (url.protocol === 'http:' && data.openMode === 'BROWSER'))
-  )
-    throw new Error('Invalid toolbox URL')
+  const url = parseToolboxUrl(data.entryUrl)
+  if (!url) throw new Error('Invalid toolbox URL')
   return { name: data.name, url: url.href, openMode: data.openMode }
+}
+
+export function parseToolboxUrl(value: string) {
+  const url = URL.parse(value)
+  if (!url || url.username || url.password || (url.protocol !== 'http:' && url.protocol !== 'https:')) return null
+  return url
 }
 
 export async function toolCover(session: ToolboxSession, code: string) {

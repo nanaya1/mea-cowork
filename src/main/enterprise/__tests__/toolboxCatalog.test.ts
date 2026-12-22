@@ -62,13 +62,34 @@ describe('toolbox OAuth session', () => {
     pending.resolve(ok(data))
     await expect(refresh).rejects.toThrow()
   })
+  it.each([url, 'http://intranet.test:8080/app?lang=zh#/home'])(
+    'allows embedded navigation from %s',
+    async (entryUrl) => {
+      const input = await select()
+      mock.request.mockResolvedValueOnce(ok({ ...target, entryUrl }))
+      expect(await openToolboxItem(input)).toEqual({ name: item.name, url: entryUrl })
+      expect(mock.open).not.toHaveBeenCalled()
+      const login = 'https://identity.example.org/sign-in'
+      expect(prepareToolView(item.code, login, {})).toBe(false)
+      expect(prepareToolView(item.code, entryUrl, {})).toBe(true)
+      const check = mock.before.mock.calls[0][0]
+      const callback = vi.fn()
+      for (const destination of [entryUrl, login, 'http://portal.example.net:8080/home', url, entryUrl]) {
+        check({ resourceType: 'mainFrame', url: destination }, callback)
+        expect(callback).toHaveBeenLastCalledWith({ cancel: false })
+      }
+      await refreshToolbox(false)
+      check({ resourceType: 'mainFrame', url: login }, callback)
+      expect(callback).toHaveBeenLastCalledWith({ cancel: true })
+    }
+  )
   it('opens browser targets only in main', async () => {
     const input = await select()
     mock.request.mockResolvedValueOnce(ok({ ...target, openMode: 'BROWSER' }))
     expect(await openToolboxItem(input)).toBeNull()
     expect(mock.open).toHaveBeenCalledExactlyOnceWith(url)
   })
-  it('requires a validated launch and confines navigation to its origin', async () => {
+  it('requires a validated launch and rejects unsafe navigation', async () => {
     const input = await select()
     expect(prepareToolView(item.code, url, {})).toBe(false)
     mock.request.mockResolvedValueOnce(ok(target))
@@ -81,8 +102,10 @@ describe('toolbox OAuth session', () => {
     const callback = vi.fn()
     check({ resourceType: 'mainFrame', url }, callback)
     expect(callback).toHaveBeenLastCalledWith({ cancel: false })
-    check({ resourceType: 'mainFrame', url: 'https://other.example.com/' }, callback)
-    expect(callback).toHaveBeenLastCalledWith({ cancel: true })
+    for (const destination of ['javascript:void(0)', 'file:///local', 'https://user:pass@example.org/', 'invalid']) {
+      check({ resourceType: 'mainFrame', url: destination }, callback)
+      expect(callback).toHaveBeenLastCalledWith({ cancel: true })
+    }
     await refreshToolbox(false)
     expect(prepareToolView(item.code, url, {})).toBe(false)
   })
