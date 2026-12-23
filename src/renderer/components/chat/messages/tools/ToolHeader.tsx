@@ -6,6 +6,7 @@ import {
   FileText,
   FileType,
   FolderSearch,
+  Hammer,
   Globe,
   ListTodo,
   NotebookPen,
@@ -13,7 +14,6 @@ import {
   Send,
   ShieldCheck,
   Terminal,
-  ToolCase,
   Workflow as WorkflowIcon,
   Wrench
 } from 'lucide-react'
@@ -92,7 +92,7 @@ export const TOOL_HEADER_UI: Record<string, { icon: ReactNode; labelKey?: string
   [AgentToolsType.EnterWorktree]: { icon: <DoorOpen size={14} /> },
   [AgentToolsType.ExitWorktree]: { icon: <DoorOpen size={14} /> },
   [AgentToolsType.Workflow]: { icon: <WorkflowIcon size={14} />, labelKey: 'message.tools.labels.workflow' },
-  [AgentToolsType.Skill]: { icon: <ToolCase size={14} />, labelKey: 'message.tools.labels.skill' },
+  [AgentToolsType.Skill]: { icon: <Hammer size={14} />, labelKey: 'message.tools.labels.skill' },
   [TO_MARKDOWN_RUNTIME_TOOL_NAME]: { icon: <FileType size={14} />, labelKey: 'message.tools.labels.toMarkdown' },
   // Legacy wire name of the renamed builtin-tools server.
   [`mcp__cherry-tools__${TO_MARKDOWN_TOOL_NAME}`]: {

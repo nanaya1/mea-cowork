@@ -1,4 +1,4 @@
-import { ScanLine, Settings2, Terminal, ToolCase } from 'lucide-react'
+import { Hammer, ScanLine, Settings2, Terminal } from 'lucide-react'
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -163,7 +163,7 @@ const createSkillQuickPanelItems = (
     id: agentComposerTokenId.skill(skill),
     label: skill.name,
     description: skill.description ?? undefined,
-    icon: <ToolCase size={16} />,
+    icon: <Hammer size={16} />,
     filterText: [skill.name, skill.description].filter(Boolean).join(' '),
     searchAliases: [options.skillLabel],
     action: ({ inputAdapter }) => {
@@ -1016,7 +1016,7 @@ const AgentComposerInner = ({
       sources: ['root-panel'],
       order: 40,
       label: skillLabel,
-      icon: <ToolCase />,
+      icon: <Hammer />,
       searchAliases: [skillLabel],
       panelSymbol: AGENT_SKILLS_LAUNCHER_ID,
       rootSearchItems: skillItems.map((item) => ({ ...item, suffix: skillLabel })),
@@ -1642,7 +1642,7 @@ const AgentComposerInner = ({
       {
         id: 'skills',
         label: skillLabel,
-        icon: <ToolCase size={18} aria-hidden />,
+        icon: <Hammer size={18} aria-hidden />,
         onSelect: ({ unifiedPanelControl }) =>
           unifiedPanelControl?.open({ launcherId: AGENT_SKILLS_LAUNCHER_ID, searchText: skillLabel })
       },

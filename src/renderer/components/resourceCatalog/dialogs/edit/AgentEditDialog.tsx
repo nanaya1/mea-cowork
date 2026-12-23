@@ -1,4 +1,4 @@
-import { ToolCase, Wrench } from 'lucide-react'
+import { Hammer, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, type UseFormReturn, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -1348,7 +1348,7 @@ function AgentToolsFields({
               variant="ghost"
               onClick={() => onCloseForNavigation(openSkillsSettingsTab)}
               className="h-full min-h-11 w-full rounded-lg border border-border-subtle border-dashed px-2.5 py-1.5 font-normal text-muted-foreground text-sm shadow-none transition-colors hover:border-border-strong hover:bg-accent/50 hover:text-foreground">
-              <ToolCase size={14} strokeWidth={1.7} />
+              <Hammer size={14} strokeWidth={1.7} />
               {t('agent.settings.skills.addMore')}
             </Button>
           }

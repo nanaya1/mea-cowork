@@ -7,7 +7,7 @@ import {
   MessageSquareText,
   MessagesSquare,
   TextQuote,
-  ToolCase,
+  Hammer,
   X
 } from 'lucide-react'
 import { MousePointer2 } from 'lucide-react'
@@ -91,7 +91,7 @@ const tokenPreviewHeaderClassName =
 const pastedTextPreviewCache = new Map<string, { expiresAt: number; request: Promise<string> }>()
 
 const tokenIconByKind: Record<ChatInputTokenKind, ReactNode> = {
-  skill: <ToolCase className={tokenIconClassName} />,
+  skill: <Hammer className={tokenIconClassName} />,
   link: <Link2 className={tokenIconClassName} />,
   file: <FileText className={tokenIconClassName} />,
   folder: <Folder className={tokenIconClassName} />,

@@ -6,13 +6,13 @@ import {
   FileText,
   GitBranchPlus,
   Globe,
+  Hammer,
   ImageIcon,
   ListChecks,
   type LucideIcon,
   Mail,
   Sparkles,
   SquareTerminal,
-  ToolCase,
   Workflow,
   Wrench
 } from 'lucide-react'
@@ -91,7 +91,7 @@ const TOOL_GROUP_ICON_BY_NAME: Record<string, LucideIcon> = {
   [AgentToolsType.Read]: FileText,
   [AgentToolsType.ReadMcpResource]: FileSearch,
   [AgentToolsType.Search]: FileSearch,
-  [AgentToolsType.Skill]: ToolCase,
+  [AgentToolsType.Skill]: Hammer,
   [AgentToolsType.Task]: ListChecks,
   [AgentToolsType.TaskCreate]: ListChecks,
   [AgentToolsType.TaskGet]: ListChecks,
