@@ -13,13 +13,22 @@ const launch = identity.extend({
   code: toolboxCode,
   name: z.string().trim().min(1),
   entryUrl: z.string(),
-  openMode: toolboxMode
+  openMode: toolboxMode,
+  ticketRequired: z.boolean().optional()
+})
+const issuedTicket = identity.extend({
+  appCode: toolboxCode,
+  entryCode: z.string(),
+  openMode: toolboxMode,
+  callbackUrl: z.string(),
+  ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  expiresIn: z.number().int().positive().max(60)
 })
 
 export interface ToolboxSession {
   serverInstanceId: string
   userId: string
-  request(path: `/api/v1/client/${string}`, signal: AbortSignal): Promise<Response>
+  request(path: `/api/v1/client/${string}`, signal: AbortSignal, json?: unknown): Promise<Response>
   assertCurrent(): void
 }
 
@@ -29,8 +38,9 @@ function scopeOf(value: z.infer<typeof identity>) {
     .digest('hex')
 }
 
-async function read(session: ToolboxSession, path: `/api/v1/client/${string}`) {
-  const response = await session.request(path, AbortSignal.timeout(15000))
+async function read(session: ToolboxSession, path: `/api/v1/client/${string}`, json?: unknown) {
+  const signal = AbortSignal.timeout(15000)
+  const response = await (json === undefined ? session.request(path, signal) : session.request(path, signal, json))
   if (response.status === 401 || response.status === 403) throw new ToolboxAccessError(String(response.status))
   const body = await response.text()
   session.assertCurrent()
@@ -75,6 +85,30 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
     throw new Error('Invalid toolbox launch')
   const url = parseToolboxUrl(data.entryUrl)
   if (!url) throw new Error('Invalid toolbox URL')
+  if (data.ticketRequired === true) {
+    // MEA:toolbox-product-cards 登录集成回调须与已验权入口同源，票据通过片段交给工具回调页。
+    if (url.protocol !== 'https:') throw new Error('Invalid toolbox login origin')
+    const entryCode = 'toolbox.' + data.code
+    const result = issuedTicket.safeParse(
+      await read(session, `${base}/ticket`, { entryCode, ...(external ? { openMode: 'BROWSER' } : {}) })
+    )
+    if (!result.success) throw new Error('Invalid toolbox login ticket')
+    const issued = result.data
+    const callback = parseToolboxUrl(issued.callbackUrl)
+    if (
+      scopeOf(issued) !== scope ||
+      issued.appCode !== data.code ||
+      issued.entryCode !== entryCode ||
+      issued.openMode !== data.openMode ||
+      !callback ||
+      callback.origin !== url.origin ||
+      callback.href.includes('?') ||
+      callback.href.includes('#')
+    )
+      throw new Error('Invalid toolbox login callback')
+    callback.hash = 'cowork_ticket=' + issued.ticket
+    return { name: data.name, url: callback.href, openMode: data.openMode }
+  }
   return { name: data.name, url: url.href, openMode: data.openMode }
 }
 

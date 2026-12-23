@@ -206,5 +206,7 @@ const MiniAppWebview = memo(
 )
 
 export default function WebviewContainer(props: ComponentProps<typeof MiniAppWebview>) {
-  return <MiniAppWebview key={`${props.kind}:${props.appid}`} {...props} />
+  // MEA:toolbox-product-cards 新的登录回调必须在新容器中加载，确保同页片段变化也会重新执行回调脚本。
+  const launchKey = props.kind === 'site' && props.appid.startsWith('toolbox-') ? props.url : ''
+  return <MiniAppWebview key={`${props.kind}:${props.appid}:${launchKey}`} {...props} />
 }
