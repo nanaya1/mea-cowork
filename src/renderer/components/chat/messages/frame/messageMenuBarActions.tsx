@@ -5,10 +5,10 @@ import {
   Check,
   CirclePause,
   CopyPlus,
+  Ellipsis,
   FilePenLine,
   Languages,
   ListChecks,
-  Menu,
   NotebookPen,
   Save,
   Split,
@@ -496,7 +496,7 @@ registerToolbarAction({
   id: 'more-menu',
   renderToolbar: renderMoreMenuToolbarAction,
   label: ({ t }) => t('chat.message.more'),
-  icon: <Menu size={19} />,
+  icon: <Ellipsis size={19} />,
   availability: toolbarAvailability('more-menu', ({ isUserMessage }) => !isUserMessage)
 })
 

@@ -52,18 +52,20 @@ const ChatComposerContextControlsWithAutoFocus = ({
 export const renderChatComposerContextControls = (
   props: ChatComposerControlProps,
   inputAdapter: ComposerInputAdapter,
-  { side, iconOnly }: { side: 'top' | 'bottom'; iconOnly: boolean }
+  { side, iconOnly }: { side: 'top' | 'bottom'; iconOnly: boolean },
+  useTopBarPortal = true
 ) => {
+  const shouldUseTopBarPortal = useTopBarPortal && props.topBarPortalAvailable
   const controls = (
     <ChatComposerContextControlsWithAutoFocus
       {...props}
-      side={props.topBarPortalAvailable ? 'bottom' : side}
-      iconOnly={props.topBarPortalAvailable ? props.topBarPortalIconOnly : iconOnly}
+      side={shouldUseTopBarPortal ? 'bottom' : side}
+      iconOnly={shouldUseTopBarPortal ? props.topBarPortalIconOnly : iconOnly}
       inputAdapter={inputAdapter}
     />
   )
 
-  return props.topBarPortalAvailable ? <ConversationTopBarPortal>{controls}</ConversationTopBarPortal> : controls
+  return shouldUseTopBarPortal ? <ConversationTopBarPortal>{controls}</ConversationTopBarPortal> : controls
 }
 
 export const renderChatToolbarControls: ChatComposerControlsRenderer = (props) => ({

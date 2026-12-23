@@ -1866,7 +1866,8 @@ const ChatComposerInner = ({
         ? renderChatComposerContextControls(
             { ...controlProps, showAssistantControl: false, showModelControl: true },
             undefined,
-            { side: 'top', iconOnly: false }
+            { side: 'top', iconOnly: false },
+            false
           )
         : null}
       {speedControlModel ? (

@@ -299,6 +299,8 @@ const Chat: FC<Props> = (props) => {
                   shouldAutoSelectCreatedAssistant={false}
                   // MEA: 会话由当前标签固定助手，不显示助手切换/编辑入口。
                   showAssistantControl={false}
+                  // 模型选择已移动到会话输入框右下角，顶部仅保留会话级控件容器。
+                  showModelControl={false}
                   assistantTriggerAction={topicDisplayMode === 'assistant' ? 'edit' : 'select'}
                   onDialogCloseAutoFocus={handleRestoreComposerFocus}
                   onAssistantChange={handleAssistantChange}

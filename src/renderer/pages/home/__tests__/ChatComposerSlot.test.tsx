@@ -24,6 +24,7 @@ vi.mock('@renderer/components/composer/variants/ChatComposer', () => ({
     contextUsage: { contextTokens: number; modelId: string } | null
     chatTarget?: ComposerChatTarget
     sendDisabled?: boolean
+    modelControlInSendAccessory?: boolean
     onConversationControlsChange?: (snapshot: unknown) => void
   }) => {
     chatPlacementProps.current = props
@@ -77,6 +78,7 @@ describe('ChatComposerSlot', () => {
 
     expect(screen.getByTestId('permission-card')).toBeInTheDocument()
     expect(screen.getByTestId('chat-fallback-composer')).toBeInTheDocument()
+    expect(chatPlacementProps.current.modelControlInSendAccessory).toBe(true)
     expect(screen.getByTestId('chat-fallback-composer').closest('[data-composer-primary-layer]')).toHaveAttribute(
       'inert'
     )
