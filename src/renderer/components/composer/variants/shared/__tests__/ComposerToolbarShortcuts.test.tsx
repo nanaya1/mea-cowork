@@ -206,6 +206,47 @@ describe('ComposerToolbarShortcuts', () => {
     expect(screen.getByRole('checkbox', { name: 'dictation-tool-label' })).toBeChecked()
   })
 
+  // MEA:permission-mode-label 任务对话的权限按钮展示当前模式名称，其余工具保持纯图标。
+  it('shows the live toolbar label only for ids in labeledPinnedIds', () => {
+    mocks.manifests = [
+      {
+        id: 'permission-mode',
+        kind: 'group',
+        order: 80,
+        label: 'permission-mode-manifest-label',
+        icon: <span data-testid="icon-permission-manifest" />
+      }
+    ]
+    mocks.launchers = [
+      {
+        id: 'permission-mode',
+        kind: 'group',
+        label: 'plan-mode-live-label',
+        icon: <span data-testid="icon-permission-live" />,
+        sources: ['popover']
+      },
+      thinkingLauncher
+    ]
+
+    renderShortcuts({ pinnedIds: ['thinking', 'permission-mode'], labeledPinnedIds: ['permission-mode'] })
+
+    const permissionButton = screen.getByRole('button', { name: 'permission-mode-manifest-label' })
+    expect(within(permissionButton).getByText('plan-mode-live-label')).toBeInTheDocument()
+    expect(within(permissionButton).getByTestId('icon-permission-live')).toBeInTheDocument()
+    // Other pinned tools stay icon-only.
+    expect(
+      within(screen.getByRole('button', { name: 'thinking-label' })).queryByText('thinking-label')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps every pinned button icon-only when labeledPinnedIds is absent', () => {
+    mocks.launchers = [thinkingLauncher]
+    renderShortcuts({ pinnedIds: ['thinking'] })
+
+    const thinkingButton = screen.getByRole('button', { name: 'thinking-label' })
+    expect(within(thinkingButton).queryByText('thinking-label')).not.toBeInTheDocument()
+  })
+
   it('keeps nested brand artwork under its own sizing contract', () => {
     mocks.launchers = [
       {

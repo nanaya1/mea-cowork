@@ -59,8 +59,11 @@ const usePermissionModeToolController = (context: PermissionModeContext) => {
 
   const modeCard = permissionModeCards.find((card) => card.mode === currentMode)
   const tooltipTitle = modeCard ? t(modeCard.titleKey, modeCard.titleFallback) : ''
-  const launcherLabel = t('agent.settings.permissionMode.title', 'Permission Mode')
-  const launcherTooltip = tooltipTitle ? `${launcherLabel} · ${tooltipTitle}` : launcherLabel
+  // Toolbar shortcut shows the live mode next to its icon; the generic category name
+  // moves to the description so quick-panel rows keep a plain-text label to render.
+  const categoryLabel = t('agent.settings.permissionMode.title', 'Permission Mode')
+  const modeLabel = modeCard ? tooltipTitle : categoryLabel
+  const launcherTooltip = tooltipTitle ? `${categoryLabel} · ${tooltipTitle}` : categoryLabel
   const modeSubmenu = useMemo(
     () =>
       permissionModeCards
@@ -96,10 +99,13 @@ const usePermissionModeToolController = (context: PermissionModeContext) => {
       {
         ...PERMISSION_MODE_TOOLBAR_MANIFEST.toolbar,
         sources: ['popover'],
-        label: launcherLabel,
-        description: tooltipTitle,
+        label: modeLabel,
+        description: categoryLabel,
         tooltip: launcherTooltip,
-        searchAliases: getQuickPanelSearchAliases(t, 'agent.settings.permissionMode.title'),
+        searchAliases: getQuickPanelSearchAliases(t, 'agent.settings.permissionMode.title', [
+          tooltipTitle,
+          categoryLabel
+        ]),
         icon: <PermissionModeIcon mode={currentMode} />,
         submenu: modeSubmenu
       },
@@ -120,7 +126,18 @@ const usePermissionModeToolController = (context: PermissionModeContext) => {
           ]
         : [])
     ])
-  }, [currentMode, handleSelectMode, launcher, launcherLabel, launcherTooltip, modeSubmenu, planCard, t, tooltipTitle])
+  }, [
+    categoryLabel,
+    currentMode,
+    handleSelectMode,
+    launcher,
+    launcherTooltip,
+    modeLabel,
+    modeSubmenu,
+    planCard,
+    t,
+    tooltipTitle
+  ])
 
   return {
     currentMode,

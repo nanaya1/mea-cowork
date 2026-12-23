@@ -25,6 +25,7 @@ type AgentComposerControlProps = Omit<
     onlyPinnedIds?: readonly string[]
     hiddenPinnedIds?: readonly string[]
     showPinnedLabels?: boolean
+    labeledPinnedIds?: readonly string[]
   }) => React.ReactNode
 }
 type ComposerSurfaceProps = React.ComponentProps<typeof ComposerSurface>
@@ -112,7 +113,12 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
         leading={
           <>
             {props.leadingControl}
-            {props.renderQuickPanelShortcuts?.({ inputAdapter, unifiedPanelControl })}
+            {/* MEA:new-task-composer-layout 任务会话的权限按钮展示当前模式名称（MEA:permission-mode-label） */}
+            {props.renderQuickPanelShortcuts?.({
+              inputAdapter,
+              unifiedPanelControl,
+              labeledPinnedIds: ['permission-mode']
+            })}
           </>
         }
         unifiedPanelControl={unifiedPanelControl}
@@ -120,7 +126,11 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
       />
     ),
     renderCompactControls: (inputAdapter, unifiedPanelControl) =>
-      props.renderQuickPanelShortcuts?.({ inputAdapter, unifiedPanelControl })
+      props.renderQuickPanelShortcuts?.({
+        inputAdapter,
+        unifiedPanelControl,
+        labeledPinnedIds: ['permission-mode']
+      })
   }
 }
 

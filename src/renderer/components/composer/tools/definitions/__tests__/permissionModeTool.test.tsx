@@ -51,6 +51,24 @@ describe('permissionModeTool submenu', () => {
     mocks.agent = { id: 'agent-1', name: 'Support Bot' }
   })
 
+  // The toolbar shortcut shows the live mode next to its icon; the generic category
+  // name stays reachable through the description and search aliases.
+  it('labels the toolbar launcher with the live mode name and keeps the category searchable', () => {
+    renderLauncher()
+    const permission = mocks.registerLaunchers.mock.calls.at(-1)?.[0].find((item) => item.id === 'permission-mode')
+    expect(permission?.label).toBe('Ask Before Acting')
+    expect(permission?.description).toBe('Permission Mode')
+    expect(permission?.searchAliases).toContain('Permission Mode')
+    expect(permission?.searchAliases).toContain('Ask Before Acting')
+  })
+
+  it('falls back to the category label when no mode card matches', () => {
+    mocks.permissionMode = 'unknown-mode'
+    renderLauncher()
+    const permission = mocks.registerLaunchers.mock.calls.at(-1)?.[0].find((item) => item.id === 'permission-mode')
+    expect(permission?.label).toBe('Permission Mode')
+  })
+
   it('offers planning as a root toggle instead of a permission submenu choice', () => {
     renderLauncher()
     const launchers = mocks.registerLaunchers.mock.calls.at(-1)?.[0] ?? []
