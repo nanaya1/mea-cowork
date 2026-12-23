@@ -37,6 +37,12 @@ export interface ComposerToolbarCustomTool {
 interface ShortcutCandidate {
   id: string
   label: ReactNode | string
+  /**
+   * Text shown on the pinned-bar button when labels are enabled. Lives beside `label`
+   * so menu rows keep their stable name while a launcher reflects live state (e.g.
+   * the permission mode's current mode name).
+   */
+  toolbarLabel?: ReactNode | string
   actionLabel: ReactNode | string
   icon: ReactNode
   customizePlacement?: 'leading'
@@ -76,6 +82,8 @@ interface ComposerToolbarShortcutsProps {
   onlyPinnedIds?: readonly string[]
   hiddenPinnedIds?: readonly string[]
   showPinnedLabels?: boolean
+  /** Pinned ids that render a text label even when `showPinnedLabels` is off. */
+  labeledPinnedIds?: readonly string[]
   inputAdapter?: QuickPanelInputAdapter
   unifiedPanelControl?: ComposerUnifiedPanelControl
 }
@@ -141,6 +149,7 @@ export const ComposerToolbarShortcuts = ({
   onlyPinnedIds,
   hiddenPinnedIds,
   showPinnedLabels = false,
+  labeledPinnedIds,
   inputAdapter,
   unifiedPanelControl
 }: ComposerToolbarShortcutsProps) => {
@@ -196,6 +205,7 @@ export const ComposerToolbarShortcuts = ({
       return {
         id: launcher.id,
         label,
+        toolbarLabel: launcher.label,
         actionLabel: manifest?.kind === 'command' ? launcher.label : label,
         icon: launcher.icon,
         active: Boolean(launcher.active),
@@ -357,6 +367,11 @@ export const ComposerToolbarShortcuts = ({
     } satisfies ComponentProps<typeof ReorderableList<CustomizeRow>>['accessibility']
   }, [candidateById, t])
 
+  const showLabelsFor = useMemo(() => {
+    if (showPinnedLabels) return null
+    return labeledPinnedIds ? new Set(labeledPinnedIds) : null
+  }, [labeledPinnedIds, showPinnedLabels])
+
   return (
     <Popover open={customizeOpen} onOpenChange={onCustomizeOpenChange}>
       <PopoverAnchor asChild>
@@ -368,14 +383,16 @@ export const ComposerToolbarShortcuts = ({
               shortcut.disabled && shortcut.disabledReason
                 ? shortcut.disabledReason
                 : (shortcut.tooltip ?? shortcut.label)
+            const showLabel = showPinnedLabels || (showLabelsFor?.has(shortcut.id) ?? false)
+            const buttonLabel = showLabel ? (shortcut.toolbarLabel ?? shortcut.label) : shortcut.label
             return (
               <Tooltip key={shortcut.id} content={tooltip} placement="top" isDisabled={blockedByMissingModel}>
                 <Button
                   type="button"
                   variant="ghost"
-                  size={showPinnedLabels ? 'sm' : 'icon-sm'}
+                  size={showLabel ? 'sm' : 'icon-sm'}
                   className={cn(
-                    showPinnedLabels
+                    showLabel
                       ? 'h-8 shrink-0 gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-accent active:bg-accent disabled:bg-transparent disabled:text-foreground-disabled [&_svg]:text-muted-foreground hover:[&_svg]:text-foreground'
                       : COMPOSER_SEND_ACCESSORY_BUTTON_CLASS,
                     'disabled:pointer-events-none',
@@ -393,7 +410,7 @@ export const ComposerToolbarShortcuts = ({
                   <span data-slot="composer-toolbar-icon" className={TOOLBAR_ICON_CLASS}>
                     {shortcut.icon}
                   </span>
-                  {showPinnedLabels ? <span className="max-w-40 truncate">{shortcut.label}</span> : null}
+                  {showLabel ? <span className="max-w-40 truncate">{buttonLabel}</span> : null}
                 </Button>
               </Tooltip>
             )

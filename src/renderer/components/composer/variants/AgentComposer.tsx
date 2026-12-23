@@ -1669,13 +1669,15 @@ const AgentComposerInner = ({
       unifiedPanelControl,
       onlyPinnedIds,
       hiddenPinnedIds,
-      showPinnedLabels
+      showPinnedLabels,
+      labeledPinnedIds
     }: {
       inputAdapter?: AgentComposerInputAdapter
       unifiedPanelControl?: AgentComposerUnifiedPanelControl
       onlyPinnedIds?: readonly string[]
       hiddenPinnedIds?: readonly string[]
       showPinnedLabels?: boolean
+      labeledPinnedIds?: readonly string[]
     }) => (
       <ComposerToolbarShortcuts
         scope={TopicType.Session}
@@ -1691,6 +1693,7 @@ const AgentComposerInner = ({
         onlyPinnedIds={onlyPinnedIds}
         hiddenPinnedIds={hiddenPinnedIds}
         showPinnedLabels={showPinnedLabels}
+        labeledPinnedIds={labeledPinnedIds}
         inputAdapter={inputAdapter}
         unifiedPanelControl={unifiedPanelControl}
       />
