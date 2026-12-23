@@ -470,8 +470,7 @@ export class MainWindowService extends BaseService {
 
     contents.on('will-attach-webview', (event, webPreferences, params) => {
       if (params.partition?.startsWith('toolbox:')) {
-        if (!prepareToolView(params.partition.slice('toolbox:'.length), params.src, webPreferences))
-          event.preventDefault()
+        if (!prepareToolView(params.partition.slice('toolbox:'.length), params, webPreferences)) event.preventDefault()
         return
       }
       const securityProfile = getWebviewSecurityProfile(params.partition ?? '')

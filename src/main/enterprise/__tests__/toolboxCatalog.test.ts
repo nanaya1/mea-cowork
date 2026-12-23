@@ -32,10 +32,10 @@ const data = { ...identity, enabled: true, items: [item] }
 const url = 'https://example.com/app'
 const target = { ...identity, ...item, entryUrl: url }
 const ok = (value: unknown) => Response.json({ code: 200, data: value })
-async function select() {
-  mock.request.mockResolvedValueOnce(ok(data))
+async function select(code = item.code) {
+  mock.request.mockResolvedValueOnce(ok({ ...data, items: [{ ...item, code }] }))
   const { scope } = await refreshToolbox(true)
-  return { scope, code: item.code, external: false }
+  return { scope, code, external: false }
 }
 beforeEach(async () => {
   vi.resetAllMocks()
@@ -70,8 +70,8 @@ describe('toolbox OAuth session', () => {
       expect(await openToolboxItem(input)).toEqual({ name: item.name, url: entryUrl })
       expect(mock.open).not.toHaveBeenCalled()
       const login = 'https://identity.example.org/sign-in'
-      expect(prepareToolView(item.code, login, {})).toBe(false)
-      expect(prepareToolView(item.code, entryUrl, {})).toBe(true)
+      expect(prepareToolView(item.code, { src: login }, {})).toBe(false)
+      expect(prepareToolView(item.code, { src: entryUrl }, {})).toBe(true)
       const check = mock.before.mock.calls[0][0]
       const callback = vi.fn()
       for (const destination of [entryUrl, login, 'http://portal.example.net:8080/home', url, entryUrl]) {
@@ -91,11 +91,11 @@ describe('toolbox OAuth session', () => {
   })
   it('requires a validated launch and rejects unsafe navigation', async () => {
     const input = await select()
-    expect(prepareToolView(item.code, url, {})).toBe(false)
+    expect(prepareToolView(item.code, { src: url }, {})).toBe(false)
     mock.request.mockResolvedValueOnce(ok(target))
     expect(await openToolboxItem(input)).toEqual({ name: item.name, url })
     const prefs = { preload: 'unused' }
-    expect(prepareToolView(item.code, url, prefs)).toBe(true)
+    expect(prepareToolView(item.code, { src: url }, prefs)).toBe(true)
     expect(prefs).not.toHaveProperty('preload')
     expect(prefs).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false })
     const check = mock.before.mock.calls[0][0]
@@ -107,6 +107,45 @@ describe('toolbox OAuth session', () => {
       expect(callback).toHaveBeenLastCalledWith({ cancel: true })
     }
     await refreshToolbox(false)
-    expect(prepareToolView(item.code, url, {})).toBe(false)
+    expect(prepareToolView(item.code, { src: url }, {})).toBe(false)
+  })
+  it.each([
+    ['http', 'EMBEDDED'],
+    ['http', 'BROWSER'],
+    ['https', 'EMBEDDED'],
+    ['https', 'BROWSER']
+  ])('delivers the SkillHub %s query ticket through %s', async (scheme, openMode) => {
+    const input = await select('skillhub')
+    const ticket = 't'.repeat(43)
+    const origin = `${scheme}://example.com`
+    const callbackUrl = `${origin}/sso/cowork/callback?lang=zh`
+    const destination = callbackUrl + '&cowork_ticket=' + ticket
+    mock.request
+      .mockResolvedValueOnce(
+        ok({ ...target, code: input.code, entryUrl: `${origin}/app`, openMode, ticketRequired: true })
+      )
+      .mockResolvedValueOnce(
+        ok({
+          ...identity,
+          appCode: input.code,
+          entryCode: 'toolbox.skillhub',
+          openMode,
+          callbackUrl,
+          ticket,
+          expiresIn: 60
+        })
+      )
+    const launch = await openToolboxItem({ ...input, external: openMode === 'BROWSER' })
+    if (openMode === 'BROWSER') {
+      expect(launch).toBeNull()
+      expect(mock.open).toHaveBeenCalledExactlyOnceWith(destination)
+    } else {
+      expect(launch?.url).toMatch(/^about:blank#toolbox-/)
+      const params = { src: launch!.url }
+      expect(prepareToolView(input.code, params, {})).toBe(true)
+      expect(params.src).toBe(destination)
+      expect(prepareToolView(input.code, { src: launch!.url }, {})).toBe(false)
+      expect(mock.open).not.toHaveBeenCalled()
+    }
   })
 })

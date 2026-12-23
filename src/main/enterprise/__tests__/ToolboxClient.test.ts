@@ -81,14 +81,24 @@ describe('ToolboxClient', () => {
       expect.any(AbortSignal)
     )
   })
-  it.each([false, true])('uses a fresh callback ticket when login is enabled (external=%s)', async (external) => {
+  it.each([
+    ['http', false],
+    ['http', true],
+    ['https', false],
+    ['https', true]
+  ])('uses a fresh %s callback ticket when login is enabled (external=%s)', async (scheme, external) => {
     const { scope } = await listTools(session(directory))
     const openMode = external ? 'BROWSER' : 'EMBEDDED'
-    const client = session({ ...target, openMode, ticketRequired: true }, { ...issued, openMode })
+    const origin = `${scheme}://example.com:8443`
+    const callbackUrl = `${origin}/sso/cowork/callback`
+    const client = session(
+      { ...target, entryUrl: `${origin}/app`, openMode, ticketRequired: true },
+      { ...issued, openMode, callbackUrl }
+    )
     await expect(launchTool(client, scope, item.code, external)).resolves.toEqual({
       name: item.name,
       openMode,
-      url: issued.callbackUrl + '#cowork_ticket=' + issued.ticket
+      url: callbackUrl + '#cowork_ticket=' + issued.ticket
     })
     expect(client.request).toHaveBeenLastCalledWith(
       '/api/v1/client/toolbox/ticket',
@@ -102,6 +112,7 @@ describe('ToolboxClient', () => {
     for (const response of [
       { ...issued, tenantId: 99 },
       { ...issued, openMode: 'BROWSER' },
+      { ...issued, callbackUrl: 'http://example.com/sso/cowork/callback' },
       { ...issued, callbackUrl: 'https://other.test/sso/cowork/callback' },
       { ...issued, callbackUrl: issued.callbackUrl + '?next=/' },
       { ...issued, ticket: 'invalid' },
@@ -109,8 +120,46 @@ describe('ToolboxClient', () => {
     ]) {
       await expect(launchTool(session(loginTarget, response), scope, item.code, false)).rejects.toThrow()
     }
-    const insecure = session({ ...loginTarget, entryUrl: 'http://intranet.test/app' })
-    await expect(launchTool(insecure, scope, item.code, false)).rejects.toThrow('Invalid toolbox login origin')
+    const mixedScheme = session({ ...loginTarget, entryUrl: 'http://example.com/app' }, issued)
+    await expect(launchTool(mixedScheme, scope, item.code, false)).rejects.toThrow('Invalid toolbox login callback')
+  })
+  it.each([
+    ['http', false, ''],
+    ['http', true, ''],
+    ['http', false, '?lang=zh&label=a%20b'],
+    ['http', true, '?lang=zh&label=a%20b'],
+    ['https', false, ''],
+    ['https', true, ''],
+    ['https', false, '?lang=zh&label=a%20b'],
+    ['https', true, '?lang=zh&label=a%20b']
+  ])('appends the SkillHub ticket to the %s callback (external=%s, query=%s)', async (scheme, external, query) => {
+    const { scope } = await listTools(session(directory))
+    const openMode = external ? 'BROWSER' : 'EMBEDDED'
+    const origin = `${scheme}://example.com`
+    const callbackUrl = `${origin}/sso/cowork/callback${query}`
+    const client = session(
+      { ...target, code: 'skillhub', entryUrl: `${origin}/app`, openMode, ticketRequired: true },
+      { ...issued, appCode: 'skillhub', entryCode: 'toolbox.skillhub', openMode, callbackUrl }
+    )
+    await expect(launchTool(client, scope, 'skillhub', external)).resolves.toMatchObject({
+      openMode,
+      url: callbackUrl + (query ? '&' : '?') + 'cowork_ticket=' + issued.ticket
+    })
+  })
+  it.each([
+    'http://example.com/sso/cowork/callback',
+    'https://example.com:8443/sso/cowork/callback',
+    'https://other.test/sso/cowork/callback',
+    'https://user@example.com/sso/cowork/callback',
+    issued.callbackUrl + '#fragment',
+    issued.callbackUrl + '?%63owork_ticket=old'
+  ])('rejects an unsafe SkillHub callback (%s)', async (callbackUrl) => {
+    const { scope } = await listTools(session(directory))
+    const client = session(
+      { ...target, code: 'skillhub', ticketRequired: true },
+      { ...issued, appCode: 'skillhub', entryCode: 'toolbox.skillhub', callbackUrl }
+    )
+    await expect(launchTool(client, scope, 'skillhub', false)).rejects.toThrow('Invalid toolbox login callback')
   })
   it('handles denied access and image limits', async () => {
     await expect(listTools(session(Response.json({ code: 10007 })))).rejects.toThrow(ToolboxAccessError)

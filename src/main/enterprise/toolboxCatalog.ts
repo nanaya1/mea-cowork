@@ -65,9 +65,14 @@ export async function openToolboxItem(input: Selection & { external: boolean }) 
   const target = await launchTool(session, input.scope, input.code, input.external)
   select(input)
   if (target.openMode === 'BROWSER') {
-    await shell.openExternal(target.url)
+    try {
+      await shell.openExternal(target.url)
+    } catch {
+      // 系统打开失败的错误可能包含完整登录地址，IPC 只返回固定错误。
+      throw new Error('Failed to open toolbox in system browser')
+    }
     return null
   }
-  authorizeToolView(input.code, input.scope, target.url, session.assertCurrent)
-  return { name: target.name, url: target.url }
+  const url = authorizeToolView(input.code, input.scope, target.url, session.assertCurrent, target.ticketExpiresAt)
+  return { name: target.name, url }
 }

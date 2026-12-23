@@ -86,8 +86,6 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
   const url = parseToolboxUrl(data.entryUrl)
   if (!url) throw new Error('Invalid toolbox URL')
   if (data.ticketRequired === true) {
-    // MEA:toolbox-product-cards 登录集成回调须与已验权入口同源，票据通过片段交给工具回调页。
-    if (url.protocol !== 'https:') throw new Error('Invalid toolbox login origin')
     const entryCode = 'toolbox.' + data.code
     const result = issuedTicket.safeParse(
       await read(session, `${base}/ticket`, { entryCode, ...(external ? { openMode: 'BROWSER' } : {}) })
@@ -95,6 +93,8 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
     if (!result.success) throw new Error('Invalid toolbox login ticket')
     const issued = result.data
     const callback = parseToolboxUrl(issued.callbackUrl)
+    const queryTicket = data.code === 'skillhub'
+    // MEA:toolbox-product-cards 两种协议均可签发，回调须与已验权入口的协议、主机和端口一致。
     if (
       scopeOf(issued) !== scope ||
       issued.appCode !== data.code ||
@@ -102,10 +102,22 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
       issued.openMode !== data.openMode ||
       !callback ||
       callback.origin !== url.origin ||
-      callback.href.includes('?') ||
+      (!queryTicket && callback.href.includes('?')) ||
       callback.href.includes('#')
     )
       throw new Error('Invalid toolbox login callback')
+    if (queryTicket) {
+      if ([...callback.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket'))
+        throw new Error('Invalid toolbox login callback')
+      // 保留固定参数的原始编码，URL 负责写入查询部分。
+      callback.search = (callback.search ? callback.search + '&' : '?') + 'cowork_ticket=' + issued.ticket
+      return {
+        name: data.name,
+        url: callback.href,
+        openMode: data.openMode,
+        ticketExpiresAt: Date.now() + issued.expiresIn * 1000
+      }
+    }
     callback.hash = 'cowork_ticket=' + issued.ticket
     return { name: data.name, url: callback.href, openMode: data.openMode }
   }
