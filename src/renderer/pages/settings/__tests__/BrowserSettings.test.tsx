@@ -136,8 +136,8 @@ describe('Browser settings workflows', () => {
     renderSettings()
     expect(screen.queryByRole('dialog', { name: 'Import browser data' })).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Browser' })).not.toBeInTheDocument()
-    const defaultCustomUrl = screen.getByRole('textbox', { name: 'Custom URL' })
-    expect(defaultCustomUrl).toHaveValue('https://www.xuelangyun.com')
+    expect(screen.getByRole('combobox', { name: 'Start page' })).toHaveTextContent('Blank page')
+    expect(screen.queryByRole('textbox', { name: 'Custom URL' })).not.toBeInTheDocument()
     expect(ipcApi.request).not.toHaveBeenCalled()
     const trigger = screen.getByRole('button', { name: 'Import Import browser data' })
     trigger.focus()
@@ -700,6 +700,7 @@ describe('Browser start page', () => {
 
   it('persists a keyboard-selected mode independently of AI control and auto-opening', async () => {
     const user = userEvent.setup()
+    MockUsePreferenceUtils.setPreferenceValue('app.browser.start_page.mode', 'custom')
     MockUsePreferenceUtils.setPreferenceValue('app.browser.auto_open_panel', false)
     const view = renderSettings()
     const select = screen.getByRole('combobox', { name: 'Start page' })
@@ -816,6 +817,7 @@ describe('Browser start page', () => {
 
   it('reports a mode persistence failure through the existing translated alert', async () => {
     const user = userEvent.setup()
+    MockUsePreferenceUtils.setPreferenceValue('app.browser.start_page.mode', 'custom')
     MockUsePreferenceUtils.mockPreferenceError('app.browser.start_page.mode', new Error('Save failed'))
     renderSettings()
     await chooseMode(user, 'Last opened page')
