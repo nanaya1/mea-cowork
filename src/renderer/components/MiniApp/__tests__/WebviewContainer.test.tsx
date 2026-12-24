@@ -286,14 +286,14 @@ describe('WebviewContainer partitioning', () => {
     expect(view.hasAttribute('allowpopups')).toBe(false)
     expect(view.hasAttribute('preload')).toBe(false)
   })
-  it('loads a new toolbox login page when the callback only differs in its fragment', async () => {
+  it('loads a new toolbox login page when the callback only differs in its query', async () => {
     const props = {
       appid: 'toolbox-demo',
       kind: 'site' as const,
       onSetRefCallback: vi.fn(),
       onLoadedCallback: vi.fn()
     }
-    const callback = 'https://tools.test/callback#cowork_ticket='
+    const callback = 'https://tools.test/callback?cowork_ticket='
     const view = render(<WebviewContainer {...props} url={callback + 'first'} />)
     const initial = await webviewIn(view.container)
     view.rerender(<WebviewContainer {...props} url={callback + 'second'} />)
