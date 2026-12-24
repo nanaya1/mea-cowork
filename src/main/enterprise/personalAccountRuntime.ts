@@ -400,7 +400,7 @@ export function choosePersonalLegacyImport(migrate: boolean): boolean {
 
 export async function changePersonalAccount(
   input: PersonalOAuthSession | null,
-  confirmation: { cancel: string; proceed: string },
+  confirmation: { title?: string; cancel: string; proceed: string },
   expired = false
 ): Promise<'updated' | 'cancelled' | 'busy' | 'recovered' | 'relaunching' | 'stop_failed'> {
   if (busy || stoppedRuntime) return 'busy'
@@ -537,7 +537,7 @@ export async function changePersonalAccount(
             : t('dialog.personal_profile.confirm_signout')
         const options: MessageBoxOptions = {
           type: 'question',
-          title: switchTitle,
+          title: confirmation.title ?? switchTitle,
           message,
           buttons: [confirmation.cancel, hasWork ? t('dialog.personal_profile.stop_and_switch') : confirmation.proceed],
           defaultId: 0,
