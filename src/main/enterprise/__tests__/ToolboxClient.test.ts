@@ -115,7 +115,7 @@ describe('ToolboxClient', () => {
       { ...issued, openMode: 'BROWSER' },
       { ...issued, callbackUrl: 'http://example.com/sso/cowork/callback' },
       { ...issued, callbackUrl: 'https://other.test/sso/cowork/callback' },
-      { ...issued, callbackUrl: issued.callbackUrl + '#fragment' },
+      { ...issued, callbackUrl: issued.callbackUrl + '#/login?%63owork_ticket=old' },
       { ...issued, callbackUrl: issued.callbackUrl + '?%63owork_ticket=old' },
       { ...issued, ticket: 'invalid' },
       Response.json({ code: 10007 })
@@ -152,12 +152,24 @@ describe('ToolboxClient', () => {
       })
     }
   })
+  it.each(['demo', 'skillhub'])('appends a query ticket to a root callback (%s)', async (code) => {
+    const currentDirectory = { ...directory, items: [{ ...item, code }] }
+    const { scope } = await listTools(session(currentDirectory))
+    const origin = 'http://10.88.40.124:8088'
+    const client = session(
+      { ...target, code, entryUrl: origin + '/app', ticketRequired: true },
+      { ...issued, appCode: code, entryCode: 'toolbox.' + code, callbackUrl: origin }
+    )
+    await expect(launchTool(client, scope, code, false)).resolves.toMatchObject({
+      url: origin + '/?cowork_ticket=' + issued.ticket,
+      ticketExpiresAt: expect.any(Number)
+    })
+  })
   it.each([
     'http://example.com/sso/cowork/callback',
     'https://example.com:8443/sso/cowork/callback',
     'https://other.test/sso/cowork/callback',
     'https://user@example.com/sso/cowork/callback',
-    issued.callbackUrl + '#fragment',
     issued.callbackUrl + '?%63owork_ticket=old'
   ])('rejects an unsafe toolbox callback (%s)', async (callbackUrl) => {
     const { scope } = await listTools(session(directory))
@@ -166,6 +178,24 @@ describe('ToolboxClient', () => {
       { ...issued, appCode: 'skillhub', entryCode: 'toolbox.skillhub', callbackUrl }
     )
     await expect(launchTool(client, scope, 'skillhub', false)).rejects.toThrow('Invalid toolbox login callback')
+  })
+  it.each(['demo', 'skillhub'])('keeps SPA route fragments after the query ticket (%s)', async (code) => {
+    const currentDirectory = { ...directory, items: [{ ...item, code }] }
+    const { scope } = await listTools(session(currentDirectory))
+    const origin = 'http://10.88.40.124:8088'
+    const client = session(
+      { ...target, code, entryUrl: origin + '/app', ticketRequired: true },
+      {
+        ...issued,
+        appCode: code,
+        entryCode: 'toolbox.' + code,
+        callbackUrl: origin + '/?lang=zh#/login'
+      }
+    )
+    await expect(launchTool(client, scope, code, false)).resolves.toMatchObject({
+      url: origin + '/?lang=zh#/login?cowork_ticket=' + issued.ticket,
+      ticketExpiresAt: expect.any(Number)
+    })
   })
   it('handles denied access and image limits', async () => {
     await expect(listTools(session(Response.json({ code: 10007 })))).rejects.toThrow(ToolboxAccessError)

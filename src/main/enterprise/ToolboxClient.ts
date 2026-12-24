@@ -100,16 +100,21 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
       issued.entryCode !== entryCode ||
       issued.openMode !== data.openMode ||
       !callback ||
-      callback.origin !== url.origin ||
-      callback.href.includes('#')
+      callback.origin !== url.origin
     )
       throw new Error('Invalid toolbox login callback')
     if ([...callback.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket'))
       throw new Error('Invalid toolbox login callback')
-    // 所有工具统一使用查询参数，并保留回调地址中已登记的固定参数。
-    // 旧逻辑使用片段传票，保留在注释中以明确本次协议切换。
-    // callback.hash = 'cowork_ticket=' + issued.ticket
-    callback.search = (callback.search ? callback.search + '&' : '?') + 'cowork_ticket=' + issued.ticket
+    const fragmentQuery = callback.hash.includes('?') ? callback.hash.slice(callback.hash.indexOf('?') + 1) : ''
+    if ([...new URLSearchParams(fragmentQuery).keys()].some((key) => key.toLowerCase() === 'cowork_ticket'))
+      throw new Error('Invalid toolbox login callback')
+    // SPA 回调将 Ticket 放在片段路由的查询部分，普通回调仍使用 URL 查询参数。
+    if (callback.hash) {
+      const separator = callback.hash.includes('?') ? '&' : '?'
+      callback.hash += separator + 'cowork_ticket=' + issued.ticket
+    } else {
+      callback.search = (callback.search ? callback.search + '&' : '?') + 'cowork_ticket=' + issued.ticket
+    }
     return {
       name: data.name,
       url: callback.href,
