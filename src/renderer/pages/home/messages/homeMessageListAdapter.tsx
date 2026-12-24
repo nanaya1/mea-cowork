@@ -53,7 +53,12 @@ import { isVisionModel } from '@renderer/utils/model'
 import { translateText } from '@renderer/utils/translate'
 import type { TranslateLangCode } from '@shared/data/preference/preferenceTypes'
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
-import { createUniqueModelId, type Model as SharedModel, type UniqueModelId } from '@shared/data/types/model'
+import {
+  createUniqueModelId,
+  type Model as SharedModel,
+  type UniqueModelId,
+  UniqueModelIdSchema
+} from '@shared/data/types/model'
 import type { DoctorSubjectRef } from '@shared/types/doctor'
 import { isNonChatModel } from '@shared/utils/model'
 
@@ -599,7 +604,9 @@ export function useHomeMessageListProviderValue({
           return
         }
 
-        await translateText(sourceText, language, translationUpdater.onResponse, controller.signal)
+        const message = messagesRef.current.find(({ id }) => id === messageId)
+        const { data: modelId } = UniqueModelIdSchema.safeParse(message?.modelId)
+        await translateText(sourceText, language, translationUpdater.onResponse, controller.signal, { modelId })
         await translationUpdater.waitForPendingUpdates()
       } catch (error) {
         await translationUpdater?.waitForPendingUpdates()

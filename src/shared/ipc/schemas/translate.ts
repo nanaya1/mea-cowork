@@ -7,6 +7,9 @@ import { AbsoluteFilePathSchema } from '@shared/types/file'
 import { defineRoute } from '../define'
 
 const pdfJobInputSchema = z.strictObject({ jobId: z.uuid() })
+const chatTranslationFallbackSchema = z.object({ modelId: UniqueModelIdSchema.optional() })
+
+export type ChatTranslationFallback = z.infer<typeof chatTranslationFallbackSchema>
 
 /**
  * Translate IPC schema — an independent micro-domain (plan ruling 16). `translate.open`
@@ -20,7 +23,8 @@ export const translateRequestSchemas = {
     input: z.object({
       streamId: z.string(),
       text: z.string(),
-      targetLangCode: z.custom<TranslateLangCode>()
+      targetLangCode: z.custom<TranslateLangCode>(),
+      chatFallback: chatTranslationFallbackSchema.optional()
     }),
     output: z.object({ streamId: z.string() })
   }),

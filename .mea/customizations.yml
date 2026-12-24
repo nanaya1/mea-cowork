@@ -772,6 +772,22 @@ customizations:
     tests:
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
 
+  - id: chat-message-translation-model
+    title: Resolve a translation model for chat messages
+    owner: main
+    behavior: Use the enabled dedicated translation model when available. Fall back to the reply model and then the default chat model, skipping disabled or unavailable providers and models. Keep the saved translation model preference and localize the missing-model error.
+    markers:
+      - MEA:chat-message-translation-model
+    touchpoints:
+      - src/main/services/translate/translateService.ts
+      - src/shared/ipc/schemas/translate.ts
+      - src/renderer/pages/home/messages/homeMessageListAdapter.tsx
+      - src/renderer/utils/translate/translateText.ts
+    tests:
+      - src/main/services/translate/__tests__/translateService.test.ts
+      - src/renderer/pages/home/messages/__tests__/homeMessageListAdapter.test.tsx
+      - src/renderer/utils/translate/__tests__/translateText.test.ts
+
   - id: navigation-layout
     title: Preserve MEA sidebar and top-navigation behavior
     owner: renderer
