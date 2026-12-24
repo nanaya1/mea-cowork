@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "他のエージェントがスキルを見つけて使用できるようにします。",
   "settings.skills.externalExportSyncFailed": "設定は保存されましたが、ディレクトリの同期に失敗しました。",
   "settings.skills.filterLabel": "スキルを絞り込む",
+  "settings.skills.globalDisable": "全体で無効にする",
+  "settings.skills.globalEnable": "全体で有効にする",
   "settings.skills.globalEnabled": "全体で有効",
   "settings.skills.globalToggle": "スキル {{name}} をグローバルに有効化",
   "settings.skills.install": "インストール",

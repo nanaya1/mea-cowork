@@ -6117,6 +6117,8 @@
   "settings.skills.externalExportSummary": "Разрешите другим агентам находить и использовать ваши навыки.",
   "settings.skills.externalExportSyncFailed": "Настройка сохранена, но синхронизация каталога не удалась.",
   "settings.skills.filterLabel": "Фильтр навыков",
+  "settings.skills.globalDisable": "Выключить глобально",
+  "settings.skills.globalEnable": "Включить глобально",
   "settings.skills.globalEnabled": "Включён глобально",
   "settings.skills.globalToggle": "Включить навык {{name}} глобально",
   "settings.skills.install": "Установить",

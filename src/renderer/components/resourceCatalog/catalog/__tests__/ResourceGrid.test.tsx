@@ -65,6 +65,8 @@ vi.mock('react-i18next', () => ({
           'library.toolbar.group_button': '分组',
           'library.type.assistant': '助手',
           'library.type.skill': '技能',
+          'settings.skills.globalDisable': '全局关闭',
+          'settings.skills.globalEnable': '全局启用',
           'settings.skills.globalEnabled': '全局启用',
           'settings.skills.globalToggle': '全局启用技能',
           'settings.skills.source.local': '本地',
@@ -354,7 +356,7 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
 
       return <span onPointerDownCapture={() => setOpen(!open)}>{children}</span>
     },
-    Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
+    Tooltip: actual.Tooltip,
     Separator: () => <div />,
     ScrollArea: MockCherrystudioUI.ScrollArea,
     Skeleton: (props: ComponentProps<'div'>) => <div data-testid="skeleton" {...props} />,
@@ -878,6 +880,20 @@ describe('ResourceGrid card actions', () => {
     render(<ResourceCard resource={createSkillResource()} variant="settings" {...getResourceCardProps()} />)
 
     expect(screen.queryByRole('button', { name: 'launchpad.pin_to_sidebar' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [true, '全局关闭'],
+    [false, '全局启用']
+  ])('shows the next global action when hovering a Skill switch with checked=%s', async (enabled, action) => {
+    const user = userEvent.setup()
+    render(
+      <ResourceCard resource={createSkillResource(null, enabled)} variant="settings" {...getResourceCardProps()} />
+    )
+
+    await user.hover(screen.getByRole('switch', { name: '全局启用技能' }))
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(action)
   })
 
   it('toggles a Skill globally from its settings card without opening the card', async () => {

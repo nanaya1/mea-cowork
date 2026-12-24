@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Cho phép các tác nhân khác tìm và sử dụng kỹ năng của bạn.",
   "settings.skills.externalExportSyncFailed": "Đã lưu cài đặt nhưng không thể đồng bộ thư mục.",
   "settings.skills.filterLabel": "Lọc kỹ năng",
+  "settings.skills.globalDisable": "Tắt toàn cục",
+  "settings.skills.globalEnable": "Bật toàn cục",
   "settings.skills.globalEnabled": "Bật toàn cục",
   "settings.skills.globalToggle": "Bật kỹ năng {{name}} trên toàn hệ thống",
   "settings.skills.install": "Cài đặt",

@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "อนุญาตให้เอเจนต์อื่นค้นพบและใช้ทักษะของคุณ",
   "settings.skills.externalExportSyncFailed": "บันทึกการตั้งค่าแล้ว แต่ซิงค์ไดเรกทอรีไม่สำเร็จ",
   "settings.skills.filterLabel": "กรองทักษะ",
+  "settings.skills.globalDisable": "ปิดใช้งานทั่วทั้งแอป",
+  "settings.skills.globalEnable": "เปิดใช้งานทั่วทั้งแอป",
   "settings.skills.globalEnabled": "เปิดใช้งานทั่วทั้งแอป",
   "settings.skills.globalToggle": "เปิดใช้สกิล {{name}} ทั่วโลก",
   "settings.skills.install": "ติดตั้ง",

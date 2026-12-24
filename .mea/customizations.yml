@@ -1060,9 +1060,10 @@ customizations:
   - id: skillhub-catalog
     title: Browse and install SkillHub skills in Cowork
     owner: renderer
-    behavior: Place the uncategorized tab last in Market. Keep the same column count across Market categories at a given window width. Display 雪浪云 for missing or blank authors in Market skill details. Hide the overview in Market and SkillHub catalog dialogs. Show author, industry, domain, update date and download count (Market updateTime, SkillHub updatedAt, both downloadCount) alongside version information. Show the anonymous SkillHub catalog under Skills with combined filters and automatic loading in batches of 48 and install validated packages and dependencies into My Installs. Preserve the configured URL path prefix for market requests and skill icons. Prefer the directory title for explicitly selected SkillHub installs when available. Cache version-matched market descriptions for Chinese display and backfill existing installations. Open matching Picks and SkillHub details from My Installs with local metadata as a fallback. Offer manual in-place updates in Picks and SkillHub for higher versions and preserve activation settings.
+    behavior: Place the uncategorized tab last in Market. Keep the same column count across Market categories at a given window width. Display 雪浪云 for missing or blank authors in Market skill details. Hide the overview in Market and SkillHub catalog dialogs. Show author, industry, domain, update date and download count (Market updateTime, SkillHub updatedAt, both downloadCount) alongside version information. Show the anonymous SkillHub catalog under Skills with combined filters and automatic loading in batches of 48 and install validated packages and dependencies into My Installs. Preserve the configured URL path prefix for market requests and skill icons. Prefer the directory title for explicitly selected SkillHub installs when available. Cache version-matched market descriptions for Chinese display and backfill existing installations. Open matching Picks and SkillHub details from My Installs with local metadata as a fallback. Offer manual in-place updates in Picks and SkillHub for higher versions and preserve activation settings. In My Installs, the global switch tooltip shows the action available for the skill's current state.
     touchpoints:
       - src/renderer/components/resourceCatalog/catalog/SkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/ResourceCards.tsx
       - src/renderer/components/resourceCatalog/catalog/OrgSkillCatalogView.tsx
       - src/renderer/components/resourceCatalog/catalog/SkillCatalogCard.tsx
       - src/renderer/components/resourceCatalog/CatalogCardAction.tsx
@@ -1084,6 +1085,7 @@ customizations:
       - src/main/ipc/handlers/skill.ts
     tests:
       - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
+      - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
       - src/renderer/pages/workspace/SkillsConnectorsPage.test.tsx
       - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
       - src/main/ai/skills/__tests__/skillHub.test.ts

@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Consenti ad altri agenti di trovare e utilizzare le tue competenze.",
   "settings.skills.externalExportSyncFailed": "Impostazione salvata, ma sincronizzazione della cartella non riuscita.",
   "settings.skills.filterLabel": "Filtra competenze",
+  "settings.skills.globalDisable": "Disabilita globalmente",
+  "settings.skills.globalEnable": "Abilita globalmente",
   "settings.skills.globalEnabled": "Abilitata globalmente",
   "settings.skills.globalToggle": "Attiva globalmente la competenza {{name}}",
   "settings.skills.install": "Installa",

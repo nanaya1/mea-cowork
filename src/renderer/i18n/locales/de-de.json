@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Lass andere Agenten deine Skills finden und nutzen.",
   "settings.skills.externalExportSyncFailed": "Einstellung gespeichert, aber die Verzeichnissynchronisierung ist fehlgeschlagen.",
   "settings.skills.filterLabel": "Skills filtern",
+  "settings.skills.globalDisable": "Global deaktivieren",
+  "settings.skills.globalEnable": "Global aktivieren",
   "settings.skills.globalEnabled": "Global aktiviert",
   "settings.skills.globalToggle": "Fähigkeit {{name}} global aktivieren",
   "settings.skills.install": "Installieren",

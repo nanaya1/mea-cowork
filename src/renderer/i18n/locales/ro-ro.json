@@ -6116,6 +6116,8 @@
   "settings.skills.externalExportSummary": "Permiteți altor agenți să descopere și să utilizeze abilitățile dvs.",
   "settings.skills.externalExportSyncFailed": "Setarea a fost salvată, dar sincronizarea directorului a eșuat.",
   "settings.skills.filterLabel": "Filtrează abilitățile",
+  "settings.skills.globalDisable": "Dezactivează global",
+  "settings.skills.globalEnable": "Activează global",
   "settings.skills.globalEnabled": "Activată global",
   "settings.skills.globalToggle": "Activează global abilitatea {{name}}",
   "settings.skills.install": "Instalare",
