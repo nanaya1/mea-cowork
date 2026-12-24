@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Permite que otros agentes descubran y utilicen tus habilidades.",
   "settings.skills.externalExportSyncFailed": "Se guardó el ajuste, pero falló la sincronización del directorio.",
   "settings.skills.filterLabel": "Filtrar habilidades",
+  "settings.skills.globalDisable": "Deshabilitar globalmente",
+  "settings.skills.globalEnable": "Habilitar globalmente",
   "settings.skills.globalEnabled": "Habilitado globalmente",
   "settings.skills.globalToggle": "Activar globalmente la habilidad {{name}}",
   "settings.skills.install": "Instalar",

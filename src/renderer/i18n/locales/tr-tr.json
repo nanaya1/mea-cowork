@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Diğer aracıların becerilerinizi keşfetmesine ve kullanmasına izin verin.",
   "settings.skills.externalExportSyncFailed": "Ayar kaydedildi ancak dizin eşitlenemedi.",
   "settings.skills.filterLabel": "Becerileri filtrele",
+  "settings.skills.globalDisable": "Genel olarak devre dışı bırak",
+  "settings.skills.globalEnable": "Genel olarak etkinleştir",
   "settings.skills.globalEnabled": "Genel olarak etkin",
   "settings.skills.globalToggle": "{{name}} becerisini genel olarak etkinleştir",
   "settings.skills.install": "Yükle",

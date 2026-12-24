@@ -6116,6 +6116,8 @@
   "settings.skills.externalExportSummary": "Umožněte ostatním agentům objevovat a používat vaše dovednosti.",
   "settings.skills.externalExportSyncFailed": "Nastavení bylo uloženo, ale synchronizace adresáře se nezdařila.",
   "settings.skills.filterLabel": "Filtrovat dovednosti",
+  "settings.skills.globalDisable": "Globálně zakázat",
+  "settings.skills.globalEnable": "Globálně povolit",
   "settings.skills.globalEnabled": "Globálně povoleno",
   "settings.skills.globalToggle": "Globálně povolit dovednost {{name}}",
   "settings.skills.install": "Nainstalovat",

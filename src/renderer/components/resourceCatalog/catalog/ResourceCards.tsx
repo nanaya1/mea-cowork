@@ -47,6 +47,7 @@ function hasOverflowActions(resource: ResourceItem) {
 export function SkillGlobalToggle({ resource }: { resource: Extract<ResourceItem, { type: 'skill' }> }) {
   const { t } = useTranslation()
   const { updateGlobalEnabled, isUpdating } = useSkillMutationsById(resource.id)
+  const isEnabled = resource.raw.isGlobalEnabled
 
   const handleCheckedChange = async (checked: boolean) => {
     try {
@@ -57,11 +58,11 @@ export function SkillGlobalToggle({ resource }: { resource: Extract<ResourceItem
   }
 
   return (
-    <Tooltip title={t('settings.skills.globalEnabled')} asChild>
+    <Tooltip title={t(isEnabled ? 'settings.skills.globalDisable' : 'settings.skills.globalEnable')} asChild>
       <span className="inline-flex shrink-0">
         <Switch
           size="sm"
-          checked={resource.raw.isGlobalEnabled}
+          checked={isEnabled}
           disabled={isUpdating}
           aria-label={t('settings.skills.globalToggle', { name: resource.name })}
           onCheckedChange={handleCheckedChange}

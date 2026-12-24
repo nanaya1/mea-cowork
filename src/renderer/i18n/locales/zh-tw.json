@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "讓其他智慧體探索並使用你的技能。",
   "settings.skills.externalExportSyncFailed": "設定已儲存，但目錄同步失敗。",
   "settings.skills.filterLabel": "篩選技能",
+  "settings.skills.globalDisable": "全域關閉",
+  "settings.skills.globalEnable": "全域啟用",
   "settings.skills.globalEnabled": "全域啟用",
   "settings.skills.globalToggle": "全域啟用技能 {{name}}",
   "settings.skills.install": "安裝",

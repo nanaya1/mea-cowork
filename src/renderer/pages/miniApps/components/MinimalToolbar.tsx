@@ -332,8 +332,8 @@ const MinimalToolbar: FC<Props> = ({
             </Tooltip>
           )}
 
-          {/* Sites only: a local app can open nothing outside itself, so the switch would lie. */}
-          {app.kind === 'site' && (
+          {/* MEA:mini-app-toolbar-actions Toolbox guests do not use the open-links preference. */}
+          {app.kind === 'site' && !app.appId.startsWith('toolbox-') && (
             <Tooltip
               content={
                 openLinkExternal ? t('miniApp.popup.open_link_external_on') : t('miniApp.popup.open_link_external_off')

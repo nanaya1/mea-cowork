@@ -6115,6 +6115,8 @@
   "settings.skills.externalExportSummary": "Επιτρέψτε σε άλλους πράκτορες να ανακαλύπτουν και να χρησιμοποιούν τις δεξιότητές σας.",
   "settings.skills.externalExportSyncFailed": "Η ρύθμιση αποθηκεύτηκε, αλλά ο συγχρονισμός καταλόγου απέτυχε.",
   "settings.skills.filterLabel": "Φιλτράρισμα δεξιοτήτων",
+  "settings.skills.globalDisable": "Απενεργοποίηση παντού",
+  "settings.skills.globalEnable": "Ενεργοποίηση παντού",
   "settings.skills.globalEnabled": "Καθολική ενεργοποίηση",
   "settings.skills.globalToggle": "Καθολική ενεργοποίηση δεξιότητας {{name}}",
   "settings.skills.install": "Εγκατάσταση",
