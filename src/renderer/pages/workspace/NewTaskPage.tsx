@@ -85,6 +85,15 @@ export default function NewTaskPage() {
   const routeMode = routeSearch.mode ?? 'agent'
   const [taskMode, setTaskMode] = useState<TaskMode>(routeMode)
   const [consumedSkillId, setConsumedSkillId] = useState<string | null>(null)
+  const launchSkillId = routeSearch.skillId
+  const skillLaunch = useMemo(
+    () => (launchSkillId && consumedSkillId !== launchSkillId ? { skillId: launchSkillId } : null),
+    [consumedSkillId, launchSkillId]
+  )
+  const [checkedSkillLaunch, setCheckedSkillLaunch] = useState<{
+    launch: NonNullable<typeof skillLaunch>
+    failed: boolean
+  } | null>(null)
   const currentTabId = useCurrentTabId()
   const invalidateCache = useInvalidateCache()
   const closeConversationTabs = useCloseConversationTabs()
@@ -111,11 +120,30 @@ export default function NewTaskPage() {
     isRefreshing: agentsRefreshing
   } = useQuery('/agents', { query: { limit: AGENTS_MAX_LIMIT } })
   const {
-    data: installedSkills = [],
-    isLoading: installedSkillsLoading,
-    isRefreshing: installedSkillsRefreshing,
-    error: installedSkillsError
-  } = useQuery('/skills')
+    data: launchSkill,
+    isRefreshing: launchSkillRefreshing,
+    error: launchSkillError,
+    refetch: refetchLaunchSkill
+  } = useQuery('/skills/:skillId', {
+    params: { skillId: launchSkillId ?? '' },
+    enabled: skillLaunch !== null,
+    swrOptions: { keepPreviousData: false, revalidateOnMount: false, revalidateIfStale: false }
+  })
+  useEffect(() => {
+    if (!skillLaunch) return
+    // The catalog and task page can hold different snapshots just after a global toggle.
+    let active = true
+    const complete = (failed: boolean) => {
+      if (active) setCheckedSkillLaunch({ launch: skillLaunch, failed })
+    }
+    void refetchLaunchSkill().then(
+      () => complete(false),
+      () => complete(true)
+    )
+    return () => {
+      active = false
+    }
+  }, [refetchLaunchSkill, skillLaunch])
   const defaultAgentId = useMemo(
     () =>
       agentsData?.items.find((candidate) => candidate.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT)
@@ -167,20 +195,18 @@ export default function NewTaskPage() {
     () => agentWorkspaces.find((workspace) => workspace.id === agentWorkspaceId),
     [agentWorkspaceId, agentWorkspaces]
   )
-  const launchSkillId = routeSearch.skillId
-  const hasPendingSkillLaunch = Boolean(launchSkillId && consumedSkillId !== launchSkillId)
-  const launchSkill = useMemo(
-    () => installedSkills.find((candidate) => candidate.id === launchSkillId),
-    [installedSkills, launchSkillId]
-  )
+  const hasPendingSkillLaunch = skillLaunch !== null
+  const skillLaunchChecked = checkedSkillLaunch?.launch === skillLaunch
   const launchLoading = Boolean(
     (hasPendingSkillLaunch &&
-      (installedSkillsLoading || installedSkillsRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
+      (!skillLaunchChecked || launchSkillRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
     (routeSearch.mcpServerId && connectorsLoading) ||
     ((hasPendingSkillLaunch || routeSearch.mcpServerId) && agentLoading)
   )
   const launchUnavailable = Boolean(
-    (hasPendingSkillLaunch && (installedSkillsError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
+    (hasPendingSkillLaunch &&
+      skillLaunchChecked &&
+      (checkedSkillLaunch.failed || launchSkillError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
     (routeSearch.mcpServerId && (connectorsError || !connector?.isActive))
   )
   const isSkillBound = agentSkills.some((skill) => skill.id === launchSkillId && skill.isEnabled)
@@ -638,7 +664,7 @@ export default function NewTaskPage() {
                       agentModelLoading ||
                       !agentModel
                     }
-                    launchOptions={!launchUnavailable && agentId ? skillLaunchOptions : undefined}
+                    launchOptions={skillLaunchChecked && !launchUnavailable && agentId ? skillLaunchOptions : undefined}
                     // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
                   />
                 </NewTaskQuickPanelFill>

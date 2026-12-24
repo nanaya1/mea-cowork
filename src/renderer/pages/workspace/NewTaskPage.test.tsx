@@ -46,6 +46,8 @@ const mocks = vi.hoisted(() => ({
   servers: [] as { id: string; name: string; isActive: boolean }[],
   bindings: [] as string[],
   globalSkills: [] as SkillFixture[],
+  launchSkillDetail: undefined as SkillFixture | undefined,
+  refetchLaunchSkill: vi.fn(),
   agentSkillsByAgent: {} as Record<string, SkillFixture[]>,
   updateAgent: vi.fn(),
   renderQuickPanelHarness: false,
@@ -223,12 +225,23 @@ vi.mock('@renderer/data/hooks/usePreference', () => ({
 
 vi.mock('@renderer/data/hooks/useDataApi', () => ({
   useInvalidateCache: () => mocks.invalidateCache,
-  useQuery: (path: string) => ({
-    data: path === '/agents' ? { items: mocks.agents } : path === '/skills' ? mocks.globalSkills : [],
-    isLoading: false,
-    isRefreshing: false,
-    error: undefined
-  })
+  useQuery: (path: string, options?: { params?: { skillId: string } }) => {
+    if (path === '/skills/:skillId') {
+      return {
+        data: mocks.launchSkillDetail ?? mocks.globalSkills.find((skill) => skill.id === options?.params?.skillId),
+        isLoading: false,
+        isRefreshing: false,
+        error: undefined,
+        refetch: mocks.refetchLaunchSkill
+      }
+    }
+    return {
+      data: path === '/agents' ? { items: mocks.agents } : path === '/skills' ? mocks.globalSkills : [],
+      isLoading: false,
+      isRefreshing: false,
+      error: undefined
+    }
+  }
 }))
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
@@ -363,6 +376,8 @@ beforeEach(() => {
   mocks.servers = []
   mocks.bindings = []
   mocks.globalSkills = []
+  mocks.launchSkillDetail = undefined
+  mocks.refetchLaunchSkill.mockReset().mockResolvedValue(undefined)
   mocks.agentSkillsByAgent = {}
   mocks.updateAgent.mockResolvedValue({})
   mocks.preferenceValues = { 'chat.default_model_id': 'provider:model' }
@@ -637,6 +652,44 @@ describe('NewTaskPage', () => {
       expect(await getAgentOnSend()(undefined, { body: {} })).toBe(false)
     }
   )
+
+  it('keeps a skill launch while cached data still says the newly enabled skill is disabled', async () => {
+    const skill = {
+      id: 'skill-1',
+      name: 'Review Helper',
+      description: 'Review changes',
+      folderName: 'review-helper',
+      isGlobalEnabled: false,
+      isEnabled: false
+    }
+    mocks.routeSearch = { mode: 'agent', skillId: skill.id }
+    mocks.globalSkills = [skill]
+    let finishRefresh!: () => void
+    mocks.refetchLaunchSkill.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishRefresh = resolve
+      })
+    )
+    const { rerender } = render(<NewTaskPage />)
+
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.agentProps?.launchOptions).toBeUndefined()
+
+    await act(async () => {
+      mocks.launchSkillDetail = { ...skill, isGlobalEnabled: true }
+      rerender(<NewTaskPage />)
+      finishRefresh()
+    })
+
+    expect(mocks.agentProps?.launchOptions).toMatchObject({
+      initialDraft: {
+        text: 'Use the review-helper skill.',
+        tokens: [expect.objectContaining({ label: 'Review Helper' })]
+      }
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
 
   it('ignores a globally disabled skill even for a direct launch link', async () => {
     mocks.routeSearch = { mode: 'agent', skillId: 'skill-1' }
