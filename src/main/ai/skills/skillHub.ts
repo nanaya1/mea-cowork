@@ -81,8 +81,13 @@ export async function listSkillHub(query: Record<string, string | number>) {
   for (const [key, value] of Object.entries(query)) if (value) url.searchParams.set(key, String(value))
   const page = skillHubPage.parse(await readJson(await request(url)))
   const iconDirectory = new URL('../skill-icons/', url)
+  const publicIconPath = '/api/v1/public/skill-icons/'
   for (const item of page.records) {
-    const icon = item.iconUrl && new URL(item.iconUrl, url)
+    const icon = item.iconUrl ? URL.parse(item.iconUrl, url) : null
+    // SkillHub can return a public icon path without the reverse proxy prefix.
+    if (icon?.pathname.startsWith(publicIconPath)) {
+      icon.pathname = iconDirectory.pathname + icon.pathname.slice(publicIconPath.length)
+    }
     item.iconUrl =
       icon &&
       icon.origin === iconDirectory.origin &&
