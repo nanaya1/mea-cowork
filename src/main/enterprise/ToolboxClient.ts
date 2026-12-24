@@ -93,7 +93,6 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
     if (!result.success) throw new Error('Invalid toolbox login ticket')
     const issued = result.data
     const callback = parseToolboxUrl(issued.callbackUrl)
-    const queryTicket = data.code === 'skillhub'
     // MEA:toolbox-product-cards 两种协议均可签发，回调须与已验权入口的协议、主机和端口一致。
     if (
       scopeOf(issued) !== scope ||
@@ -102,24 +101,21 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
       issued.openMode !== data.openMode ||
       !callback ||
       callback.origin !== url.origin ||
-      (!queryTicket && callback.href.includes('?')) ||
       callback.href.includes('#')
     )
       throw new Error('Invalid toolbox login callback')
-    if (queryTicket) {
-      if ([...callback.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket'))
-        throw new Error('Invalid toolbox login callback')
-      // 保留固定参数的原始编码，URL 负责写入查询部分。
-      callback.search = (callback.search ? callback.search + '&' : '?') + 'cowork_ticket=' + issued.ticket
-      return {
-        name: data.name,
-        url: callback.href,
-        openMode: data.openMode,
-        ticketExpiresAt: Date.now() + issued.expiresIn * 1000
-      }
+    if ([...callback.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket'))
+      throw new Error('Invalid toolbox login callback')
+    // 所有工具统一使用查询参数，并保留回调地址中已登记的固定参数。
+    // 旧逻辑使用片段传票，保留在注释中以明确本次协议切换。
+    // callback.hash = 'cowork_ticket=' + issued.ticket
+    callback.search = (callback.search ? callback.search + '&' : '?') + 'cowork_ticket=' + issued.ticket
+    return {
+      name: data.name,
+      url: callback.href,
+      openMode: data.openMode,
+      ticketExpiresAt: Date.now() + issued.expiresIn * 1000
     }
-    callback.hash = 'cowork_ticket=' + issued.ticket
-    return { name: data.name, url: callback.href, openMode: data.openMode }
   }
   return { name: data.name, url: url.href, openMode: data.openMode }
 }

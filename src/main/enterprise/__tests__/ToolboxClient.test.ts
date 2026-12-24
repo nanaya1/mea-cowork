@@ -95,10 +95,11 @@ describe('ToolboxClient', () => {
       { ...target, entryUrl: `${origin}/app`, openMode, ticketRequired: true },
       { ...issued, openMode, callbackUrl }
     )
-    await expect(launchTool(client, scope, item.code, external)).resolves.toEqual({
+    await expect(launchTool(client, scope, item.code, external)).resolves.toMatchObject({
       name: item.name,
       openMode,
-      url: callbackUrl + '#cowork_ticket=' + issued.ticket
+      url: callbackUrl + '?cowork_ticket=' + issued.ticket,
+      ticketExpiresAt: expect.any(Number)
     })
     expect(client.request).toHaveBeenLastCalledWith(
       '/api/v1/client/toolbox/ticket',
@@ -114,7 +115,8 @@ describe('ToolboxClient', () => {
       { ...issued, openMode: 'BROWSER' },
       { ...issued, callbackUrl: 'http://example.com/sso/cowork/callback' },
       { ...issued, callbackUrl: 'https://other.test/sso/cowork/callback' },
-      { ...issued, callbackUrl: issued.callbackUrl + '?next=/' },
+      { ...issued, callbackUrl: issued.callbackUrl + '#fragment' },
+      { ...issued, callbackUrl: issued.callbackUrl + '?%63owork_ticket=old' },
       { ...issued, ticket: 'invalid' },
       Response.json({ code: 10007 })
     ]) {
@@ -123,28 +125,32 @@ describe('ToolboxClient', () => {
     const mixedScheme = session({ ...loginTarget, entryUrl: 'http://example.com/app' }, issued)
     await expect(launchTool(mixedScheme, scope, item.code, false)).rejects.toThrow('Invalid toolbox login callback')
   })
-  it.each([
-    ['http', false, ''],
-    ['http', true, ''],
-    ['http', false, '?lang=zh&label=a%20b'],
-    ['http', true, '?lang=zh&label=a%20b'],
-    ['https', false, ''],
-    ['https', true, ''],
-    ['https', false, '?lang=zh&label=a%20b'],
-    ['https', true, '?lang=zh&label=a%20b']
-  ])('appends the SkillHub ticket to the %s callback (external=%s, query=%s)', async (scheme, external, query) => {
-    const { scope } = await listTools(session(directory))
-    const openMode = external ? 'BROWSER' : 'EMBEDDED'
-    const origin = `${scheme}://example.com`
-    const callbackUrl = `${origin}/sso/cowork/callback${query}`
-    const client = session(
-      { ...target, code: 'skillhub', entryUrl: `${origin}/app`, openMode, ticketRequired: true },
-      { ...issued, appCode: 'skillhub', entryCode: 'toolbox.skillhub', openMode, callbackUrl }
-    )
-    await expect(launchTool(client, scope, 'skillhub', external)).resolves.toMatchObject({
-      openMode,
-      url: callbackUrl + (query ? '&' : '?') + 'cowork_ticket=' + issued.ticket
-    })
+  it.each(['demo', 'skillhub'])('appends query tickets for every tool (%s)', async (code) => {
+    const currentDirectory = { ...directory, items: [{ ...item, code }] }
+    const { scope } = await listTools(session(currentDirectory))
+    for (const [scheme, external, query] of [
+      ['http', false, ''],
+      ['http', true, ''],
+      ['http', false, '?lang=zh&label=a%20b'],
+      ['http', true, '?lang=zh&label=a%20b'],
+      ['https', false, ''],
+      ['https', true, ''],
+      ['https', false, '?lang=zh&label=a%20b'],
+      ['https', true, '?lang=zh&label=a%20b']
+    ] as const) {
+      const openMode = external ? 'BROWSER' : 'EMBEDDED'
+      const origin = `${scheme}://example.com`
+      const callbackUrl = `${origin}/sso/cowork/callback${query}`
+      const client = session(
+        { ...target, code, entryUrl: `${origin}/app`, openMode, ticketRequired: true },
+        { ...issued, appCode: code, entryCode: 'toolbox.' + code, openMode, callbackUrl }
+      )
+      await expect(launchTool(client, scope, code, external)).resolves.toMatchObject({
+        openMode,
+        url: callbackUrl + (query ? '&' : '?') + 'cowork_ticket=' + issued.ticket,
+        ticketExpiresAt: expect.any(Number)
+      })
+    }
   })
   it.each([
     'http://example.com/sso/cowork/callback',
@@ -153,7 +159,7 @@ describe('ToolboxClient', () => {
     'https://user@example.com/sso/cowork/callback',
     issued.callbackUrl + '#fragment',
     issued.callbackUrl + '?%63owork_ticket=old'
-  ])('rejects an unsafe SkillHub callback (%s)', async (callbackUrl) => {
+  ])('rejects an unsafe toolbox callback (%s)', async (callbackUrl) => {
     const { scope } = await listTools(session(directory))
     const client = session(
       { ...target, code: 'skillhub', ticketRequired: true },

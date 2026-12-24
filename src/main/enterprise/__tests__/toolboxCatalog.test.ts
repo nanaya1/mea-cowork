@@ -109,43 +109,47 @@ describe('toolbox OAuth session', () => {
     await refreshToolbox(false)
     expect(prepareToolView(item.code, { src: url }, {})).toBe(false)
   })
-  it.each([
-    ['http', 'EMBEDDED'],
-    ['http', 'BROWSER'],
-    ['https', 'EMBEDDED'],
-    ['https', 'BROWSER']
-  ])('delivers the SkillHub %s query ticket through %s', async (scheme, openMode) => {
-    const input = await select('skillhub')
+  it.each(['demo', 'skillhub'])('delivers every toolbox query ticket through %s', async (code) => {
+    const input = await select(code)
     const ticket = 't'.repeat(43)
-    const origin = `${scheme}://example.com`
-    const callbackUrl = `${origin}/sso/cowork/callback?lang=zh`
-    const destination = callbackUrl + '&cowork_ticket=' + ticket
-    mock.request
-      .mockResolvedValueOnce(
-        ok({ ...target, code: input.code, entryUrl: `${origin}/app`, openMode, ticketRequired: true })
-      )
-      .mockResolvedValueOnce(
-        ok({
-          ...identity,
-          appCode: input.code,
-          entryCode: 'toolbox.skillhub',
-          openMode,
-          callbackUrl,
-          ticket,
-          expiresIn: 60
-        })
-      )
-    const launch = await openToolboxItem({ ...input, external: openMode === 'BROWSER' })
-    if (openMode === 'BROWSER') {
-      expect(launch).toBeNull()
-      expect(mock.open).toHaveBeenCalledExactlyOnceWith(destination)
-    } else {
-      expect(launch?.url).toMatch(/^about:blank#toolbox-/)
-      const params = { src: launch!.url }
-      expect(prepareToolView(input.code, params, {})).toBe(true)
-      expect(params.src).toBe(destination)
-      expect(prepareToolView(input.code, { src: launch!.url }, {})).toBe(false)
-      expect(mock.open).not.toHaveBeenCalled()
+    let browserOpens = 0
+    for (const [scheme, openMode] of [
+      ['http', 'EMBEDDED'],
+      ['http', 'BROWSER'],
+      ['https', 'EMBEDDED'],
+      ['https', 'BROWSER']
+    ] as const) {
+      const origin = `${scheme}://example.com`
+      const callbackUrl = `${origin}/sso/cowork/callback?lang=zh`
+      const destination = callbackUrl + '&cowork_ticket=' + ticket
+      mock.request
+        .mockResolvedValueOnce(
+          ok({ ...target, code: input.code, entryUrl: `${origin}/app`, openMode, ticketRequired: true })
+        )
+        .mockResolvedValueOnce(
+          ok({
+            ...identity,
+            appCode: input.code,
+            entryCode: 'toolbox.' + input.code,
+            openMode,
+            callbackUrl,
+            ticket,
+            expiresIn: 60
+          })
+        )
+      const launch = await openToolboxItem({ ...input, external: openMode === 'BROWSER' })
+      if (openMode === 'BROWSER') {
+        expect(launch).toBeNull()
+        expect(mock.open).toHaveBeenLastCalledWith(destination)
+        browserOpens += 1
+      } else {
+        expect(launch?.url).toMatch(/^about:blank#toolbox-/)
+        const params = { src: launch!.url }
+        expect(prepareToolView(input.code, params, {})).toBe(true)
+        expect(params.src).toBe(destination)
+        expect(prepareToolView(input.code, { src: launch!.url }, {})).toBe(false)
+        expect(mock.open).toHaveBeenCalledTimes(browserOpens)
+      }
     }
   })
 })
