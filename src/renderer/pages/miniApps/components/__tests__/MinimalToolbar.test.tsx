@@ -108,11 +108,14 @@ describe('MinimalToolbar', () => {
     expect(screen.queryByRole('button', { name: /view details|查看详情/i })).toBeNull()
   })
 
-  it('offers the open-link-external switch to sites only', () => {
-    // A local app can open nothing outside itself: the switch would describe a policy
-    // the guest never gets.
+  it('offers the open-links preference only to ordinary sites', () => {
     renderToolbar(localApp)
     expect(screen.queryByRole('button', { name: /open links|打开链接/i })).toBeNull()
+
+    cleanup()
+    renderToolbar({ ...site, appId: 'toolbox-demo' })
+    expect(screen.queryByRole('button', { name: /open links|打开链接/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /open in browser|在浏览器中打开/i })).toBeInTheDocument()
 
     cleanup()
     renderToolbar(site)

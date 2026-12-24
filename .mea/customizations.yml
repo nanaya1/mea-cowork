@@ -41,7 +41,7 @@ customizations:
   - id: mini-app-toolbar-actions
     title: 应用工具栏操作精简
     owner: renderer
-    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。
+    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。工具箱内嵌应用隐藏「在外部打开链接」偏好开关，保留直接在浏览器中打开当前页面的入口。
     touchpoints:
       - src/renderer/pages/miniApps/components/MinimalToolbar.tsx
       - src/renderer/i18n/locales/zh-cn.json
