@@ -2345,6 +2345,35 @@ describe('AgentComposer', () => {
     })
   })
 
+  it('clears the cached draft before notifying a successful task send', async () => {
+    const expectEmptyDraft = () => {
+      const draft = vi
+        .mocked(cacheService.set)
+        .mock.calls.findLast(([key]) => key === 'agent.composer_draft.session_new-task')
+      expect(draft?.[1]).toMatchObject({ text: '', tokens: [], files: [] })
+    }
+    const onDraftCleared = vi.fn(expectEmptyDraft)
+    mocks.getDraft.mockImplementation(() => ({ text: mocks.surfaceProps?.text ?? '', tokens: [] }))
+    const view = render(
+      <AgentHomeComposer
+        agentId="agent-1"
+        sessionId="new-task"
+        sendMessage={mocks.sendMessage}
+        stop={mocks.stop}
+        isStreaming={false}
+        onDraftCleared={onDraftCleared}
+      />
+    )
+    act(() => mocks.surfaceProps?.onTextChange('hello'))
+    await act(async () => {
+      await mocks.surfaceProps?.onSendDraft({ text: 'hello', tokens: [] })
+    })
+
+    expect(onDraftCleared).toHaveBeenCalledOnce()
+    view.unmount()
+    expectEmptyDraft()
+  })
+
   it('strips the knowledge sentence from input history but keeps a skill sentence', async () => {
     // Input history is the one composer path backed by localStorage, so it is the only place a
     // knowledge token's prompt text could outlive its `data-knowledge-scope` part across a restart —

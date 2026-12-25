@@ -122,6 +122,7 @@ import { type ComposerToolbarCustomTool, ComposerToolbarShortcuts } from './shar
 import { useComposerFileCapabilities } from './shared/useComposerFileCapabilities'
 import { useComposerKnowledgeBaseScope } from './shared/useComposerKnowledgeBaseScope'
 import { useComposerToolbarPinnedTools } from './shared/useComposerToolbarPinnedTools'
+import { useDraftClearedCallback } from './shared/useDraftClearedCallback'
 import { useEntityReferenceMentionSource } from './shared/useEntityReferenceMentionSource'
 import { useScreenshotChat } from './shared/useScreenshotChat'
 
@@ -185,6 +186,7 @@ export interface ChatComposerProps {
       chatTarget?: ComposerChatTarget
     }
   ) => boolean | void | Promise<boolean | void>
+  onDraftCleared?: () => void
   chatTarget?: ComposerChatTarget
   sendDisabled?: boolean
   showAssistantControl?: boolean
@@ -279,6 +281,7 @@ const ChatComposerRoot = ({
   externalContextControls,
   onConversationControlsChange,
   onSend,
+  onDraftCleared,
   chatTarget,
   sendDisabled,
   showAssistantControl,
@@ -342,6 +345,7 @@ const ChatComposerRoot = ({
             draftCacheScopeKey={draftCacheScopeKey}
             actionsRef={actionsRef}
             onSend={onSend}
+            onDraftCleared={onDraftCleared}
             chatTarget={chatTarget}
             sendDisabled={sendDisabled}
             showAssistantControl={showAssistantControl}
@@ -386,6 +390,7 @@ const ChatComposerInner = ({
   draftCacheScopeKey,
   actionsRef,
   onSend,
+  onDraftCleared,
   chatTarget,
   sendDisabled = false,
   showAssistantControl,
@@ -1708,6 +1713,7 @@ const ChatComposerInner = ({
     [commitEditedMessage]
   )
 
+  const notifyDraftCleared = useDraftClearedCallback(onDraftCleared)
   const handleSendDraft = useCallback(
     async (draft: ComposerSerializedDraft) => {
       if (directSendInFlightRef.current) return
@@ -1764,7 +1770,10 @@ const ChatComposerInner = ({
         }
 
         const sent = await sendQueuedPayload(payload)
-        if (sent) clearCurrentDraft()
+        if (sent) {
+          clearCurrentDraft()
+          notifyDraftCleared()
+        }
       } finally {
         directSendInFlightRef.current = false
         setIsDirectSending(false)
@@ -1782,6 +1791,7 @@ const ChatComposerInner = ({
       missingAssistantMessage,
       missingSelectedModelMessage,
       legacyModelBlocked,
+      notifyDraftCleared,
       runtimeModel,
       runtimeModelPending,
       selectedModelForMissingAssistantDefault,

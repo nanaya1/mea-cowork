@@ -358,6 +358,8 @@ const getChatOnAssistantChange = () => mocks.chatProps?.onDraftAssistantChange a
 const getAgentOnSend = () => mocks.agentProps?.sendMessage as AgentOnSend
 const getAgentOnChange = () => mocks.agentProps?.onAgentChange as (id: string | null) => void
 const getAgentOnWorkspaceChange = () => mocks.agentProps?.onWorkspaceChange as (id: string | null) => void
+const chatDraftCleared = () => (mocks.chatProps?.onDraftCleared as (() => void) | undefined)?.()
+const agentDraftCleared = () => (mocks.agentProps?.onDraftCleared as (() => void) | undefined)?.()
 
 async function selectAgent() {
   await userEvent.click(screen.getByRole('button', { name: 'Select agent' }))
@@ -770,7 +772,7 @@ describe('NewTaskPage', () => {
     expect(mocks.agentProps?.launchOptions).toBeUndefined()
   })
 
-  it('replaces the current tab after a successful chat send is synchronized', async () => {
+  it('replaces the current tab after a successful chat send clears its draft', async () => {
     render(<NewTaskPage />)
 
     const send = getChatOnSend()('hello')
@@ -786,6 +788,8 @@ describe('NewTaskPage', () => {
       reasoningEffort: undefined,
       serviceTier: undefined
     })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/chat',
       search: { topicId: 'topic-1' },
@@ -793,7 +797,7 @@ describe('NewTaskPage', () => {
     })
   })
 
-  it('replaces the current tab after a successful agent send is synchronized', async () => {
+  it('replaces the current tab after a successful agent send clears its draft', async () => {
     render(<NewTaskPage />)
     await selectAgent()
 
@@ -810,6 +814,8 @@ describe('NewTaskPage', () => {
       reasoningEffort: undefined,
       serviceTier: undefined
     })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    agentDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/agents',
       search: { sessionId: 'session-1' },
@@ -827,6 +833,7 @@ describe('NewTaskPage', () => {
     await expect(getChatOnSend()('second')).resolves.toBe(false)
 
     expect(mocks.streamOpen).toHaveBeenCalledTimes(1)
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
   })
 
@@ -842,6 +849,7 @@ describe('NewTaskPage', () => {
     await expect(getAgentOnSend()(undefined, options)).resolves.toBe(false)
 
     expect(mocks.streamOpen).toHaveBeenCalledTimes(1)
+    agentDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
   })
 
@@ -914,6 +922,7 @@ describe('NewTaskPage', () => {
 
     await act(async () => resolveSeed?.())
     await expect(send).resolves.toBe(true)
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/chat',
       search: { topicId: 'topic-1' },
@@ -1091,6 +1100,7 @@ describe('NewTaskPage', () => {
 
       await act(async () => resolveSeed?.())
       await expect(send).resolves.toBe(true)
+      agentDraftCleared()
       expect(mocks.navigate).toHaveBeenCalledWith({
         to: '/app/agents',
         search: { sessionId: 'session-1' },

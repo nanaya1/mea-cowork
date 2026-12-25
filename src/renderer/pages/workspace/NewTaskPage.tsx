@@ -299,8 +299,14 @@ export default function NewTaskPage() {
   const agentSelectionInitializedRef = useRef(false)
   const chatPlaceholderRef = useRef<{ target: string; topicId: string } | null>(null)
   const agentPlaceholderRef = useRef<{ target: string; session: AgentSessionEntity } | null>(null)
-  // MEA v2.1.3 used pendingNavigationRef with Composer.onDraftCleared; v2.1.4 removed that callback.
-  // Navigation now happens after the reserved messages and resource caches are synchronized.
+  // MEA:new-task-composer-layout Keep the composer mounted until the sent draft is cleared.
+  const pendingNavigationRef = useRef<Partial<Record<TaskMode, () => void>>>({})
+  const handleDraftCleared = useCallback((mode: TaskMode) => {
+    const openConversation = pendingNavigationRef.current[mode]
+    if (!openConversation) return
+    pendingNavigationRef.current = {}
+    openConversation()
+  }, [])
 
   useEffect(() => {
     if (!isAssistantListResolved || chatSelectionInitializedRef.current) return
@@ -399,7 +405,10 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started chat task', error as Error)
         }
-        void navigate({ to: '/app/chat', search: { topicId }, replace: true })
+        if (!isCurrent()) return false
+        pendingNavigationRef.current.chat = () => {
+          void navigate({ to: '/app/chat', search: { topicId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -500,7 +509,11 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started agent task', error as Error)
         }
-        void navigate({ to: '/app/agents', search: { sessionId: session.id }, replace: true })
+        if (!isCurrent()) return false
+        const sessionId = session.id
+        pendingNavigationRef.current.agent = () => {
+          void navigate({ to: '/app/agents', search: { sessionId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -620,7 +633,7 @@ export default function NewTaskPage() {
                     hideBelowControls
                     onDraftAssistantChange={handleChatAssistantChange}
                     onSend={handleChatSend}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
+                    onDraftCleared={() => handleDraftCleared('chat')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>
@@ -665,7 +678,7 @@ export default function NewTaskPage() {
                       !agentModel
                     }
                     launchOptions={skillLaunchChecked && !launchUnavailable && agentId ? skillLaunchOptions : undefined}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
+                    onDraftCleared={() => handleDraftCleared('agent')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>
