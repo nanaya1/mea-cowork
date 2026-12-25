@@ -16,7 +16,6 @@ import type { McpRuntimeStatus } from '@shared/data/cache/cacheValueTypes'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import { redactSecretText } from '@shared/utils/redaction'
 
-import { ConnectorMetadata } from './ConnectorMetadata'
 import McpLogsTab from './McpLogsTab'
 
 export function matchesConnector(connector: OrgConnectorItem, server: McpServer) {
@@ -221,7 +220,6 @@ export function FeaturedConnectorCard({
         <CatalogCardContent
           avatar={avatar}
           description={description}
-          metadata={<ConnectorMetadata type={type} />}
           status={
             waiting && (
               <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
