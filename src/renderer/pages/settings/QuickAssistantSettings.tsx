@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Check, ChevronDown, Info } from 'lucide-react'
+import { Check, ChevronDown, Info, PictureInPicture2 } from 'lucide-react'
 import type React from 'react'
 import type { FC } from 'react'
 import { useEffect, useId, useState } from 'react'
@@ -29,6 +29,7 @@ import {
   SettingGroup,
   SettingRow,
   SettingRowTitle,
+  SettingsCapabilitySection,
   SettingsContentColumn,
   SettingTitle
 } from '@renderer/components/SettingsPrimitives'
@@ -42,7 +43,11 @@ import { cn } from '@renderer/utils/style'
 import HomeWindow from '@renderer/windows/quickAssistant/home/HomeWindow'
 import type { Model } from '@shared/data/types/model'
 
-const QuickAssistantSettings: FC = () => {
+type QuickAssistantSettingsProps = {
+  embedded?: boolean
+}
+
+const QuickAssistantSettings: FC<QuickAssistantSettingsProps> = ({ embedded = false }) => {
   const [enableQuickAssistant, setEnableQuickAssistant] = usePreference('feature.quick_assistant.enabled')
   const [clickTrayToShowQuickAssistant, setClickTrayToShowQuickAssistant] = usePreference(
     'feature.quick_assistant.click_tray_to_show'
@@ -106,12 +111,14 @@ const QuickAssistantSettings: FC = () => {
     void ipcApi.request('quick_assistant.close')
   }
 
-  return (
-    <SettingsContentColumn theme={theme}>
+  const content = (
+    <>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.quickAssistant.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-quick-assistant-enable-quick-assistant" className="scroll-mt-6">
+        <SettingRow
+          id={embedded ? 'setting-general-enable-quick-assistant' : 'setting-quick-assistant-enable-quick-assistant'}
+          className="scroll-mt-6">
           <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span>{t('settings.quickAssistant.enable_quick_assistant')}</span>
             <InfoTooltip
@@ -248,8 +255,20 @@ const QuickAssistantSettings: FC = () => {
           <HomeWindow draggable={false} />
         </div>
       )}
-    </SettingsContentColumn>
+    </>
   )
+
+  if (embedded) {
+    return (
+      <SettingsCapabilitySection
+        icon={<PictureInPicture2 className="size-4 shrink-0" />}
+        title={t('settings.quickAssistant.title')}>
+        {content}
+      </SettingsCapabilitySection>
+    )
+  }
+
+  return <SettingsContentColumn theme={theme}>{content}</SettingsContentColumn>
 }
 
 const AssistantOption = ({

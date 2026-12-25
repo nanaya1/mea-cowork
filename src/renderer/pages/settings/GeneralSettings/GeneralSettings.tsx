@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { Bell, ChevronDown, Mic, Settings2 } from 'lucide-react'
 import type { FC, FocusEvent } from 'react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import { cn } from '@cherrystudio/ui/lib/utils'
 import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference'
 import { AvailableModelSelector as ModelSelector } from '@renderer/components/availableModels/AvailableModelSelector'
 import { useAvailableModelSelectorData } from '@renderer/components/availableModels/useAvailableModelSelectorData'
+import ChatPreferenceSections from '@renderer/components/chat/settings/ChatPreferenceSections'
 import CopyButton from '@renderer/components/CopyButton'
 import {
   countStaleSelectedModelIds,
@@ -22,6 +23,7 @@ import {
   SettingGroup,
   SettingRow,
   SettingRowTitle,
+  SettingsCapabilitySection,
   SettingsContentColumn,
   SettingTitle
 } from '@renderer/components/SettingsPrimitives'
@@ -37,6 +39,10 @@ import type { UniqueModelId } from '@shared/data/types/model'
 import type { OutputFor } from '@shared/ipc/types'
 import { isNonChatModel } from '@shared/utils/model'
 
+import { AppearanceSettings } from '../AppearanceSettings'
+import { NotificationSettings } from '../NotificationSettings'
+import QuickAssistantSettings from '../QuickAssistantSettings'
+import { VoiceSettings } from '../VoiceSettings'
 import { ContextManagementSettings } from './ContextManagementSettings'
 
 function getRetryFallbackModelsTriggerLabel(
@@ -333,309 +339,329 @@ const GeneralSettings: FC = () => {
 
   return (
     <SettingsContentColumn theme={theme}>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.startup')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-launch-onboot" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.launch.onboot')}</SettingRowTitle>
-          <Switch checked={launchOnBoot} onCheckedChange={(checked) => void setLaunchOnBoot(checked)} />
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-tray-show" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.tray.show')}</SettingRowTitle>
-          <Switch checked={tray} onCheckedChange={(checked) => updateTray(checked)} />
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-launch-totray" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.launch.totray')}</SettingRowTitle>
-          <Switch checked={launchToTray} onCheckedChange={(checked) => updateLaunchToTray(checked)} />
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-tray-onclose" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.tray.onclose')}</SettingRowTitle>
-          <Switch checked={trayOnClose} onCheckedChange={(checked) => updateTrayOnClose(checked)} />
-        </SettingRow>
-      </SettingGroup>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.network')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-proxy-mode" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.proxy.mode.title')}</SettingRowTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              ref={proxyTestButtonRef}
-              type="button"
-              variant="outline"
-              loading={proxyTestLoading}
-              aria-busy={proxyTestLoading}
-              onBlur={() => {
-                const savePreference = pendingProxyPreferenceSave.current
-                pendingProxyPreferenceSave.current = null
-                savePreference?.()
-              }}
-              onClick={() => void handleProxyTest()}>
-              {t('settings.proxy.test.action')}
-            </Button>
-            <Selector
-              value={storeProxyMode}
-              onChange={(mode) => {
-                updateProxyTestInput({ ...proxyTestInput.current, mode })
-                void setProxyMode(mode)
-              }}
-              options={proxyModeOptions}
-            />
-          </div>
-        </SettingRow>
-        {proxyTestResult && (
-          <SettingDescription role="status" className="mt-1.5 leading-5">
-            {getProxyTestDescription()}
-          </SettingDescription>
-        )}
-        {storeProxyMode === 'custom' && (
-          <>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle>{t('settings.proxy.address')}</SettingRowTitle>
-              <Input
-                spellCheck={false}
-                placeholder="socks5://127.0.0.1:6153"
-                value={proxyUrl}
-                onChange={(e) => {
-                  setProxyUrl(e.target.value)
-                  updateProxyTestInput({ ...proxyTestInput.current, url: e.target.value })
-                }}
-                style={{ width: 220 }}
-                onBlur={onSetProxyUrl}
-                type="url"
-              />
-            </SettingRow>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span>{t('settings.proxy.bypass')}</span>
-                <InfoTooltip
-                  content={t('settings.proxy.tip')}
-                  placement="right"
-                  iconProps={{ className: 'cursor-pointer' }}
-                />
-              </SettingRowTitle>
-              <Input
-                spellCheck={false}
-                placeholder={defaultByPassRules}
-                value={proxyBypassRules}
-                onChange={(e) => {
-                  setProxyBypassRules(e.target.value)
-                  updateProxyTestInput({ ...proxyTestInput.current, bypassRules: e.target.value })
-                }}
-                style={{ width: 220 }}
-                onBlur={onSetProxyBypassRules}
-              />
-            </SettingRow>
-          </>
-        )}
-        <SettingDivider />
-        <SettingRow id="setting-general-allow-private-network" className="scroll-mt-6">
-          <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span>{t('settings.fetch.allow_private_network')}</span>
-            <InfoTooltip
-              content={t('settings.fetch.allow_private_network_tip')}
-              placement="right"
-              iconProps={{ className: 'cursor-pointer' }}
-            />
-          </SettingRowTitle>
-          <Switch
-            checked={allowPrivateNetworkFetch}
-            onCheckedChange={(checked) => void setAllowPrivateNetworkFetch(checked)}
-          />
-        </SettingRow>
-      </SettingGroup>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.runtime')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-hardware-acceleration" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.hardware_acceleration.title')}</SettingRowTitle>
-          <Switch checked={disableHardwareAcceleration} onCheckedChange={handleHardwareAccelerationChange} />
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-prevent-sleep-when-busy" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.power.prevent_sleep_when_busy')}</SettingRowTitle>
-          <Switch checked={preventSleepWhenBusy} onCheckedChange={(checked) => void setPreventSleepWhenBusy(checked)} />
-        </SettingRow>
-      </SettingGroup>
-      <ContextManagementSettings />
-      <SettingGroup theme={theme}>
-        <SettingTitle className="justify-start gap-1.5">
-          {t('settings.general.sections.retry')} <HelpTooltip content={t('settings.models.retry.description')} />
-        </SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-retry-enabled" className="scroll-mt-6">
-          <SettingRowTitle className="gap-1">
-            {t('settings.general.retry.enabled')}
-            <InfoTooltip content={t('settings.models.retry.tooltip')} />
-          </SettingRowTitle>
-          <Switch
-            checked={retryEnabled}
-            onCheckedChange={(checked) => void setRetryEnabled(checked)}
-            aria-label={t('settings.general.retry.enabled')}
-          />
-        </SettingRow>
-        {retryEnabled && (
-          <>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle>{t('settings.models.retry.max_attempts')}</SettingRowTitle>
-              <div className={settingsControlClasses.field}>
-                <InputNumber
-                  min={1}
-                  max={10}
-                  step={1}
-                  className="h-8 rounded-lg px-2.5"
-                  aria-label={t('settings.models.retry.max_attempts')}
-                  value={retryMaxAttempts}
-                  onBlur={(value) => void setRetryMaxAttempts(value ?? 1)}
-                />
-              </div>
-            </SettingRow>
-            <SettingDivider />
-            <SettingRow>
-              <SettingRowTitle>{t('settings.models.retry.backoff')}</SettingRowTitle>
-              <Switch
-                checked={retryBackoffEnabled}
-                onCheckedChange={(checked) => void setRetryBackoffEnabled(checked)}
-                aria-label={t('settings.models.retry.backoff')}
-              />
-            </SettingRow>
-            <SettingDivider />
-            <SettingRow className="gap-6">
-              <div className="min-w-0 flex-1">
-                <SettingRowTitle className="flex items-center gap-1.5">
-                  {t('settings.models.retry.fallback_models')}{' '}
-                  <HelpTooltip content={t('settings.models.retry.fallback_models_description')} />
-                </SettingRowTitle>
-              </div>
-              <div className={`flex min-w-0 items-center ${settingsControlClasses.model}`}>
-                <ModelSelector
-                  multiple={true}
-                  selectionType="id"
-                  value={retryFallbackModelIds}
-                  onSelect={(modelIds) => void setRetryFallbackModelIds(modelIds)}
-                  filter={chatModelFilter}
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-invalid={hasInvalidRetryFallbackModels || undefined}
-                      className={cn(
-                        'h-7.5 min-w-0 flex-1 justify-between px-2.5 text-left font-normal',
-                        hasInvalidRetryFallbackModels &&
-                          'aria-expanded:border-error-border aria-expanded:ring-error/20 aria-invalid:border-error-border aria-invalid:ring-error/20 dark:aria-invalid:ring-error/40 dark:aria-expanded:ring-error/40'
-                      )}>
-                      <span className="min-w-0 flex-1 truncate">{retryFallbackModelsTriggerLabel}</span>
-                      <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
-                    </Button>
-                  }
-                />
-              </div>
-            </SettingRow>
-          </>
-        )}
-      </SettingGroup>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.agent')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-agent-language" className="scroll-mt-6 gap-x-6">
-          <SettingRowTitle className="gap-1">
-            {t('settings.agent.language.label')}
-            <InfoTooltip content={t('settings.agent.language.description')} />
-          </SettingRowTitle>
-          <div className="w-[448px] max-w-full min-w-0">
-            <AgentLanguageField
-              className="grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"
-              value={agentLanguage}
-              onChange={(next) => void setAgentLanguage(next)}
-              nullOptionLabel={t('settings.agent.language.follow_conversation')}
-              customPlaceholder={t('settings.agent.language.custom_placeholder')}
-              comboLabel={t('settings.agent.language.combo_label')}
-              inputLabel={t('settings.agent.language.custom_label')}
-            />
-          </div>
-        </SettingRow>
-        <SettingDivider />
-        <SettingRow id="setting-general-commit-attribution" className="scroll-mt-6 flex-nowrap">
-          <div className="min-w-0 flex-1">
-            <SettingRowTitle className="flex items-center gap-1.5">
-              <span id="commit-attribution-title">{t('settings.general.commit_attribution.title')}</span>
-              <HelpTooltip content={t('settings.general.commit_attribution.description')} />
-            </SettingRowTitle>
-          </div>
-          <Switch
-            checked={commitAttribution}
-            onCheckedChange={(checked) => void setCommitAttribution(checked)}
-            aria-labelledby="commit-attribution-title"
-          />
-        </SettingRow>
-      </SettingGroup>
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.general.sections.developer')}</SettingTitle>
-        <SettingDivider />
-        <SettingRow id="setting-general-enable-developer-mode" className="scroll-mt-6">
-          <Flex className="items-center gap-1">
-            <SettingRowTitle>{t('settings.developer.enable_developer_mode')}</SettingRowTitle>
-            <InfoTooltip content={t('settings.developer.help')} />
-          </Flex>
-          <Switch
-            checked={enableDeveloperMode}
-            disabled={isSavingDeveloperSettings}
-            onCheckedChange={(checked) => void handleDeveloperModeChange(checked)}
-            aria-label={t('settings.developer.enable_developer_mode')}
-          />
-        </SettingRow>
-        {enableDeveloperMode && (
-          <>
-            <SettingDivider />
-            <SettingRow id="setting-general-remote-debugging" className="scroll-mt-6 items-start gap-6">
-              <div className="min-w-0 flex-1">
-                <SettingRowTitle>{t('settings.developer.cdp.title')}</SettingRowTitle>
-                <SettingDescription className="mt-1.5 leading-5">
-                  {t('settings.developer.cdp.description', { address: `127.0.0.1:${remoteDebuggingPort}` })}
+      <div className="space-y-8">
+        <SettingsCapabilitySection
+          icon={<Settings2 className="size-4 shrink-0" />}
+          title={t('settings.general.common.title')}>
+          <div className="space-y-4">
+            <AppearanceSettings embedded />
+            <ChatPreferenceSections hiddenSections={['math', 'code']} idPrefix="setting-general" />
+            <SettingGroup theme={theme}>
+              <SettingTitle>{t('settings.general.sections.startup')}</SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-launch-onboot" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.launch.onboot')}</SettingRowTitle>
+                <Switch checked={launchOnBoot} onCheckedChange={(checked) => void setLaunchOnBoot(checked)} />
+              </SettingRow>
+              <SettingDivider />
+              <SettingRow id="setting-general-tray-show" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.tray.show')}</SettingRowTitle>
+                <Switch checked={tray} onCheckedChange={(checked) => updateTray(checked)} />
+              </SettingRow>
+              <SettingDivider />
+              <SettingRow id="setting-general-launch-totray" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.launch.totray')}</SettingRowTitle>
+                <Switch checked={launchToTray} onCheckedChange={(checked) => updateLaunchToTray(checked)} />
+              </SettingRow>
+              <SettingDivider />
+              <SettingRow id="setting-general-tray-onclose" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.tray.onclose')}</SettingRowTitle>
+                <Switch checked={trayOnClose} onCheckedChange={(checked) => updateTrayOnClose(checked)} />
+              </SettingRow>
+            </SettingGroup>
+            <SettingGroup theme={theme}>
+              <SettingTitle>{t('settings.general.sections.network')}</SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-proxy-mode" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.proxy.mode.title')}</SettingRowTitle>
+                <div className="flex items-center gap-2">
+                  <Button
+                    ref={proxyTestButtonRef}
+                    type="button"
+                    variant="outline"
+                    loading={proxyTestLoading}
+                    aria-busy={proxyTestLoading}
+                    onBlur={() => {
+                      const savePreference = pendingProxyPreferenceSave.current
+                      pendingProxyPreferenceSave.current = null
+                      savePreference?.()
+                    }}
+                    onClick={() => void handleProxyTest()}>
+                    {t('settings.proxy.test.action')}
+                  </Button>
+                  <Selector
+                    value={storeProxyMode}
+                    onChange={(mode) => {
+                      updateProxyTestInput({ ...proxyTestInput.current, mode })
+                      void setProxyMode(mode)
+                    }}
+                    options={proxyModeOptions}
+                  />
+                </div>
+              </SettingRow>
+              {proxyTestResult && (
+                <SettingDescription role="status" className="mt-1.5 leading-5">
+                  {getProxyTestDescription()}
                 </SettingDescription>
-              </div>
-              <Switch
-                checked={remoteDebuggingEnabled}
-                disabled={isSavingDeveloperSettings}
-                onCheckedChange={(checked) => void handleRemoteDebuggingChange(checked)}
-                aria-label={t('settings.developer.cdp.title')}
-              />
-            </SettingRow>
-            <SettingDivider />
-            <SettingRow id="setting-general-remote-debugging-port" className="scroll-mt-6">
-              <SettingRowTitle>{t('settings.developer.cdp.port')}</SettingRowTitle>
-              <div className="w-28 shrink-0">
-                <InputNumber
-                  value={remoteDebuggingPort}
-                  disabled={!remoteDebuggingEnabled || isSavingDeveloperSettings}
-                  aria-label={t('settings.developer.cdp.port')}
-                  onBlur={handleRemoteDebuggingPortChange}
+              )}
+              {storeProxyMode === 'custom' && (
+                <>
+                  <SettingDivider />
+                  <SettingRow>
+                    <SettingRowTitle>{t('settings.proxy.address')}</SettingRowTitle>
+                    <Input
+                      spellCheck={false}
+                      placeholder="socks5://127.0.0.1:6153"
+                      value={proxyUrl}
+                      onChange={(e) => {
+                        setProxyUrl(e.target.value)
+                        updateProxyTestInput({ ...proxyTestInput.current, url: e.target.value })
+                      }}
+                      style={{ width: 220 }}
+                      onBlur={onSetProxyUrl}
+                      type="url"
+                    />
+                  </SettingRow>
+                  <SettingDivider />
+                  <SettingRow>
+                    <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span>{t('settings.proxy.bypass')}</span>
+                      <InfoTooltip
+                        content={t('settings.proxy.tip')}
+                        placement="right"
+                        iconProps={{ className: 'cursor-pointer' }}
+                      />
+                    </SettingRowTitle>
+                    <Input
+                      spellCheck={false}
+                      placeholder={defaultByPassRules}
+                      value={proxyBypassRules}
+                      onChange={(e) => {
+                        setProxyBypassRules(e.target.value)
+                        updateProxyTestInput({ ...proxyTestInput.current, bypassRules: e.target.value })
+                      }}
+                      style={{ width: 220 }}
+                      onBlur={onSetProxyBypassRules}
+                    />
+                  </SettingRow>
+                </>
+              )}
+              <SettingDivider />
+              <SettingRow id="setting-general-allow-private-network" className="scroll-mt-6">
+                <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span>{t('settings.fetch.allow_private_network')}</span>
+                  <InfoTooltip
+                    content={t('settings.fetch.allow_private_network_tip')}
+                    placement="right"
+                    iconProps={{ className: 'cursor-pointer' }}
+                  />
+                </SettingRowTitle>
+                <Switch
+                  checked={allowPrivateNetworkFetch}
+                  onCheckedChange={(checked) => void setAllowPrivateNetworkFetch(checked)}
                 />
-              </div>
-            </SettingRow>
-          </>
-        )}
-        {enableDeveloperMode && clientId ? (
-          <>
-            <SettingDivider />
-            <SettingRow className="gap-3">
-              <SettingRowTitle>{t('settings.developer.client_id')}</SettingRowTitle>
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="select-text break-all text-right font-mono text-foreground-tertiary text-xs">
-                  {clientId}
-                </span>
-                <CopyButton textToCopy={clientId} successFeedback="icon" />
-              </div>
-            </SettingRow>
-          </>
-        ) : null}
-      </SettingGroup>
+              </SettingRow>
+            </SettingGroup>
+            <SettingGroup theme={theme}>
+              <SettingTitle>{t('settings.general.sections.runtime')}</SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-hardware-acceleration" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.hardware_acceleration.title')}</SettingRowTitle>
+                <Switch checked={disableHardwareAcceleration} onCheckedChange={handleHardwareAccelerationChange} />
+              </SettingRow>
+              <SettingDivider />
+              <SettingRow id="setting-general-prevent-sleep-when-busy" className="scroll-mt-6">
+                <SettingRowTitle>{t('settings.power.prevent_sleep_when_busy')}</SettingRowTitle>
+                <Switch
+                  checked={preventSleepWhenBusy}
+                  onCheckedChange={(checked) => void setPreventSleepWhenBusy(checked)}
+                />
+              </SettingRow>
+            </SettingGroup>
+            <ContextManagementSettings />
+            <SettingGroup theme={theme}>
+              <SettingTitle className="justify-start gap-1.5">
+                {t('settings.general.sections.retry')} <HelpTooltip content={t('settings.models.retry.description')} />
+              </SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-retry-enabled" className="scroll-mt-6">
+                <SettingRowTitle className="gap-1">
+                  {t('settings.general.retry.enabled')}
+                  <InfoTooltip content={t('settings.models.retry.tooltip')} />
+                </SettingRowTitle>
+                <Switch
+                  checked={retryEnabled}
+                  onCheckedChange={(checked) => void setRetryEnabled(checked)}
+                  aria-label={t('settings.general.retry.enabled')}
+                />
+              </SettingRow>
+              {retryEnabled && (
+                <>
+                  <SettingDivider />
+                  <SettingRow>
+                    <SettingRowTitle>{t('settings.models.retry.max_attempts')}</SettingRowTitle>
+                    <div className={settingsControlClasses.field}>
+                      <InputNumber
+                        min={1}
+                        max={10}
+                        step={1}
+                        className="h-8 rounded-lg px-2.5"
+                        aria-label={t('settings.models.retry.max_attempts')}
+                        value={retryMaxAttempts}
+                        onBlur={(value) => void setRetryMaxAttempts(value ?? 1)}
+                      />
+                    </div>
+                  </SettingRow>
+                  <SettingDivider />
+                  <SettingRow>
+                    <SettingRowTitle>{t('settings.models.retry.backoff')}</SettingRowTitle>
+                    <Switch
+                      checked={retryBackoffEnabled}
+                      onCheckedChange={(checked) => void setRetryBackoffEnabled(checked)}
+                      aria-label={t('settings.models.retry.backoff')}
+                    />
+                  </SettingRow>
+                  <SettingDivider />
+                  <SettingRow className="gap-6">
+                    <div className="min-w-0 flex-1">
+                      <SettingRowTitle className="flex items-center gap-1.5">
+                        {t('settings.models.retry.fallback_models')}{' '}
+                        <HelpTooltip content={t('settings.models.retry.fallback_models_description')} />
+                      </SettingRowTitle>
+                    </div>
+                    <div className={`flex min-w-0 items-center ${settingsControlClasses.model}`}>
+                      <ModelSelector
+                        multiple={true}
+                        selectionType="id"
+                        value={retryFallbackModelIds}
+                        onSelect={(modelIds) => void setRetryFallbackModelIds(modelIds)}
+                        filter={chatModelFilter}
+                        trigger={
+                          <Button
+                            type="button"
+                            variant="outline"
+                            aria-invalid={hasInvalidRetryFallbackModels || undefined}
+                            className={cn(
+                              'h-7.5 min-w-0 flex-1 justify-between px-2.5 text-left font-normal',
+                              hasInvalidRetryFallbackModels &&
+                                'aria-expanded:border-error-border aria-expanded:ring-error/20 aria-invalid:border-error-border aria-invalid:ring-error/20 dark:aria-invalid:ring-error/40 dark:aria-expanded:ring-error/40'
+                            )}>
+                            <span className="min-w-0 flex-1 truncate">{retryFallbackModelsTriggerLabel}</span>
+                            <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
+                          </Button>
+                        }
+                      />
+                    </div>
+                  </SettingRow>
+                </>
+              )}
+            </SettingGroup>
+            <SettingGroup theme={theme}>
+              <SettingTitle>{t('settings.general.sections.agent')}</SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-agent-language" className="scroll-mt-6 gap-x-6">
+                <SettingRowTitle className="gap-1">
+                  {t('settings.agent.language.label')}
+                  <InfoTooltip content={t('settings.agent.language.description')} />
+                </SettingRowTitle>
+                <div className="w-[448px] max-w-full min-w-0">
+                  <AgentLanguageField
+                    className="grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"
+                    value={agentLanguage}
+                    onChange={(next) => void setAgentLanguage(next)}
+                    nullOptionLabel={t('settings.agent.language.follow_conversation')}
+                    customPlaceholder={t('settings.agent.language.custom_placeholder')}
+                    comboLabel={t('settings.agent.language.combo_label')}
+                    inputLabel={t('settings.agent.language.custom_label')}
+                  />
+                </div>
+              </SettingRow>
+              <SettingDivider />
+              <SettingRow id="setting-general-commit-attribution" className="scroll-mt-6 flex-nowrap">
+                <div className="min-w-0 flex-1">
+                  <SettingRowTitle className="flex items-center gap-1.5">
+                    <span id="commit-attribution-title">{t('settings.general.commit_attribution.title')}</span>
+                    <HelpTooltip content={t('settings.general.commit_attribution.description')} />
+                  </SettingRowTitle>
+                </div>
+                <Switch
+                  checked={commitAttribution}
+                  onCheckedChange={(checked) => void setCommitAttribution(checked)}
+                  aria-labelledby="commit-attribution-title"
+                />
+              </SettingRow>
+            </SettingGroup>
+            <SettingGroup theme={theme}>
+              <SettingTitle>{t('settings.general.sections.developer')}</SettingTitle>
+              <SettingDivider />
+              <SettingRow id="setting-general-enable-developer-mode" className="scroll-mt-6">
+                <Flex className="items-center gap-1">
+                  <SettingRowTitle>{t('settings.developer.enable_developer_mode')}</SettingRowTitle>
+                  <InfoTooltip content={t('settings.developer.help')} />
+                </Flex>
+                <Switch
+                  checked={enableDeveloperMode}
+                  disabled={isSavingDeveloperSettings}
+                  onCheckedChange={(checked) => void handleDeveloperModeChange(checked)}
+                  aria-label={t('settings.developer.enable_developer_mode')}
+                />
+              </SettingRow>
+              {enableDeveloperMode && (
+                <>
+                  <SettingDivider />
+                  <SettingRow id="setting-general-remote-debugging" className="scroll-mt-6 items-start gap-6">
+                    <div className="min-w-0 flex-1">
+                      <SettingRowTitle>{t('settings.developer.cdp.title')}</SettingRowTitle>
+                      <SettingDescription className="mt-1.5 leading-5">
+                        {t('settings.developer.cdp.description', { address: `127.0.0.1:${remoteDebuggingPort}` })}
+                      </SettingDescription>
+                    </div>
+                    <Switch
+                      checked={remoteDebuggingEnabled}
+                      disabled={isSavingDeveloperSettings}
+                      onCheckedChange={(checked) => void handleRemoteDebuggingChange(checked)}
+                      aria-label={t('settings.developer.cdp.title')}
+                    />
+                  </SettingRow>
+                  <SettingDivider />
+                  <SettingRow id="setting-general-remote-debugging-port" className="scroll-mt-6">
+                    <SettingRowTitle>{t('settings.developer.cdp.port')}</SettingRowTitle>
+                    <div className="w-28 shrink-0">
+                      <InputNumber
+                        value={remoteDebuggingPort}
+                        disabled={!remoteDebuggingEnabled || isSavingDeveloperSettings}
+                        aria-label={t('settings.developer.cdp.port')}
+                        onBlur={handleRemoteDebuggingPortChange}
+                      />
+                    </div>
+                  </SettingRow>
+                </>
+              )}
+              {enableDeveloperMode && clientId ? (
+                <>
+                  <SettingDivider />
+                  <SettingRow className="gap-3">
+                    <SettingRowTitle>{t('settings.developer.client_id')}</SettingRowTitle>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="select-text break-all text-right font-mono text-foreground-tertiary text-xs">
+                        {clientId}
+                      </span>
+                      <CopyButton textToCopy={clientId} successFeedback="icon" />
+                    </div>
+                  </SettingRow>
+                </>
+              ) : null}
+            </SettingGroup>
+          </div>
+        </SettingsCapabilitySection>
+        <QuickAssistantSettings embedded />
+        <SettingsCapabilitySection icon={<Bell className="size-4 shrink-0" />} title={t('settings.notification.title')}>
+          <NotificationSettings embedded />
+        </SettingsCapabilitySection>
+        <SettingsCapabilitySection icon={<Mic className="size-4 shrink-0" />} title={t('settings.voice.title')}>
+          <VoiceSettings embedded />
+        </SettingsCapabilitySection>
+      </div>
     </SettingsContentColumn>
   )
 }

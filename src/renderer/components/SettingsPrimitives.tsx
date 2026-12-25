@@ -73,6 +73,33 @@ export const SettingsContentBody = ({
   </div>
 )
 
+export const SettingsCapabilitySection = ({
+  icon,
+  title,
+  description,
+  children,
+  className
+}: {
+  icon: React.ReactNode
+  title: React.ReactNode
+  description?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}) => (
+  <section className={cn('border-b border-border-subtle pb-8 first:pt-1 last:border-b-0 last:pb-0', className)}>
+    <header className="flex items-center gap-3">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <h2 className="flex min-h-8 items-center text-base font-semibold text-foreground">{title}</h2>
+        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      </div>
+    </header>
+    <div className="mt-4">{children}</div>
+  </section>
+)
+
 export const SettingTitle = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
   <div
     className={cn('flex items-center justify-between text-[15px] font-semibold select-none', className)}

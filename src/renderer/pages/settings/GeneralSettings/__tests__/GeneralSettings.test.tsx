@@ -92,12 +92,27 @@ vi.mock('@renderer/components/ModelSelector', async () => {
   }
 })
 
+vi.mock('../../AppearanceSettings', () => ({
+  AppearanceSettings: () => <section data-testid="appearance-settings" />
+}))
+vi.mock('@renderer/components/chat/settings/ChatPreferenceSections', () => ({
+  default: () => <section data-testid="chat-preference-settings" />
+}))
+
 vi.mock('../ContextManagementSettings', () => ({
   ContextManagementSettings: () => (
     <section>
       <h2>settings.models.context_management.title</h2>
     </section>
   )
+}))
+
+vi.mock('../../NotificationSettings', () => ({
+  NotificationSettings: () => <section data-testid="notification-settings" />
+}))
+
+vi.mock('../../VoiceSettings', () => ({
+  VoiceSettings: () => <section data-testid="voice-settings" />
 }))
 
 vi.mock('@renderer/components/SettingsPrimitives', () => ({
@@ -110,6 +125,7 @@ vi.mock('@renderer/components/SettingsPrimitives', () => ({
     </div>
   ),
   SettingRowTitle: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  SettingsCapabilitySection: ({ children }: { children: ReactNode }) => <section>{children}</section>,
   SettingsContentColumn: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   SettingTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>
 }))

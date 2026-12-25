@@ -202,9 +202,14 @@ async function settleSettingsInspections(pending: Set<Promise<unknown>>) {
   while (pending.size > 0) await Promise.allSettled(Array.from(pending))
 }
 
-function VoiceSettings() {
+interface VoiceSettingsProps {
+  embedded?: boolean
+}
+
+function VoiceSettings({ embedded = false }: VoiceSettingsProps) {
   const { t, i18n } = useTranslation()
   const { theme } = useTheme()
+  const settingIdPrefix = embedded ? 'setting-general' : 'setting-voice'
   const navigate = useNavigate()
   const [recognitionPreferences, setRecognitionPreferences] = useMultiplePreferences(RECOGNITION_PREFERENCE_KEYS)
   const { language: recognitionLanguage, modelId: recognitionModel } = recognitionPreferences
@@ -850,12 +855,12 @@ function VoiceSettings() {
     installingLocale ? 'settings.voice.status.installing' : recognitionStatusKey(recognitionStatus)
   )
 
-  return (
-    <SettingsContentColumn theme={theme} className="[&_[data-slot=select-trigger]]:max-w-full">
+  const content = (
+    <>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.voice.recognition.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-voice-microphone" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-microphone`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>{t('settings.voice.microphone.label')}</SettingRowTitle>
           <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
             <Button variant="outline" size="lg" onClick={() => void toggleMicrophoneTest()}>
@@ -915,13 +920,13 @@ function VoiceSettings() {
           </div>
         ) : null}
         <SettingDivider />
-        <SettingRow id="setting-voice-recognition-model" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-recognition-model`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>
             {t('settings.voice.recognition.model')}
             {!recognitionOff && (
               <>
                 <HelpTooltip content={recognitionStatusText} />
-                <span id="setting-voice-recognition-status" role="status" className="sr-only">
+                <span id={`${settingIdPrefix}-recognition-status`} role="status" className="sr-only">
                   {recognitionStatusText}
                 </span>
               </>
@@ -1002,7 +1007,7 @@ function VoiceSettings() {
           </Select>
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-voice-recognition-language" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-recognition-language`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>{t('common.language')}</SettingRowTitle>
           <Select
             value={
@@ -1067,7 +1072,7 @@ function VoiceSettings() {
           </Select>
         </SettingRow>
         <SettingDivider />
-        <DictationShortcutSettings disabled={recognitionOff} />
+        <DictationShortcutSettings disabled={recognitionOff} idPrefix={settingIdPrefix} />
         {canOpenMicrophoneSettings ? (
           <>
             <SettingDivider />
@@ -1089,7 +1094,7 @@ function VoiceSettings() {
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.voice.speech.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-voice-speech-model" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-speech-model`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>{t('settings.voice.speech.model')}</SettingRowTitle>
           {speechModels.length === 1 &&
           (!speechModel || speechModel === speechModels[0].id) &&
@@ -1155,7 +1160,7 @@ function VoiceSettings() {
           )}
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-voice-speech-language" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-speech-language`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>{t('common.language')}</SettingRowTitle>
           <Select
             value={languageValue(speechLanguage) ?? EMPTY_VALUE}
@@ -1188,7 +1193,7 @@ function VoiceSettings() {
         {effectiveSpeechLanguage ? (
           <>
             <SettingDivider />
-            <SettingRow id="setting-voice-speech-voice" className="scroll-mt-6 flex-wrap gap-3">
+            <SettingRow id={`${settingIdPrefix}-speech-voice`} className="scroll-mt-6 flex-wrap gap-3">
               <SettingRowTitle>{t('settings.voice.speech.voice')}</SettingRowTitle>
               <Select
                 value={speechVoice || EMPTY_VALUE}
@@ -1214,7 +1219,7 @@ function VoiceSettings() {
           </>
         ) : null}
         <SettingDivider />
-        <SettingRow id="setting-voice-speech-speed" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-speech-speed`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle>{t('settings.voice.speech.speed')}</SettingRowTitle>
           <InputNumber
             className="w-24"
@@ -1228,11 +1233,11 @@ function VoiceSettings() {
         </SettingRow>
         <SettingDivider />
         <div
-          id="setting-voice-speech-test"
+          id={`${settingIdPrefix}-speech-test`}
           role="group"
           aria-label={t('settings.voice.action.play_preview')}
           className="scroll-mt-6 space-y-3">
-          <div id="setting-voice-speech-status" className="flex flex-wrap items-center gap-3">
+          <div id={`${settingIdPrefix}-speech-status`} className="flex flex-wrap items-center gap-3">
             <Button
               aria-describedby={speechError ? 'voice-speech-error' : undefined}
               disabled={!speechBusy && (!configuredSpeechModel || speechStatus.status !== 'ready')}
@@ -1251,7 +1256,7 @@ function VoiceSettings() {
           ) : null}
         </div>
         <SettingDivider />
-        <SettingRow id="setting-voice-auto-read" className="scroll-mt-6 flex-wrap gap-3">
+        <SettingRow id={`${settingIdPrefix}-auto-read`} className="scroll-mt-6 flex-wrap gap-3">
           <SettingRowTitle className="gap-1">
             <span>{t('settings.voice.auto_read.label')}</span>
             <HelpTooltip content={t('settings.voice.auto_read.description')} placement="right" />
@@ -1270,6 +1275,14 @@ function VoiceSettings() {
           {t(errorKey(actionFailed))}
         </p>
       ) : null}
+    </>
+  )
+
+  return embedded ? (
+    content
+  ) : (
+    <SettingsContentColumn theme={theme} className="[&_[data-slot=select-trigger]]:max-w-full">
+      {content}
     </SettingsContentColumn>
   )
 }

@@ -16,7 +16,7 @@ import {
 import { isMac, isWin } from '@renderer/utils/platform'
 import { getShortcutBindingFromKeyboardEvent, isShortcutModifier } from '@shared/utils/shortcut'
 
-function ShortcutRow({ mode, disabled }: { mode: 'hold' | 'toggle'; disabled: boolean }) {
+function ShortcutRow({ mode, disabled, idPrefix }: { mode: 'hold' | 'toggle'; disabled: boolean; idPrefix: string }) {
   const { t } = useTranslation()
   const platform = isMac ? 'darwin' : isWin ? 'win32' : 'linux'
   const [value, setValue] = usePreference(`feature.voice.dictation.${mode}_shortcut`)
@@ -62,7 +62,7 @@ function ShortcutRow({ mode, disabled }: { mode: 'hold' | 'toggle'; disabled: bo
   const display = (binding: string) =>
     formatDictationShortcut(binding, isMac, t('settings.voice.shortcuts.left'), t('settings.voice.shortcuts.right'))
   return (
-    <SettingRow id={`setting-voice-dictation-${mode}`} className="scroll-mt-6 flex-wrap gap-3">
+    <SettingRow id={`${idPrefix}-dictation-${mode}`} className="scroll-mt-6 flex-wrap gap-3">
       <div className="flex flex-col gap-1">
         <SettingRowTitle className="gap-1.5">
           <span>{label}</span>
@@ -171,13 +171,19 @@ function ShortcutRow({ mode, disabled }: { mode: 'hold' | 'toggle'; disabled: bo
   )
 }
 
-export function DictationShortcutSettings({ disabled = false }: { disabled?: boolean }) {
+export function DictationShortcutSettings({
+  disabled = false,
+  idPrefix = 'setting-voice'
+}: {
+  disabled?: boolean
+  idPrefix?: string
+}) {
   const { t } = useTranslation()
   const [mouseHold, setMouseHold] = usePreference('feature.voice.dictation.mouse_hold_enabled')
   const [saveFailed, setSaveFailed] = useState(false)
   return (
     <>
-      <SettingRow id="setting-voice-dictation-mouse-hold" className="scroll-mt-6 flex-wrap gap-3">
+      <SettingRow id={`${idPrefix}-dictation-mouse-hold`} className="scroll-mt-6 flex-wrap gap-3">
         <div>
           <SettingRowTitle className="gap-1">
             <span>{t('settings.voice.mouse_hold.label')}</span>
@@ -200,9 +206,9 @@ export function DictationShortcutSettings({ disabled = false }: { disabled?: boo
         />
       </SettingRow>
       <SettingDivider />
-      <ShortcutRow mode="hold" disabled={disabled} />
+      <ShortcutRow mode="hold" disabled={disabled} idPrefix={idPrefix} />
       <SettingDivider />
-      <ShortcutRow mode="toggle" disabled={disabled} />
+      <ShortcutRow mode="toggle" disabled={disabled} idPrefix={idPrefix} />
     </>
   )
 }
