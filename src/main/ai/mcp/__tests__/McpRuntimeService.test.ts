@@ -1,7 +1,14 @@
 import crypto from 'node:crypto'
 import { EventEmitter } from 'node:events'
 
-import { SdkError, SdkErrorCode, SseError, UnauthorizedError } from '@modelcontextprotocol/client'
+import {
+  OAuthError,
+  OAuthErrorCode,
+  SdkError,
+  SdkErrorCode,
+  SseError,
+  UnauthorizedError
+} from '@modelcontextprotocol/client'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -530,6 +537,25 @@ describe('McpRuntimeService connect retry gate', () => {
     expect(status()).not.toHaveProperty('authorizing')
     await expect(service.listTools(server.id)).rejects.toBeInstanceOf(UnauthorizedError)
     expect(connectionFactoryMocks.createExternal).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['browser denial', new OAuthError(OAuthErrorCode.AccessDenied, 'access_denied')],
+    ['client cancellation', new UnauthorizedError('authorization cancelled')]
+  ])('retries an interactive refresh immediately after %s', async (_reason, failure) => {
+    const service = new McpRuntimeService()
+    const context = { windowId: 'main' }
+    const tools = [{ name: 'get_document', inputSchema: { type: 'object' } }]
+    connectionFactoryMocks.createExternal
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ ...connection, listTools: async () => tools })
+
+    await expect(service.listToolsWithContext(server.id, context, 'refresh')).rejects.toBe(failure)
+    await expect(service.listTools(server.id, 'refresh')).rejects.toBe(failure)
+    await expect(service.listToolsWithContext(server.id, context, 'refresh')).resolves.toEqual(tools)
+    expect(connectionFactoryMocks.createExternal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ authorizationWindowId: 'main' })
+    )
   })
 
   it('lets a caller that can open the browser sign in after a background attempt needed authorization', async () => {
