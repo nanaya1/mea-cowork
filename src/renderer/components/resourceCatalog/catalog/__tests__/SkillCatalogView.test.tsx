@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type * as ReactModule from 'react'
 import type { ComponentProps, ReactNode } from 'react'
@@ -416,6 +416,26 @@ describe('SkillCatalogView', () => {
     await waitFor(() => {
       expect(mocks.ipcRequest).toHaveBeenCalledWith('skill.icons.resolve', { skillIds: ['builtin'] })
     })
+  })
+
+  it('shows a card image on a transparent background and colors the fallback after an image error', async () => {
+    render(<SkillCatalogView controller={controller() as never} />)
+
+    const card = screen.getByRole('listitem', { name: 'Builtin skill' })
+    const icon = await waitFor(() => {
+      const image = card.querySelector('img')
+      expect(image).toHaveAttribute('src', 'file:///managed/icon.png')
+      return image!
+    })
+    const avatar = icon.parentElement!
+    const transparent = 'rgba(0, 0, 0, 0)'
+    expect(getComputedStyle(avatar).backgroundColor).toBe(transparent)
+
+    fireEvent.error(icon)
+
+    expect(avatar).toHaveTextContent('B')
+    expect(avatar.querySelector('img')).not.toBeInTheDocument()
+    expect(getComputedStyle(avatar).backgroundColor).not.toBe(transparent)
   })
 
   it('[enterprise] no longer shows the org skills button even when the handler exists', async () => {

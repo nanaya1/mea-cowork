@@ -34,7 +34,7 @@ export function CatalogAvatar({ name, colorKey, iconUrl, detail }: CatalogAvatar
     <span
       aria-hidden
       className={`grid shrink-0 place-items-center overflow-hidden font-medium leading-none ${detail ? 'size-16 rounded-[14px] text-[34px]' : 'size-8 rounded-lg text-base'}`}
-      style={getCatalogAvatarStyle(colorKey)}>
+      style={image && !detail ? undefined : getCatalogAvatarStyle(colorKey)}>
       {image ? (
         <img
           src={image}
