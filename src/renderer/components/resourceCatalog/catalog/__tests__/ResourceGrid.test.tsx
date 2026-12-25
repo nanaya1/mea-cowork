@@ -588,6 +588,12 @@ describe('ResourceGrid empty state copy', () => {
 })
 
 describe('ResourceGrid assistant add actions', () => {
+  it('hides the new agent button in the resource center', () => {
+    renderResourceGrid({ activeResourceType: 'agent' })
+
+    expect(screen.queryByRole('button', { name: '新建智能体' })).not.toBeInTheDocument()
+  })
+
   it('offers batch Export only for assistants and keeps it distinct from per-card export', async () => {
     const user = userEvent.setup()
     const onExportAssistants = vi.fn()

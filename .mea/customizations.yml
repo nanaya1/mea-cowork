@@ -38,6 +38,15 @@ customizations:
       - src/main/features/miniApp/install/__tests__/installer.test.ts
       - src/main/features/miniApp/install/__tests__/archive.test.ts
 
+  - id: resource-center-agent-create
+    title: 资源中心隐藏新建智能体入口
+    owner: renderer
+    behavior: 资源中心的智能体菜单隐藏“新建智能体”按钮，保留智能体列表、搜索、编辑和其他资源操作。
+    touchpoints:
+      - src/renderer/components/resourceCatalog/catalog/ResourceGrid.tsx
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
+
   - id: mini-app-toolbar-actions
     title: 应用工具栏操作精简
     owner: renderer
