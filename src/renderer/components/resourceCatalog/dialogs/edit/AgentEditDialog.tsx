@@ -61,7 +61,7 @@ import {
 } from '@shared/ai/agentHeartbeat'
 import { AGENT_RUNTIME_CAPABILITIES, type AgentRuntimeCapabilities } from '@shared/ai/agentRuntimeCapabilities'
 import { BROWSER_TOOL_GROUP } from '@shared/ai/browserTools'
-import { isSealedBuiltinAgentRole } from '@shared/ai/builtinAgent'
+import { BUILTIN_AGENT_ROLE, isSealedBuiltinAgentRole } from '@shared/ai/builtinAgent'
 import {
   CLAUDE_KNOWLEDGE_TOOL_NAMES,
   CLAUDE_TOOL_CATEGORIES,
@@ -612,6 +612,8 @@ function AgentEditDialogContent({
             onSettingsNavigate={closeBeforeAction}
             caps={caps}
             agentType={resource.type}
+            // MEA:resource-protection
+            hideRuntimeSummary={resource.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT}
             agentId={resource.id}
             permissionAuthorityKey={`${resource.id}:${resource.configuration?.permission_mode ?? 'default'}`}
             beforeHeartbeatOpen={async () => {
@@ -678,6 +680,7 @@ function AgentBasicFields({
   onSettingsNavigate,
   caps,
   agentType,
+  hideRuntimeSummary,
   agentId,
   permissionAuthorityKey,
   beforeHeartbeatOpen
@@ -696,6 +699,7 @@ function AgentBasicFields({
   onSettingsNavigate?: (navigate: () => void) => void
   caps: AgentRuntimeCapabilities
   agentType: AgentType
+  hideRuntimeSummary: boolean
   agentId: string
   permissionAuthorityKey: string
   beforeHeartbeatOpen: () => Promise<boolean>
@@ -720,7 +724,7 @@ function AgentBasicFields({
         placeholder={t('library.config.agent.field.description.placeholder')}
         layout="row"
       />
-      <RuntimeField agentType={agentType} />
+      <RuntimeField agentType={agentType} hidden={hideRuntimeSummary} />
       <CompactModelField
         form={form}
         name="modelId"
@@ -884,11 +888,11 @@ function AgentAvatarNameField({
 
 /** Runtime is fixed at creation, so the editor states which one the agent runs on and leaves it at
  *  that — a summary card, with no control to mistake for a live one. */
-function RuntimeField({ agentType }: { agentType: AgentType }) {
+function RuntimeField({ agentType, hidden }: { agentType: AgentType; hidden: boolean }) {
   const { t } = useTranslation()
 
   return (
-    <div className={editDialogFormRowClassName}>
+    <div className={editDialogFormRowClassName} hidden={hidden}>
       <span className={editDialogFormRowLabelClassName}>{t('library.config.agent.field.runtime.label')}</span>
       <AgentRuntimeSummary value={agentType} t={t} />
       <span className="col-start-2 text-muted-foreground text-xs">
