@@ -528,18 +528,31 @@ export async function changePersonalAccount(
     const coordinator = new PersonalProfileSwitch({
       confirmSwitch: async () => {
         if (expired || (input && !hasWork)) return true
-        const message = work.generation
-          ? work.upload
+        // MEA:personal-profile-startup Describe the action the user chose when warning about active work.
+        const signingOut = input === null
+        const message = signingOut
+          ? work.generation && work.upload
+            ? t('dialog.personal_profile.confirm_signout_work')
+            : work.generation
+              ? t('dialog.personal_profile.confirm_signout_generation')
+              : work.upload
+                ? t('dialog.personal_profile.confirm_signout_upload')
+                : t('dialog.personal_profile.confirm_signout')
+          : work.generation && work.upload
             ? t('dialog.personal_profile.confirm')
-            : t('dialog.personal_profile.confirm_generation')
-          : work.upload
-            ? t('dialog.personal_profile.confirm_upload')
-            : t('dialog.personal_profile.confirm_signout')
+            : work.generation
+              ? t('dialog.personal_profile.confirm_generation')
+              : t('dialog.personal_profile.confirm_upload')
+        const proceed = hasWork
+          ? signingOut
+            ? t('dialog.personal_profile.stop_and_signout')
+            : t('dialog.personal_profile.stop_and_switch')
+          : confirmation.proceed
         const options: MessageBoxOptions = {
           type: 'question',
           title: confirmation.title ?? switchTitle,
           message,
-          buttons: [confirmation.cancel, hasWork ? t('dialog.personal_profile.stop_and_switch') : confirmation.proceed],
+          buttons: [confirmation.cancel, proceed],
           defaultId: 0,
           cancelId: 0
         }
