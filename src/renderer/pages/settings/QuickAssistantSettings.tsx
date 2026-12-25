@@ -45,9 +45,10 @@ import type { Model } from '@shared/data/types/model'
 
 type QuickAssistantSettingsProps = {
   embedded?: boolean
+  stickyHeader?: boolean
 }
 
-const QuickAssistantSettings: FC<QuickAssistantSettingsProps> = ({ embedded = false }) => {
+const QuickAssistantSettings: FC<QuickAssistantSettingsProps> = ({ embedded = false, stickyHeader = false }) => {
   const [enableQuickAssistant, setEnableQuickAssistant] = usePreference('feature.quick_assistant.enabled')
   const [clickTrayToShowQuickAssistant, setClickTrayToShowQuickAssistant] = usePreference(
     'feature.quick_assistant.click_tray_to_show'
@@ -262,7 +263,8 @@ const QuickAssistantSettings: FC<QuickAssistantSettingsProps> = ({ embedded = fa
     return (
       <SettingsCapabilitySection
         icon={<PictureInPicture2 className="size-4 shrink-0" />}
-        title={t('settings.quickAssistant.title')}>
+        title={t('settings.quickAssistant.title')}
+        stickyHeader={stickyHeader}>
         {content}
       </SettingsCapabilitySection>
     )

@@ -78,16 +78,22 @@ export const SettingsCapabilitySection = ({
   title,
   description,
   children,
-  className
+  className,
+  stickyHeader = false
 }: {
   icon: React.ReactNode
   title: React.ReactNode
   description?: React.ReactNode
   children: React.ReactNode
   className?: string
+  stickyHeader?: boolean
 }) => (
   <section className={cn('border-b border-border-subtle pb-8 first:pt-1 last:border-b-0 last:pb-0', className)}>
-    <header className="flex items-center gap-3">
+    <header
+      className={cn(
+        'flex items-center gap-3',
+        stickyHeader && 'sticky top-0 z-10 -mx-6 bg-background/95 px-6 py-2 backdrop-blur-sm'
+      )}>
       <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
         {icon}
       </div>

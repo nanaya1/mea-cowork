@@ -342,7 +342,8 @@ const GeneralSettings: FC = () => {
       <div className="space-y-8">
         <SettingsCapabilitySection
           icon={<Settings2 className="size-4 shrink-0" />}
-          title={t('settings.general.common.title')}>
+          title={t('settings.general.common.title')}
+          stickyHeader>
           <div className="space-y-4">
             <AppearanceSettings embedded />
             <ChatPreferenceSections hiddenSections={['math', 'code']} idPrefix="setting-general" />
@@ -654,11 +655,17 @@ const GeneralSettings: FC = () => {
             </SettingGroup>
           </div>
         </SettingsCapabilitySection>
-        <QuickAssistantSettings embedded />
-        <SettingsCapabilitySection icon={<Bell className="size-4 shrink-0" />} title={t('settings.notification.title')}>
+        <QuickAssistantSettings embedded stickyHeader />
+        <SettingsCapabilitySection
+          icon={<Bell className="size-4 shrink-0" />}
+          title={t('settings.notification.title')}
+          stickyHeader>
           <NotificationSettings embedded />
         </SettingsCapabilitySection>
-        <SettingsCapabilitySection icon={<Mic className="size-4 shrink-0" />} title={t('settings.voice.title')}>
+        <SettingsCapabilitySection
+          icon={<Mic className="size-4 shrink-0" />}
+          title={t('settings.voice.title')}
+          stickyHeader>
           <VoiceSettings embedded />
         </SettingsCapabilitySection>
       </div>
