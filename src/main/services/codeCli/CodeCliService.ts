@@ -75,6 +75,7 @@ export class CodeCliService extends BaseService {
     if (!text) return ''
     return text
       .replace(/%/g, '%%') // Escape % to avoid variable expansion
+      .replace(/([&|<>()[\]^])/g, '^$1') // Escape CMD metacharacters in diagnostic echo lines
       .replace(/\r\n/g, ' ') // Windows newline to space
       .replace(/\n/g, ' ') // Unix newline to space
   }
