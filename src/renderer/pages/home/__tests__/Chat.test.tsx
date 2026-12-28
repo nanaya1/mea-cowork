@@ -177,13 +177,22 @@ vi.mock('react-hotkeys-hook', () => ({
   useHotkeys: vi.fn()
 }))
 
+const mockChatContentLifecycle = vi.hoisted(() => ({ mounts: 0, unmounts: 0 }))
+
 vi.mock('../ChatContent', async () => {
+  const { useEffect } = await import('react')
   const { useChatLayoutMode } = await vi.importActual<typeof ChatLayoutModeContextModule>(
     '@renderer/components/chat/layout/ChatLayoutModeContext'
   )
 
   function MockChatContent(props: any) {
     chatContentProps.current = props
+    useEffect(() => {
+      mockChatContentLifecycle.mounts += 1
+      return () => {
+        mockChatContentLifecycle.unmounts += 1
+      }
+    }, [])
     const { railGutterPx, setRailGutterPx } = useChatLayoutMode()
 
     return (

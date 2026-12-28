@@ -28,6 +28,7 @@ interface ChatAppShellBaseProps {
   paneOpen?: boolean
   panePosition?: ChatPanePosition
   showLeftPane?: boolean
+  hideLeftPane?: boolean
   sidePanel?: ReactNode
   centerOverlay?: ReactNode
   /** Overlay scoped to the center area but rendered above the center's transform/stacking layer. */
@@ -277,6 +278,7 @@ export function ChatAppShell({
   paneOpen,
   panePosition = 'left',
   showLeftPane = false,
+  hideLeftPane,
   main,
   centerContent,
   bottomComposer,
@@ -297,6 +299,7 @@ export function ChatAppShell({
 }: ChatAppShellProps) {
   const hasCenterContent = centerContent !== undefined
   const leftPaneOpen = Boolean(paneOpen && panePosition === 'left')
+  const rightPaneOpen = Boolean(paneOpen && panePosition === 'right')
   const rightPanelState = useOptionalRightPanelState()
   const composerElevated = useRightPanelComposerElevated()
   // While the right pane maximizes/minimizes, its docked spacer snaps under the
@@ -305,6 +308,16 @@ export function ChatAppShell({
   const centerTransition = rightPanelState?.layoutAnimationPending ? { duration: 0 } : CHAT_SHELL_TRANSITION
   const rootRef = useRef<HTMLDivElement>(null)
   const [listResizing, setListResizing] = useState(false)
+  const centerLayoutDependency = [
+    leftPaneOpen,
+    rightPaneOpen,
+    listResizing,
+    rightPanelState?.presentationOpen,
+    rightPanelState?.presentationMaximized,
+    rightPanelState?.layoutAnimationPending,
+    rightPanelState?.fullWidthActive,
+    rightPanelState?.activePaneWidth?.cacheKey
+  ].join(':')
 
   useResourceListAutoCollapse({
     leftPaneOpen,
@@ -321,11 +334,13 @@ export function ChatAppShell({
       id={rootId}
       className={cn('relative flex min-w-0 flex-1 flex-col overflow-hidden', rootClassName)}>
       <div id={contentId} className="flex min-w-0 flex-1 shrink flex-row overflow-hidden">
-        {showLeftPane && panePosition === 'left' && (
-          <PageSidebar open={leftPaneOpen} onPaneCollapse={onPaneCollapse} onResizingChange={setListResizing}>
-            {pane}
-          </PageSidebar>
-        )}
+        <PageSidebar
+          open={leftPaneOpen}
+          hidden={hideLeftPane ?? !showLeftPane}
+          onPaneCollapse={onPaneCollapse}
+          onResizingChange={setListResizing}>
+          {panePosition === 'left' ? pane : undefined}
+        </PageSidebar>
 
         <div data-chat-app-shell-main-region className="relative flex min-w-0 flex-1 overflow-hidden">
           <div className="relative flex min-w-0 flex-1 flex-col">
@@ -335,7 +350,8 @@ export function ChatAppShell({
               data-chat-app-shell-center
               id={centerId}
               // Live splitter movement must reflow content without scaling its text and icons.
-              layout={!listResizing}
+              layout={!listResizing && !hideLeftPane}
+              layoutDependency={centerLayoutDependency}
               transition={centerTransition}
               className={cn(
                 'relative flex min-w-0 flex-1 flex-col overflow-hidden bg-chat-message-well',
@@ -367,7 +383,7 @@ export function ChatAppShell({
           {rightPane}
         </div>
 
-        <RightPaneHost open={Boolean(paneOpen && panePosition === 'right')}>{pane}</RightPaneHost>
+        <RightPaneHost open={rightPaneOpen}>{pane}</RightPaneHost>
       </div>
 
       {sidePanel && (

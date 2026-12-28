@@ -83,10 +83,10 @@ interface Params {
   topic: Topic
   uiMessages: CherryUIMessage[]
   activeNodeId: string | null
-  regenerate: (options?: ChatRequestOptions & { messageId?: string }) => Promise<void>
-  setMessages: (messages: CherryUIMessage[] | ((messages: CherryUIMessage[]) => CherryUIMessage[])) => void
+  regenerate: (options?: ChatRequestOptions) => Promise<void>
+  setMessages?: (messages: CherryUIMessage[] | ((messages: CherryUIMessage[]) => CherryUIMessage[])) => void
   stop: () => Promise<void>
-  refresh: () => Promise<CherryUIMessage[]>
+  refresh: () => Promise<CherryUIMessage[] | void>
   cache: ReturnType<typeof useTopicMessagesCache>
   seedReservedMessages: (messages: CherryUIMessage[], options?: ReservedMessageSeedOptions) => Promise<void>
   scrollToBottom: () => void
@@ -109,7 +109,7 @@ export function useChatWriteActions(params: Params): Result {
     uiMessages,
     activeNodeId,
     regenerate,
-    setMessages,
+    setMessages = () => {},
     stop,
     refresh,
     cache,
@@ -370,7 +370,6 @@ export function useChatWriteActions(params: Params): Result {
       setMessages(uiMessages)
 
       const regeneratePromise = regenerate({
-        messageId,
         body: {
           ...capabilityBody,
           ...(parentAnchorId && { parentAnchorId }),
@@ -408,7 +407,7 @@ export function useChatWriteActions(params: Params): Result {
       // Sync `useChat` from DB before regenerate. The server flipped
       // `activeNodeId` to the new branch in the same transaction.
       const refreshed = await refresh()
-      setMessages(refreshed)
+      setMessages(refreshed ?? uiMessages)
       logger.info('Forked user message', { sourceId: messageId, newId: newMessage.id })
       const shouldPreserveInheritedModelIds =
         inheritedModelIds.length > 1 || (!topic.assistantId && inheritedModelIds.length === 1)

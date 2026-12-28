@@ -104,11 +104,11 @@ customizations:
       - src/main/data/services/retiredAgentRuntimeMigration.ts
       - src/main/ai/streamManager/context/AgentChatContextProvider.ts
       - src/main/ai/agents/runAgentTask.ts
-      - src/main/ai/runtime/pi/PiRuntimeConnection.ts
+      - src/main/ai/runtime/piDurable/piMcpExtension.ts
       - src/renderer/components/composer/variants/AgentComposer.tsx
       - src/shared/data/api/schemas/agents.ts
     tests:
-      - src/main/ai/runtime/pi/__tests__/retiredSessionHistory.test.ts
+      - src/main/data/db/seeding/seeders/__tests__/RetiredAgentRuntimeSeeder.test.ts
       - src/main/ai/streamManager/context/__tests__/AgentChatContextProvider.test.ts
 
   - id: legacy-feedback-history
@@ -146,7 +146,7 @@ customizations:
       - src/main/ai/channels/adapters/dingtalk/LegacyDingTalkAdapter.ts
       - src/shared/data/types/channel.ts
       - src/shared/data/api/schemas/agentChannels.ts
-      - src/renderer/pages/settings/ChannelsSettings/ChannelForms.tsx
+      - src/renderer/components/channel/ChannelForms.tsx
     tests:
       - src/main/data/db/__tests__/applyMigrations.test.ts
       - src/main/ai/channels/adapters/__tests__/LegacyDingTalkAdapter.test.ts
@@ -199,6 +199,7 @@ customizations:
     markers:
       - MEA:remote-knowledge-schema-repair
     touchpoints:
+      - src/main/data/db/runMigrations.ts
       - src/main/data/db/applyMigrations.ts
     tests:
       - src/main/data/db/__tests__/applyMigrations.test.ts
@@ -284,9 +285,9 @@ customizations:
     markers:
       - MEA:pi-artifact-identity
     touchpoints:
-      - src/main/ai/runtime/pi/PiMessageMetadata.ts
+      - src/main/ai/runtime/piDurable/PiMessageMetadata.ts
     tests:
-      - src/main/ai/runtime/pi/PiMessageMetadata.test.ts
+      - src/main/ai/runtime/piDurable/PiMessageMetadata.test.ts
 
   - id: mea-bundled-claude
     title: Bundle native Claude runtime
@@ -585,7 +586,7 @@ customizations:
     tests:
       - src/main/ipc/handlers/__tests__/cherryCloud.test.ts
       - src/main/features/apiGateway/utils/__tests__/models.test.ts
-      - src/main/ai/runtime/pi/gatewayModelBinding.test.ts
+      - src/main/ai/runtime/piDurable/gatewayModelBinding.test.ts
       - src/main/ai/provider/__tests__/endpoint.test.ts
       - src/main/ai/provider/__tests__/serverToolDelivery.test.ts
       - src/main/services/oauth/runtime/__tests__/providerDefinitions.test.ts
@@ -854,7 +855,7 @@ customizations:
       - src/renderer/windows/selection/agent/components/SelectionAgentConversation.tsx
       - src/renderer/windows/selection/agent/components/SelectionAgentComposeBar.tsx
       - src/renderer/pages/marketplace/MarketplaceTemplates.tsx
-      - src/renderer/components/chat/messages/tools/agent/NavigateTool.tsx
+      - src/renderer/components/chat/messages/tools/NavigateTool.tsx
       - src/renderer/components/chat/shell/ConversationGreeting.tsx
       - src/renderer/pages/settings/SelectionAssistantSettings/components/ActionsListItem.tsx
       - src/renderer/pages/settings/SelectionAssistantSettings/components/selectionAgentPickers.tsx
@@ -1174,13 +1175,13 @@ customizations:
     touchpoints:
       - src/main/data/services/McpServerService.ts
       - src/renderer/types/mcp.ts
-      - src/renderer/pages/settings/McpSettings/AddMcpServerModal.tsx
-      - src/renderer/pages/settings/McpSettings/McpServerFields.tsx
+      - src/renderer/components/mcp/AddMcpServerModal.tsx
+      - src/renderer/components/mcp/McpServerFields.tsx
       - src/shared/utils/mcp.ts
     tests:
       - src/main/data/services/__tests__/McpServerService.test.ts
       - src/renderer/utils/__tests__/mcpTransfer.test.ts
-      - src/renderer/pages/settings/McpSettings/__tests__/McpServerFields.test.tsx
+      - src/renderer/components/mcp/__tests__/McpServerFields.test.tsx
 
   - id: task-mcp-selection
     title: 按任务保存连接器选择
@@ -1194,7 +1195,7 @@ customizations:
       - src/main/data/db/schemas/agentSession.ts
       - src/main/data/services/AgentSessionService.ts
       - src/main/ai/runtime/claudeCode/agentSessionWarmup.ts
-      - src/main/ai/runtime/pi/piConnectionSignature.ts
+      - src/main/ai/runtime/piDurable/piConnectionSignature.ts
       - src/renderer/pages/workspace/NewTaskPage.tsx
       - src/renderer/components/composer/variants/AgentComposer.tsx
       - src/renderer/components/composer/variants/shared/ComposerToolbarShortcuts.tsx
@@ -1202,7 +1203,7 @@ customizations:
     tests:
       - src/main/data/services/__tests__/AgentSessionService.test.ts
       - src/main/ai/runtime/claudeCode/__tests__/agentSessionWarmup.test.ts
-      - src/main/ai/runtime/pi/piConnectionSignature.test.ts
+      - src/main/ai/runtime/piDurable/piConnectionSignature.test.ts
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
       - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
       - src/renderer/components/composer/tools/definitions/__tests__/mcpStatusTool.test.tsx

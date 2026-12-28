@@ -11,15 +11,17 @@ const EMPTY_MESSAGES: CherryUIMessage[] = []
 /** Sends commands and retains local input; assistant output comes from the shared projection. */
 export function useStreamCommands(
   topicId: string,
-  initialMessages: CherryUIMessage[] = EMPTY_MESSAGES,
+  initialMessagesOrOnError: CherryUIMessage[] | ((error: Error) => void) = EMPTY_MESSAGES,
   onError?: (error: Error) => void
 ) {
+  const initialMessages = typeof initialMessagesOrOnError === 'function' ? EMPTY_MESSAGES : initialMessagesOrOnError
+  const errorCallback = typeof initialMessagesOrOnError === 'function' ? initialMessagesOrOnError : onError
   const [local, setLocal] = useState({ topicId, messages: initialMessages })
   const [error, setError] = useState<Error>()
   const initialRef = useRef(initialMessages)
   initialRef.current = initialMessages
-  const errorHandler = useRef(onError)
-  errorHandler.current = onError
+  const errorHandler = useRef(errorCallback)
+  errorHandler.current = errorCallback
   const owner = useMemo(() => ({ topicId }), [topicId])
   const currentOwner = useRef(owner)
   currentOwner.current = owner
@@ -96,7 +98,8 @@ export function useStreamCommands(
         reasoningEffort: body.reasoningEffort,
         serviceTier: body.serviceTier,
         ...(body.fastMode ? { fastMode: true } : {}),
-        ...(body.followUp ? { followUp: true } : {})
+        ...(body.followUp ? { followUp: true } : {}),
+        ...(body.oneShot ? { oneShot: true } : {})
       })
     },
     [dispatch, setMessages, topicId]
@@ -120,6 +123,7 @@ export function useStreamCommands(
     if (topicId) await ipcApi.request('ai.stream.abort', { topicId })
   }, [topicId])
   return {
+    projection: projection.view?.kind === 'topic' ? projection.view : null,
     messages: local.topicId === topicId ? local.messages : initialMessages,
     setMessages,
     sendMessage,

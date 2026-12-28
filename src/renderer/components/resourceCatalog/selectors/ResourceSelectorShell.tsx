@@ -34,6 +34,7 @@ export type ResourceSelectorShellItem = {
   name: string
   emoji?: string
   avatarSrc?: string
+  icon?: ReactNode
   description?: string
   groupId?: string
   groupName?: string
@@ -491,7 +492,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
         props.onChange(id)
       }
     },
-    [isItemType, isMulti, items, props.onChange]
+    [isItemType, isMulti, items, props]
   )
 
   const handleSelectItem = useCallback(
@@ -658,7 +659,7 @@ export function ResourceSelectorShell<T extends ResourceSelectorShellItem>(props
         props.onChange([firstId])
       }
     },
-    [isItemType, isMulti, items, props.onChange, valueIds]
+    [isItemType, isMulti, items, props, valueIds]
   )
 
   const filterContent =

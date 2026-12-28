@@ -52,8 +52,13 @@ type ChatTopBarControlsProps = Omit<ChatConversationControlsProps, 'iconOnly' | 
 
 function ChatTopBarControls(props: ChatTopBarControlsProps) {
   const { iconOnly } = useConversationTopBarPortalLayout()
-
-  return <ChatConversationControls {...props} side="bottom" iconOnly={iconOnly} />
+  return (
+    <ChatConversationControls
+      {...props}
+      side="bottom"
+      iconOnly={iconOnly}
+    />
+  )
 }
 
 interface Props {
@@ -91,7 +96,7 @@ const Chat: FC<Props> = (props) => {
   const [topicDisplayMode] = usePreference('topic.tab.display_mode')
   const [citationPanelState, setCitationPanelState] = useState<CitationPanelState | null>(null)
   const [shouldMountCitationsPanel, setShouldMountCitationsPanel] = useState(false)
-  const [branchLocateMessageId, setBranchLocateMessageId] = useState<string | undefined>()
+  const [branchLocateState, setBranchLocateState] = useState<{ topicId: string; messageId: string } | null>(null)
   const setTopicBranchLiveState = useTopicBranchLiveStateSetter()
   const rightPanelActions = useRightPanelActions()
 
@@ -137,7 +142,6 @@ const Chat: FC<Props> = (props) => {
   }, [activeTopicId])
 
   useEffect(() => {
-    setBranchLocateMessageId(undefined)
     if (!activeTopicId) return
 
     setTopicBranchLiveState(activeTopicId, null)
@@ -224,9 +228,18 @@ const Chat: FC<Props> = (props) => {
     },
     [activeTopicId, setTopicBranchLiveState]
   )
+  const branchLocateMessageId =
+    branchLocateState && branchLocateState.topicId === activeTopicId ? branchLocateState.messageId : undefined
   const locateMessageId = locateToEnd ? undefined : (locateMessageIdProp ?? branchLocateMessageId)
+  const handleLocateBranchMessage = useCallback(
+    (messageId: string) => {
+      if (!activeTopicId) return
+      setBranchLocateState({ topicId: activeTopicId, messageId })
+    },
+    [activeTopicId]
+  )
   const handleLocateMessageHandled = useCallback(() => {
-    setBranchLocateMessageId(undefined)
+    setBranchLocateState(null)
     if (locateMessageIdProp || locateToEnd) {
       onLocateMessageHandledProp?.()
     }
@@ -235,7 +248,6 @@ const Chat: FC<Props> = (props) => {
     centerSurface?.content ??
     (activeTopic ? (
       <ChatContent
-        key={activeTopic.id}
         topic={activeTopic}
         onOpenCitationsPanel={handleOpenCitationsPanel}
         onNewTopic={props.onNewTopic}
@@ -254,7 +266,7 @@ const Chat: FC<Props> = (props) => {
       // the empty center rather than spinning forever. Same split as AgentChat.
       <ConversationCenterState state={props.topicPending ? 'loading' : 'empty'} />
     ))
-  // ChatContent is keyed by topic; keep width-derived layout state outside that remount boundary.
+  // Keep width-derived layout state outside ChatContent so topic switches reuse it in-place.
   const center = <ChatLayoutModeProvider>{centerContent}</ChatLayoutModeProvider>
 
   return (
@@ -264,6 +276,7 @@ const Chat: FC<Props> = (props) => {
       pane={props.pane}
       paneOpen={props.paneOpen}
       panePosition={props.panePosition}
+      hideLeftPane={centerSurface?.hideLeftPane}
       onPaneCollapse={props.onPaneCollapse}
       onPaneAutoCollapseChange={props.onPaneAutoCollapseChange}
       paneManualToggle={props.paneManualToggle}
@@ -350,7 +363,7 @@ const Chat: FC<Props> = (props) => {
         ) : undefined
       }
       center={center}
-      rightPane={<TopicRightPane.Viewport onLocateMessage={setBranchLocateMessageId} />}
+      rightPane={<TopicRightPane.Viewport onLocateMessage={handleLocateBranchMessage} />}
       centerId={centerSurface?.id ?? (showConversation ? 'chat-main' : undefined)}
       centerRef={centerSurface?.ref ?? (showConversation ? mainRef : undefined)}
       centerClassName={

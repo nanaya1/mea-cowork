@@ -12,6 +12,10 @@ import type { MainWindowInitData } from '@shared/types/mainWindow'
 import { navigateActiveTab } from './navigateActiveTab'
 import { useTabs } from './useTabs'
 
+function redirectLegacyCodePath(path: string): string {
+  return path.replace(/^\/app\/code(?=\?|$)/, '/settings/local-agents')
+}
+
 function useOpenSettingsRoute() {
   const { tabs, openTab, setActiveTab, updateTab } = useTabs()
   const settingsTabIdRef = useRef<string | null>(null)
@@ -98,12 +102,37 @@ function useMainRouteEventBridge(handleRoute: (path: string) => void) {
  *   re-attached (openTabInMainWindow rebuilt the window around it); same
  *   request-id dedupe, delivered to `attachTab`.
  *
- * Settings paths land in the singleton settings tab; everything else navigates the
- * active tab in place (no new tab chip).
+ * Settings and Notes requests reuse their existing tab, as do bare Knowledge, Chat and Agents
+ * requests; everything else goes through `openTab`'s exact-URL dedupe.
  */
+const BARE_REUSED_ROUTES: ReadonlySet<string> = new Set(['/app/knowledge', '/app/chat', '/app/agents'])
+
 export function useMainWindowNavigation() {
   const openSettingsRoute = useOpenSettingsRoute()
-  const { attachTab, activeTab, openTab, tabs, updateTab, setActiveTab } = useTabs()
+  const { attachTab, openTab, tabs, updateTab, setActiveTab, activeTabId, closeTabs } = useTabs()
+  const activeTab = tabs.find((tab) => tab.id === activeTabId)
+  useEffect(() => {
+    const legacyTabs = tabs.filter((tab) => tab.type === 'route' && redirectLegacyCodePath(tab.url) !== tab.url)
+    if (!legacyTabs.length) return
+    const activeLegacy = legacyTabs.find((tab) => tab.id === activeTabId)
+    const settings = tabs.find((tab) => tab.type === 'route' && isSettingsPath(tab.url))
+    if (!settings) {
+      openSettingsRoute(normalizeSettingsPath(redirectLegacyCodePath((activeLegacy ?? legacyTabs[0]).url)))
+      if (!activeLegacy) setActiveTab(activeTabId)
+      return
+    }
+    if (activeLegacy) {
+      updateTab(settings.id, {
+        url: redirectLegacyCodePath(activeLegacy.url),
+        title: i18n.t('settings.title'),
+        icon: undefined
+      })
+    }
+    closeTabs(
+      legacyTabs.map((tab) => tab.id),
+      activeLegacy ? settings.id : activeTabId
+    )
+  }, [tabs, activeTabId, openSettingsRoute, updateTab, closeTabs, setActiveTab])
   const pendingNotesTabIdRef = useRef<string | null>(null)
   useEffect(() => {
     pendingNotesTabIdRef.current = null
@@ -112,7 +141,8 @@ export function useMainWindowNavigation() {
   const handledNavigationRequestIdRef = useRef<number | null>(null)
 
   const handleRoute = useCallback(
-    (path: string) => {
+    (requestedPath: string) => {
+      const path = redirectLegacyCodePath(requestedPath)
       const catalog = legacyCatalogSearch(path)
       const to = catalog ? `/app/skills-connectors${defaultStringifySearch(catalog)}` : path
       if (isSettingsPath(to)) {
@@ -126,11 +156,20 @@ export function useMainWindowNavigation() {
         } else {
           pendingNotesTabIdRef.current = openTab(to)
         }
+      } else if (BARE_REUSED_ROUTES.has(to)) {
+        // A bare request carries no entity to show. An open tab of that route always has a query appended
+        // (the Knowledge page writes `?baseId=`), so exact-URL dedupe would open another tab. Activate the
+        // open one and leave its URL alone: resetting it to the bare path would drop its selection.
+        const openTabOfRoute =
+          tabs.find((tab) => tab.id === activeTabId && tab.type === 'route' && tab.url.split('?')[0] === to) ??
+          tabs.find((tab) => tab.type === 'route' && tab.url.split('?')[0] === to)
+        if (openTabOfRoute) setActiveTab(openTabOfRoute.id)
+        else openTab(to)
       } else {
         navigateActiveTab({ activeTab, openTab, updateTab }, to)
       }
     },
-    [openSettingsRoute, activeTab, openTab, tabs, updateTab, setActiveTab]
+    [openSettingsRoute, openTab, tabs, activeTab, activeTabId, updateTab, setActiveTab]
   )
 
   useIpcOn('navigation.open_route_requested', ({ to }) => handleRoute(to))

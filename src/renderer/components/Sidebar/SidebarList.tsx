@@ -76,7 +76,8 @@ function createAuxClickHandler(entry: ResolvedSidebarEntry, guardClick: SidebarC
   })
 }
 
-function preventMiddleClickAutoscroll(e: React.MouseEvent) {
+// Cancel middle-button autoscroll on press and Linux primary-selection paste on release.
+function preventMiddleClickDefault(e: React.MouseEvent) {
   if (e.button === 1) e.preventDefault()
 }
 
@@ -101,7 +102,8 @@ function IconList({ entries, active, onReorder, onContextMenuOpenChange }: ListP
                 aria-description={entry.statusLabel}
                 data-dnd-row-control
                 onClick={entry.disabled ? undefined : guardClick(entry.key, entry.onOpen)}
-                onMouseDown={preventMiddleClickAutoscroll}
+                onMouseDown={preventMiddleClickDefault}
+                onMouseUp={preventMiddleClickDefault}
                 onAuxClick={createAuxClickHandler(entry, guardClick)}
                 className={`relative flex h-9 w-9 items-center justify-center rounded-full transition-all duration-150 ${
                   isActive
@@ -147,7 +149,8 @@ function FullList({ entries, active, onReorder, onContextMenuOpenChange }: ListP
                   aria-description={entry.statusLabel}
                   data-dnd-row-control
                   onClick={entry.disabled ? undefined : guardClick(entry.key, entry.onOpen)}
-                  onMouseDown={preventMiddleClickAutoscroll}
+                  onMouseDown={preventMiddleClickDefault}
+                  onMouseUp={preventMiddleClickDefault}
                   onAuxClick={createAuxClickHandler(entry, guardClick)}
                   className={cn(
                     'rounded-lg',

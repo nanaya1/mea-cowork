@@ -1,3 +1,5 @@
+import { getAppEdition } from '@main/utils/appEdition'
+import type { AppEdition } from '@shared/types/appEdition'
 import type { ProgressInfo, UpdateInfo } from 'builder-util-runtime'
 import { CancellationError, CancellationToken, HttpError } from 'builder-util-runtime'
 import { eq } from 'drizzle-orm'
@@ -15,13 +17,11 @@ import { isWin } from '@main/core/platform'
 import { WindowType } from '@main/core/window/types'
 import { getAppLanguage, t } from '@main/i18n'
 import { regionService } from '@main/services/RegionService'
-import { getAppEdition } from '@main/utils/appEdition'
 import { generateUserAgent, getClientId } from '@main/utils/systemInfo'
 import { UpgradeChannel } from '@shared/data/preference/preferenceTypes'
 import { IpcError, IpcErrorCode } from '@shared/ipc/errors/IpcError'
 import type { AppUpdaterNotAvailablePayload } from '@shared/ipc/schemas/app'
 import type { OutputFor } from '@shared/ipc/types'
-import type { AppEdition } from '@shared/types/appEdition'
 import type { FailureFacts } from '@shared/types/errorReporting'
 import { APP_NAME, ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 import { isCancellation } from '@shared/utils/errorReporting'
@@ -256,8 +256,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   private async configureUpdaterForCheck() {
-    const { currentVersion, edition, ipCountry, region, testPlan, updateChannel, updateHeaders } =
-      await this.getUpdateRequest()
+    const { currentVersion, ipCountry, region, testPlan, updateChannel, updateHeaders } = await this.getUpdateRequest()
 
     autoUpdater.requestHeaders = {
       ...autoUpdater.requestHeaders,
@@ -265,7 +264,7 @@ export class AppUpdaterService extends BaseService {
     }
 
     logger.info(
-      `Using managed update feed for version ${currentVersion}, edition: ${edition}, testPlan: ${testPlan}, channel: ${updateChannel}, region: ${region} (IP country: ${ipCountry})`
+      `Using managed update feed for version ${currentVersion}, testPlan: ${testPlan}, channel: ${updateChannel}, region: ${region} (IP country: ${ipCountry})`
     )
     autoUpdater.channel = updateChannel
 

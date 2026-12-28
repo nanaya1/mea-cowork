@@ -9,6 +9,9 @@ export type IconDisplayContext = 'mini-app' | 'provider-list'
 
 export const miniAppContainedIcon: Readonly<IconDisplayConfig> = { scale: 5 / 7, borderRadius: 10 }
 const providerListContainedIcon: IconDisplayConfig = { scale: 5 / 7, borderRadius: 5 }
+export const SETTINGS_LIST_ICON_FRAME_CLASS = 'shrink-0 rounded-md border border-border-subtle'
+export const SETTINGS_LIST_TILE_RADIUS = 5
+
 const defaultIcon: IconDisplayConfig = { scale: 1.2 }
 
 const MINI_APP_ICON_DISPLAY_CONFIG: Readonly<Record<string, IconDisplayConfig>> = {

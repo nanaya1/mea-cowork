@@ -33,7 +33,7 @@ import { FeedbackDialog } from '../FeedbackDialog'
 
 function ControlledFeedbackDialog() {
   const [open, setOpen] = useState(true)
-  return <FeedbackDialog open={open} onOpenChange={setOpen} />
+  return <FeedbackDialog open={open} onOpenChange={setOpen} settingsLayout />
 }
 
 describe('FeedbackDialog', () => {

@@ -5,11 +5,15 @@ import { useTopicDbRefreshOnAwaitingApproval, useTopicStreamStatus } from './use
 
 export function useChatWithHistory(
   topicId: string,
-  initialMessages: CherryUIMessage[],
-  refresh: () => Promise<CherryUIMessage[]>
+  initialMessagesOrRefresh: CherryUIMessage[] | (() => Promise<CherryUIMessage[] | void>),
+  maybeRefresh?: () => Promise<CherryUIMessage[] | void>
 ) {
+  const initialMessages = typeof initialMessagesOrRefresh === 'function' ? [] : initialMessagesOrRefresh
+  const refresh = typeof initialMessagesOrRefresh === 'function' ? initialMessagesOrRefresh : maybeRefresh ?? (async () => [])
   const commands = useStreamCommands(topicId, initialMessages)
   const { activeExecutions } = useTopicStreamStatus(topicId)
-  useTopicDbRefreshOnAwaitingApproval(topicId, refresh)
+  useTopicDbRefreshOnAwaitingApproval(topicId, async () => {
+    await refresh()
+  })
   return { ...commands, activeExecutions }
 }

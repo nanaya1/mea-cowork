@@ -115,7 +115,7 @@ export class SkillRemoteUpdateError extends Error {
  * library. They are mirrored into `CLAUDE_CONFIG_DIR/skills` (where the Claude Agent
  * SDK discovers them) at install / uninstall / startup reconcile — see `linkMirror` /
  * `reconcileSkills`. Per-session the SDK is given only a name whitelist
- * (`buildSkillWhitelist`), so the mirror is never mutated at session-build time.
+ * (`buildClaudeSkillScope`), so the mirror is never mutated at session-build time.
  *
  * Skill library metadata lives in `agent_global_skill`. Per-agent enablement
  * state lives in the `agent_skill` join table.
@@ -189,20 +189,12 @@ export class SkillService {
     return agentGlobalSkillService.getByFolderName(folderName)
   }
 
-  /**
-   * Resolve the absolute path a skill with the given name would live at under
-   * the global Skills storage root.
-   */
-  getSkillDirectory(name: string): string {
-    return this.getSkillStoragePath(sanitizeFolderName(name))
-  }
-
   /** Resolve the app-owned directory for an installed skill. */
   getInstalledSkillDirectory(skill: Pick<InstalledSkill, 'folderName' | 'source' | 'sourceUrl'>): string {
     const rootPath = path.resolve(application.getPath('feature.agents.skills'))
     const skillPath = path.resolve(rootPath, skill.folderName)
     const relativePath = path.relative(rootPath, skillPath)
-    if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+    if (!relativePath || isOutsidePath(relativePath)) {
       throw new Error(`Invalid managed Skill folder: ${skill.folderName}`)
     }
     return skillPath
@@ -765,11 +757,20 @@ export class SkillService {
     const metadata = await parseSkillMetadata(skillDir, path.basename(skillDir), 'skills')
 
     const skillsRoot = path.resolve(application.getPath('feature.agents.skills'))
-    const isInPlace = path.resolve(path.dirname(skillDir)) === skillsRoot
-    const folderName =
-      provenance.replacing?.folderName ?? (isInPlace ? path.basename(skillDir) : sanitizeFolderName(metadata.filename))
+    const sourceParent = path.resolve(path.dirname(skillDir))
+    const resolvedSkillsRoot =
+      source === 'local' && sourceParent !== skillsRoot
+        ? await fs.promises.realpath(skillsRoot).catch((error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return skillsRoot
+            throw error
+          })
+        : skillsRoot
+    const isInPlace = sourceParent === resolvedSkillsRoot
+    const folderName = isInPlace ? path.basename(skillDir) : sanitizeFolderName(metadata.filename)
 
     const existing = this.findCatalogSkillCaseInsensitive(folderName)
+    const reimportingLocal =
+      source === 'local' && isInPlace && existing?.source === 'local' && existing.folderName === folderName
     if (existing) {
       // Only the same source + exact origin may replace a folder. The narrow legacy skills.sh path
       // upgrades a prior repo-root URL after an explicit reinstall resolves the same folder.
@@ -778,7 +779,7 @@ export class SkillService {
         (existing.id === provenance.replacing?.id ||
           (existing.sourceUrl ?? null) === (sourceUrl ?? null) ||
           this.isLegacySkillsShReinstall(existing, sourceUrl, folderName))
-      if (!sameOrigin) {
+      if (!sameOrigin && !reimportingLocal) {
         throw new Error(
           `Folder name "${folderName}" is already used by a ${existing.source} skill; ` +
             `refusing to overwrite it with a ${source} install.`
@@ -802,7 +803,7 @@ export class SkillService {
 
     const contentHash = await this.installer.computeContentHash(skillDir)
     const destFolderName = existing?.folderName ?? folderName
-    const destPath = this.getSkillStoragePath(destFolderName)
+    const destPath = isInPlace && destFolderName === folderName ? skillDir : this.getSkillStoragePath(destFolderName)
 
     await fs.promises.mkdir(path.dirname(destPath), { recursive: true })
     await this.installer.install(skillDir, destPath)

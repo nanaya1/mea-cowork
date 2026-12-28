@@ -446,7 +446,7 @@ const ChannelDetail: FC<ChannelDetailProps> = ({ channelDef }) => {
   const { t } = useTranslation()
 
   // SWR-managed remote data
-  const { channels, isLoading, mutate, createChannel, updateChannel, deleteChannel } = useChannels(channelDef.type)
+  const { channels, isLoading, mutate, createChannel, updateChannel, deleteChannel } = useChannels({ type: channelDef.type })
   const { agents: agentList } = useAgents()
   const agents = useMemo(() => (agentList ?? []).map((a) => ({ id: a.id, name: a.name ?? a.id })), [agentList])
 

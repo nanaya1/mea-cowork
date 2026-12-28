@@ -36,7 +36,7 @@ describe('diagnosticsHandlers', () => {
   })
 
   it('passes the trusted caller window id to export', async () => {
-    const input = { includeChatRecords: false, includeLogs: true, includeTraces: false, range: '24h' as const }
+    const input = { includeLogs: true, includeChatRecords: false, includeTraces: false, range: '24h' as const }
     serviceMocks.exportBundle.mockResolvedValue({ status: 'canceled' })
 
     await expect(diagnosticsHandlers['diagnostics.bundle.export'](input, { senderId: 'main-window' })).resolves.toEqual(
@@ -50,7 +50,7 @@ describe('diagnosticsHandlers', () => {
     const input = { bundleId: '123e4567-e89b-42d3-a456-426614174000' }
     await expect(
       diagnosticsHandlers['diagnostics.bundle.upload'](
-        { description: 'test', includeLogs: true, includeChatRecords: false, includeTraces: false, range: '24h' },
+        { description: 'test', includeLogs: true, includeTraces: false, range: '24h' },
         ctx
       )
     ).rejects.toThrow('Diagnostic upload is disabled')

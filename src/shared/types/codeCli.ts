@@ -4,7 +4,6 @@ export enum CodeCli {
   OPEN_CODE = 'opencode',
   OPENCLAW = 'openclaw',
   DEEPSEEK_HARNESS = 'deepseek-harness',
-  GEMINI_CLI = 'gemini-cli',
   ANTIGRAVITY_CLI = 'antigravity-cli',
   QWEN_CODE = 'qwen-code',
   KIMI_CODE = 'kimi-code',
@@ -12,7 +11,9 @@ export enum CodeCli {
   GITHUB_COPILOT_CLI = 'github-copilot-cli',
   PI = 'pi',
   HERMES = 'hermes',
-  MINIMAX_CODE = 'minimax-code'
+  MINIMAX_CODE = 'minimax-code',
+  /** @deprecated Retained for legacy config drafts and migration tests. */
+  GEMINI_CLI = 'gemini-cli'
 }
 
 export const DEEPSEEK_HARNESS_AGENT_PRESETS = ['inherit', 'standard', 'code', 'minimal'] as const
@@ -72,7 +73,6 @@ export const CLI_OWN_LOGIN_PROVIDER_ID = 'meacowork:cli-own-login'
 export const LOGIN_CAPABLE_CLI_TOOLS: ReadonlySet<CodeCli> = new Set([
   CodeCli.CLAUDE_CODE,
   CodeCli.OPENAI_CODEX,
-  CodeCli.GEMINI_CLI,
   CodeCli.ANTIGRAVITY_CLI,
   CodeCli.QWEN_CODE,
   CodeCli.KIMI_CODE,
@@ -90,6 +90,8 @@ export const LOGIN_CAPABLE_CLI_TOOLS: ReadonlySet<CodeCli> = new Set([
  */
 export const CLI_API_GATEWAY_PROVIDER_ID = 'meacowork:api-gateway'
 
+export const DEEPSEEK_HARNESS_GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'
+
 /**
  * Fixed ASCII provider-name segment for the gateway in CLI config keys (`meacowork-gateway`).
  * The synthetic provider's card title is the localized "统一网关" (Unified Gateway), which would
@@ -105,15 +107,15 @@ export function isApiGatewayProviderId(id: string): boolean {
 /**
  * CLI tools that can be backed by the local API gateway. The gateway exposes
  * Anthropic (`/v1/messages`), OpenAI (`/v1/chat/completions`, `/v1/responses`),
- * and Gemini (`/v1beta/models/*`) dialects, so Gemini CLI and Antigravity route
- * through the gateway too. OpenClaw is excluded because it has its own gateway sync path.
+ * and Gemini (`/v1beta/models/*`) dialects, so Antigravity routes
+ * through the gateway too. OpenClaw syncs gateway-backed models through its native configuration.
  */
 export const GATEWAY_CAPABLE_CLI_TOOLS: ReadonlySet<CodeCli> = new Set([
   CodeCli.CLAUDE_CODE,
   CodeCli.OPENAI_CODEX,
-  CodeCli.GEMINI_CLI,
   CodeCli.ANTIGRAVITY_CLI,
   CodeCli.OPEN_CODE,
+  CodeCli.OPENCLAW,
   CodeCli.QWEN_CODE,
   CodeCli.KIMI_CODE,
   CodeCli.PI,

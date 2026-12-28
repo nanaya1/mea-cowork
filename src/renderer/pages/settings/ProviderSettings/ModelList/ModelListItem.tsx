@@ -68,7 +68,7 @@ const ModelListItem: React.FC<ModelListItemProps> = ({
 
   return (
     <div ref={ref} className={modelListClasses.row}>
-      <RowFlex className={modelListClasses.rowMain}>
+      <RowFlex className="min-w-0 flex-1 items-center gap-2.5 self-center">
         {(() => {
           return Icon ? (
             <span className={modelListClasses.rowAvatar}>
@@ -80,7 +80,7 @@ const ModelListItem: React.FC<ModelListItemProps> = ({
             </Avatar>
           )
         })()}
-        <div className={modelListClasses.rowBody}>
+        <div className="min-w-0 flex-1">
           <div className="flex h-7 min-w-0 items-center gap-1.5">
             <span className="inline-flex h-7 min-w-0 shrink select-text items-center overflow-hidden text-ellipsis whitespace-nowrap text-left font-normal text-foreground text-sm leading-none">
               {model.name}
@@ -88,7 +88,7 @@ const ModelListItem: React.FC<ModelListItemProps> = ({
           </div>
         </div>
       </RowFlex>
-      <RowFlex className={modelListClasses.rowActions}>
+      <RowFlex className="ml-auto min-w-0 shrink-0 items-center gap-2 self-center">
         <div className={modelListClasses.rowActionsCluster}>
           <div className={modelListClasses.rowCapabilityStrip}>
             <div className={modelListClasses.rowCapabilityTagCluster}>

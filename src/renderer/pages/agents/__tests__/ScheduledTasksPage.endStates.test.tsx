@@ -77,7 +77,8 @@ function task(status: ScheduledTaskListItem['status'], index = 0): ScheduledTask
 
 async function openPage(
   withHistory = true,
-  legacy?: 'missing' | 'unlinked' | 'error' | 'empty' | 'outside' | 'pending' | 'delayed'
+  legacy?: 'missing' | 'unlinked' | 'error' | 'empty' | 'outside' | 'pending' | 'delayed',
+  { tasksPerStatus = 2 }: { tasksPerStatus?: number } = {}
 ) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const availability = { recent: true }
@@ -85,7 +86,9 @@ async function openPage(
     recent: { kind: 'executed', result: 'recent stored result' },
     older: { result: 'old sentinel\n<script>plain text</script>' }
   }
-  const tasks = Array.from({ length: 51 }, (_, index) => statuses.map((status) => task(status, index))).flat()
+  const tasks = Array.from({ length: tasksPerStatus }, (_, index) =>
+    statuses.map((status) => task(status, index))
+  ).flat()
   vi.spyOn(dataApiService, 'get').mockImplementation(async (path, options) => {
     const query = options?.query as
       | { status?: string | string[]; page?: number; limit?: number; ids?: string[] }
@@ -215,7 +218,7 @@ it('refreshes the selected list after creation without opening the new task', as
 
 it('combines paused and missed tasks into one paginated group while keeping other pages independent', async () => {
   const user = userEvent.setup()
-  await openPage()
+  await openPage(true, undefined, { tasksPerStatus: 51 })
   const completed = await screen.findByRole('region', { name: 'Completed' })
   const paused = await screen.findByRole('region', { name: 'Paused' })
   await within(completed).findByRole('button', { name: /completed task 49 Owner completed-owner-49/ })

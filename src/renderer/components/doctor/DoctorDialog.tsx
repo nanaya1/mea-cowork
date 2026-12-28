@@ -25,12 +25,20 @@ const PANEL_TITLE_KEYS = {
 export interface DoctorDialogParams {
   readonly initialPanel: DoctorPanel
   readonly initialDescription?: string
+  readonly chatTopicId?: string
   readonly initialRunTier?: DoctorRunTier
+  readonly settingsLayout?: boolean
 }
 
 type DoctorDialogProps = DoctorDialogParams & PopupInjectedProps<Record<string, never>>
 
-export function DoctorDialog({ initialDescription, initialPanel, initialRunTier, open, resolve }: DoctorDialogProps) {
+export function DoctorDialog({
+  initialDescription,
+  initialPanel,
+  initialRunTier,
+  open,
+  resolve
+}: DoctorDialogProps) {
   const { t } = useTranslation()
   const activeInitialPanel = initialPanel === 'report' ? 'export' : initialPanel
   const panelHeadingRef = useRef<HTMLDivElement>(null)
@@ -141,6 +149,7 @@ export function DoctorDialog({ initialDescription, initialPanel, initialRunTier,
             />
           </Suspense>
         ) : null}
+
       </DialogContent>
     </Dialog>
   )

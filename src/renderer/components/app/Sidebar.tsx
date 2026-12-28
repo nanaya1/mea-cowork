@@ -1,4 +1,4 @@
-import { arrayMove } from '@dnd-kit/sortable'
+import { arrayMove } from '@dnd-kit/helpers'
 import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'

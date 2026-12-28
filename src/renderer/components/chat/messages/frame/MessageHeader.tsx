@@ -28,6 +28,7 @@ interface Props {
   model?: Model
   isGroupContextMessage?: boolean
   showModelIdentity?: boolean
+  showHeader?: boolean
   actionsSlot?: ReactNode
   contentSlot?: ReactNode
   footerSlot?: ReactNode

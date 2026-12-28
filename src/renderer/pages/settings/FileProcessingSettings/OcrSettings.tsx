@@ -2,7 +2,7 @@ import type { FC } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { SettingsContentColumn, SettingsCapabilitySection } from '@renderer/components/SettingsPrimitives'
+import { SettingsContentColumn, SettingsPageHeader } from '@renderer/components/SettingsPrimitives'
 import { useAvailableFileProcessors } from '@renderer/hooks/useAvailableFileProcessors'
 import { useTheme } from '@renderer/hooks/useTheme'
 
@@ -74,11 +74,30 @@ const OcrSettings: FC<OcrSettingsProps> = ({ embedded = false }) => {
     content
   ) : (
     <SettingsContentColumn theme={themeMode}>
-      <SettingsCapabilitySection
-        icon={<span className="text-xs leading-none font-semibold">OCR</span>}
-        title={t('settings.tool.file_processing.features.image_to_text.title')}>
-        {content}
-      </SettingsCapabilitySection>
+      <SettingsPageHeader
+        title={t('settings.tool.file_processing.features.image_to_text.title')}
+        help={t('settings.tool.file_processing.features.image_to_text.tooltip')}
+      />
+      {activeEntry ? (
+        <ProcessorPanel
+          entry={activeEntry}
+          entries={menuEntries}
+          selectionDisabled={availableProcessors.status !== 'ready'}
+          onSelectEntry={(entry) => setActiveKey(entry.key)}
+          onSetApiKeys={setApiKeys}
+          onSetCapabilityField={setCapabilityField}
+          onSetDefaultProcessor={setDefaultProcessor}
+          onSetLanguageOptions={setLanguageOptions}
+        />
+      ) : availableProcessors.status === 'error' ? (
+        <div className="flex h-full min-h-55 items-center justify-center text-sm text-foreground-tertiary">
+          {t('settings.tool.file_processing.errors.load_processors_failed')}
+        </div>
+      ) : (
+        <div className="flex h-full min-h-55 items-center justify-center text-sm text-foreground-tertiary">
+          {t('common.no_results')}
+        </div>
+      )}
     </SettingsContentColumn>
   )
 }

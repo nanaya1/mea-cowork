@@ -308,7 +308,7 @@ const DeviceConnectionsSettings: FC = () => {
               if (endpoint === null) setSelectedAddress('auto')
               setEndpointDialogOpen(false)
             }}
-            onCancel={() => setEndpointDialogOpen(false)}
+            onClose={() => setEndpointDialogOpen(false)}
           />
         </DialogContent>
       </Dialog>
@@ -613,7 +613,7 @@ const DeviceConnectionsSettings: FC = () => {
             )}
           </div>
         )}
-        {downloadsEnabled && <MobileAppShowcase />}
+        {downloadsEnabled && <MobileAppShowcase isScanning={pairingActive && !!invitation} />}
       </div>
     </SettingsContentColumn>
   )

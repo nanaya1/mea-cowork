@@ -11,10 +11,11 @@ import {
 } from '@sentry/electron/renderer'
 
 import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
+import { version } from '../../../package.json'
 import { hasReportingOwner, isCancellation } from '@shared/utils/errorReporting'
 import { getSentryBuildContext, getSentryLogContext, sanitizeSentryEvent } from '@shared/utils/sentry'
 
-import { name, version } from '../../../package.json'
+import { name } from '../../../package.json'
 import { loggerService, resolveWindowSourceFromMeta } from './LoggerService'
 
 /**

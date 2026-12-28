@@ -4,7 +4,6 @@ sources:
   - src/main/services/AppUpdaterService.ts
   - resources/meacowork/release-history.json
   - electron-builder.yml
-  - electron-builder.cn.config.cjs
   - dev-app-update.yml
   - package.json
 ---
@@ -13,7 +12,7 @@ sources:
 
 ## Overview
 
-Cherry Studio clients check for updates through the managed release service at `https://releases.cherry-ai.com`. The client selects an edition-specific update channel and sends application, edition, client, platform, and region metadata. The release service owns target-version selection, regional mirrors, rollout policy, and required upgrade gateways.
+Cherry Studio clients check for updates through the managed release service at `https://releases.cherry-ai.com`. The client selects its update channel and sends application, package identity, client, platform, and region metadata. The release service owns target-version selection, regional mirrors, rollout policy, and required upgrade gateways.
 
 The in-app release history follows the same managed path. Stable release preparation updates `resources/meacowork/release-history.json`, the release workflow publishes that generated file as a release asset, and clients fetch `/release-history.json` through the managed release service. The service selects GitHub or GitCode according to the request region. Each build also bundles the file as an offline fallback.
 
@@ -28,13 +27,13 @@ The in-app release history follows the same managed path. Stable release prepara
 
 ## Channels
 
-The global and China editions use separate electron-updater channels:
+The desktop package uses these electron-updater channels:
 
-- `latest` / `latest-cn`: stable release channels.
-- `rc` / `rc-cn`: release candidate channels.
-- `beta` / `beta-cn`: beta release channels.
+- `latest` for stable releases.
+- `rc` for release candidates.
+- `beta` for beta releases.
 
-When the test plan is disabled, the client selects its edition's stable channel. When it is enabled, the client uses the edition-specific RC or Beta channel selected in settings. Edition comes from packaged metadata and is independent of `X-Region`, so changing network region cannot move an installation between product update channels.
+When the test plan is disabled, the client uses the stable channel. When enabled, it uses the RC or Beta channel selected in settings. Network and account regions do not change the selected update channel.
 
 ## Request Contract
 
@@ -46,16 +45,18 @@ Before each update check, the client preserves existing updater headers and sets
 | `App-Name` | Application name |
 | `App-Version` | Installed version with a `v` prefix |
 | `OS` | `process.platform` value |
-| `X-Edition` | `cn` for the China package, otherwise `global` |
+| `X-Edition` | `global` for the unified package |
 | `X-Region` | `cn` for China, otherwise `global` |
 | `User-Agent` | Generated Cherry Studio user agent |
 | `Cache-Control` | `no-cache` |
 
-The selected electron-updater channel determines which edition-specific manifest the client requests; no separate release-channel header is sent.
+The selected electron-updater channel determines which update manifest the client requests; no separate release-channel header is sent.
+
+Update checks run independently of account session recovery. The CN macOS compatibility package uses the CN stable feed with `X-Desktop-Update-Bridge: cn-macos`, preserving the stored preview-channel preference. Releases selects a newer compatible target.
 
 ## Differential Downloads
 
-NSIS builds generate differential packages and companion `.blockmap` assets. The existing release workflow uploads these assets and mirrors them to GitCode alongside the installers. Global, China edition and development generic feeds use single-range requests (`useMultipleRangeRequest: false`); HTTP 206 support does not imply multipart-range support.
+NSIS builds generate differential packages and companion `.blockmap` assets. The existing release workflow uploads these assets and mirrors them to GitCode alongside the installers. Desktop and development generic feeds use single-range requests (`useMultipleRangeRequest: false`); HTTP 206 support does not imply multipart-range support.
 
 The client enables electron-updater's native differential downloader while keeping the existing managed feed, target-version selection and regional mirror routing. Where the platform updater supports differential downloading, it reuses its cached base and fetches changed ranges to reconstruct a complete package. Missing blockmaps, missing base packages or differential download errors fall back to the updater's full download path. Existing installations without usable base metadata may need a full update before benefiting from differential downloads.
 

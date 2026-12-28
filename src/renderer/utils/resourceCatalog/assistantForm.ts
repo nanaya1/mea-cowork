@@ -7,7 +7,7 @@ import { DEFAULT_CONTEXT_SETTINGS } from '@shared/data/types/contextSettings'
 // Form state
 // ---------------------------------------------------------------------------
 
-type CustomParameter = AssistantSettings['customParameters'][number]
+type CustomParameter = NonNullable<AssistantSettings['customParameters']>[number]
 
 // Fallbacks applied only when the backend row doesn't have a value — mirrors
 // original AssistantModelSettings defaults. `enable*` is false by default

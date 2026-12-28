@@ -579,7 +579,7 @@ const AgentChat = ({
     paneOpen,
     panePosition,
     showLeftPane,
-    partsByMessageId: sessionSnapshot ? runtime.partsByMessageId : EMPTY_PARTS,
+    partsByMessageId: (sessionSnapshot ? runtime.partsByMessageId : EMPTY_PARTS) as unknown as Record<string, CherryMessagePart[]>,
     resourcePane,
     resourcePaneRevealRequest,
     rightPanelDefaultOpen: sessionPaneOpen,

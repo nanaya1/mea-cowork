@@ -1,5 +1,4 @@
 import type { ISeeder } from '../types'
-import { AgentSessionContextSeeder } from './seeders/AgentSessionContextSeeder'
 import { AgentSessionMessageTreeSeeder } from './seeders/AgentSessionMessageTreeSeeder'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
 import { BuiltinAssistantInstructionsUpgradeSeeder } from './seeders/builtinAssistantInstructionsUpgradeSeeder'
@@ -36,7 +35,6 @@ import { XuelangDefaultModelSeeder } from './seeders/xuelangDefaultModelSeeder'
 export const seeders: ISeeder[] = [
   new ExternalSkillExportUpgradeSeeder(),
   new RetiredAgentRuntimeSeeder(),
-  new AgentSessionContextSeeder(),
   new AgentSessionMessageTreeSeeder(),
   new KnowledgeBaseOrderSeeder(),
   new BrowserCapabilityUpgradeSeeder(),

@@ -316,7 +316,7 @@ const SelectionAssistantSettings: FC = () => {
               />
             </SettingRow>
           </SettingGroup>
-          <SelectionActionsList actionItems={actions} setActionItems={setActionItems} />
+          <SelectionActionsList actionItems={actions} setActionItems={setActionItems} disabled={false} />
           {/* Wayland sessions report no program name, so filter mode never applies there. */}
           {!isLinuxWaylandDisplay && (
             <SettingGroup theme={theme}>

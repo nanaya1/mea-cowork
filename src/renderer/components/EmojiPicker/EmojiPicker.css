@@ -18,26 +18,46 @@ body[os='windows'] .meacowork-emoji-picker-react .epr-emoji-native {
   font-weight: var(--font-weight-regular);
 }
 
-.meacowork-emoji-picker-react .epr-category-nav {
-  padding-top: 6px;
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-category-nav {
+  padding: 4px 12px 6px;
+}
+
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-header .epr-search-container input {
+  font-size: var(--font-size-body-sm);
 }
 
 .meacowork-emoji-picker-react .epr-emoji-list {
   padding-bottom: var(--epr-horizontal-padding);
 }
 
-.meacowork-emoji-picker-react .epr-cat-btn {
+.EmojiPickerReact.meacowork-emoji-picker-react button.epr-emoji {
+  border-radius: 8px;
+}
+
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn {
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
-.meacowork-emoji-picker-react .epr-cat-btn:focus::before {
-  top: 50%;
-  right: auto;
-  bottom: auto;
-  left: 50%;
-  width: var(--epr-category-navigation-button-size);
-  height: var(--epr-category-navigation-button-size);
-  transform: translate(-50%, -50%);
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn:hover,
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn.epr-active,
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn:focus-visible {
+  background-color: var(--accent);
+  color: var(--foreground);
+}
+
+/* The vendor's white focus ring is replaced by a visible keyboard-only ring. */
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn:focus::before {
+  display: none;
+}
+
+.EmojiPickerReact.meacowork-emoji-picker-react .epr-cat-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }

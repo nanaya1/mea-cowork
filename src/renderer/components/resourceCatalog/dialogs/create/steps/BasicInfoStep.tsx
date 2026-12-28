@@ -36,15 +36,37 @@ const EMPTY_MODEL_LABELS: ModelLabels = {
 type ModelFieldProps = {
   form: UseFormReturn<ResourceCreateWizardFormValues>
   portalContainer: HTMLElement | null
-  modelLabels: ModelLabels
-  setModelLabels: (labels: ModelLabels) => void
+  modelLabels?: ModelLabels
+  setModelLabels?: (labels: ModelLabels) => void
   modelFilter?: ModelSelectorFilter
   isModelDisabled?: ModelSelectorFilter
   onSettingsNavigate?: (navigate: () => void) => void
 }
 
+export function CreateModelField({
+  form,
+  portalContainer,
+  modelLabels,
+  setModelLabels,
+  modelFilter,
+  isModelDisabled,
+  onSettingsNavigate,
+  includeAgentOnlyModels = false,
+  labelClassName = 'font-medium'
+}: ModelFieldProps & { includeAgentOnlyModels?: boolean; labelClassName?: string }) {
+  const { t } = useTranslation()
+  const [localModelLabels, setLocalModelLabels] = useState<ModelLabels>(EMPTY_MODEL_LABELS)
+  const modelLabelsValue = modelLabels ?? localModelLabels
+  const setModelLabelsValue = setModelLabels ?? setLocalModelLabels
+  return <CompactModelField form={form} name="modelId" includeAgentOnlyModels={includeAgentOnlyModels} label={t('common.model')}
+    labelClassName={labelClassName} filter={modelFilter} isModelDisabled={isModelDisabled}
+    portalContainer={portalContainer} modelLabels={modelLabelsValue} setModelLabels={setModelLabelsValue}
+    onSettingsNavigate={onSettingsNavigate}
+    triggerClassName="h-9 rounded-md border border-input bg-transparent px-3 hover:bg-accent/50 aria-expanded:bg-accent/50" />
+}
+
 type BasicInfoStepProps = {
-  active: boolean
+  active?: boolean
   disabled: boolean
   onImagePendingChange: (pending: boolean) => void
   form: UseFormReturn<ResourceCreateWizardFormValues>
@@ -100,8 +122,8 @@ function AgentRuntimeModelFields({
         filter={modelFilter}
         isModelDisabled={isModelDisabled}
         portalContainer={portalContainer}
-        modelLabels={modelLabels}
-        setModelLabels={setModelLabels}
+        modelLabels={modelLabels ?? EMPTY_MODEL_LABELS}
+        setModelLabels={setModelLabels ?? (() => undefined)}
         onSettingsNavigate={onSettingsNavigate}
         triggerClassName="h-9 rounded-md border border-input bg-transparent px-3 hover:bg-accent/50 aria-expanded:bg-accent/50"
       />

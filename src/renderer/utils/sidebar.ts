@@ -103,12 +103,14 @@ const SIDEBAR_APP_DEFINITIONS = [
   },
   {
     id: 'code_tools',
-    routePrefix: '/app/code'
+    routePrefix: '/settings/local-agents'
   },
   {
     id: 'notes',
     routePrefix: '/app/notes'
-  }
+  },
+  { id: 'api_gateway', routePrefix: '/app/api-gateway' },
+  { id: 'usage', routePrefix: '/app/usage' }
 ] as const satisfies readonly SidebarAppDefinition[]
 
 export type SidebarAppId = (typeof SIDEBAR_APP_DEFINITIONS)[number]['id']

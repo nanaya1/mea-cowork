@@ -11,6 +11,7 @@ import { type ChannelEventSchemas, channelRequestSchemas } from './channel'
 import { citationRequestSchemas } from './citation'
 import { codeCliRequestSchemas } from './codeCli'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
+import { conversationImportRequestSchemas } from './conversationImport'
 import { deepSeekHarnessRequestSchemas } from './deepSeekHarness'
 import { diagnosticsRequestSchemas } from './diagnostics'
 import { doctorRequestSchemas } from './doctor'
@@ -75,6 +76,7 @@ export const ipcRequestSchemas = {
   ...enterpriseRequestSchemas, // [enterprise]
   ...citationRequestSchemas,
   ...codeCliRequestSchemas,
+  ...conversationImportRequestSchemas,
   ...computerUseRequestSchemas,
   ...deepSeekHarnessRequestSchemas,
   ...diagnosticsRequestSchemas,

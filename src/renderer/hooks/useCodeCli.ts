@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
@@ -63,9 +63,8 @@ function getToolState(toolId: CodeCliId, configs: CodeCliConfigs): CodeCliToolSt
   return { ...state, providers }
 }
 
-export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (tool: CodeCli) => void) => {
-  const [storedConfigs, setConfigs] = usePreference(PREFERENCE_KEY)
-  const configs = useMemo(() => normalizeVirtualProviders(storedConfigs), [storedConfigs])
+export const useCodeCli = (selectedCliTool: CodeCli = DEFAULT_TOOL) => {
+  const [configs, setConfigs] = usePreference(PREFERENCE_KEY)
 
   // Mirror configs in a ref so sequential writes read the freshest value.
   // A write queue serialises patchToolState calls so two concurrent writes
@@ -74,27 +73,14 @@ export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (
   configsRef.current = configs
   const writeQueueRef = useRef(new Sequencer())
 
-  const [selectedCliTool, setSelectedCliTool] = useState<CodeCli>(initialTool)
-
-  useEffect(() => setSelectedCliTool(initialTool), [initialTool])
-
-  const selectTool = useCallback(
-    (tool: CodeCli) => {
-      setSelectedCliTool(tool)
-      onToolChange?.(tool)
-    },
-    [onToolChange]
-  )
-
-  const currentToolState = useMemo(() => getToolState(selectedCliTool, configs), [selectedCliTool, configs])
+  const normalizedConfigs = useMemo(() => normalizeVirtualProviders(configs), [configs])
+  const currentToolState = useMemo(() => getToolState(selectedCliTool, normalizedConfigs), [selectedCliTool, normalizedConfigs])
 
   const currentProviderId = currentToolState.current
   const currentProviderConfig = useMemo(
     () => (currentProviderId ? (currentToolState.providers[currentProviderId] ?? null) : null),
     [currentToolState, currentProviderId]
   )
-  const selectedTerminal = currentToolState.terminal
-  const directory = currentToolState.directory
   const providerConfigs = currentToolState.providers
 
   const patchToolState = useCallback(
@@ -213,19 +199,15 @@ export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (
   }, [setDirectory])
 
   return {
-    configs,
     selectedCliTool,
     currentToolState,
     currentProviderId,
     currentProviderConfig,
     providerConfigs,
-    directory,
-    selectedTerminal,
     upsertProviderConfig,
     deleteProviderConfig,
     setCurrentProvider,
     reorderProviders,
-    selectTool,
     setTerminal,
     setDirectory,
     selectFolder

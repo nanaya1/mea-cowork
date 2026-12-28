@@ -253,7 +253,7 @@ const QuickAssistantSettings: FC<QuickAssistantSettingsProps> = ({ embedded = fa
       )}
       {enableQuickAssistant && (
         <div className="mx-auto mt-5 h-115 w-full overflow-hidden rounded-[10px] border-[0.5px] border-border bg-background">
-          <HomeWindow draggable={false} />
+          <HomeWindow />
         </div>
       )}
     </>

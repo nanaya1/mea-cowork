@@ -1,11 +1,7 @@
+import { buildMcpWireToolId } from '../../tools/mcpSourcePolicy'
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildClaudeMcpToolName,
-  type ClaudeToolDescriptor,
-  matchesClaudeToolRule,
-  resolveClaudeToolAccess
-} from '../toolRules'
+import { type ClaudeToolDescriptor, matchesClaudeToolRule, resolveClaudeToolAccess } from '../toolRules'
 
 describe('Claude Code tool rules', () => {
   const read: ClaudeToolDescriptor = {
@@ -27,7 +23,7 @@ describe('Claude Code tool rules', () => {
   }
 
   const mcpSearch: ClaudeToolDescriptor = {
-    id: buildClaudeMcpToolName('docs', 'search_docs'),
+    id: 'mcp__docs__searchDocs',
     name: 'search_docs',
     origin: 'mcp',
     sourceId: 'server-1',
@@ -51,7 +47,7 @@ describe('Claude Code tool rules', () => {
   it('matches legacy server-name rules for the renamed builtin-tools server', () => {
     const builtinSearch: ClaudeToolDescriptor = {
       ...mcpSearch,
-      id: buildClaudeMcpToolName('meacowork-tools', 'web_search'),
+      id: buildMcpWireToolId('meacowork-tools', 'web_search'),
       name: 'web_search',
       sourceId: 'builtin',
       sourceName: 'meacowork-tools',

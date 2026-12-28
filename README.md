@@ -89,7 +89,7 @@ MEA Cowork is a desktop client that supports multiple LLM providers, available o
 - 🎨 Generate and edit images with supported image models.
 - 🔤 Translate text and documents, and use quick translation from other apps.
 - 🔍 Search the web, read pages, and find content across your conversations and knowledge bases.
-- 🧩 Open web-based tools through Mini Apps, or use the API Gateway to connect other applications to your configured models.
+- 🧩 Open web-based tools through Mini Apps, or use the Unified Gateway to connect other applications to your configured models.
 
 ## Voice & Workspace
 
