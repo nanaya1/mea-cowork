@@ -59,6 +59,10 @@ export class ClientAnalyticsService extends BaseService {
 
   protected onReady(): void {
     this.state = this.storage.load()
+    this.state.pending = this.state.pending.map((batch) => ({
+      ...batch,
+      events: batch.events.map((event) => ({ ...event, isReplay: true })) as ClientEventBatch['events']
+    }))
     this.previousVersion = this.state.lastVersion
     this.previousVersionCode = this.state.lastVersionCode
     this.replayInterruptedRun()
@@ -248,17 +252,28 @@ export class ClientAnalyticsService extends BaseService {
   }
 
   private systemInfo(): SystemInfo {
-    const display = screen.getPrimaryDisplay()
-    const memoryMB = Math.floor(os.totalmem() / (1024 * 1024))
+    const display = (() => {
+      try {
+        return screen.getPrimaryDisplay()
+      } catch {
+        return undefined
+      }
+    })()
+    const memoryMB = Math.max(1, Math.floor(os.totalmem() / (1024 * 1024)))
+    const cpuCores = Math.max(1, os.cpus().length)
     return {
       platform: platform(),
       osVersion: os.release(),
       processArch: processArch(),
       appLanguage: app.getLocale(),
-      cpuCores: os.cpus().length,
+      cpuCores,
       memoryMB,
-      screenResolution: `${display.size.width}x${display.size.height}`,
-      scaleFactor: display.scaleFactor
+      ...(display
+        ? {
+            screenResolution: `${display.size.width}x${display.size.height}`,
+            scaleFactor: display.scaleFactor
+          }
+        : {})
     }
   }
 
