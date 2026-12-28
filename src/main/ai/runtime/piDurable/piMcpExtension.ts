@@ -5,7 +5,11 @@ import { t } from '@main/i18n'
 import { KB_LIST_TOOL_NAME, KB_READ_TOOL_NAME, KB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
 import { normalizePiDisabledToolId } from '@shared/ai/piBuiltinTools'
 import { LEGACY_DSH_TOOL_PREFIX } from '@shared/ai/retiredAgentRuntime'
-import { buildFunctionCallToolName } from '@shared/ai/tools/mcpToolName'
+import {
+  buildFunctionCallToolName,
+  isBuiltinToolsMcpServer,
+  isBuiltinToolsRuntimeName
+} from '@shared/ai/tools/mcpToolName'
 
 export function resolvePiDisabledTools(
   disabledTools: readonly string[],
@@ -38,16 +42,21 @@ export function isPiToolDisabled(
   if (!tool) return false
   const serverId = tool.serverId ?? tool.serverName
   const functionCallName = buildFunctionCallToolName(tool.serverName, tool.name)
-  const serverToolName = `mcp__${serverId}__${tool.name}`
-  const serverNamedTool = `mcp__${tool.serverName}__${tool.name}`
+  const serverNames = isBuiltinToolsMcpServer(serverId) || isBuiltinToolsMcpServer(tool.serverName)
+    ? ['meacowork-tools', 'meacowork_tools', 'cherry-tools', 'cherry_tools']
+    : [...new Set([serverId, tool.serverName])]
+  const serverToolNames = serverNames.map((server) => `mcp__${server}__${tool.name}`)
   return (
     disabledTools.has(functionCallName) ||
-    disabledTools.has(serverToolName) ||
+    serverToolNames.some((name) => disabledTools.has(name)) ||
     disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${functionCallName}`) ||
-    disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${serverToolName}`) ||
-    disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${serverNamedTool}`) ||
+    serverToolNames.some((name) => disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${name}`)) ||
     (serverId === CHERRY_MCP_SERVER.CHERRY_TOOLS &&
       (tool.name === KB_LIST_TOOL_NAME || tool.name === KB_READ_TOOL_NAME) &&
-      disabledTools.has(toCherryBuiltinRuntimeName(KB_SEARCH_TOOL_NAME)))
+      [...disabledTools].some(
+        (name) =>
+          name === toCherryBuiltinRuntimeName(KB_SEARCH_TOOL_NAME) ||
+          isBuiltinToolsRuntimeName(name, KB_SEARCH_TOOL_NAME)
+      ))
   )
 }

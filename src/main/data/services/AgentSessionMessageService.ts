@@ -1502,6 +1502,28 @@ export class AgentSessionMessageService {
     return row
   }
 
+  bindNativeInputIdTx(
+    tx: DbOrTx,
+    sessionId: string,
+    messageId: string,
+    contextId: string,
+    nativeInputId: string
+  ): boolean {
+    const result = tx
+      .update(sessionMessagesTable)
+      .set({ nativeInputId })
+      .where(
+        and(
+          eq(sessionMessagesTable.id, messageId),
+          eq(sessionMessagesTable.sessionId, sessionId),
+          eq(sessionMessagesTable.inputContextId, contextId),
+          isNull(sessionMessagesTable.nativeInputId)
+        )
+      )
+      .run()
+    return result.changes > 0
+  }
+
   releaseInputBindingTx(tx: DbOrTx, sessionId: string, messageId: string, contextId: string): boolean {
     const result = tx
       .update(sessionMessagesTable)

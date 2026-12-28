@@ -1312,7 +1312,7 @@ describe('remote agent access', () => {
     })
   })
 
-  it('refreshes Cherry Cloud eligibility on new session creation, rejects stale or failed refreshes, and preserves replays', async () => {
+  it('rejects the retired Cherry Cloud model without refreshing entitlement state', async () => {
     const model = { providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'cloud-chat' }
     const uniqueId = `${CHERRY_CLOUD_PROVIDER_ID}::cloud-chat`
     dbh.db
@@ -1334,44 +1334,13 @@ describe('remote agent access', () => {
       })
       .run()
 
-    const entitled = { availableModelIds: { agent: [uniqueId], general: [] }, quotaExhaustedModelIds: [] }
-    const revoked = { availableModelIds: { agent: [], general: [] }, quotaExhaustedModelIds: [] }
-    fake.cloud.receipt = { models: { freshness: 'fresh', observedRevision: 1, value: entitled } }
-
     const createFresh = { agentId: 'agent-1', workspace: { kind: 'system' as const }, commandId: randomUUID(), model }
-    const applied = await call('agent.sessions.create', createFresh)
-    expect(fake.cloud.syncEntitledModelsIfStale).toHaveBeenCalledTimes(1)
-    expect(applied.status).toBe('applied')
-    expect(agentSessionService.getById(applied.sessionId).model).toBe(uniqueId)
-
-    // Replay with the same commandId must preserve the recorded receipt even after entitlement ends.
-    fake.cloud.receipt = { models: { freshness: 'fresh', observedRevision: 2, value: revoked } }
-    expect(await call('agent.sessions.create', createFresh)).toEqual(applied)
-    expect(fake.cloud.syncEntitledModelsIfStale).toHaveBeenCalledTimes(1)
-
-    const sessionCountBeforeReject = dbh.db.select().from(agentSessionTable).all().length
-
-    // New command when cached receipt is stale and refresh drops entitlement must reject with MODEL_UNAVAILABLE.
-    fake.cloud.receipt = { models: { freshness: 'fresh', observedRevision: 1, value: entitled } }
-    fake.cloud.syncEntitledModelsIfStale.mockImplementationOnce(async () => {
-      fake.cloud.receipt = { models: { freshness: 'fresh', observedRevision: 3, value: revoked } }
-    })
-    expect(await call('agent.sessions.create', { ...createFresh, commandId: randomUUID() })).toMatchObject({
+    const syncCallsBefore = fake.cloud.syncEntitledModelsIfStale.mock.calls.length
+    expect(await call('agent.sessions.create', createFresh)).toMatchObject({
       status: 'rejected',
       error: { reason: 'MODEL_UNAVAILABLE' }
     })
-    expect(fake.cloud.syncEntitledModelsIfStale).toHaveBeenCalledTimes(2)
-    expect(dbh.db.select().from(agentSessionTable).all()).toHaveLength(sessionCountBeforeReject)
-
-    // Refresh failure must also reject instead of trusting a stale Cloud snapshot.
-    fake.cloud.receipt = { models: { freshness: 'stale', observedRevision: 1, error: 'offline', value: entitled } }
-    fake.cloud.syncEntitledModelsIfStale.mockRejectedValueOnce(new Error('offline'))
-    expect(await call('agent.sessions.create', { ...createFresh, commandId: randomUUID() })).toMatchObject({
-      status: 'rejected',
-      error: { reason: 'MODEL_UNAVAILABLE' }
-    })
-    expect(fake.cloud.syncEntitledModelsIfStale).toHaveBeenCalledTimes(3)
-    expect(dbh.db.select().from(agentSessionTable).all()).toHaveLength(sessionCountBeforeReject)
+    expect(fake.cloud.syncEntitledModelsIfStale).toHaveBeenCalledTimes(syncCallsBefore)
   })
 
   it('keeps models with overlong display names discoverable and creatable with surrogate-safe wire labels', async () => {

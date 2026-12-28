@@ -191,7 +191,11 @@ export async function prepareDurableDesktop(
     }
     const isGenUiTool = (name: string) => {
       const tool = mcp.metadata.get(name)
-      return tool !== undefined && isGenUiToolName(tool.name, tool.serverId)
+      if (tool !== undefined && isGenUiToolName(tool.name, tool.serverId)) return true
+      if (isGenUiToolName(name)) return true
+      const server = name.startsWith('mcp__') ? name.slice(5, name.indexOf('__', 5)) : undefined
+      const genUiServers = ['meacowork-tools', 'meacowork_tools', 'cherry-tools', 'cherry_tools']
+      return name.endsWith('__render_ui') && genUiServers.includes(server ?? '')
     }
     // An isolated child task's parent reads only its final text and never sees a drawn UI. A child that inherits
     // the parent's config keeps the tool, and piApprovalFacts denies its call instead.

@@ -375,11 +375,11 @@ describe('Pi Durable desktop tools of a user Agent', () => {
 
       mcpServerService.update(server.id, { disabledAutoApproveTools: [safeRead] })
       expect(await facts(safePiName)).toMatchObject(restrictedFacts)
-      expect(await facts('mcp__cherry_tools__web_search')).toMatchObject({
+      expect(await facts('mcp__meacowork_tools__web_search')).toMatchObject({
         autoApproved: true,
         approvalRequired: false
       })
-      const knowledgeManage = await facts('mcp__cherry_tools__kb_manage')
+      const knowledgeManage = await facts('mcp__meacowork_tools__kb_manage')
       expect(knowledgeManage).toMatchObject({ approvalRequired: true })
       expect(knowledgeManage).not.toHaveProperty('unattendedReason')
     } finally {
@@ -407,8 +407,8 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       workspace: { type: 'user', workspaceId: workspace.id }
     })
     const input: AgentRuntimeConnectInput = { sessionId: session.id, agentId: agent.id, modelId: MODEL }
-    const reads = ['mcp__cherry_tools__kb_search', 'mcp__cherry_tools__kb_list', 'mcp__cherry_tools__kb_read']
-    const manage = 'mcp__cherry_tools__kb_manage'
+    const reads = ['mcp__meacowork_tools__kb_search', 'mcp__meacowork_tools__kb_list', 'mcp__meacowork_tools__kb_read']
+    const manage = 'mcp__meacowork_tools__kb_manage'
     const desktop = await prepareDurableDesktop(input, () => {})
     try {
       expect(desktop.agentConfig.tools).toMatchObject({
@@ -452,7 +452,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
     const desktop = await prepareDurableDesktop({ sessionId: session.id, agentId: agent.id, modelId: MODEL }, () => {})
     try {
       const removesRenderUi = {
-        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__cherry_tools__render_ui' })])
+        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__meacowork_tools__render_ui' })])
       }
       expect(desktop.agentConfig.tools).not.toMatchObject(removesRenderUi)
       expect(desktop.childAgentConfig.tools).toMatchObject(removesRenderUi)
@@ -484,7 +484,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
     const desktop = await prepareDurableDesktop(input, () => {})
     try {
       expect(desktop.agentConfig.tools).toMatchObject({
-        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__cherry_tools__agent_create' })])
+        remove: expect.arrayContaining([expect.objectContaining({ name: 'mcp__meacowork_tools__agent_create' })])
       })
     } finally {
       await desktop.close()
@@ -511,7 +511,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       await expect(desktop.reconcile(input, active)).rejects.toThrow(
         t('agent.session.pi.legacy_tool_policy_unresolved')
       )
-      expect(await readPiApprovalFacts(desktop.approval, 'mcp__cherry_tools__agent_create', {})).toMatchObject({
+      expect(await readPiApprovalFacts(desktop.approval, 'mcp__meacowork_tools__agent_create', {})).toMatchObject({
         disabled: true
       })
     } finally {
@@ -643,17 +643,7 @@ describe('Pi Durable desktop tools of a user Agent', () => {
     }
   })
 
-  // Catches Support on Pi Durable losing the sandbox wiring, or keeping it on a machine the backend cannot serve (AC1, AC3, AC8).
-  it.each([
-    ['ready', true],
-    ['unavailable', false]
-  ] as const)('wires the shell sandbox for Support when the MXC probe reports %s', async (status, sandboxed) => {
-    const probe = vi.fn(async () => ({ status, checks: [], requirements: [], backend: null }))
-    MockApplicationUtils.setService('SandboxService', { probe, start: vi.fn() })
-    const getPath = vi.mocked(application.getPath).getMockImplementation()!
-    vi.mocked(application.getPath).mockImplementation((key, file) =>
-      key === 'feature.sandbox.temp' ? path.join(root, 'sandbox-temp') : getPath(key, file)
-    )
+  it('rejects the retired Support Agent before opening a desktop', () => {
     const support = agentService.ensureBuiltinAgent({
       builtinRole: 'support',
       name: 'Support',
@@ -661,49 +651,13 @@ describe('Pi Durable desktop tools of a user Agent', () => {
       configuration: {},
       preferredModelId: MODEL
     })
-    const user = agentService.createAgentWithId('user-durable', { type: 'pi-durable', name: 'User', model: MODEL })
     const workspace = agentWorkspaceService.findOrCreateByPath(root)
-    const open = (agentId: string) => {
-      const session = agentSessionService.create({
-        agentId,
+    expect(() =>
+      agentSessionService.create({
+        agentId: support.id,
         name: 'Session',
         workspace: { type: 'user', workspaceId: workspace.id }
       })
-      return prepareDurableDesktop({ sessionId: session.id, agentId, modelId: MODEL }, () => {})
-    }
-    const bashOf = (desktop: Awaited<ReturnType<typeof open>>) =>
-      desktop.registry
-        .snapshot()
-        .installed()
-        .flatMap((extension) => extension.tools ?? [])
-        .find((tool) => tool.name === 'bash')!
-
-    const desktop = await open(support.id)
-    try {
-      expect(desktop.approval.sandboxed).toBe(sandboxed)
-      expect('dangerouslyDisableSandbox' in (bashOf(desktop).parameters as { properties: object }).properties).toBe(
-        sandboxed
-      )
-    } finally {
-      await desktop.close()
-    }
-    expect(fs.readdirSync(path.join(root, 'sandbox-temp'))).toEqual([])
-
-    if (sandboxed) {
-      const failing = await open(support.id)
-      const cleanup = vi.spyOn(NodeExecutionEnv.prototype, 'cleanup').mockRejectedValueOnce(new Error('cleanup failed'))
-      await expect(failing.close()).rejects.toThrow('cleanup failed')
-      cleanup.mockRestore()
-      expect(fs.readdirSync(path.join(root, 'sandbox-temp'))).toEqual([])
-    }
-
-    probe.mockClear()
-    const plain = await open(user.id)
-    try {
-      expect(plain.approval.sandboxed).toBe(false)
-      expect(probe).not.toHaveBeenCalled()
-    } finally {
-      await plain.close()
-    }
+    ).toThrow('雪浪工匠已停用反馈助手')
   })
 })

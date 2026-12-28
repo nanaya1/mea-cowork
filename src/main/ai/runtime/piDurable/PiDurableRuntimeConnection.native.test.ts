@@ -2800,7 +2800,7 @@ describe('desktop Pi Durable connection', () => {
     expect(first.nativeInputs.some((state) => state.inputId === user.id && state.outcome === 'completed')).toBe(true)
     expect(messages.inputBinding(input.sessionId, user.id)).toMatchObject({
       contextId: context.id,
-      nativeInputId: null
+      nativeInputId: expect.any(String)
     })
     await first.connection.close()
     setScript([assistantReply('second answer')])

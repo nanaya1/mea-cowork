@@ -1528,6 +1528,10 @@ describe('JobManager pause / drainInFlight', () => {
           type: 'stop.xrestart',
           status: 'running',
           queue: 'stop.xrestart',
+          // Pin this row before the startup cutoff. Leaving createdAt at the
+          // schema default can share the same millisecond as onAllReady on
+          // fast runs, so strict cutoff recovery would skip the old row.
+          createdAt: now - 1000,
           scheduledAt: now - 1000,
           startedAt: now - 800,
           attempt: 0,
@@ -1546,7 +1550,9 @@ describe('JobManager pause / drainInFlight', () => {
         handlers: [['stop.xrestart', makeGateHandler(counter, gate.promise, { abortDelayMs: 50 })]]
       })
 
-      await pollUntil(() => internals(jobManager).inFlightExecuted.has(inserted.id))
+      // Cold-start recovery dispatches through a fire-and-forget queue pump.
+      // Allow the recovery contract its bounded window under the full harness.
+      await pollUntil(() => internals(jobManager).inFlightExecuted.has(inserted.id), 10_000)
       expect(internals(jobManager).finishedResolvers.has(inserted.id)).toBe(false)
 
       await jobManager._doStop()

@@ -89,7 +89,7 @@ describe('expandPiSkillPrompt', () => {
   function session(type: AgentEntity['type'], configuration?: AgentEntity['configuration']) {
     const role = configuration?.builtin_role
     agentId =
-      role === 'support' ? SUPPORT_AGENT_ID : role === 'assistant' ? 'cherry-assistant' : 'pi-skill-agent'
+      role === 'support' ? SUPPORT_AGENT_ID : role === 'assistant' ? 'meacowork-assistant' : 'pi-skill-agent'
     dbh.db
       .insert(agentTable)
       .values({ id: agentId, type, name: 'Test', instructions: '', configuration, orderKey: 'a0' })
@@ -113,7 +113,7 @@ describe('expandPiSkillPrompt', () => {
   async function setupBuiltinPlugin(builtinDirName: string, skillNames: string[]) {
     const builtin = path.join(root, 'feature.agents.builtin')
     const roleDir = path.join(builtin, builtinDirName)
-    const pluginDir = path.join(builtin, 'cherry-assistant', '.claude')
+    const pluginDir = path.join(builtin, 'meacowork-assistant', '.claude')
     await mkdir(roleDir, { recursive: true })
     await writeFile(path.join(roleDir, 'agent.json'), JSON.stringify({ skills: skillNames }))
     await mkdir(path.join(pluginDir, '.claude-plugin'), { recursive: true })
@@ -146,12 +146,12 @@ describe('expandPiSkillPrompt', () => {
 
   it('uses bundled before managed, managed before workspace, and .claude before .agents while retaining excluded spans', async () => {
     session('pi-durable', { builtin_role: 'assistant' })
-    const pluginDir = await setupBuiltinPlugin('cherry-assistant', ['cherry-studio-feedback'])
-    const bundled = await writeSkill(path.join(pluginDir, 'skills'), 'cherry-studio-feedback')
-    await managedSkill('cherry-studio-feedback')
+    const pluginDir = await setupBuiltinPlugin('meacowork-assistant', ['meacowork-studio-feedback'])
+    const bundled = await writeSkill(path.join(pluginDir, 'skills'), 'meacowork-studio-feedback')
+    await managedSkill('meacowork-studio-feedback')
     const claude = path.join(workspace, '.claude', 'skills')
     const agents = path.join(workspace, '.agents', 'skills')
-    await writeSkill(claude, 'cherry-studio-feedback')
+    await writeSkill(claude, 'meacowork-studio-feedback')
     const installed = await managedSkill('managed-first')
     await writeSkill(claude, 'managed-first')
     const local = await writeSkill(claude, 'workspace-first')
@@ -161,16 +161,16 @@ describe('expandPiSkillPrompt', () => {
     const browserEnabled = MockMainPreferenceServiceUtils.getPreferenceValue(browserSetting)
     MockMainPreferenceServiceUtils.setPreferenceValue(browserSetting, false)
     onTestFinished(() => MockMainPreferenceServiceUtils.setPreferenceValue(browserSetting, browserEnabled))
-    await managedSkill('cherry-browser', true, 'builtin')
+    await managedSkill('meacowork-browser', true, 'builtin')
     const missing = await managedSkill('no-descriptor')
     await unlink(missing)
     await writeSkill(root, 'outside')
     const names = [
-      'cherry-studio-feedback',
+      'meacowork-studio-feedback',
       'managed-first',
       'disabled',
       'workspace-first',
-      'cherry-browser',
+      'meacowork-browser',
       'no-descriptor',
       'unknown',
       '../outside'
@@ -185,7 +185,7 @@ describe('expandPiSkillPrompt', () => {
 
   it('resolves sealed Pi selections only through the role bundle', async () => {
     session('pi-durable', { builtin_role: 'support' })
-    const pluginDir = await setupBuiltinPlugin('cherry-support', ['ask-matt'])
+    const pluginDir = await setupBuiltinPlugin('meacowork-support', ['ask-matt'])
     const descriptor = await writeSkill(path.join(pluginDir, 'skills'), 'ask-matt')
     await managedSkill('ask-matt')
     await writeSkill(path.join(workspace, '.claude', 'skills'), 'ask-matt')

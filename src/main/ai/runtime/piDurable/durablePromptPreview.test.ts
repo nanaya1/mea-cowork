@@ -180,14 +180,14 @@ describe('previewAgentSystemPrompt', () => {
 
   it('uses the deferred call form in a draft preview and omits disabled tools', async () => {
     const preview = await previewAgentSystemPrompt(
-      draft({ disabledTools: ['codemode', 'mcp__cherry-tools__agent_create'] })
+      draft({ disabledTools: ['codemode', 'mcp__meacowork-tools__agent_create'] })
     )
 
     const config = block(preview, 'config_tools')?.text
-    expect(config).toContain('`mcp__cherry_tools__assistant_create`')
+    expect(config).toContain('`mcp__meacowork_tools__assistant_create`')
     expect(config).toContain('`tool_search`')
     expect(config).not.toContain('agent_create')
-    expect(block(preview, 'report_artifacts')?.text).toContain('`mcp__cherry_tools__report_artifacts`')
+    expect(block(preview, 'report_artifacts')?.text).toContain('`mcp__meacowork_tools__report_artifacts`')
   })
 
   it('reproduces what the runtime sends for a saved Agent, with its instructions in the editable slot', async () => {
@@ -307,7 +307,7 @@ describe('previewAgentSystemPrompt', () => {
           agentDataPath,
           effectiveLanguage: 'English',
           channelLinked: false,
-          disabledTools: new Set(['mcp__cherry_tools__web_search', 'mcp__cherry_tools__web_fetch']),
+          disabledTools: new Set(['mcp__meacowork_tools__web_search', 'mcp__meacowork_tools__web_fetch']),
           knowledgeBaseScope: [],
           skillPaths: []
         })
@@ -394,15 +394,15 @@ describe('previewAgentSystemPrompt', () => {
       ).instructions
 
     const withCodemode = await instructions([])
-    const withoutCodemode = await instructions(['codemode', 'mcp__cherry_tools__config_update'])
+    const withoutCodemode = await instructions(['codemode', 'mcp__meacowork_tools__config_update'])
     const unreachable = await instructions(['codemode', 'tool_search'])
 
-    expect(withCodemode).toContain('`await tools.mcp__cherry_tools__agent_create({ ... })`')
+    expect(withCodemode).toContain('`await tools.mcp__meacowork_tools__agent_create({ ... })`')
     expect(withoutCodemode).toContain('load them with `tool_search` first')
-    expect(withoutCodemode).toContain('`mcp__cherry_tools__agent_create`')
+    expect(withoutCodemode).toContain('`mcp__meacowork_tools__agent_create`')
     expect(withoutCodemode).not.toContain('codemode')
     expect(withoutCodemode).not.toContain('config_update')
-    expect(unreachable).not.toContain('mcp__cherry_tools__')
+    expect(unreachable).not.toContain('mcp__meacowork_tools__')
   })
 
   // Catches Context Usage listing a skill's file as loaded while the Agent's own text was sent instead.
@@ -447,7 +447,7 @@ describe('previewAgentSystemPrompt', () => {
       .insert(agentTable)
       .values({
         type: 'pi-durable',
-        name: 'Cherry Assistant',
+        name: '雪浪工匠',
         instructions: '',
         orderKey: 'a0',
         configuration: { bootstrap_completed: true, builtin_role: 'assistant' }
@@ -457,41 +457,17 @@ describe('previewAgentSystemPrompt', () => {
 
     const preview = await previewAgentSystemPrompt(draft({ agentId: id, instructions: '' }))
 
-    expect(preview.builtinInstructions).toContain('Cherry')
+    expect(preview.builtinInstructions).toContain('雪浪工匠')
   })
 
-  it('loads bundled feedback skills without importing project instructions or external skills for Cherry Support', async () => {
+  it('rejects the retired feedback Agent before creating a session', async () => {
     dbh.db.insert(agentTable).values({
       id: SUPPORT_AGENT_ID, type: 'pi-durable', name: '产品反馈', instructions: '', orderKey: 'a0',
       configuration: { bootstrap_completed: true, builtin_role: 'support' }
     }).run()
-    const session = agentSessionService.create({ agentId: SUPPORT_AGENT_ID, name: 'Feedback', workspace: { type: 'system' } })
-    const project = path.join(root, 'support-project')
-    const localSkill = path.join(project, '.agents', 'skills', 'workspace-skill')
-    const piRoot = application.getPath('feature.agents.pi.root')
-    await mkdir(localSkill, { recursive: true })
-    await mkdir(piRoot, { recursive: true })
-    const workspace = agentWorkspaceService.findOrCreateByPath(project)
-    agentSessionService.setWorkspace(session.id, { type: 'user', workspaceId: workspace.id })
-    await writeFile(path.join(project, 'system.md'), 'Workspace system prompt marker')
-    await writeFile(path.join(project, 'AGENTS.md'), 'Workspace instruction marker')
-    await writeFile(path.join(piRoot, 'AGENTS.md'), 'Global instruction marker')
-    await writeFile(
-      path.join(localSkill, 'SKILL.md'),
-      '---\nname: workspace-skill\ndescription: Workspace skill\n---\n'
-    )
-    await seedSkill('global-skill', 'global-skill', 'Global skill')
-
-    const preview = await previewAgentSystemPrompt(
-      draft({ agentId: SUPPORT_AGENT_ID, sessionId: session.id, skillIds: ['global-skill'] })
-    )
-
-    expect(block(preview, 'cwd')?.text).toBe(workspace.path.replaceAll('\\', '/'))
-    expect(block(preview, 'workspace_system')).toBeUndefined()
-    expect(block(preview, 'project_context')).toBeUndefined()
-    const skills = block(preview, 'skills')?.text
-    expect(skills).toContain('meacowork-studio-feedback')
-    expect(skills).not.toMatch(/workspace-skill|global-skill|skills-manager/)
+    expect(() =>
+      agentSessionService.create({ agentId: SUPPORT_AGENT_ID, name: 'Feedback', workspace: { type: 'system' } })
+    ).toThrow('雪浪工匠已停用反馈助手')
   })
 
   it('rejects an Agent that does not exist', async () => {

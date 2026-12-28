@@ -58,7 +58,7 @@ describe.each(['modern', 'legacy'] as const)('Automation MCP output (%s)', (era)
       { versionNegotiation: { mode: era === 'legacy' ? 'legacy' : { pin: '2026-07-28' } } }
     )
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-    handle = serveStdio(() => server, { transport: serverTransport })
+    handle = serveStdio(() => server, { transport: serverTransport, legacy: era === 'legacy' ? 'serve' : 'reject' })
     await client.connect(clientTransport)
   })
 

@@ -9,15 +9,21 @@ export async function createInProcessMcpConnection({
   appVersion,
   endpoint,
   events,
-  connectTimeoutMs
+  connectTimeoutMs,
+  protocol = 'modern'
 }: {
   appVersion: string
   endpoint: BuiltinMcpEndpoint
   events: McpConnectionEvents
   connectTimeoutMs: number
+  protocol?: 'modern' | 'legacy'
 }): Promise<McpConnection> {
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-  const handle = serveStdio(() => endpoint.createServer(), { transport: serverTransport, legacy: 'reject' })
+  const modern = protocol === 'modern'
+  const handle = serveStdio(() => endpoint.createServer(), {
+    transport: serverTransport,
+    legacy: modern ? 'reject' : 'serve'
+  })
   const connection = new ClientMcpConnection(
     { name: 'MEA Cowork', version: appVersion },
     {
@@ -26,17 +32,16 @@ export async function createInProcessMcpConnection({
         sampling: {},
         roots: {}
       },
-      versionNegotiation: {
-        mode: { pin: '2026-07-28' },
-        probe: { timeoutMs: 10_000, maxRetries: 0 }
-      }
+      versionNegotiation: modern
+        ? { mode: { pin: '2026-07-28' }, probe: { timeoutMs: 10_000, maxRetries: 0 } }
+        : { mode: 'legacy' }
     },
     events
   )
 
   try {
     await connection.connect(clientTransport, { timeout: connectTimeoutMs })
-    if (connection.era !== 'modern') {
+    if (connection.era !== protocol) {
       throw new Error(`Builtin MCP endpoint negotiated unexpected ${connection.era} era`)
     }
   } catch (error) {

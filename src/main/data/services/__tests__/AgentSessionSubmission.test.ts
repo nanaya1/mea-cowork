@@ -239,7 +239,7 @@ describe('message-owned native input bindings', () => {
     })
     expect(messages.saveInputTimelinePosition(sessionId, messageId, contextId, 15)).toBeUndefined()
     expect(messages.lastTimelinePosition(sessionId)).toBe(11)
-    expect(messages.inputBinding(sessionId, messageId)).toEqual({ contextId, nativeInputId: null })
+    expect(messages.inputBinding(sessionId, messageId)).toEqual({ contextId, nativeInputId: 'native-input' })
   })
 
   it('keeps a late event on the captured context and ignores another branch', () => {

@@ -228,8 +228,8 @@ async function readRootHeader(ref: SessionRef, signal: AbortSignal) {
     }
     throw new Error('unsupported_history_layout')
   } finally {
-    decoded.destroy()
-    source.destroy()
+    if (!decoded.destroyed) decoded.destroy()
+    if (!source.destroyed) source.destroy()
   }
 }
 

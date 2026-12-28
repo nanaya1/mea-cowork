@@ -16,7 +16,10 @@ async function withConnection<T>(createServer: () => McpServer, run: (connection
       resourceUpdated: vi.fn(),
       log: vi.fn()
     },
-    connectTimeoutMs: 10_000
+    connectTimeoutMs: 10_000,
+    // These helpers exercise legacy built-in tool contracts. Modern handshake
+    // coverage lives in InProcessMcpConnection tests.
+    protocol: 'legacy'
   })
   try {
     return await run(connection)

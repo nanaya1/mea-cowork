@@ -140,7 +140,7 @@ describe('Perplexity Agent API HTTP boundary', () => {
     expect(init?.method).toBe('POST')
     const headers = new Headers(init?.headers)
     expect(headers.get('authorization')).toBe('Bearer test-key')
-    expect(headers.get('x-pplx-integration')).toBe('cherry-studio')
+    expect(headers.get('x-pplx-integration')).toBe('meacowork')
 
     const body = JSON.parse(String(init?.body))
     if (modelId === 'low') {

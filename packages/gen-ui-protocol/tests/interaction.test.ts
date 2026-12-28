@@ -55,10 +55,13 @@ describe('Metric trend colors', () => {
 describe('tool names', () => {
   it.each([
     ['render_ui', undefined, true],
+    ['mcp__meacowork-tools__render_ui', undefined, true],
+    ['mcp__meacowork_tools__render_ui', undefined, true],
     ['mcp__cherry-tools__render_ui', undefined, true],
     ['mcp__cherry_tools__render_ui', undefined, true],
     ['mcp__other__render_ui', undefined, false],
     ['render_ui', 'cherry-tools', true],
+    ['render_ui', 'meacowork-tools', true],
     ['render_ui', 'someone-else', false],
     ['render_uix', undefined, false]
   ] as const)('%s on %s is %s', (name, server, expected) => {

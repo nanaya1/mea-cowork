@@ -89,7 +89,7 @@ describe('expandClaudeSkillChips', () => {
   function session(type: AgentEntity['type'], configuration?: AgentEntity['configuration']) {
     const role = configuration?.builtin_role
     agentId =
-      role === 'support' ? SUPPORT_AGENT_ID : role === 'assistant' ? 'cherry-assistant' : 'claude-skill-agent'
+      role === 'support' ? SUPPORT_AGENT_ID : role === 'assistant' ? 'meacowork-assistant' : 'claude-skill-agent'
     dbh.db
       .insert(agentTable)
       .values({ id: agentId, type, name: 'Test', instructions: '', configuration, orderKey: 'a0' })
@@ -113,7 +113,7 @@ describe('expandClaudeSkillChips', () => {
   async function setupBuiltinPlugin(builtinDirName: string, skillNames: string[]) {
     const builtin = path.join(root, 'feature.agents.builtin')
     const roleDir = path.join(builtin, builtinDirName)
-    const pluginDir = path.join(builtin, 'cherry-assistant', '.claude')
+    const pluginDir = path.join(builtin, 'meacowork-assistant', '.claude')
     await mkdir(roleDir, { recursive: true })
     await writeFile(path.join(roleDir, 'agent.json'), JSON.stringify({ skills: skillNames }))
     await mkdir(path.join(pluginDir, '.claude-plugin'), { recursive: true })
@@ -176,7 +176,7 @@ describe('expandClaudeSkillChips', () => {
 
   it('resolves sealed Claude selections only through the role bundle and qualified whitelist', async () => {
     session('claude-code', { builtin_role: 'support' })
-    const pluginDir = await setupBuiltinPlugin('cherry-support', ['ask-matt'])
+    const pluginDir = await setupBuiltinPlugin('meacowork-support', ['ask-matt'])
     const descriptor = await writeSkill(path.join(pluginDir, 'skills'), 'ask-matt')
     await managedSkill('ask-matt')
     await writeSkill(path.join(workspace, '.claude', 'skills'), 'ask-matt')
@@ -193,7 +193,7 @@ describe('expandClaudeSkillChips', () => {
 
   it('prefers bundled over managed and workspace for open built-in Cherry Assistant', async () => {
     session('claude-code', { builtin_role: 'assistant' })
-    const pluginDir = await setupBuiltinPlugin('cherry-assistant', ['ask-matt'])
+    const pluginDir = await setupBuiltinPlugin('meacowork-assistant', ['ask-matt'])
     const bundled = await writeSkill(path.join(pluginDir, 'skills'), 'ask-matt', 'ask-matt', true)
     await managedSkill('ask-matt', false)
     await writeSkill(path.join(workspace, '.claude', 'skills'), 'ask-matt', 'ask-matt', false)

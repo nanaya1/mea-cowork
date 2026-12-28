@@ -93,11 +93,19 @@ export function releaseNativeInputBinding(sessionId: string, contextId: string, 
   application.get('DbService').withWriteTx((tx) => messages.releaseInputBindingTx(tx, sessionId, inputId, contextId))
 }
 
+export function bindNativeInputId(sessionId: string, contextId: string, inputId: string, nativeInputId: string): void {
+  application.get('DbService').withWriteTx((tx) => {
+    messages.bindNativeInputIdTx(tx, sessionId, inputId, contextId, nativeInputId)
+  })
+}
+
 export function applyNativeSubmissionResult(
   sessionId: string,
   contextId: string,
   result: SubmitResult
 ): AgentSessionContextRow | undefined {
+  if (result.status === 'acknowledged' && result.nativeInput)
+    bindNativeInputId(sessionId, contextId, result.inputId, result.nativeInput.id)
   if (result.status === 'acknowledged' && result.facts.includes('locally-handled'))
     markLocalInput(sessionId, contextId, result.inputId)
   else if (result.status === 'rejected' || result.status === 'unsupported')
