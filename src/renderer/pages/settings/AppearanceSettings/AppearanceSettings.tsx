@@ -9,8 +9,6 @@ import {
   Combobox,
   type ComboboxOption,
   Flex,
-  InfoTooltip,
-  InputNumber,
   SegmentedControl,
   Select,
   SelectContent,
@@ -20,13 +18,11 @@ import {
   Switch,
   Tooltip
 } from '@cherrystudio/ui'
-import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference'
+import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import ChatPreferenceSections from '@renderer/components/chat/settings/ChatPreferenceSections'
 import ResetIcon from '@renderer/components/icons/ResetIcon'
-import { LazyCodeEditor } from '@renderer/components/LazyCodeEditor'
 import {
-  SettingDescription,
   SettingDivider,
   SettingGroup,
   SettingRow,
@@ -47,7 +43,6 @@ import { isLinux, isMac } from '@renderer/utils/platform'
 import { cn } from '@renderer/utils/style'
 import type { MenuPresentationMode, TopicTabPosition } from '@shared/data/preference/preferenceTypes'
 import { ThemeMode } from '@shared/data/preference/preferenceTypes'
-import { hasV1CustomCssMarker } from '@shared/utils/customCssMigration'
 import { defaultLanguage } from '@shared/utils/languages'
 
 import ThemeColorPicker from './components/ThemeColorPicker'
@@ -117,7 +112,11 @@ export async function confirmMenuPresentationModeChange({
   )
 }
 
-const AppearanceSettings: FC = () => {
+interface AppearanceSettingsProps {
+  embedded?: boolean
+}
+
+const AppearanceSettings: FC<AppearanceSettingsProps> = ({ embedded = false }) => {
   const { t } = useTranslation()
   const { theme, settedTheme, setTheme } = useTheme()
   const { setTimeoutTimer } = useTimer()
@@ -137,17 +136,9 @@ const AppearanceSettings: FC = () => {
   }
   const [windowStyle, setWindowStyle] = usePreference('ui.window_style')
   const [menuPresentationMode, setMenuPresentationMode] = usePreference('menu.presentation_mode')
-  const [customCss, setCustomCss] = usePreference('ui.custom_css')
-  const [fontSize] = usePreference('chat.message.font_size')
   const [useSystemTitleBar, setUseSystemTitleBar] = usePreference('app.use_system_title_bar')
   const [topicListPosition, setTopicListPosition] = usePreference('topic.tab.position')
   const [sessionListPosition, setSessionListPosition] = usePreference('agent.session.position')
-  const [codeExecution, setCodeExecution] = useMultiplePreferences({
-    enabled: 'chat.code.execution.enabled',
-    timeoutMinutes: 'chat.code.execution.timeout_minutes'
-  })
-  const [codeImageTools, setCodeImageTools] = usePreference('chat.code.image_tools')
-
   const [currentZoom, setCurrentZoom] = useState(1.0)
   const [fontList, setFontList] = useState<string[]>([])
   const isDefaultZoom = Math.abs(currentZoom - DEFAULT_ZOOM_FACTOR) < 0.001
@@ -329,33 +320,12 @@ const AppearanceSettings: FC = () => {
     [handleFontComboboxChange, handleUserCodeFontChange]
   )
 
-  return (
-    <SettingsContentColumn theme={theme} innerClassName="[&>*+*]:mt-8">
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.theme.title')}</SettingTitle>
-        <SettingDivider />
-        <div id="setting-appearance-theme-mode" className="scroll-mt-6">
-          <ThemePreviewSelector value={settedTheme} options={themeOptions} onChange={setTheme} />
-        </div>
-        <SettingDivider />
-        <SettingRow id="setting-appearance-theme-color-primary" className="scroll-mt-6">
-          <SettingRowTitle>{t('settings.theme.color_primary')}</SettingRowTitle>
-          <WideControlRow>
-            <ThemeColorPicker
-              value={userTheme.colorPrimary}
-              presets={THEME_COLOR_PRESETS}
-              onChange={handleColorPrimaryChange}
-              ariaLabel={t('settings.theme.color_primary')}
-              className="w-full justify-end"
-            />
-          </WideControlRow>
-        </SettingRow>
-      </SettingGroup>
-
+  const displayAndFontSettings = (
+    <>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.general.common.sections.display')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-appearance-display-language" className="scroll-mt-6">
+        <SettingRow id="setting-general-display-language" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.general.interface_language')}</SettingRowTitle>
           <SelectorRow>
             <Select value={displayLanguage} onValueChange={onSelectLanguage}>
@@ -389,7 +359,7 @@ const AppearanceSettings: FC = () => {
             <SettingDivider />
           </>
         )}
-        <SettingRow id="setting-appearance-zoom" className="scroll-mt-6">
+        <SettingRow id="setting-general-zoom" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.zoom.title')}</SettingRowTitle>
           <ZoomButtonGroup>
             {!isDefaultZoom && (
@@ -437,7 +407,7 @@ const AppearanceSettings: FC = () => {
           </>
         )}
         <SettingDivider />
-        <SettingRow id="setting-appearance-menu-presentation-mode" className="scroll-mt-6">
+        <SettingRow id="setting-general-menu-presentation-mode" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.general.common.menu.presentation_mode.title')}</SettingRowTitle>
           <SegmentedControl<MenuPresentationMode>
             value={menuPresentationMode}
@@ -447,7 +417,7 @@ const AppearanceSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-appearance-chat-list-position" className="scroll-mt-6">
+        <SettingRow id="setting-general-chat-list-position" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.display.list_position.chat')}</SettingRowTitle>
           <SegmentedControl<TopicTabPosition>
             value={topicListPosition}
@@ -458,7 +428,7 @@ const AppearanceSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-appearance-work-list-position" className="scroll-mt-6">
+        <SettingRow id="setting-general-work-list-position" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.display.list_position.work')}</SettingRowTitle>
           <SegmentedControl<TopicTabPosition>
             value={sessionListPosition}
@@ -473,7 +443,7 @@ const AppearanceSettings: FC = () => {
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.display.font.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-appearance-font-global" className="scroll-mt-6">
+        <SettingRow id="setting-general-font-global" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.display.font.global')}</SettingRowTitle>
           <SelectorRow className="gap-2">
             {userTheme.userFontFamily && (
@@ -502,7 +472,7 @@ const AppearanceSettings: FC = () => {
           </SelectorRow>
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-appearance-font-code" className="scroll-mt-6">
+        <SettingRow id="setting-general-font-code" className="scroll-mt-6">
           <SettingRowTitle>{t('settings.display.font.code')}</SettingRowTitle>
           <SelectorRow className="gap-2">
             {userTheme.userCodeFontFamily && (
@@ -531,79 +501,35 @@ const AppearanceSettings: FC = () => {
           </SelectorRow>
         </SettingRow>
       </SettingGroup>
+    </>
+  )
 
-      <ChatPreferenceSections />
+  if (embedded) return displayAndFontSettings
 
+  return (
+    <SettingsContentColumn theme={theme} innerClassName="[&>*+*]:mt-8">
       <SettingGroup theme={theme}>
-        <SettingTitle>{t('chat.settings.code_execution.title')}</SettingTitle>
+        <SettingTitle>{t('settings.theme.title')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-appearance-code-execution-enabled" className="scroll-mt-6">
-          <Flex className="items-center gap-1">
-            <SettingRowTitle>{t('chat.settings.code_execution.title')}</SettingRowTitle>
-            <InfoTooltip content={t('chat.settings.code_execution.tip')} />
-          </Flex>
-          <Switch
-            checked={codeExecution.enabled}
-            onCheckedChange={(checked) => setCodeExecution({ enabled: checked })}
-          />
-        </SettingRow>
-        {codeExecution.enabled && (
-          <>
-            <SettingDivider />
-            <SettingRow>
-              <Flex className="items-center gap-1">
-                <SettingRowTitle>{t('chat.settings.code_execution.timeout_minutes.label')}</SettingRowTitle>
-                <InfoTooltip content={t('chat.settings.code_execution.timeout_minutes.tip')} />
-              </Flex>
-              <InputNumber
-                size="small"
-                aria-label={t('chat.settings.code_execution.timeout_minutes.label')}
-                className="w-20 text-sm"
-                min={1}
-                max={60}
-                step={1}
-                value={codeExecution.timeoutMinutes}
-                onBlur={(value) => setCodeExecution({ timeoutMinutes: value ?? 1 })}
-              />
-            </SettingRow>
-          </>
-        )}
-        <SettingDivider />
-        <SettingRow id="setting-appearance-code-image-tools" className="scroll-mt-6">
-          <Flex className="items-center gap-1">
-            <SettingRowTitle>{t('chat.settings.code_image_tools.label')}</SettingRowTitle>
-            <InfoTooltip content={t('chat.settings.code_image_tools.tip')} />
-          </Flex>
-          <Switch checked={codeImageTools} onCheckedChange={setCodeImageTools} />
-        </SettingRow>
-      </SettingGroup>
-
-      <SettingGroup theme={theme}>
-        <SettingTitle>{t('settings.display.custom.css.label')}</SettingTitle>
-        {hasV1CustomCssMarker(customCss) && (
-          <SettingDescription>{t('settings.display.custom.css.migration_notice')}</SettingDescription>
-        )}
-        <div
-          id="setting-appearance-custom-css"
-          className="mt-4 scroll-mt-6 overflow-hidden rounded-lg border border-border-subtle">
-          <LazyCodeEditor
-            fontSize={fontSize - 1}
-            value={customCss}
-            language="css"
-            placeholder={t('settings.display.custom.css.placeholder')}
-            onChange={(value) => setCustomCss(value)}
-            height="56vh"
-            expanded={false}
-            wrapped
-            options={{
-              autocompletion: true,
-              lineNumbers: true,
-              foldGutter: true,
-              keymap: true
-            }}
-          />
+        <div id="setting-appearance-theme-mode" className="scroll-mt-6">
+          <ThemePreviewSelector value={settedTheme} options={themeOptions} onChange={setTheme} />
         </div>
+        <SettingDivider />
+        <SettingRow id="setting-appearance-theme-color-primary" className="scroll-mt-6">
+          <SettingRowTitle>{t('settings.theme.color_primary')}</SettingRowTitle>
+          <WideControlRow>
+            <ThemeColorPicker
+              value={userTheme.colorPrimary}
+              presets={THEME_COLOR_PRESETS}
+              onChange={handleColorPrimaryChange}
+              ariaLabel={t('settings.theme.color_primary')}
+              className="w-full justify-end"
+            />
+          </WideControlRow>
+        </SettingRow>
       </SettingGroup>
+
+      <ChatPreferenceSections hiddenSections={['input', 'messages', 'math', 'code']} />
     </SettingsContentColumn>
   )
 }

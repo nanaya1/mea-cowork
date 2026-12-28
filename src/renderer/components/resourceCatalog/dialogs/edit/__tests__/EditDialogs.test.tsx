@@ -17,6 +17,7 @@ import type * as CherryStudioUi from '@cherrystudio/ui'
 import type * as UseModelModule from '@renderer/hooks/useModel'
 import { toast } from '@renderer/services/toast'
 import type { AgentDetail } from '@renderer/types/resourceCatalog'
+import { BUILTIN_AGENT_ROLE } from '@shared/ai/builtinAgent'
 import type { Assistant } from '@shared/data/types/assistant'
 
 vi.mock('@renderer/utils/image', () => ({ checkEntityImageSize: vi.fn(() => null), prepareEntityImageBytes: vi.fn() }))
@@ -431,6 +432,7 @@ vi.mock('react-i18next', async (importOriginal) => {
           'library.config.agent.field.env_vars.placeholder': 'KEY=value\nANOTHER_KEY=another_value',
           'library.config.agent.field.permission_mode.label': 'Permission mode',
           'library.config.agent.field.runtime.immutable_hint': 'Cannot be changed after creation',
+          'library.config.agent.field.runtime.label': 'Runtime',
           'library.config.agent.section.permission.desc': 'Permission options.',
           'library.config.agent.section.permission.title': 'Permission',
           'library.config.agent.section.tools.add': 'Add',
@@ -1548,6 +1550,26 @@ describe('edit dialogs', () => {
         })
       })
     )
+  })
+
+  it('hides the runtime summary for the built-in assistant even after it is renamed', () => {
+    const agent = {
+      ...AGENT,
+      configuration: { ...AGENT.configuration, builtin_role: BUILTIN_AGENT_ROLE.ASSISTANT }
+    }
+    render(<AgentEditDialog open resource={agent} onOpenChange={vi.fn()} />)
+
+    const basic = within(screen.getByRole('tabpanel', { name: 'Basic' }))
+    expect(basic.getByText('Runtime')).not.toBeVisible()
+    expect(basic.getByText('Cannot be changed after creation')).not.toBeVisible()
+  })
+
+  it('shows the runtime summary for a custom agent', () => {
+    render(<AgentEditDialog open resource={AGENT} onOpenChange={vi.fn()} />)
+
+    const basic = within(screen.getByRole('tabpanel', { name: 'Basic' }))
+    expect(basic.getByText('Runtime')).toBeVisible()
+    expect(basic.getByText('Cannot be changed after creation')).toBeVisible()
   })
 
   // The three model tiers pin Claude Code's opus / sonnet / haiku aliases rather than

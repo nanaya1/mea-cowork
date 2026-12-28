@@ -96,6 +96,7 @@ const MinimalToolbar: FC<Props> = ({
   const splitLabelKey = splitMode === 'close' || splitActive ? 'miniApp.split.close' : 'miniApp.split.open'
   const canPinned = allApps.some((item) => item.appId === app.appId)
   const isPinned = pinned.some((item) => item.appId === app.appId)
+  const isToolboxApp = app.appId.startsWith('toolbox-')
   const canOpenExternalLink = isHttpUrl(currentPageUrl)
 
   const addressInputRef = useRef<HTMLInputElement | null>(null)
@@ -284,129 +285,133 @@ const MinimalToolbar: FC<Props> = ({
       )}
 
       <MiniAppDebuggingIndicator appId={app.appId} />
-      <div className="ml-auto flex shrink-0 items-center">
-        <div className="flex items-center gap-0.5">
-          {(splitMode === 'close' || splitActive) && (
-            <Tooltip content={t(splitLabelKey)} placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={onSplit}
-                className={toolbarButtonClassName({ active: splitActive })}
-                aria-label={t(splitLabelKey)}
-                aria-pressed={splitMode === 'open' ? splitActive : undefined}>
-                <X size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          {canOpenExternalLink && (
-            <Tooltip content={t('miniApp.popup.openExternal')} placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleOpenLink}
-                className={toolbarButtonClassName()}
-                aria-label={t('miniApp.popup.openExternal')}>
-                <ExternalLink size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          {canPinned && (
-            <Tooltip
-              content={isPinned ? t('miniApp.remove_from_launchpad') : t('miniApp.add_to_launchpad')}
-              placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleTogglePin}
-                className={toolbarButtonClassName({ active: isPinned })}
-                aria-label={isPinned ? t('miniApp.remove_from_launchpad') : t('miniApp.add_to_launchpad')}
-                aria-pressed={isPinned}>
-                <LayoutGrid size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          {/* MEA:mini-app-toolbar-actions Toolbox guests do not use the open-links preference. */}
-          {app.kind === 'site' && !app.appId.startsWith('toolbox-') && (
-            <Tooltip
-              content={
-                openLinkExternal ? t('miniApp.popup.open_link_external_on') : t('miniApp.popup.open_link_external_off')
-              }
-              placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={handleToggleOpenExternal}
-                className={toolbarButtonClassName({ active: openLinkExternal })}
-                aria-label={
-                  openLinkExternal
-                    ? t('miniApp.popup.open_link_external_on')
-                    : t('miniApp.popup.open_link_external_off')
-                }
-                aria-pressed={openLinkExternal}>
-                <Link size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          {/* The same panel the launcher tile's context menu opens; sites have no package to describe. */}
-          {app.kind === 'app' && (
-            <Tooltip content={t('miniApp.detail.open')} placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setDetailOpen(true)}
-                className={toolbarButtonClassName()}
-                aria-label={t('miniApp.detail.open')}>
-                <Info size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          {isDev && (
-            <Tooltip content={t('miniApp.popup.devtools')} placement="bottom">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={onOpenDevTools}
-                className={toolbarButtonClassName()}
-                aria-label={t('miniApp.popup.devtools')}>
-                <Code size={14} />
-              </Button>
-            </Tooltip>
-          )}
-
-          <DropdownMenu>
-            <Tooltip content={t('common.more')} placement="bottom">
-              <DropdownMenuTrigger asChild>
+      {!isToolboxApp && (
+        <div className="ml-auto flex shrink-0 items-center">
+          <div className="flex items-center gap-0.5">
+            {(splitMode === 'close' || splitActive) && (
+              <Tooltip content={t(splitLabelKey)} placement="bottom">
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className={toolbarButtonClassName()}
-                  aria-label={t('common.more')}>
-                  <Ellipsis size={14} />
+                  onClick={onSplit}
+                  className={toolbarButtonClassName({ active: splitActive })}
+                  aria-label={t(splitLabelKey)}
+                  aria-pressed={splitMode === 'open' ? splitActive : undefined}>
+                  <X size={14} />
                 </Button>
-              </DropdownMenuTrigger>
-            </Tooltip>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onRestart}>
-                <Power />
-                {t('miniApp.popup.restart')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </Tooltip>
+            )}
+
+            {canOpenExternalLink && !isToolboxApp && (
+              <Tooltip content={t('miniApp.popup.openExternal')} placement="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleOpenLink}
+                  className={toolbarButtonClassName()}
+                  aria-label={t('miniApp.popup.openExternal')}>
+                  <ExternalLink size={14} />
+                </Button>
+              </Tooltip>
+            )}
+
+            {canPinned && (
+              <Tooltip
+                content={isPinned ? t('miniApp.remove_from_launchpad') : t('miniApp.add_to_launchpad')}
+                placement="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleTogglePin}
+                  className={toolbarButtonClassName({ active: isPinned })}
+                  aria-label={isPinned ? t('miniApp.remove_from_launchpad') : t('miniApp.add_to_launchpad')}
+                  aria-pressed={isPinned}>
+                  <LayoutGrid size={14} />
+                </Button>
+              </Tooltip>
+            )}
+
+            {/* MEA:mini-app-toolbar-actions Toolbox guests do not use the open-links preference. */}
+            {app.kind === 'site' && !isToolboxApp && (
+              <Tooltip
+                content={
+                  openLinkExternal
+                    ? t('miniApp.popup.open_link_external_on')
+                    : t('miniApp.popup.open_link_external_off')
+                }
+                placement="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleToggleOpenExternal}
+                  className={toolbarButtonClassName({ active: openLinkExternal })}
+                  aria-label={
+                    openLinkExternal
+                      ? t('miniApp.popup.open_link_external_on')
+                      : t('miniApp.popup.open_link_external_off')
+                  }
+                  aria-pressed={openLinkExternal}>
+                  <Link size={14} />
+                </Button>
+              </Tooltip>
+            )}
+
+            {/* The same panel the launcher tile's context menu opens; sites have no package to describe. */}
+            {app.kind === 'app' && (
+              <Tooltip content={t('miniApp.detail.open')} placement="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => setDetailOpen(true)}
+                  className={toolbarButtonClassName()}
+                  aria-label={t('miniApp.detail.open')}>
+                  <Info size={14} />
+                </Button>
+              </Tooltip>
+            )}
+
+            {isDev && (
+              <Tooltip content={t('miniApp.popup.devtools')} placement="bottom">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={onOpenDevTools}
+                  className={toolbarButtonClassName()}
+                  aria-label={t('miniApp.popup.devtools')}>
+                  <Code size={14} />
+                </Button>
+              </Tooltip>
+            )}
+
+            <DropdownMenu>
+              <Tooltip content={t('common.more')} placement="bottom">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={toolbarButtonClassName()}
+                    aria-label={t('common.more')}>
+                    <Ellipsis size={14} />
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tooltip>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onRestart}>
+                  <Power />
+                  {t('miniApp.popup.restart')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </div>
+      )}
       {detailDialog.isPresent && (
         <MiniAppDetailPanel open={detailOpen} appId={app.appId} onClose={() => setDetailOpen(false)} />
       )}

@@ -85,12 +85,15 @@ describe('SkillHub manual updates', () => {
 
 describe('SkillHub catalog URLs', () => {
   it.each([
-    ['', ''],
-    ['/skillshub', '/skillshub'],
-    ['/skillshub/', '/skillshub']
-  ])('loads the catalog when the base path is %j', async (basePath, apiPrefix) => {
+    { basePath: '', apiPrefix: '', iconPrefix: '' },
+    { basePath: '/skillshub', apiPrefix: '/skillshub', iconPrefix: '' },
+    { basePath: '/skillshub', apiPrefix: '/skillshub', iconPrefix: '/skillshub' },
+    { basePath: '/skillshub/', apiPrefix: '/skillshub', iconPrefix: '/skillshub' }
+  ])('resolves a published icon with base path "$basePath" and icon prefix "$iconPrefix"', async (fixture) => {
+    const { basePath, apiPrefix, iconPrefix } = fixture
     const origin = 'https://skillhub.example'
-    const iconUrl = `${apiPrefix}/api/v1/public/skill-icons/${'a'.repeat(32)}`
+    const iconPath = `/api/v1/public/skill-icons/${'a'.repeat(32)}`
+    const iconUrl = iconPrefix + iconPath
     vi.stubEnv('MAIN_VITE_SKILLHUB_BASE_URL', origin + basePath)
     vi.mocked(net.fetch).mockImplementation(async (url) =>
       url === `${origin}${apiPrefix}/api/v1/public/market/skills?pageSize=48`
@@ -105,7 +108,7 @@ describe('SkillHub catalog URLs', () => {
     )
 
     const page = await listSkillHub({})
-    expect(page?.records[0]?.iconUrl).toBe(origin + iconUrl)
+    expect(page?.records[0]?.iconUrl).toBe(origin + apiPrefix + iconPath)
   })
 })
 

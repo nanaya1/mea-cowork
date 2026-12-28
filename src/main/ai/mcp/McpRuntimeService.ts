@@ -472,7 +472,8 @@ export class McpRuntimeService extends BaseService {
   private async getOrCreateConnection(
     server: McpServer,
     requestContext?: McpInteractionContext | null,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    retryConnection = false
   ): Promise<McpConnection> {
     signal?.throwIfAborted()
     if (this.stopping || this.isStopped || this.isDestroyed) throw new Error('MCP runtime is stopping')
@@ -501,7 +502,7 @@ export class McpRuntimeService extends BaseService {
     const closing = this.pendingConnectionClosures.get(serverKey)
     if (closing) {
       await waitForConnection(closing, signal)
-      return this.getOrCreateConnection(server, requestContext, signal)
+      return this.getOrCreateConnection(server, requestContext, signal, retryConnection)
     }
 
     signal?.throwIfAborted()
@@ -510,6 +511,8 @@ export class McpRuntimeService extends BaseService {
     const pendingAfterProbe = this.pendingConnections.get(serverKey)
     if (pendingAfterProbe) return waitForConnection(pendingAfterProbe, signal)
     const interactive = canAuthorizeInteractively(requestContext)
+    // MEA:mcp-connector-discovery Explicit retries start a fresh attempt after an OAuth refusal or cancellation.
+    if (retryConnection) this.connectFailures.delete(serverKey)
     const failure = this.connectFailures.get(serverKey)
     // A background attempt cannot open the browser, so it must not block a caller that can sign in.
     const signInPending = failure && !failure.interactive && interactive && UnauthorizedError.isInstance(failure.error)
@@ -624,15 +627,16 @@ export class McpRuntimeService extends BaseService {
     return this.listToolsWithContext(serverId, null, cacheMode)
   }
 
-  /** Same as `listTools`, but the caller can open the OAuth sign-in browser window. */
+  /** A refresh from a window can retry immediately and open the OAuth browser. */
   public async listToolsWithContext(
     serverId: string,
     requestContext: McpInteractionContext | null,
     cacheMode: CacheMode = 'use'
   ): Promise<Tool[]> {
     const server = this.getServerById(serverId)
+    const retryConnection = cacheMode === 'refresh' && Boolean(requestContext?.windowId)
     return this.runRequest(server, 'mcp.tools.list', async () => {
-      const connection = await this.getOrCreateConnection(server, requestContext)
+      const connection = await this.getOrCreateConnection(server, requestContext, undefined, retryConnection)
       const tools = await connection.listTools(cacheMode)
       if (this.connections.get(this.getServerKey(server)) !== connection)
         throw new DOMException('MCP connection replaced', 'AbortError')

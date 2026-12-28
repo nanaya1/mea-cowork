@@ -25,7 +25,7 @@ MessageMenuBar
   -> homeMessageListAdapter.translateMessage
        |-> ChatWrite.editMessage(data-translation)
        `-> translateText
-            -> ipcApi.request('translate.open', { streamId, text, targetLangCode })
+            -> ipcApi.request('translate.open', { streamId, text, targetLangCode, chatFallback })
             -> translateHandlers['translate.open']
             -> translateService.open
             -> AiStreamManager.streamPrompt
@@ -44,7 +44,7 @@ The responsibilities deliberately split at the renderer/Main boundary:
 | Owner | Responsibility |
 |---|---|
 | Renderer caller | Decide what the translated text means and whether to persist it |
-| `translateText` | Generate a stream ID, subscribe before opening, accumulate chunks, and bridge abort |
+| `translateText` | Generate a stream ID, subscribe before opening, accumulate chunks, localize the missing-model error, and bridge abort |
 | `translate.open` handler | Validate the managed-window sender and delegate to the service |
 | `translateService` | Resolve the configured model and language, build the prompt, gate the configured model parameters against that model, and open the prompt stream |
 | `AiStreamManager` | Run the prompt stream and deliver chunks through `WebContentsListener` |
@@ -55,7 +55,7 @@ the persistent IPC registration.
 
 ## IPC contract
 
-The renderer sends exactly three fields:
+The renderer sends three required fields and an optional chat fallback.
 
 ```ts
 ipcApi.request('translate.open', {
@@ -69,12 +69,20 @@ ipcApi.request('translate.open', {
   namespace prevents collisions with real chat topic IDs when abort uses
   `ai.stream.abort({ topicId: streamId })`.
 - `targetLangCode` must be a concrete configured language, not `unknown`.
+- Home message translation supplies `chatFallback` with the reply's `modelId`
+  when available, or an empty object to allow the default chat model alone.
 - The renderer subscribes to `ai.stream.chunk`, `ai.stream.done`, and
   `ai.stream.error` before it calls `translate.open`, because Main starts the
   stream synchronously.
 
 The route has no `messageId` or `sourceLangCode`. Main therefore has no message
 target and cannot persist chat data from this route.
+
+Main tries the dedicated translation model from `feature.translate.model_id`
+first. For a request with `chatFallback`, it then tries the reply model and
+`chat.default_model_id` in order. Model resolution requires an enabled provider
+and model. Chat fallback candidates must support chat. Resolving the request
+leaves the translation preference intact.
 
 Model parameters do not cross the wire either. Temperature, top-p and reasoning
 effort live in Preference under `feature.translate.*`, so Main
@@ -126,7 +134,8 @@ consumer and a lifecycle that the existing caller-owned flow cannot satisfy.
 - `src/renderer/utils/translate/__tests__/translateText.test.ts` covers stream
   IDs, chunk accumulation, terminal events, errors, and abort.
 - `src/renderer/pages/home/messages/__tests__/homeMessageListAdapter.test.tsx`
-  covers keeping the translation active until its final write settles.
+  covers forwarding the reply's model and keeping the translation active until
+  its final write settles.
 - `src/main/services/translate/__tests__/translateService.test.ts` covers
   model/prompt resolution, model-parameter gating, request validation, and
   stream dispatch.

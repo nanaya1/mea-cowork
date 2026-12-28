@@ -417,29 +417,30 @@ export const ResourceGrid: FC<Props> = ({
     }
   }, [activeGroupId, deleteGroup, deleting, deletingGroup, onGroupFilter, t])
 
-  const addActions = !showManagementActions ? null : activeResourceType === 'assistant' ? (
-    <AssistantAddActions
-      onNew={() => onCreate('assistant')}
-      onImport={onImportAssistant}
-      onExportAssistants={onExportAssistants}
-      onOpenLibrary={onOpenAssistantLibrary}
-    />
-  ) : activeResourceType === 'skill' ? (
-    <SkillAddActions
-      onCreateWithAgent={onCreateSkillWithAgent}
-      onOpenOrgSkills={onOpenOrgSkills}
-      onImportLocal={() => onCreate('skill')}
-    />
-  ) : (
-    <Button
-      variant="default"
-      size={isSettings ? 'default' : 'sm'}
-      onClick={() => onCreate(activeResourceType)}
-      className="shrink-0">
-      <Plus size={isSettings ? 16 : 12} className="lucide-custom" />
-      <span>{t('library.create_menu.create', { type: t(RESOURCE_TYPE_META[activeResourceType].labelKey) })}</span>
-    </Button>
-  )
+  const addActions =
+    !showManagementActions || activeResourceType === 'agent' ? null : activeResourceType === 'assistant' ? (
+      <AssistantAddActions
+        onNew={() => onCreate('assistant')}
+        onImport={onImportAssistant}
+        onExportAssistants={onExportAssistants}
+        onOpenLibrary={onOpenAssistantLibrary}
+      />
+    ) : activeResourceType === 'skill' ? (
+      <SkillAddActions
+        onCreateWithAgent={onCreateSkillWithAgent}
+        onOpenOrgSkills={onOpenOrgSkills}
+        onImportLocal={() => onCreate('skill')}
+      />
+    ) : (
+      <Button
+        variant="default"
+        size={isSettings ? 'default' : 'sm'}
+        onClick={() => onCreate(activeResourceType)}
+        className="shrink-0">
+        <Plus size={isSettings ? 16 : 12} className="lucide-custom" />
+        <span>{t('library.create_menu.create', { type: t(RESOURCE_TYPE_META[activeResourceType].labelKey) })}</span>
+      </Button>
+    )
 
   const searchInput = (
     <ResourceCatalogSearchInput

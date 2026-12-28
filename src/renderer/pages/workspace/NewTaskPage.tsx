@@ -85,6 +85,15 @@ export default function NewTaskPage() {
   const routeMode = routeSearch.mode ?? 'agent'
   const [taskMode, setTaskMode] = useState<TaskMode>(routeMode)
   const [consumedSkillId, setConsumedSkillId] = useState<string | null>(null)
+  const launchSkillId = routeSearch.skillId
+  const skillLaunch = useMemo(
+    () => (launchSkillId && consumedSkillId !== launchSkillId ? { skillId: launchSkillId } : null),
+    [consumedSkillId, launchSkillId]
+  )
+  const [checkedSkillLaunch, setCheckedSkillLaunch] = useState<{
+    launch: NonNullable<typeof skillLaunch>
+    failed: boolean
+  } | null>(null)
   const currentTabId = useCurrentTabId()
   const invalidateCache = useInvalidateCache()
   const closeConversationTabs = useCloseConversationTabs()
@@ -111,11 +120,30 @@ export default function NewTaskPage() {
     isRefreshing: agentsRefreshing
   } = useQuery('/agents', { query: { limit: AGENTS_MAX_LIMIT } })
   const {
-    data: installedSkills = [],
-    isLoading: installedSkillsLoading,
-    isRefreshing: installedSkillsRefreshing,
-    error: installedSkillsError
-  } = useQuery('/skills')
+    data: launchSkill,
+    isRefreshing: launchSkillRefreshing,
+    error: launchSkillError,
+    refetch: refetchLaunchSkill
+  } = useQuery('/skills/:skillId', {
+    params: { skillId: launchSkillId ?? '' },
+    enabled: skillLaunch !== null,
+    swrOptions: { keepPreviousData: false, revalidateOnMount: false, revalidateIfStale: false }
+  })
+  useEffect(() => {
+    if (!skillLaunch) return
+    // The catalog and task page can hold different snapshots just after a global toggle.
+    let active = true
+    const complete = (failed: boolean) => {
+      if (active) setCheckedSkillLaunch({ launch: skillLaunch, failed })
+    }
+    void refetchLaunchSkill().then(
+      () => complete(false),
+      () => complete(true)
+    )
+    return () => {
+      active = false
+    }
+  }, [refetchLaunchSkill, skillLaunch])
   const defaultAgentId = useMemo(
     () =>
       agentsData?.items.find((candidate) => candidate.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT)
@@ -167,20 +195,18 @@ export default function NewTaskPage() {
     () => agentWorkspaces.find((workspace) => workspace.id === agentWorkspaceId),
     [agentWorkspaceId, agentWorkspaces]
   )
-  const launchSkillId = routeSearch.skillId
-  const hasPendingSkillLaunch = Boolean(launchSkillId && consumedSkillId !== launchSkillId)
-  const launchSkill = useMemo(
-    () => installedSkills.find((candidate) => candidate.id === launchSkillId),
-    [installedSkills, launchSkillId]
-  )
+  const hasPendingSkillLaunch = skillLaunch !== null
+  const skillLaunchChecked = checkedSkillLaunch?.launch === skillLaunch
   const launchLoading = Boolean(
     (hasPendingSkillLaunch &&
-      (installedSkillsLoading || installedSkillsRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
+      (!skillLaunchChecked || launchSkillRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
     (routeSearch.mcpServerId && connectorsLoading) ||
     ((hasPendingSkillLaunch || routeSearch.mcpServerId) && agentLoading)
   )
   const launchUnavailable = Boolean(
-    (hasPendingSkillLaunch && (installedSkillsError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
+    (hasPendingSkillLaunch &&
+      skillLaunchChecked &&
+      (checkedSkillLaunch.failed || launchSkillError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
     (routeSearch.mcpServerId && (connectorsError || !connector?.isActive))
   )
   const isSkillBound = agentSkills.some((skill) => skill.id === launchSkillId && skill.isEnabled)
@@ -273,8 +299,14 @@ export default function NewTaskPage() {
   const agentSelectionInitializedRef = useRef(false)
   const chatPlaceholderRef = useRef<{ target: string; topicId: string } | null>(null)
   const agentPlaceholderRef = useRef<{ target: string; session: AgentSessionEntity } | null>(null)
-  // MEA v2.1.3 used pendingNavigationRef with Composer.onDraftCleared; v2.1.4 removed that callback.
-  // Navigation now happens after the reserved messages and resource caches are synchronized.
+  // MEA:new-task-composer-layout Keep the composer mounted until the sent draft is cleared.
+  const pendingNavigationRef = useRef<Partial<Record<TaskMode, () => void>>>({})
+  const handleDraftCleared = useCallback((mode: TaskMode) => {
+    const openConversation = pendingNavigationRef.current[mode]
+    if (!openConversation) return
+    pendingNavigationRef.current = {}
+    openConversation()
+  }, [])
 
   useEffect(() => {
     if (!isAssistantListResolved || chatSelectionInitializedRef.current) return
@@ -373,7 +405,10 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started chat task', error as Error)
         }
-        void navigate({ to: '/app/chat', search: { topicId }, replace: true })
+        if (!isCurrent()) return false
+        pendingNavigationRef.current.chat = () => {
+          void navigate({ to: '/app/chat', search: { topicId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -474,7 +509,11 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started agent task', error as Error)
         }
-        void navigate({ to: '/app/agents', search: { sessionId: session.id }, replace: true })
+        if (!isCurrent()) return false
+        const sessionId = session.id
+        pendingNavigationRef.current.agent = () => {
+          void navigate({ to: '/app/agents', search: { sessionId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -594,7 +633,7 @@ export default function NewTaskPage() {
                     hideBelowControls
                     onDraftAssistantChange={handleChatAssistantChange}
                     onSend={handleChatSend}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
+                    onDraftCleared={() => handleDraftCleared('chat')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>
@@ -638,8 +677,8 @@ export default function NewTaskPage() {
                       agentModelLoading ||
                       !agentModel
                     }
-                    launchOptions={!launchUnavailable && agentId ? skillLaunchOptions : undefined}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
+                    launchOptions={skillLaunchChecked && !launchUnavailable && agentId ? skillLaunchOptions : undefined}
+                    onDraftCleared={() => handleDraftCleared('agent')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>

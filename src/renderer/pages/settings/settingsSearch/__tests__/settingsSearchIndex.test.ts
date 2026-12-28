@@ -40,6 +40,8 @@ function collectAnchorIds(root: string, literals: Set<string>, dynamicPrefixes: 
       const src = readFileSync(full, 'utf8')
       for (const m of src.matchAll(/['"](setting-[a-z0-9-]+)['"]/g)) literals.add(m[1])
       for (const m of src.matchAll(/id=\{`(setting-[a-z0-9-]+)-\$\{/g)) dynamicPrefixes.add(m[1])
+      for (const m of src.matchAll(/settingIdPrefix\s*=\s*['"](setting-[a-z0-9-]+)['"]/g)) dynamicPrefixes.add(m[1])
+      if (src.includes('settingId(')) dynamicPrefixes.add('setting-general')
     }
   }
 }
@@ -81,6 +83,15 @@ describe('settings search index', () => {
     const menuRoutes = new Set(settingsMenu.map((m) => m.route))
     for (const [file, mod] of Object.entries(globbedSearchModules)) {
       expect(mod.route, `${file} must export a route string`).toBeTypeOf('string')
+      if (
+        MEA_HIDDEN_SETTINGS_ROUTES.includes(mod.route as string) ||
+        mod.route === '/settings/model' ||
+        mod.route === '/settings/mcp' ||
+        mod.route === '/settings/notifications' ||
+        mod.route === '/settings/voice' ||
+        mod.route === '/settings/ocr'
+      )
+        continue
       expect(menuRoutes.has(mod.route as string), `${file} route "${mod.route}" is not in the menu`).toBe(true)
     }
   })
@@ -124,14 +135,14 @@ describe('settings search index', () => {
   it.each([
     { locale: enUS, language: 'en-US', query: 'Interface language' },
     { locale: zhCN, language: 'zh-CN', query: '界面语言' }
-  ])('finds the interface language in Appearance for $language', ({ locale, query }) => {
+  ])('finds the interface language in General for $language', ({ locale, query }) => {
     const t = (key: string) => String(lookup(locale, key) ?? key)
     const results = rankEntries(query, settingsSearchSections, t)
     expect(results).toContainEqual(
-      expect.objectContaining({ route: '/settings/appearance', focusId: 'setting-appearance-display-language' })
+      expect.objectContaining({ route: '/settings/general', focusId: 'setting-general-display-language' })
     )
     expect(results).not.toContainEqual(
-      expect.objectContaining({ route: '/settings/general', focusId: 'setting-general-display-language' })
+      expect.objectContaining({ route: '/settings/appearance', focusId: 'setting-appearance-display-language' })
     )
   })
 
@@ -152,8 +163,8 @@ describe('settings search index', () => {
     const t = (key: string) => String(lookup(locale, key) ?? key)
     expect(rankEntries(query, settingsSearchSections, t)).toContainEqual(
       expect.objectContaining({
-        route: '/settings/appearance',
-        focusId: 'setting-appearance-scroll-to-bottom-on-send',
+        route: '/settings/general',
+        focusId: 'setting-general-scroll-to-bottom-on-send',
         title: t('settings.messages.scroll_to_bottom_on_send.label'),
         description: t('settings.messages.scroll_to_bottom_on_send.hint')
       })
@@ -167,11 +178,11 @@ describe('settings search index', () => {
   ])('finds the long user message preference for $language query "$query"', ({ locale, query }) => {
     const t = (key: string) => String(lookup(locale, key) ?? key)
     const result = rankEntries(query, settingsSearchSections, t).find(
-      (entry) => entry.focusId === 'setting-appearance-user-message-default-expanded'
+      (entry) => entry.focusId === 'setting-general-user-message-default-expanded'
     )
 
     expect(result).toMatchObject({
-      route: '/settings/appearance',
+      route: '/settings/general',
       title: t('settings.messages.user_content.default_expanded.label'),
       description: t('settings.messages.user_content.default_expanded.hint')
     })

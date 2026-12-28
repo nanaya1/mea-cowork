@@ -234,7 +234,6 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
             status={<ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />}
             metadata={
               <ConnectorMetadata
-                type={typeLabel}
                 source={
                   server.installSource === 'builtin' ? t('workspace.skillsConnectors.sources.builtin') : undefined
                 }

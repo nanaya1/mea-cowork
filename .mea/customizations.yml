@@ -38,10 +38,19 @@ customizations:
       - src/main/features/miniApp/install/__tests__/installer.test.ts
       - src/main/features/miniApp/install/__tests__/archive.test.ts
 
+  - id: resource-center-agent-create
+    title: 资源中心隐藏新建智能体入口
+    owner: renderer
+    behavior: 资源中心的智能体菜单隐藏“新建智能体”按钮，保留智能体列表、搜索、编辑和其他资源操作。
+    touchpoints:
+      - src/renderer/components/resourceCatalog/catalog/ResourceGrid.tsx
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
+
   - id: mini-app-toolbar-actions
     title: 应用工具栏操作精简
     owner: renderer
-    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。工具箱内嵌应用隐藏「在外部打开链接」偏好开关，保留直接在浏览器中打开当前页面的入口。
+    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。工具箱内嵌应用隐藏浏览器顶部右侧操作区，不显示「在浏览器中打开」、分屏、启动台、链接偏好、详情、开发者工具和更多操作；保留左侧导航及地址栏。
     touchpoints:
       - src/renderer/pages/miniApps/components/MinimalToolbar.tsx
       - src/renderer/i18n/locales/zh-cn.json
@@ -739,7 +748,7 @@ customizations:
   - id: new-task-composer-layout
     title: Preserve MEA new-task composer controls
     owner: renderer
-    behavior: Chat hides the assistant selector, places the model selector beside Send, and hides the empty lower row. Agent hides the agent selector, places the model selector beside Send, and places the labeled permission selector before Workspace. Task sessions keep the model selector beside Send instead of in the top bar, preserving switch confirmation. Task-session composers show the permission shortcut as icon plus the live mode name while other pinned tools stay icon-only; the generic category name moves to the description and search aliases. Model selection and confirmation cannot change the model during execution. After saving the session model, update the owning agent’s default model. On New Task, persist manual model selection to the current agent immediately and apply it to the session on first send. Block duplicate selections and sending during save; keep the prior selection on failure.
+    behavior: Chat hides the assistant selector, places the model selector beside Send, and hides the empty lower row. Agent hides the agent selector, places the model selector beside Send, and places the labeled permission selector before Workspace. Task sessions keep the model selector beside Send instead of in the top bar, preserving switch confirmation. Task-session composers show the permission shortcut as icon plus the live mode name while other pinned tools stay icon-only; the generic category name moves to the description and search aliases. Model selection and confirmation cannot change the model during execution. After saving the session model, update the owning agent’s default model. On New Task, persist manual model selection to the current agent immediately and apply it to the session on first send. Block duplicate selections and sending during save; keep the prior selection on failure. Refresh a launched skill’s global availability before adding it to the task draft. Clear the submitted draft before opening the conversation or task. Preserve the draft when sending fails.
     markers:
       - MEA:new-task-composer-layout
       - MEA:permission-mode-label
@@ -749,6 +758,7 @@ customizations:
       - src/renderer/pages/workspace/NewTaskPage.tsx
       - src/renderer/components/composer/variants/ChatComposer.tsx
       - src/renderer/components/composer/variants/AgentComposer.tsx
+      - src/renderer/components/composer/variants/shared/useDraftClearedCallback.ts
       - src/renderer/components/composer/variants/chat/ChatConversationControls.tsx
       - src/renderer/components/composer/variants/agent/AgentConversationControls.tsx
       - src/renderer/components/composer/variants/agent/agentComposerControls.tsx
@@ -772,6 +782,22 @@ customizations:
       - src/renderer/pages/workspace/NewTaskPage.tsx
     tests:
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
+
+  - id: chat-message-translation-model
+    title: Resolve a translation model for chat messages
+    owner: main
+    behavior: Use the enabled dedicated translation model when available. Fall back to the reply model and then the default chat model, skipping disabled or unavailable providers and models. Keep the saved translation model preference and localize the missing-model error.
+    markers:
+      - MEA:chat-message-translation-model
+    touchpoints:
+      - src/main/services/translate/translateService.ts
+      - src/shared/ipc/schemas/translate.ts
+      - src/renderer/pages/home/messages/homeMessageListAdapter.tsx
+      - src/renderer/utils/translate/translateText.ts
+    tests:
+      - src/main/services/translate/__tests__/translateService.test.ts
+      - src/renderer/pages/home/messages/__tests__/homeMessageListAdapter.test.tsx
+      - src/renderer/utils/translate/__tests__/translateText.test.ts
 
   - id: navigation-layout
     title: Preserve MEA sidebar and top-navigation behavior
@@ -798,7 +824,7 @@ customizations:
   - id: resource-protection
     title: Protect MEA builtin resources and resource-center behavior
     owner: renderer
-    behavior: Keep builtin assistant deletion protection, Bot fallback icons, non-leading pinned topics, and the MEA read-only resource-center entry behavior. Resource-center assistant cards use MessageCircle and agent cards use Bot instead of resource Emoji; Skill custom images and prompt avatars remain available. My installed retains system skill badges without a System filter.
+    behavior: Keep builtin assistant deletion protection, Bot fallback icons, non-leading pinned topics, and the MEA read-only resource-center entry behavior. Resource-center assistant cards use MessageCircle and agent cards use Bot instead of resource Emoji; Skill custom images and prompt avatars remain available. My installed retains system skill badges without a System filter. Hide the read-only runtime summary on the builtin assistant's Basic tab based on its builtin role. Preserve the runtime configuration and show the summary for other agents.
     markers:
       - MEA:resource-protection
     touchpoints:
@@ -806,11 +832,13 @@ customizations:
       - src/renderer/components/resourceCatalog/catalog/ResourceCards.tsx
       - src/renderer/components/resourceCatalog/catalog/RecommendedSkillCatalogView.tsx
       - src/renderer/components/ResourceViewSourceProvider.tsx
+      - src/renderer/components/resourceCatalog/dialogs/edit/AgentEditDialog.tsx
       - src/renderer/pages/workspace/SkillsConnectorsPage.tsx
     tests:
       - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
       - src/renderer/components/resourceCatalog/catalog/__tests__/RecommendedSkillCatalogView.test.tsx
       - src/renderer/components/__tests__/ResourceViewSourceProvider.test.tsx
+      - src/renderer/components/resourceCatalog/dialogs/edit/__tests__/EditDialogs.test.tsx
 
   - id: resource-icons
     title: 恢复统一资源图标并隐藏头像编辑
@@ -872,7 +900,7 @@ customizations:
   - id: mcp-connector-discovery
     title: MCP 发现与管理沿用 MEA 连接器目录
     owner: renderer
-    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。设备管理兼容旧版 PHM 发现路径并保留 issuer 校验。不同服务的 MCP OAuth 授权共享本地端口，按一次性 state 分发，取消和超时互不影响。交互授权成功后自动唤起主窗口。连接器市场按全部、已连接、未连接筛选，等待浏览器授权的卡片归入未连接并标记需授权。市场与技能共用详情弹窗，市场支持原地连接、取消连接、授权和断开，「我的连接器」列表隔离市场配置。精选连接器详情在连接失败时显示原因，日志默认折叠，可展开和复制。自定义连接器的通用表单独立滚动，底部删除和保存按钮保持可见。系统 npx 启动失败时，常规包命令使用内置 Bun 兜底一次，取消或超时后不重试。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
+    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。设备管理兼容旧版 PHM 发现路径并保留 issuer 校验。不同服务的 MCP OAuth 授权共享本地端口，按一次性 state 分发，取消和超时互不影响。交互授权成功后自动唤起主窗口。连接器市场按全部、已连接、未连接筛选，等待浏览器授权的卡片归入未连接并标记需授权。市场与技能共用详情弹窗，市场支持原地连接、取消连接、授权和断开，「我的连接器」列表隔离市场配置。市场和我的连接器卡片隐藏类型标签，详情仍显示类型。用户点击重试立即重新发起连接，后台自动连接继续遵守失败退避。精选连接器详情在连接失败时显示原因，日志默认折叠，可展开和复制。自定义连接器的通用表单独立滚动，底部删除和保存按钮保持可见。系统 npx 启动失败时，常规包命令使用内置 Bun 兜底一次，取消或超时后不重试。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
     touchpoints:
       - src/renderer/components/resourceCatalog/CatalogDetailDialog.tsx
       - src/renderer/components/resourceCatalog/catalog/SkillCatalogDetailDialog.tsx
@@ -883,7 +911,9 @@ customizations:
       - src/main/ai/mcp/oauth/provider.ts
       - src/main/ai/mcp/connections/ExternalMcpConnection.ts
       - src/main/ai/mcp/mcpLaunch.ts
+      - src/renderer/pages/settings/McpSettings/ConnectorMetadata.tsx
       - src/renderer/pages/settings/McpSettings/FeaturedConnectorCard.tsx
+      - src/renderer/pages/settings/McpSettings/McpServerCard.tsx
       - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
       - src/renderer/pages/settings/McpSettings/McpCatalog.tsx
       - src/renderer/pages/settings/McpSettings/McpServersList.tsx
@@ -894,11 +924,13 @@ customizations:
     tests:
       - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
       - src/main/ai/mcp/__tests__/mcpLaunch.test.ts
+      - src/main/ai/mcp/__tests__/McpRuntimeService.test.ts
       - src/main/ai/mcp/connections/__tests__/ExternalMcpConnection.test.ts
       - src/main/ai/mcp/oauth/__tests__/phmDiscovery.test.ts
       - src/main/ai/mcp/oauth/__tests__/callback.test.ts
       - src/main/ai/mcp/oauth/__tests__/provider.test.ts
       - src/renderer/pages/settings/McpSettings/__tests__/OrgConnectorList.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServerCard.test.tsx
       - src/renderer/pages/settings/McpSettings/__tests__/McpServersList.test.tsx
       - src/renderer/pages/settings/McpSettings/__tests__/McpCatalog.test.tsx
       - src/renderer/routes/settings/__tests__/mcp.test.tsx
@@ -946,7 +978,7 @@ customizations:
     title: Load the selected personal data space before startup
     owner: preboot
     # behavior: Lock and relocate the app data root before selecting a profile. Electron userData and sessionData remain at the base root. The signed-out window uses an isolated runtime directory. Accounts use their profile directory for business data and persistent web partitions. Browser OAuth with PKCE and sign-out switch spaces within the current process. The native main window and its fixed Chromium session remain in place as the app document reloads. Account-private renderer storage uses the active account namespace. Eligible accounts can adopt a validated local legacy snapshot before the workspace opens. Clipboard writes are allowed from the active app main frame in that renderer. Idle sign-in skips confirmation. Sign-out and switching with active generation or uploads require confirmation. Confirmed switches interrupt active generation and uploads. A failed target activation reopens the previous space, and a failed recovery exposes retry and restart. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy data retained as an import source. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization.
-    behavior: Require sign-in after failed or interrupted token rotation. Open the personal management center with a single-use web login ticket validated in main. Lock and relocate the app data root before selecting a profile. Electron userData and sessionData remain at the base root. The signed-out window uses an isolated runtime directory. Accounts use their profile directory for business data and persistent web partitions. Browser OAuth with PKCE and sign-out switch spaces within the current process. Cancel pending MCP connections before draining profile requests so browser authorization cannot stall sign-out. The native main window and its fixed Chromium session remain in place as the app document reloads. Account-private renderer storage uses the active account namespace. Eligible accounts can adopt a validated local legacy snapshot before the workspace opens. Clipboard writes are allowed from the active app main frame in that renderer. Idle sign-in skips confirmation. Sign-out and switching with active generation or uploads require confirmation. Confirmed switches interrupt active generation and uploads. A failed target activation reopens the previous space, and a failed recovery exposes retry and restart. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy data retained as an import source. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization. Request profile:write during desktop OAuth sign-in so users can edit their display name. Offer reauthorization for existing sessions without the write grant. Label the display name and login account separately in personal settings and use icon buttons to edit, save, and cancel. Show an unset display name independently of the account username. Size the browser authorization status button to fit its label within the login column. Only PREPARING triggers two-second read-only polling, bounded to sixty seconds including requests. Remove revoked Xuelang models before adding assignments, hiding and disabling required knowledge embeddings. Preserve retained model settings and references. Replace all Xuelang API keys, including local keys, with the final snapshot assignments. Allow direct account synchronization from the managed Xuelang provider header. Allow model checks beside the masked managed key without enabling credential edits. Preserve the masked prefix and suffix in the key field and drawer. Keep existing configuration until a final snapshot, cancel on logout, and expose a work-surface notice and timeout retry. Show the active account display name in both the sidebar and its account menu, and omit the sidebar username subtitle when it duplicates that name. Show the local nickname only once sign-out is confirmed. Automatic teardown stops only the OVMS process tree launched by the current runtime, without scanning system processes. On Windows a blocked rename of the existing account directory rolls back the import and offers to restart before signing in and retrying. No database migration.
+    behavior: Require sign-in after failed or interrupted token rotation. Open the personal management center with a single-use web login ticket validated in main. Lock and relocate the app data root before selecting a profile. Electron userData and sessionData remain at the base root. The signed-out window uses an isolated runtime directory. Accounts use their profile directory for business data and persistent web partitions. Browser OAuth with PKCE and sign-out switch spaces within the current process. Cancel pending MCP connections before draining profile requests so browser authorization cannot stall sign-out. The native main window and its fixed Chromium session remain in place as the app document reloads. Account-private renderer storage uses the active account namespace. Eligible accounts can adopt a validated local legacy snapshot before the workspace opens. Clipboard writes are allowed from the active app main frame in that renderer. Idle sign-in skips confirmation. Sign-out and switching with active generation or uploads require confirmation. The sign-out confirmation uses the sign-out action as its title and states which active work signing out will stop. Confirmed switches interrupt active generation and uploads. A failed target activation reopens the previous space, and a failed recovery exposes retry and restart. Reset preserves the selected login and targets the current space. Backup exports target the current space, automatic destinations are namespaced, and restore confirmation shows the source and destination. Logs and integration data are scoped to the active space, with legacy data retained as an import source. Newly synced Xuelang models inherit matching registry defaults. Model settings are editable locally, while Cowork manages availability and credentials. The standard-looking Sync Models button triggers account synchronization and links eligible legacy Xuelang rows with implicit empty capabilities to matching presets. The shared model drawer lists the account's assigned models and offers retry on failure. Bulk add and remove in the drawer persist local picker visibility across synchronization. Request profile:write during desktop OAuth sign-in so users can edit their display name. Offer reauthorization for existing sessions without the write grant. Label the display name and login account separately in personal settings and use icon buttons to edit, save, and cancel. Show an unset display name independently of the account username. Size the browser authorization status button to fit its label within the login column. Only PREPARING triggers two-second read-only polling, bounded to sixty seconds including requests. Remove revoked Xuelang models before adding assignments, hiding and disabling required knowledge embeddings. Preserve retained model settings and references. Replace all Xuelang API keys, including local keys, with the final snapshot assignments. Allow direct account synchronization from the managed Xuelang provider header. Allow model checks beside the masked managed key without enabling credential edits. Preserve the masked prefix and suffix in the key field and drawer. Keep existing configuration until a final snapshot, cancel on logout, and expose a work-surface notice and timeout retry. Show the active account display name in both the sidebar and its account menu, and omit the sidebar username subtitle when it duplicates that name. Show the local nickname only once sign-out is confirmed. Automatic teardown stops only the OVMS process tree launched by the current runtime, without scanning system processes. On Windows a blocked rename of the existing account directory rolls back the import and offers to restart before signing in and retrying. No database migration.
     markers:
       - MEA:personal-profile-startup
     touchpoints:
@@ -1035,6 +1067,7 @@ customizations:
       - src/main/services/file/__tests__/fileIntake.test.ts
       - src/main/enterprise/__tests__/personalAccountLogin.test.ts
       - src/main/enterprise/__tests__/personalAccountOAuth.test.ts
+      - src/main/enterprise/__tests__/personalAccountRuntime.test.ts
       - src/main/enterprise/__tests__/personalManagementCenter.test.ts
       - src/main/enterprise/__tests__/personalLegacyImport.test.ts
       - src/main/enterprise/__tests__/personalModelSync.test.ts
@@ -1057,6 +1090,15 @@ customizations:
       - src/renderer/pages/settings/__tests__/ProfileSettings.test.tsx
       - src/main/core/preboot/__tests__/userDataLocation.test.ts
       - src/main/core/window/__tests__/dataSpaceSession.test.ts
+
+  - id: catalog-card-avatar
+    title: Show skill and connector card icons on a transparent background
+    owner: renderer
+    behavior: Show image icons in skill and connector lists without an added background. Use a colored initial when an icon is absent or fails to load.
+    touchpoints:
+      - src/renderer/components/resourceCatalog/CatalogCard.tsx
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
 
   - id: skillhub-catalog
     title: Browse and install SkillHub skills in Cowork

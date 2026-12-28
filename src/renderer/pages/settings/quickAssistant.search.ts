@@ -1,6 +1,6 @@
 import type { SettingsSearchEntry } from './settingsSearch/types'
 
-export const route = '/settings/quick-assistant'
+export const route = '/settings/general'
 
 const group = 'settings.quickAssistant.title'
 

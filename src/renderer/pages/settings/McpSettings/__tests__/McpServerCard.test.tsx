@@ -115,6 +115,7 @@ describe('McpServerCard', () => {
     render(<McpServerCard server={server} onEdit={vi.fn()} variant="catalog" />)
     expect(screen.getByTitle('workspace.skillsConnectors.sources.builtin')).toBeVisible()
     expect(screen.getByTitle(label)).toBeVisible()
+    expect(screen.queryByTitle('settings.mcp.types.stdio')).not.toBeInTheDocument()
     expect(screen.queryByText('settings.mcp.builtinServers')).not.toBeInTheDocument()
   })
 

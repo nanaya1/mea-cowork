@@ -115,7 +115,9 @@ describe('MinimalToolbar', () => {
     cleanup()
     renderToolbar({ ...site, appId: 'toolbox-demo' })
     expect(screen.queryByRole('button', { name: /open links|打开链接/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /open in browser|在浏览器中打开/i })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /open in browser|在浏览器中打开|在外部浏览器中打开/i })
+    ).not.toBeInTheDocument()
 
     cleanup()
     renderToolbar(site)

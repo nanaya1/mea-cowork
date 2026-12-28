@@ -60,26 +60,25 @@ const fakeSender = { id: 1 } as unknown as Electron.WebContents
 beforeEach(() => {
   MockMainPreferenceServiceUtils.resetMocks()
   getByKeyMock.mockReset()
-  getByProviderIdMock.mockReset().mockImplementation((providerId: string) => ({ id: providerId }))
+  getByProviderIdMock.mockReset().mockImplementation((providerId: string) => ({ id: providerId, isEnabled: true }))
   getByLangCodeMock.mockReset()
   streamPromptMock.mockReset()
   streamPromptMock.mockReturnValue({ mode: 'started' as const, activeExecutions: [] })
 })
 
 describe('translateService.resolveTranslatePayload', () => {
-  it('interpolates {{target_language}} and {{text}} into the configured prompt', async () => {
-    MockMainPreferenceServiceUtils.setPreferenceValue('feature.translate.model_id', 'openai::gpt-4o')
-    MockMainPreferenceServiceUtils.setPreferenceValue(
-      'feature.translate.model_prompt',
-      'Translate to {{target_language}}: {{text}}'
-    )
-    getByKeyMock.mockReturnValue({ id: 'openai::gpt-4o', providerId: 'openai', apiModelId: 'gpt-4o', name: 'GPT-4o' })
+  it('uses the configured translation model and prompt ahead of chat fallbacks', () => {
+    MockMainPreferenceServiceUtils.setMultiplePreferenceValues({
+      'feature.translate.model_id': 'openai::gpt-4o',
+      'feature.translate.model_prompt': 'Translate to {{target_language}}: {{text}}',
+      'chat.default_model_id': 'openai::gpt-4.1'
+    })
+    getByKeyMock.mockReturnValue(makeModel({ id: 'openai::gpt-4o' }))
 
-    const payload = translateService.resolveTranslatePayload('hello', TARGET)
+    const payload = translateService.resolveTranslatePayload('hello', TARGET, { modelId: 'xuelang::mem' })
 
     expect(payload.uniqueModelId).toBe('openai::gpt-4o')
     expect(payload.content).toBe('Translate to English: hello')
-    expect(getByKeyMock).toHaveBeenCalledWith('openai', 'gpt-4o')
   })
 
   it('interpolates replacement tokens and placeholder-shaped values literally', () => {
@@ -88,7 +87,7 @@ describe('translateService.resolveTranslatePayload', () => {
       'feature.translate.model_prompt',
       'A {{target_language}} B {{text}} C {{target_language}} D {{text}}'
     )
-    getByKeyMock.mockReturnValue({ id: 'openai::gpt-4o', providerId: 'openai', apiModelId: 'gpt-4o', name: 'GPT-4o' })
+    getByKeyMock.mockReturnValue(makeModel({ id: 'openai::gpt-4o' }))
     const sourceText = "$$E=mc^2$$ | $& | $` | $' | {{target_language}}"
     const targetLanguage = {
       ...TARGET,
@@ -106,12 +105,9 @@ describe('translateService.resolveTranslatePayload', () => {
       'feature.translate.model_prompt',
       'Translate to {{target_language}}: {{text}}'
     )
-    getByKeyMock.mockReturnValue({
-      id: 'dashscope::qwen-mt-turbo',
-      providerId: 'dashscope',
-      apiModelId: 'qwen-mt-turbo',
-      name: 'Qwen MT Turbo'
-    })
+    getByKeyMock.mockReturnValue(
+      makeModel({ id: 'dashscope::qwen-mt-turbo', providerId: 'dashscope', apiModelId: 'qwen-mt-turbo' })
+    )
 
     const payload = translateService.resolveTranslatePayload('原文', TARGET)
 
@@ -124,6 +120,49 @@ describe('translateService.resolveTranslatePayload', () => {
 
     expect(() => translateService.resolveTranslatePayload('source', TARGET)).toThrow('translate.error.not_configured')
     expect(getByKeyMock).not.toHaveBeenCalled()
+  })
+
+  it('translates a chat message with its available model when no translate model is configured', () => {
+    MockMainPreferenceServiceUtils.setMultiplePreferenceValues({
+      'chat.default_model_id': 'openai::gpt-4o',
+      'feature.translate.model_prompt': 'Translate to {{target_language}}: {{text}}'
+    })
+    getByKeyMock.mockReturnValueOnce(makeModel({ id: 'xuelang::mem', providerId: 'xuelang', apiModelId: 'mem' }))
+
+    expect(translateService.resolveTranslatePayload('你好', TARGET, { modelId: 'xuelang::mem' })).toMatchObject({
+      uniqueModelId: 'xuelang::mem',
+      content: 'Translate to English: 你好'
+    })
+  })
+
+  it('falls back to the default chat model when the message model is disabled', () => {
+    MockMainPreferenceServiceUtils.setMultiplePreferenceValues({
+      'chat.default_model_id': 'openai::gpt-4o',
+      'feature.translate.model_prompt': 'Translate to {{target_language}}: {{text}}'
+    })
+    getByKeyMock
+      .mockReturnValueOnce(makeModel({ id: 'xuelang::retired', isEnabled: false }))
+      .mockReturnValueOnce(makeModel({ id: 'openai::gpt-4o' }))
+
+    expect(translateService.resolveTranslatePayload('你好', TARGET, { modelId: 'xuelang::retired' })).toMatchObject({
+      uniqueModelId: 'openai::gpt-4o',
+      content: 'Translate to English: 你好'
+    })
+  })
+
+  it('uses the default chat model for a message without a model when the translation provider is disabled', () => {
+    MockMainPreferenceServiceUtils.setMultiplePreferenceValues({
+      'feature.translate.model_id': 'dashscope::qwen-mt-turbo',
+      'chat.default_model_id': 'openai::gpt-4o',
+      'feature.translate.model_prompt': 'Translate to {{target_language}}: {{text}}'
+    })
+    getByProviderIdMock.mockReturnValueOnce({ id: 'dashscope', isEnabled: false })
+    getByKeyMock.mockReturnValue(makeModel({ id: 'openai::gpt-4o' }))
+
+    expect(translateService.resolveTranslatePayload('你好', TARGET, {})).toMatchObject({
+      uniqueModelId: 'openai::gpt-4o',
+      content: 'Translate to English: 你好'
+    })
   })
 
   it('throws translate.error.not_configured when the model row is missing', async () => {
@@ -152,7 +191,7 @@ describe('translateService.open', () => {
       'feature.translate.model_prompt',
       'Translate to {{target_language}}: {{text}}'
     )
-    getByKeyMock.mockReturnValue({ id: 'openai::gpt-4o', providerId: 'openai', apiModelId: 'gpt-4o', name: 'GPT-4o' })
+    getByKeyMock.mockReturnValue(makeModel({ id: 'openai::gpt-4o' }))
     getByLangCodeMock.mockReturnValue(TARGET)
     MockMainPreferenceServiceUtils.setMultiplePreferenceValues({
       'feature.translate.enable_temperature': true,

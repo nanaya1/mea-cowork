@@ -3368,34 +3368,29 @@ describe('ChatComposer', () => {
     })
   })
 
-  it('clears the cached draft after a successful send', async () => {
+  it('clears the cached draft before notifying a successful chat send', async () => {
     const onSend = vi.fn().mockResolvedValue(undefined)
+    const expectEmptyDraft = () => {
+      const draft = vi.mocked(cacheService.set).mock.calls.findLast(([key]) => key === 'chat.composer_draft.topic-1')
+      expect(draft?.[1]).toMatchObject({ text: '', tokens: [], files: [] })
+    }
+    const onDraftCleared = vi.fn(expectEmptyDraft)
 
-    render(<ChatComposer topic={topic} onSend={onSend} />)
+    mocks.getDraft.mockImplementation(({ text }) => ({ text, tokens: [] }))
+    const view = render(<ChatComposer topic={topic} onSend={onSend} onDraftCleared={onDraftCleared} />)
 
     act(() => {
       mocks.surfaceProps?.onTextChange('hello')
     })
     await waitFor(() => expect(mocks.surfaceProps?.text).toBe('hello'))
 
-    mocks.getDraft.mockReturnValue({ text: '', tokens: [] })
     await act(async () => {
       await mocks.surfaceProps?.onSendDraft({ text: 'hello', tokens: [] })
     })
 
-    expect(onSend).toHaveBeenCalled()
-    expect(vi.mocked(cacheService.set).mock.lastCall).toEqual([
-      'chat.composer_draft.topic-1',
-      {
-        text: '',
-        tokens: [],
-        files: [],
-        knowledgeBaseIds: [],
-        mentionedModelIds: [],
-        modelMultiSelectMode: false
-      },
-      expect.any(Number)
-    ])
+    expect(onDraftCleared).toHaveBeenCalledOnce()
+    view.unmount()
+    expectEmptyDraft()
   })
 
   it('does not write the draft cache while editing and restores it on cancel', async () => {

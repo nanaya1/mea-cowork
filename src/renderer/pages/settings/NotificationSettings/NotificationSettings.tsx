@@ -19,13 +19,18 @@ import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('NotificationSettings')
 
-const NotificationSettings: FC = () => {
+interface NotificationSettingsProps {
+  embedded?: boolean
+}
+
+const NotificationSettings: FC<NotificationSettingsProps> = ({ embedded = false }) => {
   const { t } = useTranslation()
   const categoryLabels = {
     system: t('notification.center.system'),
     usage: t('notification.center.usage')
   }
   const { theme } = useTheme()
+  const settingIdPrefix = embedded ? 'setting-general' : 'setting-notifications'
 
   const [notificationSettings, setNotificationSettings] = useMultiplePreferences({
     assistant: 'app.notification.assistant.enabled',
@@ -51,14 +56,14 @@ const NotificationSettings: FC = () => {
     void saveSettings({ [type]: value })
   }
 
-  return (
-    <SettingsContentColumn theme={theme}>
+  const content = (
+    <>
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.notification.center')}</SettingTitle>
         <SettingDivider />
         {(['system', 'usage'] as const).map((category) => (
           <Fragment key={category}>
-            <SettingRow id={`setting-notifications-${category}-center`} className="scroll-mt-6">
+            <SettingRow id={`${settingIdPrefix}-${category}-center`} className="scroll-mt-6">
               <SettingRowTitle>{categoryLabels[category]}</SettingRowTitle>
               <Switch
                 aria-label={categoryLabels[category]}
@@ -69,7 +74,7 @@ const NotificationSettings: FC = () => {
             <SettingDivider />
           </Fragment>
         ))}
-        <SettingRow id="setting-notifications-completion-sound" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-completion-sound`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.completion_sound')}</SettingRowTitle>
           <Switch
             aria-label={t('settings.notification.completion_sound')}
@@ -81,7 +86,7 @@ const NotificationSettings: FC = () => {
       <SettingGroup theme={theme}>
         <SettingTitle>{t('notification.center.usage')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-notifications-daily-budget" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-daily-budget`} className="scroll-mt-6">
           <SettingRowTitle className="gap-1">
             <span>{t('settings.notification.daily_budget')}</span>
             <HelpTooltip content={t('settings.notification.daily_budget_hint')} placement="right" />
@@ -108,7 +113,7 @@ const NotificationSettings: FC = () => {
           </div>
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-notifications-daily-threshold" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-daily-threshold`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.daily_threshold')}</SettingRowTitle>
           <InputNumber
             className="w-28"
@@ -128,7 +133,7 @@ const NotificationSettings: FC = () => {
       <SettingGroup theme={theme}>
         <SettingTitle>{t('settings.notification.popups')}</SettingTitle>
         <SettingDivider />
-        <SettingRow id="setting-notifications-system-popups" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-system-popups`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.system_popups')}</SettingRowTitle>
           <Switch
             aria-label={t('settings.notification.system_popups')}
@@ -137,7 +142,7 @@ const NotificationSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-notifications-assistant-notification" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-assistant-notification`} className="scroll-mt-6">
           <SettingRowTitle style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span>{t('settings.notification.assistant')}</span>
             <InfoTooltip
@@ -153,7 +158,7 @@ const NotificationSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-notifications-backup-notification" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-backup-notification`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.backup')}</SettingRowTitle>
           <Switch
             aria-label={t('settings.notification.backup')}
@@ -162,7 +167,7 @@ const NotificationSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-notifications-knowledge-embed-notification" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-knowledge-embed-notification`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.knowledge_embed')}</SettingRowTitle>
           <Switch
             aria-label={t('settings.notification.knowledge_embed')}
@@ -171,7 +176,7 @@ const NotificationSettings: FC = () => {
           />
         </SettingRow>
         <SettingDivider />
-        <SettingRow id="setting-notifications-usage-popups" className="scroll-mt-6">
+        <SettingRow id={`${settingIdPrefix}-usage-popups`} className="scroll-mt-6">
           <SettingRowTitle>{t('settings.notification.usage_popups')}</SettingRowTitle>
           <Switch
             aria-label={t('settings.notification.usage_popups')}
@@ -182,7 +187,7 @@ const NotificationSettings: FC = () => {
         {ENABLE_CHERRY_OFFICIAL_SERVICES && (
           <>
             <SettingDivider />
-            <SettingRow id="setting-notifications-update-notification" className="scroll-mt-6">
+            <SettingRow id={`${settingIdPrefix}-update-notification`} className="scroll-mt-6">
               <SettingRowTitle>{t('settings.notification.update')}</SettingRowTitle>
               <Switch
                 aria-label={t('settings.notification.update')}
@@ -202,8 +207,10 @@ const NotificationSettings: FC = () => {
           />
         </SettingRow> */}
       </SettingGroup>
-    </SettingsContentColumn>
+    </>
   )
+
+  return embedded ? content : <SettingsContentColumn theme={theme}>{content}</SettingsContentColumn>
 }
 
 export default NotificationSettings

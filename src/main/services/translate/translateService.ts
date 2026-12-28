@@ -30,10 +30,11 @@ import { providerService } from '@main/data/services/ProviderService'
 import { translateLanguageService } from '@main/data/services/TranslateLanguageService'
 import { isTranslateLangCode, type TranslateLangCode } from '@shared/data/preference/preferenceTypes'
 import type { Model } from '@shared/data/types/model'
-import { createUniqueModelId, isUniqueModelId, parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import { parseUniqueModelId, type UniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { TranslateLanguage } from '@shared/data/types/translate'
+import type { ChatTranslationFallback } from '@shared/ipc/schemas/translate'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
-import { isQwenMTModel } from '@shared/utils/model'
+import { isNonChatModel, isQwenMTModel } from '@shared/utils/model'
 
 import { WebContentsListener } from '../../ai/streamManager'
 
@@ -75,6 +76,7 @@ export interface TranslateOpenRequest {
    * never have to pre-fetch the DTO just to call translate.
    */
   targetLangCode: TranslateLangCode
+  chatFallback?: ChatTranslationFallback
 }
 
 export interface TranslateOpenResult {
@@ -106,7 +108,7 @@ export class TranslateService {
       throw new Error(`Invalid target language: ${req.targetLangCode}`)
     }
     const targetLanguage = translateLanguageService.getByLangCode(req.targetLangCode)
-    const { uniqueModelId, content, model } = this.resolveTranslatePayload(req.text, targetLanguage)
+    const { uniqueModelId, content, model } = this.resolveTranslatePayload(req.text, targetLanguage, req.chatFallback)
     const { reasoningEffort, callOverrides } = this.resolveRequestParameters(model)
 
     const wcListener = new WebContentsListener(sender, req.streamId)
@@ -174,42 +176,47 @@ export class TranslateService {
   }
 
   /**
-   * Resolve the configured translate model + interpolate the translate prompt.
-   *
-   * Reads `feature.translate.model_id` from Preference and fetches the
-   * matching model row via the main `modelService`. Qwen MT models bypass
-   * prompt interpolation (the model handles language pairing itself) —
-   * matches the renderer-side v1 behaviour.
+   * Resolve the translation model and interpolate the prompt. Chat messages can
+   * fall back to the message model and then the default chat model.
    */
-  resolveTranslatePayload(text: string, targetLanguage: TranslateLanguage): ResolvedPayload {
+  resolveTranslatePayload(
+    text: string,
+    targetLanguage: TranslateLanguage,
+    chatFallback?: ChatTranslationFallback
+  ): ResolvedPayload {
     const preferenceService = application.get('PreferenceService')
-    const modelIdRaw = preferenceService.get('feature.translate.model_id')
-    if (!modelIdRaw || !isUniqueModelId(modelIdRaw)) {
-      throw new Error(NOT_CONFIGURED_ERROR)
+    const translateModelId = preferenceService.get('feature.translate.model_id')
+    const candidates = new Set([translateModelId])
+    // MEA:chat-message-translation-model Chat replies can translate without a dedicated model preference.
+    if (chatFallback) {
+      if (chatFallback.modelId) candidates.add(chatFallback.modelId)
+      candidates.add(preferenceService.get('chat.default_model_id'))
     }
-    const { providerId, modelId } = parseUniqueModelId(modelIdRaw)
-    let provider: ReturnType<typeof providerService.getByProviderId> | undefined
-    let model: ReturnType<typeof modelService.getByKey> | undefined
-    try {
-      provider = providerService.getByProviderId(providerId)
-      model = modelService.getByKey(providerId, modelId)
-    } catch {
-      provider = undefined
-      model = undefined
-    }
-    if (!provider || !model) {
-      throw new Error(NOT_CONFIGURED_ERROR)
-    }
-    const uniqueModelId = createUniqueModelId(providerId, modelId)
-    const content = isQwenMTModel(model)
-      ? text
-      : preferenceService
-          .get('feature.translate.model_prompt')
-          .replaceAll(/{{target_language}}|{{text}}/g, (placeholder) =>
-            placeholder === '{{target_language}}' ? targetLanguage.value : text
-          )
+    for (const candidate of candidates) {
+      const { data: uniqueModelId } = UniqueModelIdSchema.safeParse(candidate)
+      if (!uniqueModelId) continue
 
-    return { uniqueModelId, content, model }
+      const { providerId, modelId } = parseUniqueModelId(uniqueModelId)
+      let model: Model
+      try {
+        if (!providerService.getByProviderId(providerId).isEnabled) continue
+        model = modelService.getByKey(providerId, modelId)
+      } catch {
+        continue
+      }
+      if (!model.isEnabled || (candidate !== translateModelId && isNonChatModel(model))) continue
+
+      const content = isQwenMTModel(model)
+        ? text
+        : preferenceService
+            .get('feature.translate.model_prompt')
+            .replaceAll(/{{target_language}}|{{text}}/g, (placeholder) =>
+              placeholder === '{{target_language}}' ? targetLanguage.value : text
+            )
+      return { uniqueModelId, content, model }
+    }
+
+    throw new Error(NOT_CONFIGURED_ERROR)
   }
 }
 

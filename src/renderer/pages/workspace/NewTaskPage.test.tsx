@@ -46,6 +46,8 @@ const mocks = vi.hoisted(() => ({
   servers: [] as { id: string; name: string; isActive: boolean }[],
   bindings: [] as string[],
   globalSkills: [] as SkillFixture[],
+  launchSkillDetail: undefined as SkillFixture | undefined,
+  refetchLaunchSkill: vi.fn(),
   agentSkillsByAgent: {} as Record<string, SkillFixture[]>,
   updateAgent: vi.fn(),
   renderQuickPanelHarness: false,
@@ -223,12 +225,23 @@ vi.mock('@renderer/data/hooks/usePreference', () => ({
 
 vi.mock('@renderer/data/hooks/useDataApi', () => ({
   useInvalidateCache: () => mocks.invalidateCache,
-  useQuery: (path: string) => ({
-    data: path === '/agents' ? { items: mocks.agents } : path === '/skills' ? mocks.globalSkills : [],
-    isLoading: false,
-    isRefreshing: false,
-    error: undefined
-  })
+  useQuery: (path: string, options?: { params?: { skillId: string } }) => {
+    if (path === '/skills/:skillId') {
+      return {
+        data: mocks.launchSkillDetail ?? mocks.globalSkills.find((skill) => skill.id === options?.params?.skillId),
+        isLoading: false,
+        isRefreshing: false,
+        error: undefined,
+        refetch: mocks.refetchLaunchSkill
+      }
+    }
+    return {
+      data: path === '/agents' ? { items: mocks.agents } : path === '/skills' ? mocks.globalSkills : [],
+      isLoading: false,
+      isRefreshing: false,
+      error: undefined
+    }
+  }
 }))
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
@@ -345,6 +358,8 @@ const getChatOnAssistantChange = () => mocks.chatProps?.onDraftAssistantChange a
 const getAgentOnSend = () => mocks.agentProps?.sendMessage as AgentOnSend
 const getAgentOnChange = () => mocks.agentProps?.onAgentChange as (id: string | null) => void
 const getAgentOnWorkspaceChange = () => mocks.agentProps?.onWorkspaceChange as (id: string | null) => void
+const chatDraftCleared = () => (mocks.chatProps?.onDraftCleared as (() => void) | undefined)?.()
+const agentDraftCleared = () => (mocks.agentProps?.onDraftCleared as (() => void) | undefined)?.()
 
 async function selectAgent() {
   await userEvent.click(screen.getByRole('button', { name: 'Select agent' }))
@@ -363,6 +378,8 @@ beforeEach(() => {
   mocks.servers = []
   mocks.bindings = []
   mocks.globalSkills = []
+  mocks.launchSkillDetail = undefined
+  mocks.refetchLaunchSkill.mockReset().mockResolvedValue(undefined)
   mocks.agentSkillsByAgent = {}
   mocks.updateAgent.mockResolvedValue({})
   mocks.preferenceValues = { 'chat.default_model_id': 'provider:model' }
@@ -638,6 +655,44 @@ describe('NewTaskPage', () => {
     }
   )
 
+  it('keeps a skill launch while cached data still says the newly enabled skill is disabled', async () => {
+    const skill = {
+      id: 'skill-1',
+      name: 'Review Helper',
+      description: 'Review changes',
+      folderName: 'review-helper',
+      isGlobalEnabled: false,
+      isEnabled: false
+    }
+    mocks.routeSearch = { mode: 'agent', skillId: skill.id }
+    mocks.globalSkills = [skill]
+    let finishRefresh!: () => void
+    mocks.refetchLaunchSkill.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishRefresh = resolve
+      })
+    )
+    const { rerender } = render(<NewTaskPage />)
+
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.agentProps?.launchOptions).toBeUndefined()
+
+    await act(async () => {
+      mocks.launchSkillDetail = { ...skill, isGlobalEnabled: true }
+      rerender(<NewTaskPage />)
+      finishRefresh()
+    })
+
+    expect(mocks.agentProps?.launchOptions).toMatchObject({
+      initialDraft: {
+        text: 'Use the review-helper skill.',
+        tokens: [expect.objectContaining({ label: 'Review Helper' })]
+      }
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
+
   it('ignores a globally disabled skill even for a direct launch link', async () => {
     mocks.routeSearch = { mode: 'agent', skillId: 'skill-1' }
     mocks.globalSkills = [
@@ -717,7 +772,7 @@ describe('NewTaskPage', () => {
     expect(mocks.agentProps?.launchOptions).toBeUndefined()
   })
 
-  it('replaces the current tab after a successful chat send is synchronized', async () => {
+  it('replaces the current tab after a successful chat send clears its draft', async () => {
     render(<NewTaskPage />)
 
     const send = getChatOnSend()('hello')
@@ -733,6 +788,8 @@ describe('NewTaskPage', () => {
       reasoningEffort: undefined,
       serviceTier: undefined
     })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/chat',
       search: { topicId: 'topic-1' },
@@ -740,7 +797,7 @@ describe('NewTaskPage', () => {
     })
   })
 
-  it('replaces the current tab after a successful agent send is synchronized', async () => {
+  it('replaces the current tab after a successful agent send clears its draft', async () => {
     render(<NewTaskPage />)
     await selectAgent()
 
@@ -757,6 +814,8 @@ describe('NewTaskPage', () => {
       reasoningEffort: undefined,
       serviceTier: undefined
     })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    agentDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/agents',
       search: { sessionId: 'session-1' },
@@ -774,6 +833,7 @@ describe('NewTaskPage', () => {
     await expect(getChatOnSend()('second')).resolves.toBe(false)
 
     expect(mocks.streamOpen).toHaveBeenCalledTimes(1)
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
   })
 
@@ -789,6 +849,7 @@ describe('NewTaskPage', () => {
     await expect(getAgentOnSend()(undefined, options)).resolves.toBe(false)
 
     expect(mocks.streamOpen).toHaveBeenCalledTimes(1)
+    agentDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledTimes(1)
   })
 
@@ -861,6 +922,7 @@ describe('NewTaskPage', () => {
 
     await act(async () => resolveSeed?.())
     await expect(send).resolves.toBe(true)
+    chatDraftCleared()
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/app/chat',
       search: { topicId: 'topic-1' },
@@ -1038,6 +1100,7 @@ describe('NewTaskPage', () => {
 
       await act(async () => resolveSeed?.())
       await expect(send).resolves.toBe(true)
+      agentDraftCleared()
       expect(mocks.navigate).toHaveBeenCalledWith({
         to: '/app/agents',
         search: { sessionId: 'session-1' },

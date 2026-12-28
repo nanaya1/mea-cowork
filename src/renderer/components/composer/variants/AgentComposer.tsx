@@ -143,6 +143,7 @@ import { useComposerFileCapabilities } from './shared/useComposerFileCapabilitie
 import { useComposerKnowledgeBaseScope } from './shared/useComposerKnowledgeBaseScope'
 import { useComposerSelectionReferenceInsertion } from './shared/useComposerSelectionReferenceInsertion'
 import { useComposerToolbarPinnedTools } from './shared/useComposerToolbarPinnedTools'
+import { useDraftClearedCallback } from './shared/useDraftClearedCallback'
 import { useEntityReferenceMentionItems } from './shared/useEntityReferenceMentionSource'
 import { useScreenshotChat } from './shared/useScreenshotChat'
 
@@ -207,6 +208,7 @@ type Props = {
   resolvedWorkspaceWarning: string | null
   externalContextControls?: boolean
   sendMessage: (message?: { text: string }, options?: AgentComposerSendOptions) => Promise<boolean | void>
+  onDraftCleared?: () => void
   stop: () => Promise<void>
   onCreateEmptySession?: () => void | Promise<unknown>
   onAgentChange?: (agentId: string | null) => void | Promise<void>
@@ -244,6 +246,7 @@ const AgentComposerRoot = ({
   resolvedModel,
   resolvedWorkspaceWarning,
   sendMessage,
+  onDraftCleared,
   stop,
   onCreateEmptySession,
   onAgentChange,
@@ -418,6 +421,7 @@ const AgentComposerRoot = ({
         workspaceId={resolvedWorkspaceId}
         actionsRef={actionsRef}
         chatSendMessage={sendMessage}
+        onDraftCleared={onDraftCleared}
         chatStop={stop}
         onCreateEmptySession={onCreateEmptySession}
         onAgentChange={onAgentChange}
@@ -467,6 +471,7 @@ interface InnerProps {
   workspaceId?: string | null
   actionsRef: React.MutableRefObject<ProviderActionHandlers>
   chatSendMessage: Props['sendMessage']
+  onDraftCleared?: Props['onDraftCleared']
   chatStop: Props['stop']
   onCreateEmptySession?: Props['onCreateEmptySession']
   onAgentChange?: Props['onAgentChange']
@@ -552,6 +557,7 @@ const AgentComposerInner = ({
   workspaceId,
   actionsRef,
   chatSendMessage,
+  onDraftCleared,
   chatStop,
   onCreateEmptySession,
   onAgentChange,
@@ -1543,6 +1549,7 @@ const AgentComposerInner = ({
     })
   }, [actionsRef, filesRef, isStreaming, layerActive, restoreFollowupDraft, sendQueuedPayload, sessionTopicId, t])
 
+  const notifyDraftCleared = useDraftClearedCallback(onDraftCleared)
   const handleSendDraft = useCallback(
     async (draft: ComposerSerializedDraft, options?: { steer?: boolean }) => {
       if (sendDisabled) return
@@ -1573,7 +1580,10 @@ const AgentComposerInner = ({
       setIsDirectSending(true)
       try {
         const sent = await sendQueuedPayload(payload, followUp)
-        if (sent) clearCurrentDraft()
+        if (sent) {
+          clearCurrentDraft()
+          notifyDraftCleared()
+        }
       } finally {
         directSendInFlightRef.current = false
         setIsDirectSending(false)
@@ -1586,6 +1596,7 @@ const AgentComposerInner = ({
       isStreaming,
       model,
       nativeFollowUp,
+      notifyDraftCleared,
       sendDisabled,
       sendQueuedPayload,
       steerWhileBusy,
