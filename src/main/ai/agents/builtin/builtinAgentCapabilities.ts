@@ -135,6 +135,11 @@ export function resolveAgentMcpToolExposure(
   const capabilities = resolveAgentCapabilities(agent)
   const resourceCreateEnabled = capabilities.createResources
   const selfConfigEnabled = !isProtectedBuiltinAgentRole(agent.configuration?.builtin_role)
+  const role = agent.configuration?.builtin_role
+  // Protected built-ins never receive generic self-configuration guidance. The built-in
+  // Assistant also loses the host surface in channel-linked sessions, so it must not receive
+  // config guidance through the always-mounted meacowork-tools server in that state.
+  const hostConfigDisabled = role !== undefined && (role !== BUILTIN_AGENT_ROLE.ASSISTANT || hostTools === undefined)
   // People reading through a channel receive only text, so a drawn UI would never reach them.
   const genUiEnabled = options.genUiEnabled === true && !options.channelLinked && capabilities.genUi !== false
   return {
@@ -147,7 +152,8 @@ export function resolveAgentMcpToolExposure(
       if (server !== CHERRY_MCP_SERVER.CHERRY_TOOLS) return false
       if (name === GEN_UI_TOOL_NAME) return genUiEnabled
       const kind = getAgentConfigToolKind(server, name)
-      return kind === 'self_update' ? selfConfigEnabled : !kind || resourceCreateEnabled
+      if (kind === 'self_update') return selfConfigEnabled && !hostConfigDisabled
+      return hostConfigDisabled ? false : !kind || resourceCreateEnabled
     }
   }
 }
