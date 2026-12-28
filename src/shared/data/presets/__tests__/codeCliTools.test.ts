@@ -9,7 +9,7 @@ import { CODE_CLI_TOOL_PRESET_BY_EXECUTABLE, CODE_CLI_TOOL_PRESETS } from '@shar
 import { codeCliRequestSchemas } from '@shared/ipc/schemas/codeCli'
 import { CodeCli } from '@shared/types/codeCli'
 
-const EXPECTED_SKILL_COMMANDS: Record<CodeCli, string> = {
+const EXPECTED_SKILL_COMMANDS: Partial<Record<CodeCli, string>> = {
   [CodeCli.CLAUDE_CODE]: 'claude -p "<prompt>" --output-format json',
   [CodeCli.OPENAI_CODEX]: 'codex exec "<prompt>" --json',
   [CodeCli.OPEN_CODE]: 'opencode run "<prompt>" --format json',

@@ -28,7 +28,8 @@ const activeModelMock = vi.hoisted(() => ({
   lookupId: undefined as string | null | undefined
 }))
 const updateAgentMock = vi.hoisted(() => ({
-  updateAgent: vi.fn()
+  updateAgent: vi.fn(),
+  updateModel: vi.fn()
 }))
 const updateSessionMock = vi.hoisted(() => ({
   updateSession: vi.fn()
@@ -458,7 +459,7 @@ describe('AgentChat settings panel', () => {
       view.rerender(<AgentChat conversationBootstrap={conversationBootstrap} />)
       expect(refreshCommandCatalogMock).toHaveBeenCalledTimes(2)
 
-      view.rerender(<AgentChat conversationBootstrap={conversationBootstrap} onStartNewTaskConversation={vi.fn()} />)
+      view.rerender(<AgentChat conversationBootstrap={conversationBootstrap} onCreateEmptySession={vi.fn()} />)
       expect(refreshCommandCatalogMock).toHaveBeenCalledTimes(2)
     }
   )
@@ -479,7 +480,7 @@ describe('AgentChat settings panel', () => {
           env: {}
         }
       }
-      renderAgentChat({ onStartNewTaskConversation: openNew })
+      renderAgentChat({ onCreateEmptySession: openNew })
 
       expect(screen.getByTestId('agent-messages')).toBeInTheDocument()
       expect(screen.queryByTestId('agent-composer')).not.toBeInTheDocument()

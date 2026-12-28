@@ -36,7 +36,7 @@ import type { ContextUsageDisplayFormat } from '@shared/data/preference/preferen
 import { getDefaultValue } from '@shared/data/preference/preferenceUtils'
 import type { KnowledgeBase } from '@shared/data/types/knowledge'
 import type { FileUIPart } from '@shared/data/types/message'
-import { createUniqueModelId, type Model, MODEL_CAPABILITY } from '@shared/data/types/model'
+import { type Model, MODEL_CAPABILITY } from '@shared/data/types/model'
 import { IpcChannel } from '@shared/IpcChannel'
 import type { AbsoluteFilePath } from '@shared/types/file'
 import type { LocalSkill } from '@shared/types/skill'

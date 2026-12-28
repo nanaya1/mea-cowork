@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataApiService } from '@data/DataApiService'
 import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
 import { CodeCli } from '@shared/types/codeCli'
+import { GEMINI_GATEWAY_MODEL_SUFFIX } from '@shared/utils/apiGateway'
 import { CLI_CONFIG_FILE_SPECS } from '@shared/utils/cliConfig'
 import type { CliConfigFileDraft, CliConfigTarget } from '@shared/utils/cliConfig'
 
@@ -41,6 +42,11 @@ const chatProvider = {
   id: 'deepseek',
   name: 'DeepSeek',
   endpointConfigs: { 'openai-chat-completions': { baseUrl: 'https://api.deepseek.com/v1' } }
+} as unknown as Provider
+const geminiProvider = {
+  id: 'gemini',
+  name: 'Gemini',
+  endpointConfigs: { 'google-generate-content': { baseUrl: 'https://generativelanguage.googleapis.com' } }
 } as unknown as Provider
 
 /** Build a managed draft via readCliConfigDraft (same builders the write path uses). */

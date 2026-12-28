@@ -83,7 +83,7 @@ vi.mock('../steps/BasicInfoStep', async () => {
             }}>
             fill basic
           </button>
-          {(['pi', 'claude-code'] as const).map((runtime) => (
+          {(['pi-durable', 'claude-code'] as const).map((runtime) => (
             <button
               key={runtime}
               type="button"
@@ -97,7 +97,9 @@ vi.mock('../steps/BasicInfoStep', async () => {
           <button type="button" onClick={() => form.setValue('permissionMode', 'plan')}>
             use plan mode
           </button>
-          <button type="button" onClick={() => form.setValue('avatarImage', new Uint8Array([7, 8, 9]))}>
+          <button
+            type="button"
+            onClick={() => form.setValue('avatarImage', { data: new Uint8Array([7, 8, 9]), previewUrl: '' })}>
             choose draft image
           </button>
         </>
@@ -630,7 +632,7 @@ describe('ResourceCreateWizard', () => {
     expect(await screen.findByTestId('model-id')).toHaveTextContent('empty')
   })
 
-  it.each(['pi', 'claude-code'] as const)(
+  it.each(['pi-durable', 'claude-code'] as const)(
     'reselects a compatible default model after switching an agent to the %s runtime',
     async (agentType) => {
       const user = userEvent.setup()
@@ -643,7 +645,7 @@ describe('ResourceCreateWizard', () => {
       render(<ResourceCreateWizard kind="agent" open onOpenChange={vi.fn()} onSubmit={vi.fn()} />)
 
       expect(await screen.findByTestId('model-id')).toHaveTextContent('provider::default')
-      if (agentType === 'pi') {
+      if (agentType === 'pi-durable') {
         await user.click(screen.getByRole('button', { name: 'switch to claude-code' }))
       }
       await user.click(screen.getByRole('button', { name: `switch to ${agentType}` }))

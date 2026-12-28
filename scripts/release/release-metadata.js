@@ -75,7 +75,13 @@ function readReleaseMetadata(rootDir) {
   if (typeof releaseNotes !== 'string' || !releaseNotes.trim()) {
     throw new Error('electron-builder.yml must define non-empty releaseInfo.releaseNotes')
   }
-  const historySource = fs.readFileSync(path.join(rootDir, 'resources/cherry-studio/release-history.json'), 'utf8')
+  const historyPath = ['resources/meacowork/release-history.json', 'resources/cherry-studio/release-history.json']
+    .map((relativePath) => path.join(rootDir, relativePath))
+    .find((candidate) => fs.existsSync(candidate))
+  if (!historyPath) {
+    throw new Error('release-history.json not found')
+  }
+  const historySource = fs.readFileSync(historyPath, 'utf8')
   const releaseHistory = parseReleaseHistory(historySource)
   validateCurrentReleaseHistory({ releaseNotes, version: pkg.version }, releaseHistory)
 

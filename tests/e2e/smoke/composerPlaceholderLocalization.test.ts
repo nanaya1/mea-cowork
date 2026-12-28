@@ -1,6 +1,6 @@
 import enUs from '../../../src/renderer/i18n/locales/en-us.json'
 import zhCn from '../../../src/renderer/i18n/locales/zh-cn.json'
-import { CHERRY_SUPPORT_AGENT_ID } from '../../../src/shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '../../../src/shared/ai/builtinAgent'
 import { LATEST_PRIVACY_POLICY_VERSION } from '../../../src/shared/utils/constants'
 import { selectSidebarApp } from '../regression/navigation'
 import { expect, test } from './fixtures/electron.fixture'
@@ -27,7 +27,7 @@ test('localizes the empty Cherry Support composer after returning from Settings 
   const key = 'agent.input.placeholder'
 
   await selectSidebarApp(page, 'Work')
-  const supportRow = agentView.locator(`#resource-list-option-${CHERRY_SUPPORT_AGENT_ID}`)
+  const supportRow = agentView.locator(`#resource-list-option-${SUPPORT_AGENT_ID}`)
   if ((await supportRow.getAttribute('aria-selected')) !== 'true') await supportRow.click()
   await expect(supportRow).toHaveAttribute('aria-selected', 'true')
   await expect(activeTab).toBeVisible()

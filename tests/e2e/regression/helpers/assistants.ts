@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
-import { REGRESSION_ASSISTANT_DESCRIPTION, REGRESSION_ASSISTANT_NAME } from '../../../../scripts/e2e/fixtureMarkers'
+import { REGRESSION_ASSISTANT_NAME } from '../../../../scripts/e2e/fixtureMarkers'
 import type { RegressionApp } from '../RegressionApp'
 import { ensureCustomChatProvider, selectVisibleModel } from './models'
 import { selectSidebarApp, showConversationSidebar } from './navigation'

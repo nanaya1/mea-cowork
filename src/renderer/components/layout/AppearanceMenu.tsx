@@ -1,13 +1,14 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { ChevronRight, Monitor, Moon, Sun } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger
+  DropdownMenuTrigger
 } from '@cherrystudio/ui'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { ThemeMode } from '@shared/data/preference/preferenceTypes'
@@ -15,7 +16,7 @@ import { ThemeMode } from '@shared/data/preference/preferenceTypes'
 export function AppearanceMenu({ onRequestClose }: { onRequestClose?: () => void }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const { settedTheme, setTheme } = useTheme()
   const labels = {
     [ThemeMode.light]: t('settings.theme.light'),
@@ -27,25 +28,27 @@ export function AppearanceMenu({ onRequestClose }: { onRequestClose?: () => void
   const options = [ThemeMode.light, ThemeMode.dark, ThemeMode.system]
 
   return (
-    <DropdownMenuSub open={open} onOpenChange={setOpen}>
-      <DropdownMenuSubTrigger
-        ref={triggerRef}
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={triggerRef}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={t('settings.appearance.title')}
+          className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5">
+          <CurrentThemeIcon className="!text-muted-foreground size-4" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-left">{t('settings.appearance.title')}</span>
+          <span className="shrink-0 text-muted-foreground">{labels[settedTheme]}</span>
+          <ChevronRight className="!text-muted-foreground size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
         aria-label={t('settings.appearance.title')}
-        className="h-8 min-h-8 gap-2 py-0">
-        <CurrentThemeIcon className="size-4 !text-muted-foreground" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-left">{t('settings.appearance.title')}</span>
-        <span className="shrink-0 text-muted-foreground">{labels[settedTheme]}</span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent
-        aria-label={t('settings.appearance.title')}
+        side="right"
+        align="start"
         sideOffset={8}
-        className="w-48"
-        onEscapeKeyDown={(event) => {
-          if (!open) return
-          event.preventDefault()
-          setOpen(false)
-          triggerRef.current?.focus()
-        }}>
+        className="w-48">
         <DropdownMenuRadioGroup
           value={settedTheme}
           onValueChange={(value) => {
@@ -62,7 +65,7 @@ export function AppearanceMenu({ onRequestClose }: { onRequestClose?: () => void
             )
           })}
         </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

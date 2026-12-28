@@ -125,7 +125,7 @@ describe('managed local Agent details', () => {
     })
     const receipt = Promise.withResolvers<unknown>()
     vi.mocked(ipcApi.request).mockImplementation(async (route) =>
-      route === 'cherry_cloud.account.get' ? receipt.promise : { success: true }
+      (route as string) === 'cherry_cloud.account.get' ? receipt.promise : { success: true }
     )
     const { result } = renderHook(() => useManagedLocalAgentDetails(CodeCli.OPENCLAW), {
       wrapper: WithIsolatedSwrCache
@@ -239,7 +239,7 @@ describe('managed local Agent details', () => {
         return result
       })
       vi.mocked(ipcApi.request).mockImplementation(async (route) =>
-        route === 'cherry_cloud.account.get'
+        (route as string) === 'cherry_cloud.account.get'
           ? {
               status: { scopeId: `cloud-${tool}` },
               models: {

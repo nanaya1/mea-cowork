@@ -51,7 +51,7 @@ const mocks = vi.hoisted(() => ({
   legacyModelBlocked: false,
   contextUsageFormat: undefined as ContextUsageDisplayFormat | undefined,
   contextWindow: 100,
-  quotaExhaustion: null as CherryCloudQuotaExhaustion | null,
+  quotaExhaustion: null,
   exhaustedTargets: new Set<string>(),
   availabilityRevision: 1,
   createTopic: vi.fn(),

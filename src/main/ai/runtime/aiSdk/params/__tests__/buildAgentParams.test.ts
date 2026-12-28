@@ -97,7 +97,7 @@ it('keeps custom wire parameters with the selected provider model on an A → B 
   const assistant = makeAssistant()
   const legacySettings = {
     ...assistant.settings,
-    customParameters: [{ name: 'legacy_hint', type: 'string', value: 'obsolete' }]
+    customParameters: [{ name: 'legacy_hint', type: 'string' as const, value: 'obsolete' }]
   }
   const modelA = makeModel({
     id: 'openai::model-a',

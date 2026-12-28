@@ -83,6 +83,15 @@ const openaiCompatProvider = {
   defaultChatEndpoint: 'openai-chat-completions'
 } as unknown as Provider
 
+const geminiProvider = {
+  id: 'gemini',
+  name: 'Gemini',
+  endpointConfigs: {
+    'google-generate-content': { baseUrl: 'https://generativelanguage.googleapis.com' }
+  },
+  defaultChatEndpoint: 'google-generate-content'
+} as unknown as Provider
+
 /** Responses-capable provider — the only kind Codex can target (its binary
  * rejects `wire_api = "chat"`). */
 const codexProvider = {

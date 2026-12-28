@@ -218,6 +218,20 @@ describe('release metadata script', () => {
     )
     expect(() => readReleaseMetadata(root)).toThrow('release-history.json must contain current stable version 2.2.7')
   })
+
+  it('prefers the MEA release history while retaining the legacy fallback', () => {
+    const root = createBundleRepoFixture('2.2.6')
+    writeFixtureFile(
+      root,
+      'resources/meacowork/release-history.json',
+      JSON.stringify([
+        { version: '2.2.6', releaseNotes: '<!--LANG:en-->MEA notes<!--LANG:zh-CN-->MEA 说明<!--LANG:END-->' }
+      ])
+    )
+
+    const metadata = readReleaseMetadata(root)
+    expect(metadata.releaseHistory[0]?.releaseNotes).toContain('MEA notes')
+  })
 })
 
 describe('unit cache key isolation', () => {

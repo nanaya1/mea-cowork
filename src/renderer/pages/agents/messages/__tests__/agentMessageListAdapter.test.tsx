@@ -1,10 +1,10 @@
-import { act, render, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { projectionIpc } from '@test-mocks/renderer/ProjectionIpc'
 import { MockUseCache } from '@test-mocks/renderer/useCache'
 import { act, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import MessageHeader from '@renderer/components/chat/messages/frame/MessageHeader'
+import { MessageListProvider } from '@renderer/components/chat/messages/MessageListProvider'
 import type {
   MessageListItem,
   MessageListProviderValue,

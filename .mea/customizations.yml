@@ -371,6 +371,7 @@ customizations:
       - packages/ui/icons/providers/light/xuelang.svg
       - packages/ui/src/components/icons/providers/xuelang
       - resources/meacowork/release-history.json
+      - scripts/release/release-metadata.js
       - package.json
       - electron-builder.yml
       - src/main/services/protocol/ProtocolService.ts
@@ -397,6 +398,7 @@ customizations:
       - src/main/services/protocol/__tests__/ProtocolService.test.ts
       - src/renderer/utils/__tests__/naming.test.ts
       - src/main/services/__tests__/OpenClawService.test.ts
+      - scripts/__tests__/js-bundle.test.ts
       - src/main/features/apiGateway/routes/__tests__/routes.integration.test.ts
 
   - id: branded-native-helpers-and-settings

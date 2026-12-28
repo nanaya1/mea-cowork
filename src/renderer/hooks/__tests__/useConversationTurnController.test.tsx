@@ -55,6 +55,11 @@ function renderController(initialScopeKey = 'topic-a', onError?: (error: unknown
           topicId: conversation.topicId,
           userMessageParts: []
         }),
+        historyAdapter: {
+          seedReservedMessages: vi.fn(),
+          refresh: vi.fn(),
+          rollback: vi.fn()
+        },
         refreshMetadata,
         onError
       }),

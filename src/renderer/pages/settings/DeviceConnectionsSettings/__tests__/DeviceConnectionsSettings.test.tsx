@@ -19,7 +19,8 @@ const {
   accountMock,
   useApiGatewayMock,
   useIpcOnMock,
-  addressOptionsMock
+  addressOptionsMock,
+  navigateMock
 } = vi.hoisted(() => ({
   androidDownloadMock: vi.fn(),
   invitationMock: vi.fn(),
@@ -27,7 +28,8 @@ const {
   requestMock: vi.fn(),
   accountMock: vi.fn(),
   useApiGatewayMock: vi.fn(),
-  useIpcOnMock: vi.fn()
+  useIpcOnMock: vi.fn(),
+  navigateMock: vi.fn()
 }))
 
 const officialServices = vi.hoisted(() => ({ enabled: true, downloads: true, stores: true }))
