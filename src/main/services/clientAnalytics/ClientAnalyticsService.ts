@@ -47,7 +47,7 @@ function processArch(): SystemInfo['processArch'] {
 export class ClientAnalyticsService extends BaseService {
   private readonly storage = new ClientAnalyticsStorage()
   private readonly reporter = new ClientAnalyticsReporter()
-  private state: PersistedAnalyticsState = { installationId: '', pending: [] }
+  private analyticsState: PersistedAnalyticsState = { installationId: '', pending: [] }
   private runId = ''
   private startedAtMs = 0
   private foregroundStartedAtMs: number | undefined
@@ -58,13 +58,13 @@ export class ClientAnalyticsService extends BaseService {
   private previousVersionCode: number | undefined
 
   protected onReady(): void {
-    this.state = this.storage.load()
-    this.state.pending = this.state.pending.map((batch) => ({
+    this.analyticsState = this.storage.load()
+    this.analyticsState.pending = this.analyticsState.pending.map((batch) => ({
       ...batch,
       events: batch.events.map((event) => ({ ...event, isReplay: true })) as ClientEventBatch['events']
     }))
-    this.previousVersion = this.state.lastVersion
-    this.previousVersionCode = this.state.lastVersionCode
+    this.previousVersion = this.analyticsState.lastVersion
+    this.previousVersionCode = this.analyticsState.lastVersionCode
     this.replayInterruptedRun()
     this.beginRun()
     this.registerDisposable(
@@ -124,7 +124,7 @@ export class ClientAnalyticsService extends BaseService {
     this.enqueue({
       schemaVersion: CLIENT_EVENT_SCHEMA_VERSION,
       mode: 'EVENTS',
-      installationId: this.state.installationId,
+      installationId: this.analyticsState.installationId,
       runId: this.runId,
       clientInfo: this.clientInfo(),
       systemInfo: this.systemInfo(),
@@ -133,7 +133,7 @@ export class ClientAnalyticsService extends BaseService {
   }
 
   private replayInterruptedRun(): void {
-    const previous = this.state.activeRun
+    const previous = this.analyticsState.activeRun
     if (!previous) return
     const event: ClientEvent = {
       eventId: randomUUID(),
@@ -146,8 +146,8 @@ export class ClientAnalyticsService extends BaseService {
         hasInteraction: previous.hasInteraction
       }
     }
-    this.state.pending.push(this.batch(previous.runId, event))
-    this.state.activeRun = undefined
+    this.analyticsState.pending.push(this.batch(previous.runId, event))
+    this.analyticsState.activeRun = undefined
     this.persist()
   }
 
@@ -167,7 +167,7 @@ export class ClientAnalyticsService extends BaseService {
         properties: { runningDurationSec, foregroundDurationSec, hasInteraction: this.hasInteraction }
       })
     )
-    this.state.activeRun = undefined
+    this.analyticsState.activeRun = undefined
     this.persist()
   }
 
@@ -189,25 +189,25 @@ export class ClientAnalyticsService extends BaseService {
     return {
       schemaVersion: CLIENT_EVENT_SCHEMA_VERSION,
       mode: 'EVENTS',
-      installationId: this.state.installationId,
+      installationId: this.analyticsState.installationId,
       runId,
       events: [event]
     }
   }
 
   private enqueue(batch: ClientEventBatch): void {
-    this.state.pending.push(batch)
+    this.analyticsState.pending.push(batch)
     this.persist()
   }
 
   private async flush(): Promise<void> {
     if (this.flushPromise) return this.flushPromise
     this.flushPromise = (async () => {
-      while (this.state.pending.length > 0) {
-        const batch = this.state.pending[0]
+      while (this.analyticsState.pending.length > 0) {
+        const batch = this.analyticsState.pending[0]
         try {
           if (!(await this.reporter.send(batch, batch.events[0].eventType === 'AUTH_PROCESSING_FAILED'))) break
-          this.state.pending.shift()
+          this.analyticsState.pending.shift()
           this.persist()
         } catch (error) {
           logger.debug('Client analytics upload deferred', error as Error)
@@ -221,7 +221,7 @@ export class ClientAnalyticsService extends BaseService {
   }
 
   private persist(): void {
-    this.state.activeRun = this.runId
+    this.analyticsState.activeRun = this.runId
       ? {
           runId: this.runId,
           startedAt: new Date(this.startedAtMs).toISOString(),
@@ -229,9 +229,9 @@ export class ClientAnalyticsService extends BaseService {
           hasInteraction: this.hasInteraction
         }
       : undefined
-    this.state.lastVersion = app.getVersion()
-    this.state.lastVersionCode = this.clientInfo().versionCode
-    this.storage.save(this.state)
+    this.analyticsState.lastVersion = app.getVersion()
+    this.analyticsState.lastVersionCode = this.clientInfo().versionCode
+    this.storage.save(this.analyticsState)
   }
 
   private currentForegroundMs(): number {
@@ -261,11 +261,13 @@ export class ClientAnalyticsService extends BaseService {
     })()
     const memoryMB = Math.max(1, Math.floor(os.totalmem() / (1024 * 1024)))
     const cpuCores = Math.max(1, os.cpus().length)
+    const locale = app.getLocale().replaceAll('_', '-')
+    const appLanguage = /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8}){0,14}$/.test(locale) ? locale : 'unknown'
     return {
       platform: platform(),
       osVersion: os.release(),
       processArch: processArch(),
-      appLanguage: app.getLocale(),
+      appLanguage,
       cpuCores,
       memoryMB,
       ...(display
