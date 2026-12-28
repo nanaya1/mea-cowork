@@ -54,6 +54,7 @@ export class ClientAnalyticsService extends BaseService {
   private foregroundDurationMs = 0
   private hasInteraction = false
   private flushPromise: Promise<void> | undefined
+  private flushRequested = false
   private previousVersion: string | undefined
   private previousVersionCode: number | undefined
 
@@ -201,19 +202,33 @@ export class ClientAnalyticsService extends BaseService {
   }
 
   private async flush(): Promise<void> {
-    if (this.flushPromise) return this.flushPromise
+    if (this.flushPromise) {
+      this.flushRequested = true
+      return this.flushPromise
+    }
     this.flushPromise = (async () => {
-      while (this.analyticsState.pending.length > 0) {
-        const batch = this.analyticsState.pending[0]
-        try {
-          if (!(await this.reporter.send(batch, batch.events[0].eventType === 'AUTH_PROCESSING_FAILED'))) break
-          this.analyticsState.pending.shift()
-          this.persist()
-        } catch (error) {
-          logger.debug('Client analytics upload deferred', error as Error)
-          break
+      do {
+        this.flushRequested = false
+        let blocked = false
+        while (this.analyticsState.pending.length > 0) {
+          const batch = this.analyticsState.pending[0]
+          try {
+            if (!(await this.reporter.send(batch, batch.events[0].eventType === 'AUTH_PROCESSING_FAILED'))) {
+              blocked = true
+              break
+            }
+            this.analyticsState.pending.shift()
+            this.persist()
+          } catch (error) {
+            logger.debug('Client analytics upload deferred', error as Error)
+            blocked = true
+            break
+          }
         }
-      }
+        if (blocked) break
+        // Give completion callbacks and concurrent callers a chance to add work.
+        await Promise.resolve()
+      } while (this.flushRequested || this.analyticsState.pending.length > 0)
     })().finally(() => {
       this.flushPromise = undefined
     })
