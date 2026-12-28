@@ -12,7 +12,6 @@ import {
 } from '@earendil-works/pi-ai'
 import { Harness, type ToolExecutionApi } from '@earendil-works/pi-durable'
 import { ExecutionError } from '@earendil-works/pi-durable/env'
-import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node'
 import { MemoryStorage } from '@earendil-works/pi-durable/storage/memory'
 import { setupTestDatabase } from '@test-helpers/db'
 import { MockApplicationUtils } from '@test-mocks/main/application'
