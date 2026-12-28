@@ -105,5 +105,7 @@ YOUR_MEMORY_FILE_PATH
 .workbuddy/
 output/
 outputs/
+/native/external-app/build/
+
 
 scripts/industrial-video-mcp
