@@ -56,6 +56,7 @@ import { AutoBackupService } from '@main/services/AutoBackupService'
 import { AutomationReplService } from '@main/services/automation'
 import { BinaryManager, PowerShellRuntimeService } from '@main/services/binaryManager'
 import { CitationPreviewService } from '@main/services/CitationPreviewService'
+import { ClientAnalyticsService } from '@main/services/clientAnalytics/ClientAnalyticsService'
 import { CodeBuddyWebUiService } from '@main/services/CodeBuddyWebUiService'
 import { CodeCliService, LocalAgentInstallService } from '@main/services/codeCli'
 import { CommandService } from '@main/services/CommandService'
@@ -157,6 +158,7 @@ export const services = {
   CommandService,
   ConversationNavigationService,
   CitationPreviewService,
+  ClientAnalyticsService,
   // [enterprise] T0 企业扩展插件
   EnterprisePlugin,
   DeepSeekHarnessService,
