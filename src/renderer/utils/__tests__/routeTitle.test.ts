@@ -15,12 +15,14 @@ vi.mock('@renderer/i18n/resolver', () => ({
         'title.knowledge': '知识库',
         'title.files': '文件',
         'title.code': 'Code',
+        'code.api_gateway.title': '统一网关',
         'title.notes': '笔记',
         'settings.about.releases.title': '更新日志',
         'title.settings': '设置',
         'workspace.newTask.title': '新建任务',
         'workspace.resources.title': '资源中心',
-        'workspace.skillsConnectors.title': '技能·连接器'
+        'workspace.skillsConnectors.title': '技能·连接器',
+        'settings.usage.title': '用量'
       }
       return translations[key] || key
     })
@@ -32,6 +34,18 @@ import { getDefaultRouteTitle, getRouteTitleKey, isTopLevelRoute } from '../rout
 describe('routeTitle', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('localizes the gateway tab title', () => {
+    expect(getRouteTitleKey('/app/api-gateway')).toBe('code.api_gateway.title')
+    expect(getDefaultRouteTitle('/app/api-gateway')).toBe('统一网关')
+    expect(isTopLevelRoute('/app/api-gateway')).toBe(true)
+  })
+
+  it('localizes the usage app tab title', () => {
+    expect(getRouteTitleKey('/app/usage')).toBe('settings.usage.title')
+    expect(getDefaultRouteTitle('/app/usage')).toBe('用量')
+    expect(isTopLevelRoute('/app/usage')).toBe(true)
   })
 
   describe('getDefaultRouteTitle', () => {

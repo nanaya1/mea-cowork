@@ -11,64 +11,68 @@ import { AppearanceMenu } from '../AppearanceMenu'
 
 vi.unmock('@cherrystudio/ui')
 
+const onRequestClose = vi.fn()
+
 function ThemeMenu() {
   const [theme, setTheme] = useState(ThemeMode.dark)
   return (
     <ThemeContext value={{ theme, settedTheme: theme, setTheme, toggleTheme: () => {} }}>
-      <AppearanceMenu />
+      <AppearanceMenu onRequestClose={onRequestClose} />
     </ThemeContext>
   )
 }
 
 beforeEach(async () => {
+  onRequestClose.mockClear()
   await i18n.changeLanguage('zh-CN')
 })
 
 describe('AppearanceMenu', () => {
-  it('shows the current mode, opens on hover, and applies the selected mode before closing', async () => {
-    const user = userEvent.setup()
+  it('shows the current mode', async () => {
     render(<ThemeMenu />)
-    const trigger = screen.getByRole('button', { name: '外观' })
+    const trigger = await screen.findByRole('button', { name: '外观' })
+
     expect(trigger).toHaveTextContent('深色')
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+  })
 
-    await user.hover(trigger)
-    expect(await screen.findByRole('button', { name: '深色', pressed: true })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: '浅色', pressed: false }))
-
-    await waitFor(() => expect(screen.queryByRole('group', { name: '外观' })).not.toBeInTheDocument())
-    expect(trigger).toHaveTextContent('浅色')
+  it('opens and applies the selected mode', async () => {
+    const user = userEvent.setup()
+    render(<ThemeMenu />)
+    const trigger = await screen.findByRole('button', { name: '外观' })
     await user.click(trigger)
-    expect(await screen.findByRole('button', { name: '浅色', pressed: true })).toBeVisible()
-    expect(screen.getByRole('button', { name: '深色', pressed: false })).toBeVisible()
+    await user.click(await screen.findByRole('menuitemradio', { name: '系统', checked: false }))
+
+    await waitFor(() => expect(trigger).toHaveTextContent('系统'))
+    expect(onRequestClose).toHaveBeenCalledOnce()
   })
 
-  it('supports opening the selected mode and choosing system mode with the keyboard', async () => {
+  it('closes with Escape without changing the theme', async () => {
     const user = userEvent.setup()
     render(<ThemeMenu />)
-    const trigger = screen.getByRole('button', { name: '外观' })
-    trigger.focus()
-
-    await user.keyboard('{ArrowRight}')
-    expect(await screen.findByRole('button', { name: '深色', pressed: true })).toHaveFocus()
-    await user.keyboard('{Tab}{Enter}')
-
-    await waitFor(() => expect(screen.queryByRole('group', { name: '外观' })).not.toBeInTheDocument())
-    expect(trigger).toHaveTextContent('系统')
-    expect(trigger).toHaveFocus()
-  })
-
-  it('dismisses with Escape without changing the current theme', async () => {
-    const user = userEvent.setup()
-    render(<ThemeMenu />)
-    const trigger = screen.getByRole('button', { name: '外观' })
-    trigger.focus()
-
-    await user.keyboard('{Enter}')
-    await screen.findByRole('button', { name: '深色', pressed: true })
+    const trigger = await screen.findByRole('button', { name: '外观' })
+    await user.click(trigger)
+    await screen.findByRole('menuitemradio', { name: '深色', checked: true })
     await user.keyboard('{Escape}')
 
-    await waitFor(() => expect(trigger).toHaveFocus())
+    await waitFor(() => expect(screen.queryByRole('menuitemradio', { name: '深色' })).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
     expect(trigger).toHaveTextContent('深色')
-    expect(screen.queryByRole('group', { name: '外观' })).not.toBeInTheDocument()
+    expect(onRequestClose).not.toHaveBeenCalled()
+  })
+
+  it('returns focus to the trigger after Escape', async () => {
+    const user = userEvent.setup()
+    render(<ThemeMenu />)
+    const trigger = screen.getByRole('button', { name: '外观' })
+    await user.click(trigger)
+    await screen.findByRole('menuitemradio', { name: '浅色' })
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitemradio', { name: '浅色' })).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).toHaveTextContent('深色')
+    expect(onRequestClose).not.toHaveBeenCalled()
   })
 })

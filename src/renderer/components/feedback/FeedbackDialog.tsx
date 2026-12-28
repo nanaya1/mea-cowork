@@ -23,6 +23,7 @@ const logger = loggerService.withContext('FeedbackDialog')
 interface FeedbackDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  settingsLayout?: boolean
 }
 
 interface FeedbackOptionProps {

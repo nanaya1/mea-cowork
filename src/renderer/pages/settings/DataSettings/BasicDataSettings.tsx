@@ -245,11 +245,13 @@ const BasicDataSettings: React.FC = () => {
           } else {
             toast.success(t('settings.data.clear_cache.success'))
           }
-          return !hasFailures
+          return results
+            .filter(({ status }) => ['partial', 'skipped', 'failed'].includes(status))
+            .map(({ group }) => group)
         } catch (error) {
           logger.error('Cache cleanup failed', error as Error)
           toast.error(t('settings.data.clear_cache.error'))
-          return false
+          return groups
         } finally {
           setClearingCache(false)
           void refreshCacheSize()

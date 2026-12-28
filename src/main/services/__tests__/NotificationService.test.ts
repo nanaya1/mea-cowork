@@ -182,7 +182,7 @@ function changeBudgetPreference(key: string, value: number | boolean): void {
 }
 
 describe('NotificationService', () => {
-  const dbh = setupTestDatabase()
+  const dbh = setupTestDatabase({ wal: true })
   let service: InstanceType<typeof NotificationService>
   let conversationService: InstanceType<typeof ConversationNotificationService> | undefined
   let budgetService: InstanceType<typeof UsageBudgetNotificationService> | undefined
@@ -541,6 +541,29 @@ describe('NotificationService', () => {
     await expect(activateNotification(record.id)).rejects.toThrow('notification.center.target_unavailable')
     expect(lookup).toHaveBeenCalledWith('deleted')
     expect(mocks.focusOrOpen).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])('opens the run that produced the scheduled notification, legacy=%s', async (legacy) => {
+    const runId = 'first-run'
+    await service.publishTaskResult(
+      taskResult({
+        resultId: runId,
+        source: 'scheduled-task',
+        status: 'failed',
+        target: { kind: 'scheduled-task', taskId: 'schedule', ...(legacy ? {} : { runId }) },
+        errorSummary: 'First run failed'
+      })
+    )
+    const record = notificationRecordService.list().items[0]
+    vi.spyOn(agentTaskService, 'getTaskById').mockReturnValue({ id: 'schedule' } as never)
+
+    await activateNotification(record.id)
+
+    expect(mocks.showMainWindow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: `/app/scheduled-tasks?taskId=schedule&notificationId=${record.id}&runId=first-run`
+      })
+    )
   })
 
   it.each(['assistant', 'agent'] as const)(
@@ -1356,7 +1379,7 @@ describe('NotificationService', () => {
 
 // Results must coexist with old history using only the prerequisite's production schema.
 describe('notification result storage compatibility', () => {
-  const dbh = setupTestDatabase()
+  const dbh = setupTestDatabase({ wal: true })
   it.each([
     null,
     { kind: 'conversation' as const, conversationType: 'assistant' as const, conversationId: 'old-topic' }

@@ -85,11 +85,14 @@ export class ClaudeCodeBinaryService extends BaseService {
     }
   }
 
+  getInstalledExecutable(): string | undefined {
+    return this.bundledExecutable ?? (this.isInstalled() ? this.executable : undefined)
+  }
+
   requireExecutable(): string {
-    const bundled = this.bundledExecutable
-    if (bundled) return bundled
-    if (!this.isInstalled()) throw new Error(t('agent.session.claude.runtime_unavailable'))
-    return this.executable
+    const executable = this.getInstalledExecutable()
+    if (!executable) throw new Error(t('agent.session.claude.runtime_unavailable'))
+    return executable
   }
 
   async ensureExecutable(): Promise<string> {

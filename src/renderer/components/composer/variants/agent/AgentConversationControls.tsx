@@ -53,6 +53,8 @@ export interface AgentConversationControlsProps {
   canChangeModel: boolean
   onAgentChange: (agentId: string | null) => void | Promise<void>
   onModelSelect: (model: Model | undefined) => void
+  onAvatarClick?: () => void
+  avatarActive?: boolean
   onWorkspaceChange?: (workspaceId: string | null) => void | Promise<void>
   modelFilter?: ModelSelectorFilter
   onAgentDialogCloseAutoFocus?: () => void

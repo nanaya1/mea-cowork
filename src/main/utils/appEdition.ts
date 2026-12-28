@@ -44,3 +44,5 @@ export function getAppEdition(): AppEdition {
 export function getApplicationId(): string {
   return APPLICATION_IDS[getAppEdition()]
 }
+
+export const getPackageEdition = getAppEdition

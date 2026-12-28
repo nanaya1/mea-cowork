@@ -3,6 +3,7 @@ description: How the Application orchestrator registers services, runs the three
 sources:
   - src/main/core/application
   - src/main/core/lifecycle
+  - src/main/services/databaseUpgradeWindow.ts
 ---
 
 # Application Overview
@@ -45,14 +46,15 @@ const dbService = application.get('DbService')
 ```
 setupSignalHandlers()                    ← SIGINT/SIGTERM → graceful shutdown
 setupQuitHandlers()                      ← before-quit (preventQuit gate) + will-quit (shutdown)
+setupWindowCloseHandler()                ← window-all-closed once runtime window management is active
     │
     ├── startPhase(Background)           ← concurrent with foreground startup
+    │
+    ├── watchDatabaseUpgradeWindow()     ← observe the worker during BeforeReady
     │
     ├── startPhase(BeforeReady)  ─┐
     │                             ├──── run in parallel
     └── app.whenReady()          ─┘
-            │
-            ├── setupElectronHandlers()  ← window-all-closed
             │
             ├── startPhase(WhenReady)    ← services requiring Electron API
             │
@@ -61,9 +63,13 @@ setupQuitHandlers()                      ← before-quit (preventQuit gate) + wi
             └── allReady()               ← notify all services the system is fully ready
 ```
 
-If a `fail-fast` service throws during bootstrap, a dialog is shown offering Exit or Restart after the started phases settle. If shutdown begins during startup, teardown waits for the started phases to settle so their services are included in cleanup. The process-level shutdown deadline still applies.
+BeforeReady starts immediately. A pending database upgrade holds application quit until its worker settles. After one second of ongoing work, a foreground launch prepares a frameless panel and shows it if the worker is still active at first paint. Worker success sends 100% to a visible panel. A failure dismisses it before the startup error dialog.
 
-The data-space lifecycle can install a new path snapshot and construct fresh service instances after a clean profile stop. Windows may register as request senders during activation. Their requests are admitted after service startup and the caller's selection commit succeed. The main window is opened by the switch caller after activation. If startup or commit throws, the lifecycle tears down the attempted service set. A caller can reactivate the previous space if that cleanup succeeds.
+During WhenReady, WindowManager creates Main with its saved geometry and native controls. MainWindowService presents its first committed screen as soon as the native window can paint. After one second from bootstrap, a slow first screen can show the main window’s Logo. A visible upgrade panel stays in the Dock and hands off directly to the first screen. A tray launch waits for explicit activation.
+
+`ProtocolService` listens for a plain second launch and a macOS Finder or Dock reopen from Background. These requests focus the visible upgrade panel or ask MainWindowService to present Main once services are ready. A tray request follows the same first-screen timing. A navigation deep link received after Main has closed creates a new Main with the destination in its init data. Links targeting a live renderer wait until its navigation listener is ready.
+
+If a `fail-fast` service throws, bootstrap closes any window it still owns and shows the Exit or Restart dialog.
 
 ## Shutdown Flow
 

@@ -119,6 +119,7 @@ it('rejects file-owner inspection outside the isolated profile', () => {
   }
 })
 
+// oxlint-disable-next-line native-platform/explicit-tags -- The E2E regression suite manages its own host selection.
 it.skipIf(process.platform !== 'win32')('serializes native non-finite rectangles without losing window guards', () => {
   const script = [
     '$ErrorActionPreference = "Stop"',
@@ -143,6 +144,7 @@ it.skipIf(process.platform !== 'win32')('serializes native non-finite rectangles
   ])
 })
 
+// oxlint-disable-next-line native-platform/explicit-tags -- The E2E regression suite manages its own host selection.
 it.skipIf(process.platform !== 'win32')('reports the real owner only while its file handle is open', () => {
   const directory = mkdtempSync(join(tmpdir(), 'meacowork-native-owners-'))
   const paths = getRunPaths(directory)
@@ -161,6 +163,7 @@ it.skipIf(process.platform !== 'win32')('reports the real owner only while its f
   }
 })
 
+// oxlint-disable-next-line native-platform/explicit-tags -- The E2E regression suite manages its own host selection.
 it.skipIf(process.platform !== 'win32').each(['direct', 'shared', 'detached'] as const)(
   'reads and types through the owned native console (%s shell)',
   async (mode) => {
@@ -239,6 +242,7 @@ it.skipIf(process.platform !== 'win32').each(['direct', 'shared', 'detached'] as
   60_000
 )
 
+// oxlint-disable-next-line native-platform/explicit-tags -- The E2E regression suite manages its own host selection.
 it.skipIf(process.platform !== 'win32')(
   'waits for an owned console handle without dropping input failures',
   async () => {

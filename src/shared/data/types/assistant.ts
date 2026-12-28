@@ -9,10 +9,11 @@ import * as z from 'zod'
 
 import { ReasoningEffortOptionSchema } from '@shared/types/aiSdk'
 
+import { AgentLanguageSchema } from './agentLanguage'
 import { ContextSettingsOverrideSchema } from './contextSettings'
 import { FileEntryIdSchema } from './file'
 import { GroupIdSchema } from './group'
-import { ReasoningSummarySchema, ServiceTierSelectionSchema, UniqueModelIdSchema } from './model'
+import { CustomParametersSchema, ReasoningSummarySchema, ServiceTierSelectionSchema, UniqueModelIdSchema } from './model'
 
 // ============================================================================
 // Sub-Schemas
@@ -29,6 +30,17 @@ export type McpMode = z.infer<typeof McpModeSchema>
  * (runtime-test finding #6). 'manual' = only explicitly linked servers.
  */
 export const DEFAULT_MCP_MODE: McpMode = 'manual'
+
+/**
+ * Reply language of an Assistant, with the same choices as an Agent's. Absent means `off`, so Assistants saved
+ * before this setting keep replying unconstrained; `inherit` follows the global `agent.language` preference.
+ */
+export const AssistantReplyLanguageSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('inherit') }),
+  z.object({ mode: z.literal('off') }),
+  z.object({ mode: z.literal('custom'), language: AgentLanguageSchema })
+])
+export type AssistantReplyLanguage = z.infer<typeof AssistantReplyLanguageSchema>
 
 /** Accepted range for `settings.maxToolCalls`. The editor's spinner bounds and main's
  *  `resolveToolCallLimit` validation must agree, or a value the UI accepts silently
@@ -71,27 +83,16 @@ export const AssistantSettingsSchema = z.object({
   enableBrowser: z.boolean().optional(),
   maxToolCalls: z.number().int().positive(),
   enableMaxToolCalls: z.boolean(),
+  /** Legacy provider-specific request parameters retained for existing assistants. */
+  customParameters: CustomParametersSchema.optional(),
 
   // -- Context sources --
   /** One switch for the web tool group (search + URL fetch), whichever side executes it. */
   enableWebSearch: z.boolean(),
   /** Offer the `generate_image` tool to the model (needs a painting model in Settings › Default Model). */
   enableGenerateImage: z.boolean(),
-
-  /** User-defined model parameters (e.g. {"top_k": 40, "repetition_penalty": 1.1}).
-   *  Discriminated union on `type` ensures `value` is type-safe:
-   *  - `string` → string value, rendered as text input
-   *  - `number` → number value, rendered as number spinner
-   *  - `boolean` → boolean value, rendered as toggle
-   *  - `json` → arbitrary JSON value, rendered as JSON editor */
-  customParameters: z.array(
-    z.discriminatedUnion('type', [
-      z.object({ name: z.string(), type: z.literal('string'), value: z.string() }),
-      z.object({ name: z.string(), type: z.literal('number'), value: z.number() }),
-      z.object({ name: z.string(), type: z.literal('boolean'), value: z.boolean() }),
-      z.object({ name: z.string(), type: z.literal('json'), value: z.unknown() })
-    ])
-  ),
+  /** Absent = no constraint; see `AssistantReplyLanguageSchema`. */
+  replyLanguage: AssistantReplyLanguageSchema.optional(),
 
   /** Per-assistant context-settings override (P2-D assistant layer). Absent or
    *  `null` = inherit the global `chat.context_settings.*` preferences. `null`
@@ -115,8 +116,7 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
   maxToolCalls: 100,
   enableMaxToolCalls: true,
   enableWebSearch: false,
-  enableGenerateImage: false,
-  customParameters: []
+  enableGenerateImage: false
 }
 
 // ============================================================================

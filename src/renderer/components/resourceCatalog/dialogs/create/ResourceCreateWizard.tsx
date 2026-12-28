@@ -30,7 +30,8 @@ type ResourceCreateWizardProps = {
   kind: ResourceCreateWizardKind
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSubmit: (values: ResourceCreateWizardValues) => Promise<void> | void
+  onSubmit: (values: ResourceCreateWizardValues) => Promise<unknown> | unknown
+  onCreated?: (resourceId: string) => Promise<void> | void
   modelFilter?: ModelSelectorFilter
   isSubmitting?: boolean
   /** Seeds the name field when the caller already knows it (e.g. the picker's search query). */
@@ -53,6 +54,7 @@ function getDefaultValues(
   const agentType = kind === 'agent' ? 'pi-durable' : 'claude-code'
   return {
     avatar: getResourceCreateDefaultAvatar(kind),
+    avatarImage: null,
     name: initialName,
     description: '',
     agentType,
@@ -61,6 +63,16 @@ function getDefaultValues(
     prompt: '',
     knowledgeBaseIds: [],
     skillIds: [],
+    mcpServerIds: [],
+    enableWebSearch: false,
+    disabledTools: [],
+    channels: [],
+    languageMode: 'inherit',
+    languageCustom: '',
+    heartbeatEnabled: false,
+    heartbeatInterval: 30,
+    heartbeatTimeoutMinutes: 5,
+    envVarsText: '',
     ...initialValues
   }
 }
@@ -139,6 +151,7 @@ export function ResourceCreateWizard({
   open,
   onOpenChange,
   onSubmit,
+  onCreated,
   modelFilter,
   isSubmitting = false,
   initialName,
@@ -298,9 +311,9 @@ export function ResourceCreateWizard({
     if (!values.modelId) return
     form.clearErrors('root')
     try {
-      await onSubmit({
+      const created = await onSubmit({
         avatar: values.avatar,
-        ...(kind === 'agent' && values.avatarImage ? { avatarImage: values.avatarImage } : {}),
+        ...(kind === 'agent' && values.avatarImage ? { avatarImage: values.avatarImage.data } : {}),
         agentType: values.agentType,
         permissionMode: values.permissionMode,
         name: values.name.trim(),
@@ -308,8 +321,25 @@ export function ResourceCreateWizard({
         description: values.description.trim(),
         prompt: values.prompt.trim(),
         knowledgeBaseIds: values.knowledgeBaseIds,
-        skillIds: values.skillIds
+        skillIds: values.skillIds,
+        mcpServerIds: values.mcpServerIds,
+        disabledTools: values.disabledTools,
+        channels: values.channels as unknown as NonNullable<ResourceCreateWizardValues['channels']>,
+        enableWebSearch: values.enableWebSearch,
+        agentSettings:
+          kind === 'agent'
+            ? {
+                languageMode: values.languageMode,
+                languageCustom: values.languageCustom,
+                heartbeatEnabled: values.heartbeatEnabled,
+                heartbeatInterval: values.heartbeatInterval,
+                heartbeatTimeoutMinutes: values.heartbeatTimeoutMinutes,
+                envVarsText: values.envVarsText,
+                claudeCodeNativePromptEnabled: values.claudeCodeNativePromptEnabled
+              }
+            : undefined
       })
+      if (typeof created === 'string') await onCreated?.(created)
     } catch (error) {
       const message =
         error instanceof Error && error.message ? error.message : t('library.config.dialogs.create.submit_failed')

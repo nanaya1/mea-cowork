@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { app } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 
 import { application } from '@application'
 import { mcpServerService } from '@data/services/McpServerService'
@@ -13,6 +13,7 @@ import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecyc
 import { DEV_PROFILE_ROOT } from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { getWindowRenderer } from '@main/core/window/MainWindowContent'
+import { focusNativeWindow } from '@main/core/window/nativeWindow'
 import { WindowType } from '@main/core/window/types'
 import { openSettingsInMainWindow } from '@main/services/mainWindowNavigation'
 import type { ProtocolMcpInstallRequest } from '@shared/data/types/mcpProtocolInstall'
@@ -30,15 +31,24 @@ const logger = loggerService.withContext('ProtocolService')
 
 @Injectable('ProtocolService')
 @ServicePhase(Phase.Background)
-// IMPORTANT: do NOT add @DependsOn(['MainWindowService']). MainWindowService is WhenReady,
-// and auto-adjust would bump this service to WhenReady, causing macOS cold-start
-// open-url events to fire before our listener attaches. MainWindowService is resolved
-// at call time inside listener callbacks — safe because OS events fire post-bootstrap.
+// Capture cold-start activations before the main window and its renderer are ready.
 export class ProtocolService extends BaseService {
   private pendingProtocolUrls: string[] = []
   private pendingMcpInstallRequests: ProtocolMcpInstallRequest[] = []
+  private pendingActivation = false
+  private observedMainWindow?: BrowserWindow
   private areServicesReady = false
   private isMainRendererReady = false
+
+  private readonly handleActivation = () => {
+    const panel = application.startupPanel
+    if (panel) {
+      focusNativeWindow(panel)
+      // Record pre-ready activation so a tray launch opens Main after dismissing the panel.
+      if (!this.areServicesReady) this.pendingActivation = true
+    } else if (this.areServicesReady) application.get('MainWindowService').showMainWindow()
+    else this.pendingActivation = true
+  }
 
   protected async onInit() {
     // NOTE: Background phase's onInit runs on the first microtask after startPhase(),
@@ -70,20 +80,14 @@ export class ProtocolService extends BaseService {
     app.on('open-url', openUrlHandler)
     this.registerDisposable(() => app.removeListener('open-url', openUrlHandler))
 
-    // 3) Windows/Linux second-instance: sole owner.
-    //    - argv carries `meacowork://...` → dispatch to URL handler; each handler
-    //      self-routes focus (mcp / navigate raise Main, providers / oauth do not),
-    //      so we never raise Main behind their backs.
-    //    - argv carries no URL → plain re-launch (user double-clicked the icon while
-    //      the app is running); surface the main window. MainWindowService is
-    //      WhenReady, fully alive by the time any 'second-instance' can fire.
+    app.on('activate', this.handleActivation)
+    this.registerDisposable(() => app.removeListener('activate', this.handleActivation))
+
+    // Deep links decide whether to raise Main when dispatched. A plain relaunch raises the current surface.
     const secondInstanceHandler = (_event: Electron.Event, argv: string[]) => {
       const url = argv.find((arg) => arg.startsWith(`${MEACOWORK_PROTOCOL}://`))
-      if (url) {
-        this.handleProtocolUrl(url)
-      } else {
-        application.get('MainWindowService').showMainWindow()
-      }
+      if (url) this.handleProtocolUrl(url)
+      else this.handleActivation()
     }
     app.on('second-instance', secondInstanceHandler)
     this.registerDisposable(() => app.removeListener('second-instance', secondInstanceHandler))
@@ -94,6 +98,10 @@ export class ProtocolService extends BaseService {
 
   protected async onAllReady() {
     this.areServicesReady = true
+    if (this.pendingActivation) {
+      this.pendingActivation = false
+      this.handleActivation()
+    }
     this.flushPendingProtocolUrls()
 
     // Runs after all bootstrap phases — application.getPath() is safe
@@ -101,10 +109,24 @@ export class ProtocolService extends BaseService {
   }
 
   public onMainRendererReady(windowId: string) {
-    if (application.get('WindowManager').getWindowType(windowId) !== WindowType.Main) {
-      return
+    const windowManager = application.get('WindowManager')
+    if (windowManager.getWindowType(windowId) !== WindowType.Main) return
+    const window = windowManager.getWindow(windowId)
+    if (!window) return
+    if (this.observedMainWindow !== window) {
+      this.observedMainWindow = window
+      const markNotReady = () => {
+        if (this.observedMainWindow === window) this.isMainRendererReady = false
+      }
+      window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace) markNotReady()
+      })
+      window.webContents.on('render-process-gone', markNotReady)
+      window.once('closed', () => {
+        markNotReady()
+        if (this.observedMainWindow === window) this.observedMainWindow = undefined
+      })
     }
-
     this.isMainRendererReady = true
     this.flushPendingProtocolUrls()
   }
@@ -165,7 +187,11 @@ export class ProtocolService extends BaseService {
   private handleProtocolUrl(url: string) {
     if (!url) return
 
-    if (!this.areServicesReady || !this.isMainRendererReady) {
+    // A live Main needs its listener first. With no Main, navigation can create it with init data.
+    if (
+      !this.areServicesReady ||
+      (!this.isMainRendererReady && application.get('WindowManager').getWindowsByType(WindowType.Main).length > 0)
+    ) {
       this.pendingProtocolUrls.push(url)
       return
     }
@@ -174,13 +200,9 @@ export class ProtocolService extends BaseService {
   }
 
   private flushPendingProtocolUrls() {
-    if (!this.areServicesReady || !this.isMainRendererReady) {
-      return
-    }
-
     const pendingUrls = this.pendingProtocolUrls.splice(0)
     for (const url of pendingUrls) {
-      this.dispatchProtocolUrl(url)
+      this.handleProtocolUrl(url)
     }
   }
 
@@ -215,6 +237,11 @@ export class ProtocolService extends BaseService {
             .auth.handleAuthCallback(urlObj)
             .catch((error) => logger.error('Failed to handle enterprise auth callback', error as Error))
           return
+        case 'cherry-cloud':
+          // The sign-in page only returns focus; credentials travel through the loopback callback.
+          if (urlObj.pathname === '/login-complete') application.get('MainWindowService').showMainWindow()
+          else logger.warn('Ignored unknown Cherry Cloud protocol URL', { path: urlObj.pathname })
+          return
       }
 
       // Default branch: deep link with no main-process handler. Fan out to every
@@ -232,6 +259,10 @@ export class ProtocolService extends BaseService {
       // PR #14631 review #4282327822 (Important #5). When adding such a host,
       // either route it through a dedicated case or add a parameter allowlist /
       // sensitive-name strip to this default broadcast.
+      if (!this.isMainRendererReady) {
+        this.pendingProtocolUrls.push(url)
+        return
+      }
       application.get('IpcApiService').broadcast('navigation.protocol_data', {
         url,
         params: Object.fromEntries(params.entries())

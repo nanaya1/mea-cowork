@@ -18,6 +18,15 @@ interface MessageErrorActionOptions {
 export function useMessageErrorActions(options: MessageErrorActionOptions): MessageErrorActions {
   const { diagnosticReport, getDoctorSubject } = options
 
+  const diagnoseMessageError = useCallback<NonNullable<MessageListActions['diagnoseMessageError']>>(
+    async ({ error, language }) => {
+      if (!error.message) return null
+      const { classifyErrorByAI } = await import('@renderer/utils/errorDiagnosis')
+      return classifyErrorByAI(error, language)
+    },
+    []
+  )
+
   const openErrorDetail = useCallback<NonNullable<MessageListActions['openErrorDetail']>>(
     async (input) => {
       const { showErrorDetailPopup } = await import('@renderer/components/ErrorDetailModal')
@@ -25,7 +34,7 @@ export function useMessageErrorActions(options: MessageErrorActionOptions): Mess
       showErrorDetailPopup({
         error: input.error,
         subject: getDoctorSubject(input.message),
-        incident: { topicId: input.message.topicId, messageId: input.message.id },
+        incident: { topicId: input.message.topicId, messageId: input.message.sourceMessageId ?? input.message.id },
         diagnosisContext: { providerId: model?.provider, modelId: model?.id },
         localizedErrorMessage: input.localizedErrorMessage,
         diagnosticReport
@@ -40,10 +49,10 @@ export function useMessageErrorActions(options: MessageErrorActionOptions): Mess
 
   return useMemo(
     () => ({
-      diagnoseMessageError: undefined,
+      diagnoseMessageError,
       openErrorDetail,
       navigateErrorTarget
     }),
-    [navigateErrorTarget, openErrorDetail]
+    [diagnoseMessageError, navigateErrorTarget, openErrorDetail]
   )
 }

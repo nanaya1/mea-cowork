@@ -49,7 +49,7 @@ import type { Topic } from '@renderer/types/topic'
 import { formatErrorMessageWithPrefix, isAbortError } from '@renderer/utils/error'
 import { createComposerRichClipboardContentFromParts } from '@renderer/utils/message/composerClipboard'
 import { getComposerTextFromParts } from '@renderer/utils/message/composerTokens'
-import { isVisionModel } from '@renderer/utils/model'
+import { isVisionModel } from '@shared/utils/model'
 import { translateText } from '@renderer/utils/translate'
 import type { TranslateLangCode } from '@shared/data/preference/preferenceTypes'
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
@@ -93,6 +93,8 @@ interface HomeMessageListParams {
   imageActionConsumer?: 'capture'
   onBindRuntime?: MessageListActions['bindRuntime']
   onStartBranchDraft?: MessageListActions['startMessageBranch']
+  messageHead?: MessageListState['messageHead']
+  afterMessages?: MessageListState['afterMessages']
   onComponentUpdate?(): void
   onFirstUpdate?(): void
 }
@@ -113,6 +115,8 @@ export function useHomeMessageListProviderValue({
   imageActionConsumer,
   onBindRuntime,
   onStartBranchDraft,
+  messageHead,
+  afterMessages,
   onComponentUpdate,
   onFirstUpdate
 }: HomeMessageListParams): MessageListProviderValue {
@@ -806,6 +810,8 @@ export function useHomeMessageListProviderValue({
       isInitialLoading,
       isMessagesStale,
       hasOlder,
+      messageHead,
+      afterMessages,
       messageNavigation,
       ...DEFAULT_MESSAGE_LIST_CONFIG,
       listKey: resolvedAssistantId,
@@ -830,6 +836,8 @@ export function useHomeMessageListProviderValue({
       isMessageTranslating,
       getTranslationLanguageLabel,
       hasOlder,
+      messageHead,
+      afterMessages,
       isInitialLoading,
       isMessagesStale,
       leafCapabilities,

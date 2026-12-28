@@ -23,3 +23,15 @@ export {
   RESOURCE_TYPE_ORDER
 } from './constants'
 export { buildCreateAgentCommand, buildCreateAssistantDto } from './resourceCreate'
+
+export {
+  type AutoConfigCatalogs,
+  type AutoConfigDraft,
+  type AutoConfigKind,
+  buildAutoConfigInput,
+  getFeaturedMcpName,
+  parseAutoConfigDraft,
+  readAutoConfigProgress,
+  RESOURCE_AUTO_CONFIG_SYSTEM_PROMPT,
+  toFeaturedMcpId
+} from './autoConfigure'

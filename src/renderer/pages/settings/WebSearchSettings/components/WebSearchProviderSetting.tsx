@@ -67,7 +67,7 @@ interface Props {
   entries: WebSearchProviderMenuEntry[]
   providerOverrides: WebSearchProviderOverrides
   sectionTitle: string
-  sectionTitleId: string
+  sectionTitleId?: string
   onSetApiKeys: (providerId: WebSearchProviderId, apiKeys: string[]) => Promise<void>
   onSetBasicAuth: (providerId: WebSearchProviderId, patch: WebSearchBasicAuthPatch) => Promise<void>
   onSetCapabilityApiHost: SetCapabilityApiHost
@@ -102,7 +102,7 @@ export const WebSearchProviderSetting: FC<Props> = ({
   onUpdateProvider,
   providerOverrides,
   sectionTitle,
-  sectionTitleId
+  sectionTitleId = 'web-search-provider-section-title'
 }) => {
   const { capability, provider } = entry
   const { theme } = useTheme()

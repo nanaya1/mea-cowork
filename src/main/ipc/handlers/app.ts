@@ -9,6 +9,7 @@ import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
 import { WindowType } from '@main/core/window/types'
 import { cacheCleanupService } from '@main/services/cacheCleanup'
 import { requestDataReset } from '@main/services/dataReset'
+import { desktopRegionService } from '@main/services/DesktopRegionService'
 import { regionService } from '@main/services/RegionService'
 import { inspectUserDataRelocationTarget, requestUserDataRelocation } from '@main/services/userDataRelocation'
 import { getAndroidDownloadUrl } from '@main/utils/mobileAppDownload'
@@ -18,6 +19,7 @@ import type { appRequestSchemas } from '@shared/ipc/schemas/app'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
 export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
+  'app.edition.get': async () => desktopRegionService.getEdition(),
   'app.mobile.get_android_download_url': async () => getAndroidDownloadUrl(() => regionService.getCountry()),
   'app.client_update': async (input, { senderId }) => {
     const manager = application.get('WindowManager')

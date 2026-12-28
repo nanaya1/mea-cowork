@@ -27,11 +27,14 @@ files:
   - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # after-pack copies only the target Claude runtime outside ASAR
   - "!**/{.vscode,.yarn,.yarn-lock,.github,.cursorrules,.prettierrc}"
   - "!electron.vite.config.{js,ts,mjs,cjs}}"
-  - "!electron-builder.cn.config.cjs"
+  - "!electron.vite.pi.config.ts"
+  - "!vite.ui-icons.config.ts"
+  - "!electron-builder.*.config.cjs"
   - "!release-bundle.json"
   - "!electron.vite.entries.config.ts"
   - "!.*"
   - "!components.json"
+  - "!oxlint.config.mts"
   - "!**/{.eslintignore,.eslintrc.js,.eslintrc.json,.eslintcache,root.eslint.config.js,eslint.config.js,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,eslint.config.mjs,dev-app-update.yml,CHANGELOG.md,README.md,.oxfmtrc.json}"
   - "!**/{.env,.env.*,.npmrc,pnpm-lock.yaml}"
   - "!**/{tsconfig.json,tsconfig.tsbuildinfo,tsconfig.node.json,tsconfig.web.json}"
@@ -90,14 +93,20 @@ files:
   - "!migrations" # Packaged migrations are supplied by extraResources below.
   - "!**/node_modules/@larksuiteoapi/node-sdk/es/**"
 asarUnpack:
+  - "**/node_modules/@node-datachannel/*/**"
   - resources/**
   - "!resources/devtools/**"
   - "**/*.{metal,exp,lib}"
+  - "node_modules/@cursor/sdk-*/**" # Cursor locates platform executables by package path.
   - "node_modules/@img/sharp-*/**"
   - "node_modules/sharp/**"
   - "node_modules/@img/colour/**"
   - "node_modules/detect-libc/**"
   - "node_modules/semver/**"
+  - "node_modules/node-pty/**"
+  - "node_modules/koffi/**"
+  - "node_modules/@microsoft/mxc-sdk/**"
+  - "node_modules/@koromix/koffi-*/**"
   - "node_modules/yaml/**"
   - "node_modules/@silvia-odwyer/photon-node/**" # pi SDK WASM dep: photon_rs.js does fs.readFileSync(__dirname/photon_rs_bg.wasm)
   - "node_modules/@aiany/sqlite-vec-*/**" # sqlite-vec extension (.dylib/.so/.dll) is dlopen'd at runtime — must live on disk
@@ -113,6 +122,10 @@ extraResources:
   - from: "packages"
     to: "licenses/packages"
     filter: ["*/LICENSE"]
+  - from: "out/pi-acp"
+    to: "pi-acp"
+  - from: "packages/ui/licenses"
+    to: "licenses/ui"
   - from: "src/main/ai/voice/localAdapters/NOTICE.txt"
     to: "voice-audio/NOTICE.txt"
   - from: "migrations/sqlite-drizzle"
@@ -158,6 +171,11 @@ portable:
   # electron-builder 26.15.6 uses true for a unique $PLUGINSDIR on every launch.
   unpackDirName: true
 mac:
+  # Keep unchanged renderer assets reusable across macOS ZIP updates.
+  asarUnpack:
+    - "out/renderer/assets/*.{wasm,ttf,woff,woff2}"
+    - "node_modules/@techstark/opencv-js/dist/opencv.js"
+    - "node_modules/tesseract.js-core/*.wasm"
   extraFiles:
     - from: native/system-speech/dist/native/darwin-${arch}/meacowork-system-speech
       to: Helpers/meacowork-system-speech
@@ -217,7 +235,7 @@ linux:
 rpm:
   # Workaround for electron build issue on rpm package:
   # https://github.com/electron/forge/issues/3594
-  fpm: ["--rpm-rpmbuild-define=_build_id_links none"]
+  fpm: ["--rpm-rpmbuild-define=_build_id_links none", "--rpm-rpmbuild-define=_binary_payload w2T0.xzdio"]
 # MEA Cowork 不使用 Cherry 厂商云更新源；如需恢复，取消下方注释。
 # publish:
 #   provider: generic
@@ -231,3 +249,8 @@ afterSign: scripts/packaging/notarize.js
 artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
+    <!--LANG:en-->
+    MEA Cowork 2.2.3 maintenance release.
+    <!--LANG:zh-CN-->
+    雪浪工匠 2.2.3 维护版本。
+    <!--LANG:END-->

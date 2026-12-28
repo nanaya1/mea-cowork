@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge, Button, Switch, Tooltip } from '@cherrystudio/ui'
 import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
+import { SettingRow } from '@renderer/components/SettingsPrimitives'
 import { useSkillMutationsById } from '@renderer/hooks/resourceCatalog'
 import { toast } from '@renderer/services/toast'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
@@ -96,6 +97,7 @@ export function ResourceCard({
   const showOverflowMenu = showManagementActions && hasOverflowActions(r)
   const visibleGroup = r.type === 'assistant' ? r.groupName : undefined
   const skillVersion = r.type === 'skill' ? r.raw.version?.trim() : undefined
+  const ContentRow = isSkillSettings ? SettingRow : 'div'
 
   return (
     <div
@@ -105,8 +107,7 @@ export function ResourceCard({
           ? 'hover:border-border-strong rounded-xl border-border'
           : 'rounded-lg border-border-subtle hover:border-border-subtle',
         isSkillSettings &&
-          'shadow-none transition-colors hover:bg-background-subtle hover:shadow-none focus-visible:bg-accent focus-visible:ring-0 focus-visible:shadow-[inset_0_0_0_1px_var(--ring)]',
-        isSkillSettings && 'rounded-none border-0 bg-transparent'
+          'rounded-none border-0 bg-transparent shadow-none hover:shadow-none focus-visible:ring-0 focus-visible:shadow-[inset_0_0_0_1px_var(--ring)]'
       )}
       style={
         r.type === 'skill' && !isSkillSettings
@@ -119,7 +120,7 @@ export function ResourceCard({
       onClick={() => onEdit(r)}
       onKeyDown={(e) => activateCardOnKeyDown(e, () => onEdit(r))}>
       <div className={isSkillSettings ? 'px-4 py-4' : isSettings ? 'p-4' : 'p-3.5'}>
-        <div className="flex items-center gap-3">
+        <ContentRow className="flex items-center gap-3">
           <div
             className={cn(
               'flex size-10 shrink-0 items-center justify-center rounded-lg text-base',
@@ -163,16 +164,18 @@ export function ResourceCard({
                 />
               ) : null}
             </div>
-            <Tooltip title={r.description} delay={1000} isDisabled={!isSkillSettings} asChild>
-              <p
-                className={cn(
-                  'text-muted-foreground mt-0.5 text-xs leading-4',
-                  isSkillSettings ? 'min-h-4 truncate' : isSettings ? 'line-clamp-2 min-h-8' : 'truncate'
-                )}
-                tabIndex={isSkillSettings ? 0 : undefined}>
-                {r.description}
-              </p>
-            </Tooltip>
+            {(!isSkillSettings || r.description) && (
+              <Tooltip title={r.description} delay={1000} isDisabled={!isSkillSettings} asChild>
+                <p
+                  className={cn(
+                    'text-muted-foreground mt-0.5 text-xs leading-4',
+                    isSettings && !isSkillSettings ? 'line-clamp-2 min-h-8' : 'truncate'
+                  )}
+                  tabIndex={isSkillSettings ? 0 : undefined}>
+                  {r.description}
+                </p>
+              </Tooltip>
+            )}
             {visibleGroup && (
               <div className="mt-1.5 flex min-w-0 items-center gap-1">
                 <Badge
@@ -191,7 +194,7 @@ export function ResourceCard({
                     variant="ghost"
                     size="sm"
                     onClick={() => onLaunchSkill(r)}
-                    className="gap-1.5 text-muted-foreground">
+                    className="h-8 gap-1.5 text-muted-foreground">
                     <Play size={12} aria-hidden />
                     {t('settings.skills.tryNow')}
                   </Button>
@@ -203,7 +206,7 @@ export function ResourceCard({
                   onDelete={onDelete}
                   onExport={onExport}
                   allGroups={allGroups}
-                  triggerClassName="text-muted-foreground hover:text-foreground"
+                  triggerClassName="size-8 text-muted-foreground hover:text-foreground"
                 />
               </div>
             ) : showOverflowMenu ? (
@@ -226,7 +229,7 @@ export function ResourceCard({
               </Button>
             ) : null}
           </div>
-        </div>
+        </ContentRow>
       </div>
     </div>
   )

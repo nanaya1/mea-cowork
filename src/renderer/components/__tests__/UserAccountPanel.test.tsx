@@ -68,8 +68,8 @@ describe('UserAccountPanel', () => {
     const user = userEvent.setup()
     render(<AccountMenu />)
 
-    await user.hover(screen.getByRole('button', { name: '外观' }))
-    await user.click(await screen.findByRole('button', { name: '浅色', pressed: false }))
+    await user.click(screen.getByRole('button', { name: '外观' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: '浅色', checked: false }))
 
     expect(screen.getByRole('button', { name: 'Open account menu' })).toBeVisible()
     expect(screen.queryByRole('button', { name: '用户名' })).not.toBeInTheDocument()

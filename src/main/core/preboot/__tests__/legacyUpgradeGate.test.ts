@@ -43,6 +43,28 @@ describe('legacy upgrade gate', () => {
     expect(application.quit).toHaveBeenCalledOnce()
   })
 
+  it('offers both portable EXEs when a legacy portable profile has no version log', async () => {
+    const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    const arch = vi.spyOn(process, 'arch', 'get').mockReturnValue('x64')
+    vi.stubEnv('PORTABLE_EXECUTABLE_DIR', 'C:\\Cherry Studio')
+    try {
+      await runLegacyUpgradeGate()
+
+      const [screen, downloads] = vi.mocked(showLegacyUpgradeWindow).mock.calls[0]
+      expect(screen.prerequisite).toContain('same folder')
+      expect(screen.prerequisite).not.toContain('Check for Updates')
+      expect(screen.downloadPrerequisite).toBe('Download v1.9.13 Portable')
+      expect(screen.download).toBe('Download v2.2.2 Portable')
+      expect(screen.showBridgeDownload).toBe(true)
+      expect(downloads.prerequisite).toContain('/v1.9.13/Cherry-Studio-1.9.13-x64-portable.exe')
+      expect(downloads.bridge).toContain('/v2.2.2/Cherry-Studio-2.2.2-win-x64-portable.exe')
+    } finally {
+      vi.unstubAllEnvs()
+      platform.mockRestore()
+      arch.mockRestore()
+    }
+  })
+
   it('persists a recovered v2 location and restarts without showing migration UI', async () => {
     vi.mocked(findLegacyUpgradeProfile).mockReturnValue({ kind: 'recover', path: '/custom/profile' })
     vi.mocked(bootConfigService.get).mockReturnValue({ '/other/exe': '/other/profile' })

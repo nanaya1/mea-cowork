@@ -677,7 +677,7 @@ const AGENT: AgentDetail = {
 const PI_AGENT: AgentDetail = {
   ...AGENT,
   id: 'pi-agent-1',
-  type: 'pi',
+  type: 'pi-durable',
   name: 'Pi Agent'
 }
 
@@ -1587,7 +1587,7 @@ describe('edit dialogs', () => {
   // Only Claude Code reads ANTHROPIC_DEFAULT_*_MODEL, so a Pi agent must not be told
   // that its primary model pins an `opus` alias it does not have.
   it('names no Claude Code alias on a runtime that has no model tiers', () => {
-    render(<AgentEditDialog open resource={{ ...AGENT, type: 'pi' }} onOpenChange={vi.fn()} />)
+    render(<AgentEditDialog open resource={{ ...AGENT, type: 'pi-durable' }} onOpenChange={vi.fn()} />)
 
     selectTab('Basic')
     expectHelpTrigger('Model', 'Primary agent model.')

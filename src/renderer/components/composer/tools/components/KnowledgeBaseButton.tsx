@@ -155,6 +155,7 @@ const useKnowledgeBaseToolController = ({
         const nextSelectedBases = configuredBasesRef.current.filter((candidate) => nextSelectedIds.has(candidate.id))
         selectedBasesRef.current = nextSelectedBases
         onSelectRef.current(nextSelectedBases)
+        inputAdapter?.focus()
         if (context.symbol === ComposerPanelSymbol.KnowledgeBase) {
           closeKnowledgeBasePanelOnNextInput({ context, inputAdapter })
         }
@@ -210,7 +211,7 @@ const useKnowledgeBaseToolController = ({
       setDataRequested(true)
       disposeCloseOnInputAfterSelection()
       actionQuickPanel.open({
-        title: t('chat.input.knowledge_base'),
+        title: t('chat.input.knowledge_base_retrieve'),
         list: knowledgeBaseItems,
         symbol: ComposerPanelSymbol.KnowledgeBase,
         parentPanel,
@@ -234,7 +235,7 @@ const useKnowledgeBaseToolController = ({
         {
           ...KNOWLEDGE_BASE_TOOLBAR_MANIFEST.toolbar,
           sources: ['popover', 'root-panel'],
-          label: t('chat.input.knowledge_base'),
+          label: t('chat.input.knowledge_base_retrieve'),
           description: resolvedDisabledReason ?? '',
           searchAliases: getQuickPanelSearchAliases(t, 'chat.input.knowledge_base', ['knowledge base']),
           disabledReason: resolvedDisabledReason,

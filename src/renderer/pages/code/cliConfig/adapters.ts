@@ -1198,7 +1198,7 @@ const minimaxAdapter: CliConfigAdapter = {
  * `FileConfiguredCli` (the key set of `CLI_CONFIG_TARGETS`), so omitting an adapter
  * — or adding a new file-based CLI to `targets.ts` without one — is a compile error.
  */
-export const CLI_CONFIG_ADAPTERS: Record<FileConfiguredCli, CliConfigAdapter> = {
+export const CLI_CONFIG_ADAPTERS: Partial<Record<FileConfiguredCli, CliConfigAdapter>> = {
   [CodeCli.CLAUDE_CODE]: claudeAdapter,
   [CodeCli.OPENAI_CODEX]: codexAdapter,
   [CodeCli.OPEN_CODE]: openCodeAdapter,

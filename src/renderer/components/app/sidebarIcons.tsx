@@ -2,6 +2,7 @@ import type { LucideProps } from 'lucide-react'
 import {
   BookOpen,
   BotMessageSquare,
+  ChartColumn,
   Clock,
   Code,
   FileText,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { GatewayIcon } from '@renderer/components/icons/GatewayIcon'
 import type { SidebarAppId } from '@renderer/utils/sidebar'
 
 type SidebarIconComponent = (props: LucideProps) => ReactNode
@@ -40,7 +42,11 @@ export const SIDEBAR_ICON_COMPONENTS = {
   knowledge: BookOpen,
   files: Folder,
   code_tools: CodeMateIcon,
-  notes: NotepadText
+  notes: NotepadText,
+  api_gateway: ({ size, ...props }: LucideProps) => (
+    <GatewayIcon {...props} width={size} height={size} viewBox="0 0 640 640" />
+  ),
+  usage: ChartColumn
 } satisfies Record<SidebarAppId, SidebarIconComponent>
 
 const RESOURCE_ICON_COMPONENTS = {
@@ -64,6 +70,11 @@ const FILLED_PATHS: Partial<Record<SidebarGlyph, string>> = {
     'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8Z M12 6.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M16 10.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M5 12.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0 M7 7.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
   notes:
     'M6 4h1V2h2v2h2V2h2v2h2V2h2v2h1a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M8 9v2h6V9Z M8 13v2h8v-2Z M8 17v2h5v-2Z',
+  // ChartColumn's open axis path would fill as a wedge; only the bars are filled.
+  usage:
+    'M4.5 20v-6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v6z M10 20V9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v11z M15.5 20V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v16z',
+  knowledgeBase:
+    'M21 5a9 3 0 1 1-18 0 9 3 0 1 1 18 0Z M3 8c4 2.4 14 2.4 18 0v4c0 4-18 4-18 0Z M3 15c4 2.4 14 2.4 18 0v4c0 4-18 4-18 0Z',
   topic:
     'M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2Z M16 9h4a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-3h2a4 4 0 0 0 4-4Z',
   agentSession:

@@ -3,7 +3,6 @@ import type React from 'react'
 // import { FC, useCallback, useEffect, useState } from 'react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useState } from 'react'
-import type { FallbackProps } from 'react-error-boundary'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, Badge, Button, Switch, Tooltip } from '@cherrystudio/ui'
@@ -23,6 +22,8 @@ import { openExternalWebsite } from '@renderer/services/website'
 import { formatErrorMessage } from '@renderer/utils/error'
 import { cn } from '@renderer/utils/style'
 import type { UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
+
+type FallbackProps = { error: Error; resetErrorBoundary: () => void }
 import type { McpServer } from '@shared/data/types/mcpServer'
 
 import { ConnectorMetadata } from './ConnectorMetadata'

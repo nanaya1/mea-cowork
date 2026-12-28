@@ -1,5 +1,5 @@
-import { isFunctionCallingModel } from '@renderer/utils/model'
 import type { Model } from '@shared/data/types/model'
+import { isFunctionCallingModel } from '@shared/utils/model'
 
 export const LAST_USED_ASSISTANT_CACHE_KEY = 'ui.chat.last_used_assistant_id'
 

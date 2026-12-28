@@ -41,17 +41,26 @@
       },
       {
         "id": "code_tools",
-        "path": "/app/code"
+        "path": "/settings/local-agents"
       },
       {
         "id": "notes",
         "path": "/app/notes"
+      },
+      {
+        "id": "api_gateway",
+        "path": "/app/api-gateway"
+      },
+      {
+        "id": "usage",
+        "path": "/app/usage"
       }
     ],
     "all": [
       "/app",
       "/settings",
       "/app/agents",
+      "/app/api-gateway",
       "/app/browser",
       "/app/chat",
       "/app/code",
@@ -69,6 +78,7 @@
       "/app/skills-connectors",
       "/app/toolbox",
       "/app/translate",
+      "/app/usage",
       "/settings/about",
       "/settings/api-gateway",
       "/settings/appearance",
@@ -80,7 +90,9 @@
       "/settings/data",
       "/settings/dependencies",
       "/settings/file-processing",
+      "/settings/gen-ui",
       "/settings/general",
+      "/settings/local-agents",
       "/settings/local-models",
       "/settings/mcp",
       "/settings/model",
@@ -432,6 +444,20 @@
           "Shift",
           "C"
         ]
+      }
+    },
+    {
+      "id": "chat.message.quote_selection",
+      "titleKey": "chat.message.quote",
+      "categoryKey": "settings.shortcuts.chat",
+      "scope": "renderer",
+      "keybinding": {
+        "defaultBinding": [
+          "CommandOrControl",
+          "Shift",
+          "Y"
+        ],
+        "when": "!input.focused && !webview.focused"
       }
     },
     {
@@ -1152,6 +1178,10 @@
       {
         "id": "minimax-global",
         "name": "minimax-global"
+      },
+      {
+        "id": "commandcode",
+        "name": "Command Code"
       }
     ]
   },
@@ -1185,6 +1215,11 @@
       "value": "ja-JP",
       "flag": "🇯🇵",
       "label": "日本語"
+    },
+    {
+      "value": "ko-KR",
+      "flag": "🇰🇷",
+      "label": "한국어"
     },
     {
       "value": "ru-RU",
@@ -1259,14 +1294,13 @@
       "once"
     ],
     "codeCli": {
-      "route": "/app/code",
+      "route": "/settings/local-agents",
       "tools": [
         "claude-code",
         "openai-codex",
         "opencode",
         "openclaw",
         "deepseek-harness",
-        "gemini-cli",
         "antigravity-cli",
         "qwen-code",
         "kimi-code",

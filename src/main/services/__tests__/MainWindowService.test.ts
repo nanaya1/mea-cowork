@@ -19,6 +19,7 @@ const {
   prefChangeListeners,
   trayServiceMock,
   applicationMock,
+  getEdition,
   windowManagerMock,
   loggerMock,
   previewSessionMock,
@@ -66,7 +67,7 @@ const {
     ),
     onWindowCreatedByType: vi.fn(() => vi.fn()),
     onWindowDestroyedByType: vi.fn(() => vi.fn()),
-    open: vi.fn(() => 'mock-window-id'),
+    open: vi.fn<(type: WindowType, args?: OpenWindowArgs) => string>(() => 'mock-window-id'),
     pushInitDataToType: vi.fn(),
     // Bounds are restored declaratively by WindowManager; setupMainWindow reads
     // the saved maximized flag back through this to re-apply maximize itself.
@@ -93,9 +94,16 @@ const {
   }
   const prefChangeListeners: Array<() => void> = []
   const trayServiceMock = { state: 'created', isActivated: false }
+  const getEdition = vi.fn<() => 'cn' | 'global'>(() => 'global')
   const applicationMock = {
+    get startupPanel(): Electron.BrowserWindow | undefined {
+      return undefined
+    },
+    remainingStartupFeedbackMs: 250,
+    dismissStartupPanel: vi.fn(),
     isQuitting: false,
     quit: vi.fn(),
+    relaunch: vi.fn(),
     forceExit: vi.fn(),
     get: vi.fn((name: string) => {
       if (name === 'PreferenceService') {
@@ -123,6 +131,7 @@ const {
     prefChangeListeners,
     trayServiceMock,
     applicationMock,
+    getEdition,
     windowManagerMock,
     loggerMock,
     previewSessionMock,
@@ -160,6 +169,10 @@ vi.mock('@application', () => ({
   application: applicationMock
 }))
 
+vi.mock('@main/services/DesktopRegionService', () => ({
+  desktopRegionService: { getEdition }
+}))
+
 vi.mock('electron', () => ({
   app: {
     getName: () => 'MEA Cowork',
@@ -174,12 +187,9 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: vi.fn() },
   nativeImage: { createFromPath: vi.fn(() => ({})) },
   nativeTheme: { shouldUseDarkColors: false },
-  session: {
-    fromPartition: sessionFromPartitionMock,
-    defaultSession: defaultSessionMock,
-    fromPath: vi.fn((storagePath) => ({ storagePath }))
-  },
-  shell: { openExternal: vi.fn(), openPath: vi.fn() }
+  session: { fromPartition: sessionFromPartitionMock, defaultSession: defaultSessionMock },
+  shell: { openExternal: vi.fn(), openPath: vi.fn() },
+  screen: { getDisplayMatching: vi.fn() }
 }))
 
 vi.mock('@electron-toolkit/utils', () => ({ optimizer: { watchWindowShortcuts: vi.fn() } }))
@@ -208,8 +218,9 @@ vi.mock('@main/core/lifecycle', async () => {
 
 import { app, dialog, session } from 'electron'
 import { shell } from 'electron'
+import { screen } from 'electron'
 
-import { WindowType } from '@main/core/window/types'
+import { type OpenWindowArgs, WindowType, type WindowOptions } from '@main/core/window/types'
 import type * as ExternalUrlSafety from '@main/utils/externalUrlSafety'
 import { isSafeExternalUrl } from '@main/utils/externalUrlSafety'
 import { IpcChannel } from '@shared/IpcChannel'
@@ -360,6 +371,64 @@ describe('MainWindowService', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.clearAllMocks()
+  })
+
+  describe('main window minimum size', () => {
+    let bounds: { x: number; y: number; width: number; height: number }
+    let minimum: [number, number]
+    let nativeWindow: MockBrowserWindow & Record<string, any>
+
+    beforeEach(() => {
+      bounds = { x: 100, y: 100, width: 1440, height: 900 }
+      minimum = [960, 600]
+      nativeWindow = Object.assign(win, {
+        isMaximized: vi.fn(() => false),
+        getBounds: () => ({ ...bounds }),
+        setMinimumSize: (width: number, height: number) => {
+          minimum = [width, height]
+        },
+        setBounds: (next: typeof bounds) => {
+          bounds = next
+        }
+      })
+      ;(svc as any).mainWindow = nativeWindow
+      vi.mocked(screen.getDisplayMatching).mockReturnValue({
+        workArea: { x: 0, y: 25, width: 800, height: 540 }
+      } as any)
+    })
+
+    it('fits both dimensions to a small work area when resetting the minimum', () => {
+      svc.resetMainWindowMinimumSize()
+      expect(bounds).toEqual({ x: 0, y: 25, width: 800, height: 540 })
+      expect(minimum).toEqual([800, 540])
+    })
+
+    it('grows compact geometry to the normal floor without placing it off-screen', () => {
+      bounds = { x: 1700, y: 900, width: 520, height: 300 }
+      vi.mocked(screen.getDisplayMatching).mockReturnValue({
+        workArea: { x: 0, y: 0, width: 1920, height: 1040 }
+      } as any)
+      svc.resetMainWindowMinimumSize()
+      expect(bounds).toEqual({ x: 960, y: 440, width: 960, height: 600 })
+      expect(minimum).toEqual([960, 600])
+    })
+
+    it('preserves user geometry when lowering the minimum for a compact page', () => {
+      bounds = { x: 0, y: 25, width: 600, height: 400 }
+      svc.setMainWindowMinimumSize(520, 300)
+      expect(bounds).toEqual({ x: 0, y: 25, width: 600, height: 400 })
+      expect(minimum).toEqual([520, 300])
+    })
+
+    it.each(['isMaximized', 'isFullScreen', 'isMinimized'])(
+      'updates the minimum without resizing while %s',
+      (state) => {
+        nativeWindow[state].mockReturnValue(true)
+        svc.setMainWindowMinimumSize(520, 300)
+        expect(bounds).toEqual({ x: 100, y: 100, width: 1440, height: 900 })
+        expect(minimum).toEqual([520, 300])
+      }
+    )
   })
 
   describe('Apple Silicon architecture warning', () => {
@@ -1499,7 +1568,7 @@ describe('MainWindowService', () => {
     })
   })
 
-  describe('macOS second-instance activation', () => {
+  describe('macOS main window activation', () => {
     it.each([false, true])('brings the existing app forward when minimized=%s', (minimized) => {
       platformState.isMac = true
       win.isMinimized.mockReturnValue(minimized)
@@ -1508,11 +1577,7 @@ describe('MainWindowService', () => {
       vi.mocked(app.focus).mockImplementation((options) => {
         if (options?.steal) frontmost = true
       })
-      ;(svc as any).registerSecondInstanceHandler()
-      const registrations = vi.mocked(app.on).mock.calls as Array<[string, () => void]>
-      const listener = registrations.find(([event]) => event === 'second-instance')?.[1]
-      expect(listener).toBeDefined()
-      listener!()
+      svc.showMainWindow()
       expect(frontmost).toBe(true)
     })
   })
@@ -1549,6 +1614,19 @@ describe('MainWindowService', () => {
       }
     )
 
+    it('provides screen fitting for fresh main window construction', () => {
+      vi.mocked(screen.getDisplayMatching).mockReturnValue({
+        workArea: { x: -800, y: 25, width: 800, height: 540 }
+      } as any)
+      svc.showMainWindow()
+      const args = windowManagerMock.open.mock.calls.at(-1)?.[1]
+      const config: WindowOptions = { x: -700, y: 100, width: 1200, height: 760 }
+
+      args?.configureOptions?.(config)
+
+      expect(config).toEqual({ x: -800, y: 25, width: 800, height: 540, minWidth: 800, minHeight: 540 })
+    })
+
     it.each(['missing', 'destroyed'])('passes init data into WindowManager when the main window is %s', (state) => {
       const initData = { kind: 'navigation' as const, to: '/settings/provider' as const, requestId: 1 }
       platformState.isWin = true
@@ -1574,7 +1652,7 @@ describe('MainWindowService', () => {
     })
   })
 
-  describe('launch-to-tray initial show suppression', () => {
+  describe('initial window presentation', () => {
     const dockShowMock = (app.dock as NonNullable<typeof app.dock>).show
     const tabAttachInitData = {
       kind: 'tab-attach' as const,
@@ -1614,6 +1692,9 @@ describe('MainWindowService', () => {
       const initial = createMockWindow()
       created({ window: initial })
       initial.emit('ready-to-show')
+      windowManagerMock.getWindow.mockReturnValue(initial)
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
       expect(initial.show).not.toHaveBeenCalled()
       expect(dockShowMock).not.toHaveBeenCalled()
 
@@ -1626,14 +1707,164 @@ describe('MainWindowService', () => {
       expect(dockShowMock).not.toHaveBeenCalled()
     })
 
-    it('shows the initial window when tray-on-launch is disabled', async () => {
-      platformState.isMac = true
-      const { created } = await bootWith(false)
+    it('dismisses the upgrade panel immediately when launching hidden to tray', async ({ onTestFinished }) => {
+      const startupPanel = createMockWindow()
+      const panel = vi
+        .spyOn(applicationMock, 'startupPanel', 'get')
+        .mockReturnValue(startupPanel as unknown as Electron.BrowserWindow)
+      onTestFinished(() => panel.mockRestore())
 
+      const { created } = await bootWith(true)
       const initial = createMockWindow()
       created({ window: initial })
       initial.emit('ready-to-show')
-      expect(initial.show).toHaveBeenCalledTimes(1)
+      await Promise.resolve()
+
+      expect(applicationMock.dismissStartupPanel).toHaveBeenCalledOnce()
+      expect(initial.show).not.toHaveBeenCalled()
+    })
+
+    it('keeps the upgrade panel focused on activation until the main screen paints', async ({ onTestFinished }) => {
+      const startupPanel = createMockWindow()
+      const panel = vi
+        .spyOn(applicationMock, 'startupPanel', 'get')
+        .mockReturnValue(startupPanel as unknown as Electron.BrowserWindow)
+      onTestFinished(() => panel.mockRestore())
+      const { created } = await bootWith(false)
+      const main = createMockWindow()
+      main.show.mockImplementation(() => {
+        main.emit('show')
+      })
+      created({ window: main })
+      main.emit('ready-to-show')
+      windowManagerMock.getWindow.mockImplementation((id) => (id === 'main' ? main : undefined))
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      await vi.advanceTimersByTimeAsync(2000)
+      svc.showMainWindow()
+      expect(startupPanel.focus).toHaveBeenCalled()
+      svc.reportStartupState('secondary', 'painted')
+      expect(main.show).not.toHaveBeenCalled()
+      expect(applicationMock.dismissStartupPanel).not.toHaveBeenCalled()
+      svc.reportStartupState('main', 'painted')
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
+      expect(main.show).toHaveBeenCalledOnce()
+      expect(applicationMock.dismissStartupPanel).toHaveBeenCalledOnce()
+    })
+
+    it('offers restart after a main-frame load failure and keeps duplicate activations on the error dialog', async ({
+      onTestFinished
+    }) => {
+      const panel = vi
+        .spyOn(applicationMock, 'startupPanel', 'get')
+        .mockReturnValue(createMockWindow() as unknown as Electron.BrowserWindow)
+      onTestFinished(() => panel.mockRestore())
+      const decision = Promise.withResolvers<Electron.MessageBoxReturnValue>()
+      vi.mocked(dialog.showMessageBox).mockReturnValue(decision.promise)
+      const { created } = await bootWith(false)
+      created({ window: win })
+      windowManagerMock.getWindow.mockReturnValue(win)
+      const loadError = win.webContents.on.mock.calls.find(([event]) => event === 'did-fail-load')![1]
+      loadError({}, -3, 'ERR_ABORTED', 'file:///index.html', true)
+      loadError({}, -6, 'ERR_FILE_NOT_FOUND', 'file:///frame.html', false)
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+
+      loadError({}, -6, 'ERR_FILE_NOT_FOUND', 'file:///index.html', true)
+      expect(applicationMock.dismissStartupPanel).toHaveBeenCalledOnce()
+      svc.showMainWindow()
+      svc.reportStartupState('main', 'painted')
+      win.emit('ready-to-show')
+      expect(win.show).not.toHaveBeenCalled()
+      expect(dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'error',
+          defaultId: 0,
+          cancelId: 1
+        })
+      )
+      decision.resolve({ response: 0, checkboxChecked: false })
+      await decision.promise
+      expect(applicationMock.relaunch).toHaveBeenCalledOnce()
+    })
+
+    it('defers a failed tray launch until an explicit activation and honors Quit', async () => {
+      vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false })
+      const { created } = await bootWith(true)
+      created({ window: win })
+      windowManagerMock.getWindow.mockReturnValue(win)
+      svc.reportStartupState('main', 'failed')
+      win.emit('ready-to-show')
+      expect(dialog.showMessageBox).not.toHaveBeenCalled()
+      svc.showMainWindow()
+      await Promise.resolve()
+      expect(dialog.showMessageBox).toHaveBeenCalledOnce()
+      expect(applicationMock.quit).toHaveBeenCalledOnce()
+      expect(win.show).not.toHaveBeenCalled()
+    })
+
+    it.each(['content-first', 'paint-first'] as const)(
+      'presents a fast first screen once drawable (%s)',
+      async (order) => {
+        const { created } = await bootWith(false)
+        const main = createMockWindow()
+        main.show.mockImplementation(() => {
+          main.emit('show')
+        })
+        windowManagerMock.getWindow.mockReturnValue(main)
+        created({ window: main })
+        if (order === 'content-first') svc.reportStartupState('main', 'painted')
+        else main.emit('ready-to-show')
+        await Promise.resolve()
+        expect(main.show).not.toHaveBeenCalled()
+        if (order === 'content-first') main.emit('ready-to-show')
+        else svc.reportStartupState('main', 'painted')
+        await Promise.resolve()
+        expect(main.show).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('skips the Logo if content mounts just before the deadline and paints afterwards', async ({
+      onTestFinished
+    }) => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      const { created } = await bootWith(false)
+      const main = createMockWindow()
+      windowManagerMock.getWindow.mockReturnValue(main)
+      created({ window: main })
+      main.emit('ready-to-show')
+      await vi.advanceTimersByTimeAsync(249)
+      svc.reportStartupState('main', 'mounted')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(main.show).not.toHaveBeenCalled()
+      svc.reportStartupState('main', 'painted')
+      await Promise.resolve()
+      expect(main.show).toHaveBeenCalledOnce()
+    })
+
+    it('reveals the Logo after the time remaining since bootstrap and never reopens a closed window', async ({
+      onTestFinished
+    }) => {
+      vi.useFakeTimers()
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      for (const closed of [false, true]) {
+        const { created } = await bootWith(false)
+        const main = createMockWindow()
+        created({ window: main })
+        main.emit('ready-to-show')
+        await vi.advanceTimersByTimeAsync(249)
+        expect(main.show).not.toHaveBeenCalled()
+        if (closed) main.emit('closed')
+        await vi.advanceTimersByTimeAsync(1)
+        expect(main.show).toHaveBeenCalledTimes(closed ? 0 : 1)
+      }
     })
 
     it('clears the flag when the initial window is destroyed before ready-to-show', async () => {
@@ -1725,21 +1956,11 @@ describe('MainWindowService', () => {
   describe('setupMaximize restore', () => {
     const setupMaximize = (isMaximized: boolean) => (svc as any).setupMaximize(win, isMaximized)
 
-    it('maximizes immediately when restoring a maximized window on a normal launch', () => {
-      prefValues['app.tray.on_launch'] = false
+    it('restores maximized bounds only when the hidden window is presented', () => {
       setupMaximize(true)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
-    })
-
-    it('defers maximize to first show when launching to tray', () => {
-      prefValues['app.tray.on_launch'] = true
-      setupMaximize(true)
-
-      // Not yet — the window is still hidden in the tray.
       expect(win.maximize).not.toHaveBeenCalled()
-
       win.emit('show')
-      expect(win.maximize).toHaveBeenCalledTimes(1)
+      expect(win.maximize).toHaveBeenCalledOnce()
     })
 
     it('does nothing when the saved state was not maximized', () => {
@@ -1783,7 +2004,9 @@ describe('MainWindowService', () => {
       ;(svc as any).setupMainWindow(win)
 
       expect(windowManagerMock.peekWindowBounds).toHaveBeenCalledWith(WindowType.Main)
-      expect(win.maximize).toHaveBeenCalledTimes(1)
+      expect(win.maximize).not.toHaveBeenCalled()
+      win.emit('show')
+      expect(win.maximize).toHaveBeenCalledOnce()
     })
 
     it('does not maximize when WindowManager has no saved bounds', () => {

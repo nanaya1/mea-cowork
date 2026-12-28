@@ -13,8 +13,36 @@ const shippedBrandSurfaces = [
   'resources/meacowork/release-history.json',
   'resources/skills/meacowork-browser/SKILL.md',
   'resources/builtin-agents/meacowork-assistant/product-manifest.json',
-  'electron-builder.yml'
+  'electron-builder.yml',
+  'src/renderer/windows/databaseUpgrade/index.html',
+  'src/main/ai/agents/agentConfigTool.ts',
+  'src/main/ai/agents/prompt/buildAgentPrompt.ts',
+  'src/main/ai/runtime/claudeCode/sandboxSettings.ts',
+  'src/main/ai/runtime/cli/launchBinding.ts',
+  'src/main/ai/runtime/piDurable/durableSandbox.ts',
+  'src/main/ai/tools/genUi.ts',
+  'src/main/services/remoteAccess/agentQueries.ts',
+  'src/renderer/components/chat/panes/profile/useProfileStarters.ts',
+  'src/renderer/utils/resourceCatalog/autoConfigure.ts',
+  'resources/data/marketplace-agents.json',
+  'resources/skills/meacowork-tool-guide/references/sessions.md',
+  'src/main/ai/agents/prompt/citationInstructions.ts',
+  'src/main/ai/mcp/McpAppViewService.ts',
+  'src/main/ai/mcp/servers/cherryCliTools.ts',
+  'src/main/ai/mcp/servers/skills.ts',
+  'src/main/ai/runtime/codex/processHost.ts'
 ]
+
+const forbiddenUpstreamBrand =
+  /\bCherry(?:\s+(?:Studio|Cloud|AI|IN|tools)|-(?:managed|assigned|side)|'s(?:\s+mise)?)\b/i
+const forbiddenLocaleBrand = /\bCherry\b/i
+
+function collectStringValues(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return value.flatMap(collectStringValues)
+  if (value && typeof value === 'object') return Object.values(value).flatMap(collectStringValues)
+  return []
+}
 
 describe('validate rejects broken translations', () => {
   it('rejects a translation that drops an interpolation variable', () => {
@@ -115,13 +143,17 @@ describe('shipped product branding', () => {
             'ru-ru',
             'tr-tr',
             'vi-vn',
+            'ko-kr',
             'zh-cn',
             'zh-tw'
           ].map((locale) => join(absolutePath, `${locale}.json`))
         : [absolutePath]
 
       for (const file of files) {
-        if (/Cherry ?Studio/.test(readFileSync(file, 'utf8'))) offenders.push(file.replace(`${repoRoot}/`, ''))
+        const raw = readFileSync(file, 'utf8')
+        const visibleText = file.endsWith('.json') ? collectStringValues(JSON.parse(raw)).join('\n') : raw
+        const forbiddenBrand = file.includes('/i18n/locales/') ? forbiddenLocaleBrand : forbiddenUpstreamBrand
+        if (forbiddenBrand.test(visibleText)) offenders.push(file.replace(`${repoRoot}/`, ''))
       }
     }
 

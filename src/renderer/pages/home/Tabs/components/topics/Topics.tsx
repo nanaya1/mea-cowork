@@ -1169,6 +1169,15 @@ export function Topics({
     ]
   )
 
+  const hasGroupHeaderContextMenu = useCallback(
+    (group: { id: string }) => {
+      if (displayMode !== 'assistant') return false
+      const assistantId = getAssistantIdFromTopicGroupId(group.id)
+      return Boolean(assistantId && assistantById.has(assistantId))
+    },
+    [assistantById, displayMode]
+  )
+
   const getGroupHeaderContextMenu = useCallback(
     (group: { id: string }) => {
       if (displayMode !== 'assistant') return null
@@ -1554,6 +1563,7 @@ export function Topics({
         defaultGroupVisibleCount={defaultGroupVisibleCount}
         groupLoadStep={Number.POSITIVE_INFINITY}
         getGroupHeaderAction={getGroupHeaderAction}
+        hasGroupHeaderContextMenu={hasGroupHeaderContextMenu}
         getGroupHeaderContextMenu={getGroupHeaderContextMenu}
         getGroupHeaderIcon={getGroupHeaderIcon}
         getGroupHeaderTooltip={getGroupHeaderTooltip}
@@ -1564,6 +1574,7 @@ export function Topics({
           groups: dragReady && isAssistantDisplayMode,
           items: dragReady && topicSort.by === 'orderKey',
           itemSameGroup: dragReady && topicSort.by === 'orderKey',
+          itemOwnGroupHeaderNoop: dragReady && topicSort.by === 'orderKey' && isAssistantDisplayMode,
           itemCrossGroup: dragReady && topicSort.by === 'orderKey' && isAssistantDisplayMode
         }}
         canDragGroup={canDragTopicGroup}

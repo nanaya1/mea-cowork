@@ -65,6 +65,7 @@ function main() {
     fs.rmSync(options.manifestPath, { force: true })
     const env = { ...process.env, CHERRY_EDITION: edition, CHERRY_RELEASE_JS_ONLY: 'true' }
     for (const args of [
+      ['run', 'build:agent-runtimes'],
       ['exec', 'electron-vite', 'build'],
       ['run', 'build:utility-process']
     ]) {

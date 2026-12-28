@@ -20,7 +20,6 @@ const projectRoot = path.resolve(import.meta.dirname, '../..')
 describe('native differential downloads', () => {
   it.each([
     ['global', false],
-    ['cn', false],
     ['development', false],
     ['global', true]
   ] as const)('reconstructs using %s feed settings and verifies integrity (corrupt: %s)', async (edition, corrupt) => {
@@ -52,13 +51,7 @@ describe('native differential downloads', () => {
       if (!address || typeof address === 'string') throw new Error('Missing test server address')
       const config = parse(await readFile(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
       const feed =
-        edition === 'cn'
-          ? (
-              await require('../../electron-builder.cn.config.cjs')({
-                packageMetadata: { value: { version: '2.2.0-rc.1' } }
-              })
-            ).publish
-          : edition === 'development'
+        edition === 'development'
             ? parse(await readFile(path.join(projectRoot, 'dev-app-update.yml'), 'utf8'))
             : config.publish
       // The global build has no update feed. Exercise single-range downloads against the local fixture only.

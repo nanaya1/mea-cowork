@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 
 import { usePreference } from '@data/hooks/usePreference'
 import { useModels } from '@renderer/hooks/useModel'
-import { getProviderDisplayName } from '@renderer/hooks/useProvider'
+import { getProviderDisplayName } from '@renderer/utils/naming'
 import { getClaudeContextModelId, hasClaudeDetailedModels } from '@renderer/pages/code/cliConfig'
 import { isProviderVisibleInMea } from '@renderer/utils/providerSettings'
 import type { CliProviderConfig } from '@shared/data/preference/preferenceTypes'
@@ -12,8 +12,7 @@ import { CodeCli, isApiGatewayProviderId } from '@shared/types/codeCli'
 import { isEmbeddingModel, isPublicGatewayRoutableModel, isRerankModel, isTextToImageModel } from '@shared/utils/model'
 import { isAgentOnlyProvider, isCherryAIProvider, isLoginBasedProvider } from '@shared/utils/provider'
 
-import { CLI_TOOL_PROVIDER_MAP } from '../constants/cliTools'
-import { modelSupportsCliTool } from '../utils/modelSupport'
+import { CLI_TOOL_PROVIDER_MAP, modelSupportsCliTool } from '@renderer/services/codeCliConfig'
 
 /**
  * Provider/model resolution for the code-CLI page: builds the per-tool enabled
@@ -21,7 +20,7 @@ import { modelSupportsCliTool } from '../utils/modelSupport'
  * and a display-name resolver for the provider list.
  */
 export function useConfigMetadata(selectedCliTool: CodeCli, providers: Provider[], isProvidersLoading = false) {
-  const { models: allModels, isLoading: isModelsLoading } = useModels({ enabled: true })
+  const { models: allModels, isLoading: isModelsLoading, refetch: refreshModels } = useModels({ enabled: true })
   const [defaultModelId] = usePreference('chat.default_model_id')
   // `gatewayModelsById` is built from both queries, and each yields an empty list while in flight —
   // indistinguishable from "no routable model exists". Expose the combined flag so callers that
@@ -118,6 +117,7 @@ export function useConfigMetadata(selectedCliTool: CodeCli, providers: Provider[
   )
 
   return {
+    refreshModels,
     filterProviders,
     filterProvidersForTool,
     makeModelFilter,
@@ -126,6 +126,7 @@ export function useConfigMetadata(selectedCliTool: CodeCli, providers: Provider[
     gatewayModelsById,
     modelById,
     defaultGatewayModelId,
-    isGatewayModelsLoading
+    isGatewayModelsLoading,
+    isDefaultGatewayModelLoading: isGatewayModelsLoading
   }
 }

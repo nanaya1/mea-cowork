@@ -130,11 +130,13 @@ export async function applicationDataMigration(app: RegressionApp, page: Page, t
     ])
     await openSettingsSection(page, 'Data')
     await page.getByRole('button', { name: 'Local Backup', exact: true }).click()
-    const backupInput = page.getByPlaceholder('Select a directory for local backups', { exact: true })
+    const backupInput = page
+      .getByRole('textbox', { name: 'Local Backup Directory', exact: true })
+      .or(page.getByPlaceholder('Select a directory for local backups', { exact: true }))
     await backupInput.fill(backup)
     await backupInput.blur()
     await expect.poll(() => page.evaluate(() => window.api.preference.get('data.backup.local.dir'))).toBe(backup)
-    await page.getByRole('button', { name: 'Backup to Local', exact: true }).click()
+    await page.getByRole('button', { name: /^(Backup|Backup to Local)$/ }).click()
     const backupDialog = page.getByRole('dialog', { name: 'Backup to Local Directory', exact: true })
     const archiveName = await backupDialog.getByRole('textbox').inputValue()
     await backupDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
@@ -146,7 +148,7 @@ export async function applicationDataMigration(app: RegressionApp, page: Page, t
     const selectDirectory = async (path: string) => {
       await page
         .locator('#setting-data-data-app-data')
-        .getByRole('button', { name: 'Modify Directory', exact: true })
+        .getByRole('button', { name: /^(Change|Modify Directory)$/ })
         .click()
       try {
         chooseNativeFile(app.record.platform, { ...app.paths, fixtures: dirname(path) }, path)

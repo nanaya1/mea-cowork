@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { app, dialog } from 'electron'
+import { app, type BrowserWindow, dialog } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 
 import { loggerService } from '@logger'
@@ -41,6 +41,8 @@ interface QuitPreventionHold extends Disposable {
 
 type QuitGuard = () => boolean | Promise<boolean>
 
+export const STARTUP_FEEDBACK_DELAY_MS = 1000
+
 /**
  * Application
  * Main application class that orchestrates the entire application lifecycle
@@ -50,6 +52,8 @@ export class Application {
   private static instance: Application | null = null
   private container: ServiceContainer
   private lifecycleManager: LifecycleManager
+  private startupWindow?: BrowserWindow
+  private startupFeedbackDeadline = 0
   private isBootstrapped = false
   private serviceStartup: Promise<void> | undefined
   private canActivateDataSpace = false
@@ -97,6 +101,26 @@ export class Application {
       Application.instance = new Application()
     }
     return Application.instance
+  }
+
+  public get startupPanel(): BrowserWindow | undefined {
+    const window = this.startupWindow
+    return window && !window.isDestroyed() ? window : undefined
+  }
+
+  public get remainingStartupFeedbackMs(): number {
+    return Math.max(0, this.startupFeedbackDeadline - performance.now())
+  }
+
+  public showStartupPanel(window: BrowserWindow): void {
+    this.startupWindow = window
+    window.show()
+  }
+
+  public dismissStartupPanel(): void {
+    const window = this.startupPanel
+    this.startupWindow = undefined
+    window?.destroy()
   }
 
   /**
@@ -180,7 +204,7 @@ export class Application {
    * `initPathRegistry()` fails fast with a clear error pointing at the
    * fix location.
    */
-  public async bootstrap(): Promise<void> {
+  public async bootstrap(watchStartupUpgrade?: () => Disposable): Promise<void> {
     if (this.isBootstrapped) {
       logger.warn('Already bootstrapped')
       return
@@ -218,11 +242,17 @@ export class Application {
     if (this.isShuttingDown) return
 
     const bootstrapStart = performance.now()
+    this.startupFeedbackDeadline = bootstrapStart + STARTUP_FEEDBACK_DELAY_MS
+
+    this.setupWindowCloseHandler()
+
+    const observer = watchStartupUpgrade?.()
     const startup = this.startServices()
     this.serviceStartup = startup
     try {
       await startup
     } catch (error) {
+      this.dismissStartupPanel()
       if (this.isShuttingDown) return
       if (error instanceof ServiceInitError) {
         await this.handleFatalServiceError(error)
@@ -230,6 +260,7 @@ export class Application {
       }
       throw error
     } finally {
+      observer?.dispose()
       this.serviceStartup = undefined
     }
     if (this.isShuttingDown) return
@@ -241,7 +272,7 @@ export class Application {
     logger.debug(`\n${this.lifecycleManager.getBootstrapSummary(totalDuration, regSummary.excluded)}`)
   }
 
-  private async startServices(installElectronHandlers = true): Promise<void> {
+  private async startServices(): Promise<void> {
     const background = this.lifecycleManager.startPhase(Phase.Background)
     const foreground = async () => {
       const [beforeReady, electronReady] = await Promise.allSettled([
@@ -252,7 +283,7 @@ export class Application {
       if (electronReady.status === 'rejected') throw electronReady.reason
       if (this.isShuttingDown) return
 
-      if (installElectronHandlers) this.setupElectronHandlers()
+
       await this.lifecycleManager.startPhase(Phase.WhenReady)
     }
 
@@ -378,7 +409,7 @@ export class Application {
 
     this.activatingDataSpace = true
     const openSenderGate = beginDataSpaceSenders(false)
-    const startup = this.startServices(false)
+    const startup = this.startServices()
     this.serviceStartup = startup
     try {
       await startup
@@ -748,13 +779,10 @@ export class Application {
     }
   }
 
-  /**
-   * Setup Electron app event handlers that require app.whenReady().
-   */
-  private setupElectronHandlers(): void {
-    // Non-macOS: quit through standard before-quit → will-quit flow when all windows close
+  private setupWindowCloseHandler(): void {
+    // Losing the startup renderer must leave bootstrap free to open the main window or show a fatal error.
     app.on('window-all-closed', () => {
-      if (!isMac && !this.isShuttingDown) {
+      if (this.isBootstrapped && !isMac && !this.isShuttingDown) {
         this.quit()
       }
     })
