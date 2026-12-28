@@ -57,7 +57,8 @@ const orgConnectorItemSchema = z.strictObject({
   installed: z.boolean().optional()
 })
 
-export const toolboxCode = z.string().regex(/^[a-z][a-z0-9_-]{1,49}$/)
+// MEA:toolbox-product-cards 与 Java 接口使用同一编码规则，按原大小写请求和匹配。
+export const toolboxCode = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{1,49}$/)
 export const toolboxMode = z.enum(['EMBEDDED', 'BROWSER'])
 export const toolboxItem = z.object({
   code: toolboxCode,

@@ -35,6 +35,35 @@ describe('ToolboxClient', () => {
     expect((await listTools(client)).items).toEqual([item, { ...item, code: 'another', coverPath: null }])
     expect(client.request).toHaveBeenCalledWith('/api/v1/client/toolbox/list', expect.any(AbortSignal))
   })
+  it.each(['EMBEDDED', 'BROWSER'] as const)('preserves tool code casing through %s launch', async (openMode) => {
+    const product = { ...item, code: 'ToolBox-01', coverPath: '/api/v1/client/toolbox/cover?code=ToolBox-01' }
+    const lowerCaseProduct = { ...item, code: 'toolbox-01', coverPath: null }
+    const { scope, items } = await listTools(session({ ...directory, items: [lowerCaseProduct, product] }))
+    expect(items).toEqual([lowerCaseProduct, product])
+
+    const cover = session(new Response(new Uint8Array(3), { headers: { 'Content-Type': 'image/png' } }))
+    await expect(toolCover(cover, product.code)).resolves.toBe('data:image/png;base64,AAAA')
+    expect(cover.request).toHaveBeenCalledWith(product.coverPath, expect.any(AbortSignal))
+
+    const external = openMode === 'BROWSER'
+    const client = session(
+      { ...target, code: product.code, openMode, ticketRequired: true },
+      { ...issued, appCode: product.code, entryCode: 'toolbox.ToolBox-01', openMode }
+    )
+    await expect(launchTool(client, scope, product.code, external)).resolves.toMatchObject({
+      openMode,
+      url: issued.callbackUrl + '?cowork_ticket=' + issued.ticket
+    })
+    expect(client.request).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/client/toolbox/launch?code=ToolBox-01' + (external ? '&openMode=BROWSER' : ''),
+      expect.any(AbortSignal)
+    )
+    expect(client.request).toHaveBeenNthCalledWith(2, '/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
+      entryCode: 'toolbox.ToolBox-01',
+      ...(external ? { openMode: 'BROWSER' } : {})
+    })
+  })
   it('rejects another user and stale sessions', async () => {
     await expect(listTools(session({ ...directory, userId: 11 }))).rejects.toThrow()
     const stale = session(directory)
