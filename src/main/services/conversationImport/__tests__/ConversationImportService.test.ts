@@ -51,6 +51,7 @@ describe('local history atomic import', () => {
   afterEach(async () => {
     service.cancel('window')
     service.cancel('other-window')
+    service.cancel('win')
     vi.restoreAllMocks()
     await rm(root, { recursive: true, force: true })
   })

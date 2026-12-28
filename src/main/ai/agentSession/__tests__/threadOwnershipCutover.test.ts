@@ -57,7 +57,13 @@ function releaseBaselineFolder(into: string, baselineTag: string): string {
   const journal = JSON.parse(readFileSync(join(source, 'meta', '_journal.json'), 'utf8')) as {
     entries: Array<{ idx: number; tag: string }>
   }
-  const index = journal.entries.findIndex((entry) => entry.tag === baselineTag)
+  // The bundled v2.1.4 schema absorbs the old upstream 0026 migration while
+  // retaining its schema. Keep the historical fixture name readable without
+  // duplicating a migration file or changing the production journal.
+  const baselineAlias: Record<string, string> = {
+    '0026_clammy_the_renegades': '0032_upstream_v2_1_4_schema'
+  }
+  const index = journal.entries.findIndex((entry) => entry.tag === (baselineAlias[baselineTag] ?? baselineTag))
   if (index < 0) throw new Error(`Baseline migration not found: ${baselineTag}`)
 
   const kept = journal.entries.slice(0, index + 1)

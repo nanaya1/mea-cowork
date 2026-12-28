@@ -200,6 +200,11 @@ async function readRootHeader(ref: SessionRef, signal: AbortSignal) {
   if ((await realpath(archive)) !== archive) throw new Error('source_changed')
   const source = createReadStream(archive, { signal, end: IMPORT_LIMITS.session - 1 })
   const decoded = source.compose(createZstdDecompress({ params: { [constants.ZSTD_d_windowLogMax]: 25 } }), { signal })
+  // The abort signal and the finally block can both destroy the source stream.
+  // The async iterator observes the composed stream error, while the source can
+  // emit a second AbortError during teardown. Keep that secondary event handled.
+  source.on('error', () => undefined)
+  decoded.on('error', () => undefined)
   const chunks: Buffer[] = []
   let size = 0
   try {

@@ -220,14 +220,8 @@ export class McpServerService {
 
   createMany(dtos: CreateMcpServerDto[]): McpServer[] {
     const { created, affectedAgentIds } = application.get('DbService').withWriteTx((tx) => {
-      const names = new Set<string>()
-      for (const dto of dtos) {
-        this.validateName(dto.name)
-        if (names.has(dto.name)) {
-          throw DataApiErrorFactory.conflict(`MCP server '${dto.name}' already exists`, 'McpServer')
-        }
-        names.add(dto.name)
-      }
+      // Names are display labels, as in create() and update(): duplicates are accepted.
+      for (const dto of dtos) this.validateName(dto.name)
 
       const created = dtos.map(({ sortOrder, isActive, ...rest }) => {
         const [row] = tx
