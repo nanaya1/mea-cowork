@@ -11,8 +11,8 @@ const STATE_FILE = 'client-analytics-state.json'
 export class ClientAnalyticsStorage {
   private readonly file: string
 
-  constructor() {
-    this.file = join(app.getPath('userData'), STATE_FILE)
+  constructor(file = join(app.getPath('userData'), STATE_FILE)) {
+    this.file = file
   }
 
   load(): PersistedAnalyticsState {
