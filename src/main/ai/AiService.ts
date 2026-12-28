@@ -424,7 +424,9 @@ function resolveEffectiveNanoBanana3ImageSize(
     return typeof value === 'string' ? value : undefined
   }
   if (wireProviderId === 'cherryin' || wireProviderId === 'cherryin-chat' || wireProviderId === 'aihubmix') {
-    const bag = providerOptions[wireProviderId === 'cherryin-chat' ? 'cherryin' : wireProviderId]
+    const bag =
+      providerOptions[wireProviderId] ??
+      providerOptions[wireProviderId === 'cherryin-chat' ? 'cherryin' : wireProviderId]
     const value = bag?.imageResolution ?? bag?.imageSize ?? bag?.image_size ?? bag?.resolution
     return typeof value === 'string' ? value : undefined
   }

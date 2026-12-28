@@ -187,7 +187,11 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: vi.fn() },
   nativeImage: { createFromPath: vi.fn(() => ({})) },
   nativeTheme: { shouldUseDarkColors: false },
-  session: { fromPartition: sessionFromPartitionMock, defaultSession: defaultSessionMock },
+  session: {
+    fromPartition: sessionFromPartitionMock,
+    fromPath: vi.fn((storagePath: string) => ({ ...agentBrowserSessionMock, storagePath })),
+    defaultSession: defaultSessionMock
+  },
   shell: { openExternal: vi.fn(), openPath: vi.fn() },
   screen: { getDisplayMatching: vi.fn() }
 }))
