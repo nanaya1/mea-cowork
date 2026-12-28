@@ -62,6 +62,15 @@ import { projectModelParameterSupport } from '@shared/utils/model'
 const logger = loggerService.withContext('DataApi:ModelService')
 const SQLITE_INARRAY_CHUNK = 500
 
+function normalizeReasoningControls(reasoning: RuntimeReasoning): RuntimeReasoning {
+  if (!reasoning.controls?.length) return reasoning
+  const order = { effort: 0, budget: 1, toggle: 2 } as const
+  return {
+    ...reasoning,
+    controls: [...reasoning.controls].sort((a, b) => order[a.kind] - order[b.kind])
+  }
+}
+
 /**
  * Model rows joined to their provider's identity columns, so retired provider filtering
  * is decided from this one query. Every `user_model` row has a provider row (FK,
@@ -778,8 +787,11 @@ class ModelService {
             serviceTierControl
           )
           const resolved = applyStoredPresetDeltas(baseline, row)
+          const normalized = resolved.reasoning
+            ? { ...resolved, reasoning: normalizeReasoningControls(resolved.reasoning) }
+            : resolved
           const imageGeneration = registryOverride?.imageGeneration ?? presetModel.imageGeneration
-          return applyStoredModelState(imageGeneration ? { ...resolved, imageGeneration } : resolved, row)
+          return applyStoredModelState(imageGeneration ? { ...normalized, imageGeneration } : normalized, row)
         } catch (error) {
           logger.warn('Registry enrichment failed; serving preset-backed model with a minimal fallback', {
             providerId: row.providerId,
@@ -853,7 +865,7 @@ class ModelService {
         if (ownedBy) updates.ownedBy = ownedBy
         let reasoning: RuntimeReasoning | undefined
         if (registryModel) {
-          reasoning = registryModel.reasoning
+          reasoning = registryModel.reasoning ? normalizeReasoningControls(registryModel.reasoning) : undefined
         } else if (model.reasoning?.controls?.length) {
           reasoning = projectRuntimeReasoning(model.reasoning, reasoningProfile.wire)
         } else {
