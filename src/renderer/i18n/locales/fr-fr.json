@@ -2981,7 +2981,7 @@
   "local_agents.host_permission.bypass_description": "雪浪工匠 approuve automatiquement les demandes d’outils, les écritures de fichiers et les commandes de terminal admissibles pour cette session. Les restrictions de l’agent local restent en vigueur.",
   "local_agents.incompatible": "Le CLI installé est incompatible",
   "local_agents.install_error.failed": "Échec de l’installation. Vérifiez le réseau et les permissions.",
-  "local_agents.install_error.managed_runtime": "{{manager}} utilise un environnement géré par Cherry. Configurez d’abord un environnement système.",
+  "local_agents.install_error.managed_runtime": "{{manager}} utilise un environnement géré par MEA Cowork. Configurez d’abord un environnement système.",
   "local_agents.install_error.missing_runtime": "Installez d’abord {{manager}} sur le système, puis réessayez.",
   "local_agents.install_error.not_detected": "Installation terminée, mais commande introuvable. Vérifiez PATH et relancez la détection.",
   "local_agents.install_error.registry": "Impossible de charger les informations d’installation. Réessayez.",

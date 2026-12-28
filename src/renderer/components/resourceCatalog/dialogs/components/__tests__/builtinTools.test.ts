@@ -11,17 +11,17 @@ vi.mock('@renderer/utils/platform', () => ({
 
 const knowledgeTools = [
   {
-    id: 'mcp__cherry-tools__kb_search',
-    labelKey: 'agent.tools.builtin.CherryKbSearch.label',
+    id: 'mcp__meacowork-tools__kb_search',
+    labelKey: 'agent.tools.builtin.MeaKbSearch.label',
     category: 'context'
   },
   {
-    id: 'mcp__cherry-tools__kb_manage',
-    labelKey: 'agent.tools.builtin.CherryKbManage.label',
+    id: 'mcp__meacowork-tools__kb_manage',
+    labelKey: 'agent.tools.builtin.MeaKbManage.label',
     category: 'context'
   }
 ]
-const isKnowledgeTool = ({ id }: { id: string }) => id.startsWith('mcp__cherry-tools__kb_')
+const isKnowledgeTool = ({ id }: { id: string }) => id.startsWith('mcp__meacowork-tools__kb_')
 
 describe('getAgentBuiltinTools', () => {
   beforeEach(() => {

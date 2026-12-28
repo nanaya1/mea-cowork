@@ -2984,7 +2984,7 @@
   "local_agents.host_permission.bypass_description": "În această sesiune, 雪浪工匠 aprobă automat solicitările eligibile ale instrumentelor, scrierile în fișiere și comenzile de terminal. Restricțiile agentului local rămân în vigoare.",
   "local_agents.incompatible": "CLI instalat este incompatibil",
   "local_agents.install_error.failed": "Instalare eșuată. Verifică rețeaua și permisiunile.",
-  "local_agents.install_error.managed_runtime": "{{manager}} folosește un mediu gestionat de Cherry. Configurează mai întâi un mediu de sistem.",
+  "local_agents.install_error.managed_runtime": "{{manager}} folosește un mediu gestionat de MEA Cowork. Configurează mai întâi un mediu de sistem.",
   "local_agents.install_error.missing_runtime": "Instalează mai întâi {{manager}} în sistem, apoi reîncearcă.",
   "local_agents.install_error.not_detected": "Instalarea s-a încheiat, dar comanda nu a fost găsită. Verifică PATH și detectează din nou.",
   "local_agents.install_error.registry": "Informațiile de instalare nu au putut fi încărcate. Reîncearcă.",

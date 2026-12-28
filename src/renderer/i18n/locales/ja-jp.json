@@ -2981,7 +2981,7 @@
   "local_agents.host_permission.bypass_description": "このセッションでは、対象となるツールのリクエスト、ファイルへの書き込み、ターミナルコマンドを 雪浪工匠 が自動承認します。ローカルエージェント固有の制限は引き続き適用されます。",
   "local_agents.incompatible": "インストール済みの CLI に互換性がありません",
   "local_agents.install_error.failed": "インストールに失敗しました。ネットワークと権限を確認してください。",
-  "local_agents.install_error.managed_runtime": "{{manager}} は 雪浪工匠 管理の環境を使用しています。先にシステム環境を設定してください。",
+  "local_agents.install_error.managed_runtime": "{{manager}} は MEA Cowork 管理の環境を使用しています。先にシステム環境を設定してください。",
   "local_agents.install_error.missing_runtime": "先にシステムに {{manager}} をインストールして再試行してください。",
   "local_agents.install_error.not_detected": "インストールは完了しましたがコマンドが見つかりません。PATH を確認して再検出してください。",
   "local_agents.install_error.registry": "インストール情報を取得できません。再試行してください。",

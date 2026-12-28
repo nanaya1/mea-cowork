@@ -241,7 +241,7 @@ export class McpAppViewService extends BaseService {
 
     const bridge = new AppBridge(
       null,
-      { name: 'Cherry Studio', version: '1' },
+      { name: 'MEA Cowork', version: '1' },
       {},
       {
         hostContext: {

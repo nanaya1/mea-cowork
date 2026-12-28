@@ -9,7 +9,8 @@ import { getCliConfigTargets } from './targets'
 import { asRecord, stringValue } from './values'
 
 const ENDPOINTS: EndpointType[] = ['anthropic-messages', 'openai-responses', 'openai-chat-completions']
-const LABEL_PREFIX = '[Cherry Studio] '
+const LABEL_PREFIX = '[MEA Cowork] '
+const LEGACY_LABEL_PREFIX = '[Cherry Studio] '
 
 function modelEntries(config: Record<string, any>): Record<string, any>[] {
   if (config.customModels === undefined) return []
@@ -19,7 +20,10 @@ function modelEntries(config: Record<string, any>): Record<string, any>[] {
 }
 
 function managed(entry: Record<string, any>): boolean {
-  return typeof entry.displayName === 'string' && entry.displayName.startsWith(LABEL_PREFIX)
+  return (
+    typeof entry.displayName === 'string' &&
+    (entry.displayName.startsWith(LABEL_PREFIX) || entry.displayName.startsWith(LEGACY_LABEL_PREFIX))
+  )
 }
 
 export const factoryAdapter: CliConfigAdapter = {

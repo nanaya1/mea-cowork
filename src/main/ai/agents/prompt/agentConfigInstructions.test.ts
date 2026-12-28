@@ -20,9 +20,9 @@ describe('Agent configuration instructions', () => {
   it('sends a user-created Agent to its own create and settings tools, in the runtime call form', () => {
     const prompt = configInstructions({ type: 'pi-durable', configuration: {} })
 
-    expect(prompt).toContain('<cherry-tools/agent_create>')
-    expect(prompt).toContain('<cherry-tools/assistant_create>')
-    expect(prompt).toContain('<cherry-tools/config_update>')
+    expect(prompt).toContain('<meacowork-tools/agent_create>')
+    expect(prompt).toContain('<meacowork-tools/assistant_create>')
+    expect(prompt).toContain('<meacowork-tools/config_update>')
     expect(prompt).toContain('RUNTIME_HINT.')
   })
 
@@ -31,9 +31,9 @@ describe('Agent configuration instructions', () => {
     [
       'a user-created Agent',
       {},
-      'cherry-tools/agent_create',
-      'cherry-tools/assistant_create',
-      'cherry-tools/config_update'
+      'meacowork-tools/agent_create',
+      'meacowork-tools/assistant_create',
+      'meacowork-tools/config_update'
     ],
     [
       'Cherry Assistant',
@@ -63,14 +63,22 @@ describe('Agent configuration instructions', () => {
   ])('sends %s to cron for scheduled work instead of the create tools', (_name, configuration) => {
     const prompt = configInstructions({ type: 'claude-code', configuration })
 
-    expect(prompt).toContain('<cherry-tools/cron>')
+    expect(prompt).toContain('<meacowork-tools/cron>')
   })
 
   // Catches guidance naming a tool the Agent disabled, which the runtime refuses when the model calls it.
   it.each([
-    ['config_update', 'cherry-tools/config_update', ['<cherry-tools/agent_create>', '<cherry-tools/assistant_create>']],
-    ['agent_create', 'cherry-tools/agent_create', ['<cherry-tools/assistant_create>', '<cherry-tools/config_update>']],
-    ['cron', 'cherry-tools/cron', ['<cherry-tools/agent_create>']]
+    [
+      'config_update',
+      'meacowork-tools/config_update',
+      ['<meacowork-tools/agent_create>', '<meacowork-tools/assistant_create>']
+    ],
+    [
+      'agent_create',
+      'meacowork-tools/agent_create',
+      ['<meacowork-tools/assistant_create>', '<meacowork-tools/config_update>']
+    ],
+    ['cron', 'meacowork-tools/cron', ['<meacowork-tools/agent_create>']]
   ])('leaves out a disabled %s and keeps the tools still available', (_tool, disabled, kept) => {
     const prompt = configInstructions({ type: 'pi-durable', configuration: {} }, { blocked: [disabled] }) ?? ''
 
@@ -82,7 +90,9 @@ describe('Agent configuration instructions', () => {
     expect(
       configInstructions(
         { type: 'pi-durable', configuration: {} },
-        { blocked: ['cherry-tools/agent_create', 'cherry-tools/assistant_create', 'cherry-tools/config_update'] }
+        {
+          blocked: ['meacowork-tools/agent_create', 'meacowork-tools/assistant_create', 'meacowork-tools/config_update']
+        }
       )
     ).toBeUndefined()
   })
@@ -92,7 +102,7 @@ describe('Agent configuration instructions', () => {
     const prompt = configInstructions({ type: 'pi-durable', configuration: {} }) ?? ''
     const sentences = prompt.split(/(?<=\.)\s+/)
 
-    expect(sentences.find((sentence) => sentence.includes('<cherry-tools/cron>'))).toMatch(
+    expect(sentences.find((sentence) => sentence.includes('<meacowork-tools/cron>'))).toMatch(
       /^When the user asks for a scheduled or recurring task/
     )
   })
@@ -112,7 +122,7 @@ describe('Agent configuration instructions', () => {
   it('keeps the available host create tool and omits update when agent lookup is blocked', () => {
     const prompt = configInstructions(
       { type: 'claude-code', configuration: { builtin_role: BUILTIN_AGENT_ROLE.ASSISTANT } },
-      { blocked: ['assistant/create_agent', 'cherry-tools/agent_list'] }
+      { blocked: ['assistant/create_agent', 'meacowork-tools/agent_list'] }
     )
     expect(prompt).toContain('asks for a new Assistant')
     expect(prompt).toContain('<assistant/create_assistant>')

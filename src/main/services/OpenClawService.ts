@@ -505,12 +505,15 @@ function removeCherryProviders(config: OpenClawConfig): void {
   const providers = config.models?.providers
   if (providers) {
     config.models!.providers = Object.fromEntries(
-      Object.entries(providers).filter(([key]) => !key.startsWith(LEGACY_PROVIDER_PREFIX) && !key.startsWith(PROVIDER_PREFIX))
+      Object.entries(providers).filter(
+        ([key]) => !key.startsWith(LEGACY_PROVIDER_PREFIX) && !key.startsWith(PROVIDER_PREFIX)
+      )
     )
   }
   const defaults = config.agents?.defaults
   const primary = typeof defaults?.model === 'string' ? defaults.model : defaults?.model?.primary
-  if (defaults && (primary?.startsWith(LEGACY_PROVIDER_PREFIX) || primary?.startsWith(PROVIDER_PREFIX))) delete defaults.model
+  if (defaults && (primary?.startsWith(LEGACY_PROVIDER_PREFIX) || primary?.startsWith(PROVIDER_PREFIX)))
+    delete defaults.model
 }
 
 /**
@@ -1457,7 +1460,7 @@ export class OpenClawService extends BaseService {
         await terminateProcessTree(owned.child, true, 'OpenClaw gateway')
       } else if (await this.checkPortOpen(this.gatewayPort)) {
         return requirePortFree
-          ? { success: false, message: 'Gateway is running outside Cherry Studio' }
+          ? { success: false, message: 'Gateway is running outside MEA Cowork' }
           : { success: true }
       }
 
@@ -1685,7 +1688,7 @@ export class OpenClawService extends BaseService {
       provider: {
         id: openClawCli.gatewayProviderId,
         type: 'openai',
-        name: 'Cherry Studio',
+        name: 'MEA Cowork',
         apiHost: credential.baseUrl,
         apiKey: credential.apiKey,
         models: [model]
@@ -2008,7 +2011,6 @@ export class OpenClawService extends BaseService {
       ...providers,
       [providerKey]: openclawProvider
     }
-
   }
 
   /** Cherry-managed gateway mode, port and auth token; returns the token to publish once written. */

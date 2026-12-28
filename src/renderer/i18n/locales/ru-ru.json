@@ -3009,7 +3009,7 @@
   "local_agents.host_permission.bypass_description": "В этом сеансе 雪浪工匠 автоматически одобряет допустимые запросы инструментов, запись в файлы и команды терминала. Ограничения локального агента продолжают действовать.",
   "local_agents.incompatible": "Установленный CLI несовместим",
   "local_agents.install_error.failed": "Ошибка установки. Проверьте сеть и права доступа.",
-  "local_agents.install_error.managed_runtime": "{{manager}} использует среду Cherry. Сначала настройте системную среду.",
+  "local_agents.install_error.managed_runtime": "{{manager}} использует среду MEA Cowork. Сначала настройте системную среду.",
   "local_agents.install_error.missing_runtime": "Сначала установите {{manager}} в систему и повторите попытку.",
   "local_agents.install_error.not_detected": "Установка завершена, но команда не найдена. Проверьте PATH и повторите поиск.",
   "local_agents.install_error.registry": "Не удалось загрузить сведения об установке. Повторите попытку.",

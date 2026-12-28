@@ -9,8 +9,8 @@ describe('buildCitationInstructions', () => {
   it('names the lookup tools in the runtime call form', () => {
     const prompt = buildCitationInstructions(ref, true)
 
-    expect(prompt).toContain('<cherry-tools/web_search> / <cherry-tools/web_fetch>')
-    expect(prompt).toContain('<cherry-tools/kb_search> / <cherry-tools/kb_read>')
+    expect(prompt).toContain('<meacowork-tools/web_search> / <meacowork-tools/web_fetch>')
+    expect(prompt).toContain('<meacowork-tools/kb_search> / <meacowork-tools/kb_read>')
     expect(prompt).not.toContain('mcp__cherry-tools__')
   })
 
@@ -19,7 +19,7 @@ describe('buildCitationInstructions', () => {
       (server, tool) => (tool === 'web_search' ? ref(server, tool) : undefined),
       false
     )
-    expect(prompt).toContain('<cherry-tools/web_search>')
+    expect(prompt).toContain('<meacowork-tools/web_search>')
     expect(prompt).not.toContain('web_fetch')
     expect(buildCitationInstructions(() => undefined, false)).toBeUndefined()
   })

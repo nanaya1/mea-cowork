@@ -60,7 +60,10 @@ describe('local agent uninstall ownership', () => {
     const entry = await install('example')
     const rootPath = path.join(root, 'agents')
     const [legacy] = await fs.readdir(rootPath)
-    await fs.unlink(path.join(rootPath, legacy, '.cherry-install.json'))
+    await fs.rename(
+      path.join(rootPath, legacy, '.meacowork-install.json'),
+      path.join(rootPath, legacy, '.cherry-install.json')
+    )
     const unrelated = path.join(rootPath, 'example-unrelated')
     await fs.mkdir(unrelated)
     await fs.writeFile(path.join(unrelated, 'keep'), 'unowned')

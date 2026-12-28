@@ -795,7 +795,12 @@ function selectableModels(
   const { providers } = enabledProviderContext()
   return modelService.list({ enabled: true, providerId: selected?.providerId }).flatMap((model) => {
     const provider = providers.get(model.providerId)
-    if (!provider || !isAgentModelSelectable(agentType, model, provider) || isBlockedCherryProvider(provider.id, provider.presetProviderId)) return []
+    if (
+      !provider ||
+      !isAgentModelSelectable(agentType, model, provider) ||
+      isBlockedCherryProvider(provider.id, provider.presetProviderId)
+    )
+      return []
     const identity = parseUniqueModelId(model.id)
     if (selected && identity.modelId !== selected.modelId) return []
     return [{ id: model.id, identity, name: model.name, providerName: provider.name }]
@@ -930,7 +935,7 @@ export function createSessionTx(
         localModel = { kind: 'native', modelId: input.model.modelId }
       } else {
         if (options?.cloudRefreshFailed) {
-          throw new RemoteRpcError('MODEL_UNAVAILABLE', 'Cherry Cloud model availability could not be refreshed')
+          throw new RemoteRpcError('MODEL_UNAVAILABLE', 'MEA Cowork model availability could not be refreshed')
         }
         if (!supportsLocalAgentGatewayModels(txBinding)) {
           throw new RemoteRpcError('MODEL_UNAVAILABLE', 'Selected session model is no longer available')
@@ -946,7 +951,7 @@ export function createSessionTx(
         throw new RemoteRpcError('MODEL_UNAVAILABLE', 'Selected session model is no longer available')
       }
       if (options?.cloudRefreshFailed) {
-        throw new RemoteRpcError('MODEL_UNAVAILABLE', 'Cherry Cloud model availability could not be refreshed')
+        throw new RemoteRpcError('MODEL_UNAVAILABLE', 'MEA Cowork model availability could not be refreshed')
       }
       model = selectableModels(agentType, input.model)[0]?.id
       if (!model) throw new RemoteRpcError('MODEL_UNAVAILABLE', 'Selected session model is no longer available')

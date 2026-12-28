@@ -74,7 +74,7 @@ describe('Agent prompt onboarding', () => {
       referenceTool: (server, tool) => `\`await tools.mcp__${server.replace(/-/g, '_')}__${tool}({ ... })\``
     })
 
-    expect(append).toContain('mcp__cherry_tools__config')
+    expect(append).toContain('mcp__meacowork_tools__config')
     expect(append).not.toContain('mcp__cherry-tools__config')
   })
 
@@ -90,7 +90,7 @@ describe('Agent prompt onboarding', () => {
       const { agent, agentDataPath } = await newAgent('claude-code')
       const { append } = await buildClaudeAgentPrompt({ agent, cwd: workspacePath, agentDataPath, disallowedTools: [] })
 
-      expect(append).toContain('`mcp__cherry-tools__config`')
+      expect(append).toContain('`mcp__meacowork-tools__config`')
       expect(append).not.toContain('tools.mcp__cherry_tools__config')
     })
 
@@ -105,7 +105,7 @@ describe('Agent prompt onboarding', () => {
         knowledgeBaseScope: []
       })
 
-      expect(append).toContain('`await tools.mcp__cherry_tools__config({ ... })`')
+      expect(append).toContain('`await tools.mcp__meacowork_tools__config({ ... })`')
       expect(append).not.toContain('mcp__cherry-tools__config')
     })
 
@@ -121,8 +121,8 @@ describe('Agent prompt onboarding', () => {
         toolSearchLoadsMcp: true
       })
 
-      expect(append).toContain('`mcp__cherry_tools__config`')
-      expect(append).not.toContain('await tools.mcp__cherry_tools__config')
+      expect(append).toContain('`mcp__meacowork_tools__config`')
+      expect(append).not.toContain('await tools.mcp__meacowork_tools__config')
       expect(append).not.toContain('mcp__cherry-tools__config')
     })
   })
@@ -156,19 +156,19 @@ describe('Agent prompt onboarding', () => {
         genUiEnabled: true
       })
 
-      expect(append).toContain('## Inline UI\n`mcp__cherry-tools__render_ui` draws UI')
+      expect(append).toContain('## Inline UI\n`mcp__meacowork-tools__render_ui` draws UI')
       expect(append).toContain('use AskUserQuestion rather than fields and Buttons')
     })
 
     it('Pi Durable names the direct tool, which scripts cannot call', async () => {
       const { append } = await piPrompt(true)
 
-      expect(append).toContain('## Inline UI\n`mcp__cherry_tools__render_ui` draws UI')
-      expect(append).not.toContain('tools.mcp__cherry_tools__render_ui')
+      expect(append).toContain('## Inline UI\n`mcp__meacowork_tools__render_ui` draws UI')
+      expect(append).not.toContain('tools.mcp__meacowork_tools__render_ui')
     })
 
     it('leaves the section out when the switch is off or the tool is disabled', async () => {
-      for (const { blocks } of [await piPrompt(false), await piPrompt(true, ['mcp__cherry_tools__render_ui'])]) {
+      for (const { blocks } of [await piPrompt(false), await piPrompt(true, ['mcp__meacowork_tools__render_ui'])]) {
         expect(blocks.some(({ key }) => key === 'gen_ui')).toBe(false)
       }
     })
@@ -232,7 +232,7 @@ describe('Agent prompt onboarding', () => {
     })
 
     const reporting = blocks.find(({ key }) => key === 'report_artifacts')
-    expect(reporting?.text).toContain('<cherry-tools/report_artifacts>')
+    expect(reporting?.text).toContain('<meacowork-tools/report_artifacts>')
     expect(reporting?.text).toContain('Run the reporting tool from codemode.')
     expect(blocks.some(({ key }) => key === 'config_tools')).toBe(false)
   })

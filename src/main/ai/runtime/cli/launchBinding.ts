@@ -137,7 +137,7 @@ async function renderDrafts(
     // An unreadable user file contributes no preferences; the draft build reports it precisely.
   }
   const context = {
-    provider: createCliGatewayProvider(credential.baseUrl, 'Cherry Studio'),
+    provider: createCliGatewayProvider(credential.baseUrl, 'MEA Cowork'),
     apiKey: credential.apiKey,
     model: address,
     modelLabel: model.name ?? address,
@@ -228,7 +228,7 @@ async function applyBinding(
     const provider = `model_providers.${CODEX_PROVIDER}`
     const overrides = [
       `model_provider=${tomlLiteral(CODEX_PROVIDER)}`,
-      `${provider}.name=${tomlLiteral('Cherry Studio')}`,
+      `${provider}.name=${tomlLiteral('MEA Cowork')}`,
       `${provider}.base_url=${tomlLiteral(`${credential.baseUrl}/v1`)}`,
       `${provider}.wire_api=${tomlLiteral('responses')}`,
       `${provider}.env_key=${tomlLiteral(CODEX_KEY_VARIABLE)}`,

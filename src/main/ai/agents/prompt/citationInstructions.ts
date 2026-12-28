@@ -1,7 +1,7 @@
 /**
  * Runtime-neutral inline-citation guidance for agent sessions, appended to the system prompt
  * only for the lookup tools the agent can actually call (web unless the user
- * disabled both cherry-tools web lookups; kb only when the resolved knowledge
+ * disabled both built-in web lookups; kb only when the resolved knowledge
  * scope is non-empty — a static binding or a per-turn composer selection).
  * Mirrors the assistant-path `CITATIONS_SYSTEM_PROMPT`
  * (`../aiSdk/prompts/citations.ts`); the `[cite:id]` markers are resolved by
@@ -14,6 +14,7 @@ import {
   WEB_FETCH_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME
 } from '@shared/ai/builtinTools'
+import { MEACOWORK_TOOLS_MCP_SERVER } from '@shared/ai/tools/mcpToolName'
 
 import type { BuildAgentPromptOptions } from './buildAgentPrompt'
 
@@ -22,7 +23,7 @@ export function buildCitationInstructions(
   includeKnowledge: boolean
 ): string | undefined {
   const toolNames = [WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME]
-  const reference = (name: string) => referenceTool('cherry-tools', name)
+  const reference = (name: string) => referenceTool(MEACOWORK_TOOLS_MCP_SERVER, name)
   const lookups = [
     toolNames.map(reference).filter(Boolean).join(' / '),
     includeKnowledge && [KB_SEARCH_TOOL_NAME, KB_READ_TOOL_NAME].map(reference).filter(Boolean).join(' / ')

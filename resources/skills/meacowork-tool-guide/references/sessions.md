@@ -50,7 +50,7 @@ Use `delegation_cancel` with `request_id` to cancel owned work. Stopping the par
 or changing views leaves the delegated task running. Deleting the origin or disabling
 the target cancels outstanding work. Tasks have a ten-minute deadline; interruptions
 retain partial output and are not automatically replayed after restart. Local targets
-cannot initiate another delegation through Cherry tools.
+cannot initiate another delegation through MEA Cowork tools.
 
 ## Choose create vs. send
 

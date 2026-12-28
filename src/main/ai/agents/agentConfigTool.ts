@@ -109,11 +109,11 @@ function resolveModel(raw: string, target: ModelTarget): UniqueModelId {
     provider = providerService.getByProviderId(providerId)
   } catch (error) {
     if (isDataApiError(error) && error.code === ErrorCode.NOT_FOUND) {
-      throw new Error(`Model is not configured in Cherry Studio: ${parsed.data}`)
+      throw new Error(`Model is not configured in MEA Cowork: ${parsed.data}`)
     }
     throw error
   }
-  if (!model.isEnabled || !provider.isEnabled) throw new Error(`Model is disabled in Cherry Studio: ${parsed.data}`)
+  if (!model.isEnabled || !provider.isEnabled) throw new Error(`Model is disabled in MEA Cowork: ${parsed.data}`)
   if (!isModelUsableFor(target, provider, model)) {
     throw new Error(
       `Model ${parsed.data} cannot run ${target === 'assistant' ? 'an Assistant' : `a ${target} Agent`}. Choose another model.`

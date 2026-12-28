@@ -161,7 +161,7 @@ async function moveInto(source: string, destination: string) {
 }
 
 async function writeBack(overlay: string, real: string) {
-  const temporary = `${real}.cherry-${process.pid}-${Date.now()}`
+  const temporary = `${real}.meacowork-${process.pid}-${Date.now()}`
   await fs.copyFile(overlay, temporary)
   await fs.rename(temporary, real)
 }

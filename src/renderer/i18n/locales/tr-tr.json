@@ -2981,7 +2981,7 @@
   "local_agents.host_permission.bypass_description": "雪浪工匠 bu oturumda izin verilen araç isteklerini, dosya yazma işlemlerini ve terminal komutlarını otomatik olarak onaylar. Yerel ajanın kendi kısıtlamaları geçerliliğini korur.",
   "local_agents.incompatible": "Yüklü CLI uyumsuz",
   "local_agents.install_error.failed": "Kurulum başarısız. Ağı ve izinleri kontrol edin.",
-  "local_agents.install_error.managed_runtime": "{{manager}}, 雪浪工匠 tarafından yönetilen ortamı kullanıyor. Önce sistem ortamını yapılandırın.",
+  "local_agents.install_error.managed_runtime": "{{manager}}, MEA Cowork tarafından yönetilen ortamı kullanıyor. Önce sistem ortamını yapılandırın.",
   "local_agents.install_error.missing_runtime": "Önce sisteme {{manager}} yükleyin, ardından yeniden deneyin.",
   "local_agents.install_error.not_detected": "Kurulum tamamlandı ancak komut bulunamadı. PATH değerini kontrol edip tekrar tarayın.",
   "local_agents.install_error.registry": "Kurulum bilgileri alınamadı. Yeniden deneyin.",

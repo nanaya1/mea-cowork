@@ -10,7 +10,8 @@ import { systemAgentEntry, systemAgentWrapper } from '@main/ai/runtime/cli/insta
 import { isOutsidePath } from '@main/utils/file'
 import { executeCommand } from '@main/utils/processRunner'
 
-const BINARY_MANIFEST = '.cherry-install.json'
+const BINARY_MANIFEST = '.meacowork-install.json'
+const LEGACY_BINARY_MANIFEST = '.cherry-install.json'
 
 function samePath(left: string, right: string): boolean {
   const a = path.resolve(left)
@@ -42,19 +43,22 @@ async function removeBundleDirectory(bundle: string): Promise<void> {
 }
 
 async function readBinaryManifest(bundle: string) {
-  try {
-    const file = path.join(bundle, BINARY_MANIFEST)
-    if (!(await fs.lstat(file)).isFile()) return undefined
-    const data = JSON.parse(await fs.readFile(file, 'utf8'))
-    if (!data || typeof data.executable !== 'string' || !Array.isArray(data.retired)) return undefined
-    return {
-      executable: data.executable,
-      retired: data.retired.filter((name: unknown) => typeof name === 'string') as string[]
+  for (const manifestName of [BINARY_MANIFEST, LEGACY_BINARY_MANIFEST]) {
+    try {
+      const file = path.join(bundle, manifestName)
+      if (!(await fs.lstat(file)).isFile()) continue
+      const data = JSON.parse(await fs.readFile(file, 'utf8'))
+      if (!data || typeof data.executable !== 'string' || !Array.isArray(data.retired)) continue
+      return {
+        executable: data.executable,
+        retired: data.retired.filter((name: unknown) => typeof name === 'string') as string[]
+      }
+    } catch (error) {
+      if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      throw error
     }
-  } catch (error) {
-    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
-    throw error
   }
+  return undefined
 }
 
 export async function writeBinaryManifest(executable: string, bundle: string, retired: string[]) {
