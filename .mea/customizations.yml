@@ -937,9 +937,9 @@ customizations:
       - src/renderer/pages/launchpad/__tests__/LaunchpadPage.test.tsx
 
   - id: mcp-cowork-toolbox-auth
-    title: 公共 MCP 复用工具箱登录票据
+    title: MCP 复用工具箱登录票据
     owner: main
-    behavior: 平台公共远程连接器在浏览器 OAuth 前读取当前服务端登记，核对连接资源、HTTPS 授权端点及当前账号企业后，按登记工具编码申请一次性工具箱票据并追加至授权地址。保留用户确认和 PKCE 换证，未登记连接器沿用普通 OAuth。
+    behavior: 目录远程连接器在浏览器 OAuth 前读取当前服务端登记，核对 HTTP 或 HTTPS 资源、授权端点及当前账号企业，按工具编码申请一次性票据。企业连接器只在工具箱签发接口确认同一资源、授权端点及协议后交接票据，公共连接器沿用平台配置。保留用户确认和 PKCE 换证，未登记连接器沿用普通 OAuth。
     touchpoints:
       - src/main/enterprise/PersonalResourceClient.ts
       - src/main/enterprise/personalResourceCatalog.ts

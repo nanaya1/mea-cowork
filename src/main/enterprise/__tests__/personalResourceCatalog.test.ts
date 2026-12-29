@@ -214,17 +214,24 @@ describe('personal Cowork resource catalog', () => {
     await expect(assertPersonalConnectorAccess(local.reference)).resolves.toBeUndefined()
   })
 
-  it('uses a fresh toolbox ticket only for the registered MCP resource and HTTPS authorization endpoint', async () => {
-    const baseUrl = 'https://fixture.example/mcp'
-    const authorizationUrl = 'https://id.fixture.example/oauth/authorize'
+  it.each(['http', 'https'])('uses a fresh toolbox ticket only for the registered %s MCP addresses', async (scheme) => {
+    const baseUrl = scheme + '://fixture.example/mcp'
+    const authorizationUrl = scheme + '://id.fixture.example/oauth/authorize'
     const url = new URL(authorizationUrl + '?state=one&scope=mcp&resource=' + encodeURIComponent(baseUrl))
-    const connector = { ...baseItem, transportType: 'streamable_http', baseUrl, configJson: '{}' }
+    const connector = {
+      ...baseItem,
+      tenantId: null as number | null,
+      transportType: 'streamable_http',
+      baseUrl,
+      configJson: '{}'
+    }
     const identity = { serverInstanceId: 'cowork-test', userId: '7', tenantId: '10' }
     const ticket = 't'.repeat(43)
     const source = 'cowork-resource:mcp:' + createHash('sha256').update('cowork-test').digest('hex') + ':42'
     const signal = new AbortController().signal
     let issuedTenant = identity.tenantId
     let invalidResponse = false
+    let confirmedBinding: { resourceUrl: string; authorizationUrl: string } | undefined
     request.mockImplementation(async (path) => {
       if (path === '/api/v1/client/mcp/detail?id=42') return data(connector)
       if (path === '/api/v1/client/toolbox/list') {
@@ -244,7 +251,8 @@ describe('personal Cowork resource catalog', () => {
           openMode: 'BROWSER',
           callbackUrl: 'https://fixture.example/login',
           ticket,
-          expiresIn: 60
+          expiresIn: 60,
+          mcpBinding: confirmedBinding
         })
       }
       throw new Error('Unexpected test request ' + path)
@@ -256,6 +264,9 @@ describe('personal Cowork resource catalog', () => {
     await expect(withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl + '?next=other')).rejects.toThrow(
       '登记不一致'
     )
+    const alternate = new URL(url)
+    alternate.protocol = scheme === 'https' ? 'http:' : 'https:'
+    await expect(withManagedMcpTicket(source, baseUrl, alternate, signal)).rejects.toThrow('登记不一致')
     expect(request.mock.calls.every(([path]) => path.startsWith('/api/v1/client/mcp/detail'))).toBe(true)
 
     const result = await withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl)
@@ -263,6 +274,19 @@ describe('personal Cowork resource catalog', () => {
     expect(request).toHaveBeenLastCalledWith('/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
       entryCode: 'toolbox.Meo',
       openMode: 'BROWSER'
+    })
+    connector.tenantId = Number(identity.tenantId)
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow('未确认该 MCP 认证绑定')
+    const expectedBinding = { resourceUrl: baseUrl, authorizationUrl }
+    confirmedBinding = { ...expectedBinding, authorizationUrl: authorizationUrl + '/other' }
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow('未确认该 MCP 认证绑定')
+    confirmedBinding = expectedBinding
+    const tenantResult = await withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl)
+    expect(tenantResult.searchParams.get('cowork_ticket')).toBe(ticket)
+    expect(request).toHaveBeenLastCalledWith('/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
+      entryCode: 'toolbox.Meo',
+      openMode: 'BROWSER',
+      mcpBinding: expectedBinding
     })
     issuedTenant = '20'
     await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow('身份或工具不匹配')

@@ -12,7 +12,7 @@ import { toolboxCode } from '@shared/ipc/schemas/enterprise'
 import { orgStateStore } from './OrgStateStore'
 import { requirePersonalResourceSession } from './personalAccountRuntime'
 import { type PersonalConnector, PersonalResourceClient, personalConnectorType } from './PersonalResourceClient'
-import { issueMcpToolboxTicket, ToolboxAccessError } from './ToolboxClient'
+import { issueMcpToolboxTicket, parseToolboxUrl, ToolboxAccessError } from './ToolboxClient'
 
 const logger = loggerService.withContext('PersonalResourceCatalog')
 const mcpSourcePattern = /^cowork-resource:mcp:[a-f0-9]{64}:([1-9][0-9]*)$/
@@ -247,18 +247,15 @@ export async function withManagedMcpTicket(
   const metadata: unknown = JSON.parse(item.configJson || '{}')
   if (!metadata || typeof metadata !== 'object' || !('coworkAuth' in metadata)) return authorizationUrl
   const config = coworkAuthConfig.safeParse(metadata.coworkAuth)
-  if (!config.success || item.tenantId != null) throw new Error('MCP Cowork 认证配置无效')
-  const registered = URL.parse(config.data.authorizationUrl)
+  if (!config.success) throw new Error('MCP Cowork 认证配置无效')
+  const registered = parseToolboxUrl(config.data.authorizationUrl)
   const destination = new URL(authorizationUrl)
   const endpoint = new URL(destination)
   endpoint.search = ''
   const transport = personalConnectorType(item.transportType)
-  const resource = URL.parse(item.baseUrl ?? '')
+  const resource = item.baseUrl == null ? null : parseToolboxUrl(item.baseUrl)
   if (
     !registered ||
-    registered.protocol !== 'https:' ||
-    registered.username ||
-    registered.password ||
     config.data.authorizationUrl.includes('?') ||
     config.data.authorizationUrl.includes('#') ||
     !/^[/A-Za-z0-9_.~-]*$/.test(registered.pathname) ||
@@ -272,12 +269,15 @@ export async function withManagedMcpTicket(
     throw new Error('MCP 资源或授权地址与 Cowork 登记不一致')
 
   signal.throwIfAborted()
-  const ticket = await issueMcpToolboxTicket(session, config.data.toolboxCode, signal).catch((error: unknown) => {
-    signal.throwIfAborted()
-    if (error instanceof ToolboxAccessError) throw error
-    // 响应解析异常可能包含原始票据内容，向连接器只返回固定错误信息。
-    throw new Error('申请工具箱登录票据失败')
-  })
+  const binding = item.tenantId == null ? undefined : { resourceUrl: resource.href, authorizationUrl: registered.href }
+  const ticket = await issueMcpToolboxTicket(session, config.data.toolboxCode, signal, binding).catch(
+    (error: unknown) => {
+      signal.throwIfAborted()
+      if (error instanceof ToolboxAccessError) throw error
+      // 响应解析异常可能包含原始票据内容，向连接器只返回固定错误信息。
+      throw new Error('申请工具箱登录票据失败')
+    }
+  )
   signal.throwIfAborted()
   session.assertCurrent()
   destination.searchParams.set('cowork_ticket', ticket)

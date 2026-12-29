@@ -214,22 +214,25 @@ describe('McpOAuthClientProvider.invalidateCredentials', () => {
     }
   })
 
-  it('opens the resolved authorization URL and leaves the OAuth request unchanged', async () => {
-    const provider = new McpOAuthClientProvider({ serverUrlHash: 'managed-redirect', configDir })
-    const state = await provider.state()
-    const signal = new AbortController().signal
-    provider.prepareAuthorization = async () => signal
-    const original = new URL('https://example.com/oauth/authorize?state=' + state + '&code_challenge=test')
-    provider.resolveAuthorizationUrl = async (url) => {
-      const destination = new URL(url)
-      destination.searchParams.append('cowork_ticket', 'fixture-ticket')
-      return destination
-    }
+  it.each(['http', 'https'])(
+    'opens the resolved %s authorization URL and leaves the OAuth request unchanged',
+    async (scheme) => {
+      const provider = new McpOAuthClientProvider({ serverUrlHash: 'managed-redirect', configDir })
+      const state = await provider.state()
+      const signal = new AbortController().signal
+      provider.prepareAuthorization = async () => signal
+      const original = new URL(scheme + '://example.com/oauth/authorize?state=' + state + '&code_challenge=test')
+      provider.resolveAuthorizationUrl = async (url) => {
+        const destination = new URL(url)
+        destination.searchParams.append('cowork_ticket', 'fixture-ticket')
+        return destination
+      }
 
-    await provider.redirectToAuthorization(original)
-    expect(open).toHaveBeenLastCalledWith(original.href + '&cowork_ticket=fixture-ticket')
-    expect(original.searchParams.has('cowork_ticket')).toBe(false)
-  })
+      await provider.redirectToAuthorization(original)
+      expect(open).toHaveBeenLastCalledWith(original.href + '&cowork_ticket=fixture-ticket')
+      expect(original.searchParams.has('cowork_ticket')).toBe(false)
+    }
+  )
 
   it('rejects a callback with a mismatched state and consumes the saved state', async () => {
     const provider = makeProvider()

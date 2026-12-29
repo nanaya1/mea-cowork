@@ -16,13 +16,16 @@ const launch = identity.extend({
   openMode: toolboxMode,
   ticketRequired: z.boolean().optional()
 })
+const mcpBinding = z.object({ resourceUrl: z.string(), authorizationUrl: z.string() })
+type McpBinding = z.infer<typeof mcpBinding>
 const issuedTicket = identity.extend({
   appCode: toolboxCode,
   entryCode: z.string(),
   openMode: toolboxMode,
   callbackUrl: z.string(),
   ticket: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  expiresIn: z.number().int().positive().max(60)
+  expiresIn: z.number().int().positive().max(60),
+  mcpBinding: mcpBinding.optional()
 })
 
 export interface ToolboxSession {
@@ -83,21 +86,35 @@ export async function listTools(session: ToolboxSession, signal?: AbortSignal) {
   }
 }
 
-async function issueToolboxTicket(session: ToolboxSession, code: string, external: boolean, signal?: AbortSignal) {
+async function issueToolboxTicket(
+  session: ToolboxSession,
+  code: string,
+  external: boolean,
+  signal?: AbortSignal,
+  binding?: McpBinding
+) {
   const entryCode = 'toolbox.' + toolboxCode.parse(code)
-  const issued = issuedTicket.safeParse(
-    await read(session, `${base}/ticket`, { entryCode, ...(external ? { openMode: 'BROWSER' } : {}) }, signal)
-  )
+  const request = {
+    entryCode,
+    ...(external ? { openMode: 'BROWSER' } : {}),
+    ...(binding ? { mcpBinding: binding } : {})
+  }
+  const issued = issuedTicket.safeParse(await read(session, `${base}/ticket`, request, signal))
   if (!issued.success) throw new Error('Invalid toolbox login ticket')
   return issued.data
 }
 
-export async function issueMcpToolboxTicket(session: ToolboxSession, code: string, signal: AbortSignal) {
+export async function issueMcpToolboxTicket(
+  session: ToolboxSession,
+  code: string,
+  signal: AbortSignal,
+  binding?: McpBinding
+) {
   // 用已验权的工具箱目录绑定当前企业；授权浏览器地址由 MCP 目录提供。
   const { scope, items } = await listTools(session, signal)
   if (!items.some((item) => item.code === code)) throw new ToolboxAccessError('当前账号无权使用该工具箱条目')
   signal.throwIfAborted()
-  const issued = await issueToolboxTicket(session, code, true, signal)
+  const issued = await issueToolboxTicket(session, code, true, signal, binding)
   if (
     scopeOf(issued) !== scope ||
     issued.appCode !== code ||
@@ -105,6 +122,13 @@ export async function issueMcpToolboxTicket(session: ToolboxSession, code: strin
     issued.openMode !== 'BROWSER'
   )
     throw new ToolboxAccessError('工具箱票据与当前身份或工具不匹配')
+  // 旧服务可能忽略新增参数，只有服务端明确核准完整绑定才交接企业 MCP 的票据。
+  if (
+    binding &&
+    (issued.mcpBinding?.resourceUrl !== binding.resourceUrl ||
+      issued.mcpBinding.authorizationUrl !== binding.authorizationUrl)
+  )
+    throw new ToolboxAccessError('工具箱服务未确认该 MCP 认证绑定')
   return issued.ticket
 }
 
