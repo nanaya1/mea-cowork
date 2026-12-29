@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 
 import { app } from 'electron'
 
-import type { ClientEventBatch, PersistedAnalyticsState } from './types'
+import type { PersistedAnalyticsState } from './types'
 
 const STATE_FILE = 'client-analytics-state.json'
 
