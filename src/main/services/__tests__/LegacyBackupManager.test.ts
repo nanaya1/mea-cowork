@@ -315,6 +315,7 @@ vi.mock('@application', () => ({
         'app.userdata': '/mock/userData',
         'app.userdata.data': '/mock/userData/Data',
         'app.database.file': '/mock/userData/Data/meacowork.sqlite',
+        'app.database.migrations': resolveMigrationsPath(),
         'feature.backup.temp': '/mock/temp/backup',
         'feature.backup.restore.file': '/mock/userData/Data/restore-journal.json',
         'feature.backup.restore.staging': '/mock/userData/restore-staging',
@@ -379,13 +380,14 @@ describe('BackupManager direct v2 data compatibility', () => {
       hash
     })
   )
+  const current0042 = bundledChain.find(
+    ({ hash }) => hash === '097f9f78219f81f5b7559a0121dbb3cec79ef63e1fe1931354504b6145991b7a'
+  )!
   const original0042 = {
-    folderMillis: 1795662594367,
+    folderMillis: current0042.folderMillis,
     hash: '9d6f8519588650f63310279138a9733d2ad03c4361c323fc50168f6d199bc9c6'
   }
-  const originalChain = bundledChain.map((entry) =>
-    entry.folderMillis === original0042.folderMillis ? original0042 : entry
-  )
+  const originalChain = bundledChain.map((entry) => (entry.hash === current0042.hash ? original0042 : entry))
   const metadata = {
     version: 7,
     appName: 'MEA Cowork',
@@ -950,7 +952,7 @@ describe('BackupManager direct v2 data compatibility', () => {
 
   it('refuses to stage a backup with an unrecognized 0042 hash', async () => {
     const fork = bundledChain.map((entry) =>
-      entry.folderMillis === original0042.folderMillis ? { ...entry, hash: 'f'.repeat(64) } : entry
+      entry.hash === current0042.hash ? { ...entry, hash: 'f'.repeat(64) } : entry
     )
     arrangeDirectRestore(metadata, fork)
 

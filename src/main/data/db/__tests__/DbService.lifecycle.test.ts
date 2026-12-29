@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { resolveMigrationsPath } from '@test-helpers/db/internal/migrationsPath'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
@@ -27,10 +28,12 @@ describe('DbService lifecycle teardown', () => {
     const dbPath = path.join(tempDir, 'test.sqlite')
     vi.spyOn(application, 'getPath').mockImplementation((key: string) => {
       if (key === 'app.database.file') return dbPath
+      if (key === 'app.database.migrations') return resolveMigrationsPath()
       return path.join(tempDir, key)
     })
 
     const service = new DbService()
+    await (service as unknown as { onInit: () => Promise<void> }).onInit()
     const sqlite = (
       service as unknown as { sqlite: { open: boolean; pragma: (s: string) => unknown; exec: (s: string) => unknown } }
     ).sqlite

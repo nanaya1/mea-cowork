@@ -34,7 +34,7 @@ describe('resolveUsageFreeQuota & createAiUsageCaptureContext', () => {
     expect(context.pricingSnapshot?.isFreeQuota).toBe(true)
   })
 
-  it('uses CherryCloudService freeModelIds and entitlement state for Cherry Cloud models', () => {
+  it('uses the free-variant suffix for Cherry Cloud models when account metadata is unavailable', () => {
     getAccountReceipt.mockReturnValue({
       models: {
         freshness: 'fresh',
@@ -51,8 +51,8 @@ describe('resolveUsageFreeQuota & createAiUsageCaptureContext', () => {
       }
     })
 
-    expect(resolveUsageFreeQuota({ providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'amd/linked' })).toBe(true)
-    expect(resolveUsageFreeQuota({ providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'deepseek-free' })).toBe(false)
+    expect(resolveUsageFreeQuota({ providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'amd/linked' })).toBeUndefined()
+    expect(resolveUsageFreeQuota({ providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'deepseek-free' })).toBe(true)
     expect(resolveUsageFreeQuota({ providerId: CHERRY_CLOUD_PROVIDER_ID, modelId: 'claude-sonnet' })).toBeUndefined()
   })
 

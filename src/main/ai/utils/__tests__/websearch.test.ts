@@ -107,8 +107,7 @@ describe('dashscope built-in web search: endpoint x model matrix', () => {
     'qwen3.6-plus',
     'qwen3.6-flash',
     'qwen3.5-plus',
-    'qwen3.5-flash',
-    'qwen3-max'
+    'qwen3.5-flash'
   ])('attaches the Responses web_search tool for %s', (apiModelId) => {
     expect(
       buildProviderBuiltinWebSearchConfig('openai', webSearchConfig, dashscope(apiModelId), preset('dashscope'))
@@ -141,9 +140,8 @@ describe('dashscope built-in web search: endpoint x model matrix', () => {
     })
   })
 
-  // When the model also serves the web-extractor (url-context) tool, the strategy upgrades to
-  // `agent_max`, which fetches full page content (help.aliyun.com/zh/model-studio/web-extractor).
-  it('upgrades to agent_max for a model that serves the web-extractor tool', () => {
+  // The current registry keeps this model on the ordinary agent strategy for Chat.
+  it('keeps agent strategy for qwen3-max when the registry does not expose web-extractor', () => {
     const dashscopeWithExtractor = {
       id: 'dashscope',
       presetProviderId: 'dashscope',
@@ -157,7 +155,7 @@ describe('dashscope built-in web search: endpoint x model matrix', () => {
     })
     expect(getWebSearchParams(extractorModel, dashscopeWithExtractor)).toEqual({
       enable_search: true,
-      search_options: { forced_search: true, search_strategy: 'agent_max' }
+      search_options: { forced_search: true, search_strategy: 'agent' }
     })
   })
 })
@@ -194,13 +192,16 @@ describe('qwencloud built-in web search: enable_search + agent strategy subset',
     'qwen3.6-plus',
     'qwen3.6-flash',
     'qwen3.5-plus',
-    'qwen3.5-flash',
-    'qwen3-max'
+    'qwen3.5-flash'
   ])('pins search_strategy=agent for %s', (apiModelId) => {
     expect(getWebSearchParams(qwencloud(apiModelId), qwencloudPreset)).toEqual({
       enable_search: true,
       search_options: { forced_search: true, search_strategy: 'agent' }
     })
+  })
+
+  it('does not inject Chat search for qwen3-max when the registry marks it unavailable', () => {
+    expect(getWebSearchParams(qwencloud('qwen3-max'), qwencloudPreset)).toEqual({})
   })
 
   // The Qwen3.8 series does not support the `agent` value of search_strategy on Chat
@@ -554,7 +555,7 @@ describe('DashScope routed search delivery', () => {
     expect(buildProviderBuiltinWebSearchConfig('openai', webSearchConfig, m, host())).toBeUndefined()
   })
 
-  it.each(['qwen3-max', 'qwen3.7-max', 'qwen3.8-max', 'qwen-plus', 'qwen-flash'])(
+  it.each(['qwen3.7-max', 'qwen3.8-max', 'qwen-plus', 'qwen-flash'])(
     'preserves agent_max Chat payload for extractor-capable %s',
     (wireId) => {
       const m = hosted(wireId)

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { CHERRY_MCP_SERVER, toCherryBuiltinRuntimeName } from '@main/ai/toolApproval/builtinToolPolicy'
+import { toCherryBuiltinRuntimeName } from '@main/ai/toolApproval/builtinToolPolicy'
 import { t } from '@main/i18n'
 import { KB_LIST_TOOL_NAME, KB_READ_TOOL_NAME, KB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
 import { normalizePiDisabledToolId } from '@shared/ai/piBuiltinTools'
@@ -42,16 +42,16 @@ export function isPiToolDisabled(
   if (!tool) return false
   const serverId = tool.serverId ?? tool.serverName
   const functionCallName = buildFunctionCallToolName(tool.serverName, tool.name)
-  const serverNames = isBuiltinToolsMcpServer(serverId) || isBuiltinToolsMcpServer(tool.serverName)
+  const serverNames = isBuiltinToolsMcpServer(serverId)
     ? ['meacowork-tools', 'meacowork_tools', 'cherry-tools', 'cherry_tools']
-    : [...new Set([serverId, tool.serverName])]
+    : [...new Set([serverId, ...(isBuiltinToolsMcpServer(tool.serverName) ? [] : [tool.serverName])])]
   const serverToolNames = serverNames.map((server) => `mcp__${server}__${tool.name}`)
   return (
     disabledTools.has(functionCallName) ||
     serverToolNames.some((name) => disabledTools.has(name)) ||
     disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${functionCallName}`) ||
     serverToolNames.some((name) => disabledTools.has(`${LEGACY_DSH_TOOL_PREFIX}${name}`)) ||
-    (serverId === CHERRY_MCP_SERVER.CHERRY_TOOLS &&
+    (isBuiltinToolsMcpServer(serverId) &&
       (tool.name === KB_LIST_TOOL_NAME || tool.name === KB_READ_TOOL_NAME) &&
       [...disabledTools].some(
         (name) =>

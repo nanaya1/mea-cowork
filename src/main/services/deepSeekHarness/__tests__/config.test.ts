@@ -146,7 +146,7 @@ agent-default-model:
       const receipt = await writeDeepSeekHarnessConfig(dir, { ...projection(), route, credentialRef })
       expect(parse(await readFile(credentials, 'utf8'))).toEqual({ [credentialRef]: 'sk-sensitive' })
       const settings = parse(await readFile(file, 'utf8'))
-      expect(settings['agent-default-model'].provider).toBe(route)
+      expect(settings['agent-default-model']).toBeUndefined()
       expect(settings['llm-pi-ai'].providers[legacy]).toBeUndefined()
       expect(settings['llm-pi-ai'].providers[route].apiKeyEnv).toBe(credentialRef)
       expect(settings['llm-pi-ai'].providers[route].models[0].id).toBe('previous')

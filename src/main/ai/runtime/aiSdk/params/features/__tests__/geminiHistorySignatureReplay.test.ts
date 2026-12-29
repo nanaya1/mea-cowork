@@ -87,7 +87,12 @@ async function captureGeminiReplay(
 
   const prompt = await convertToModelMessages(history)
   return captureWithFetch((fetch) => {
-    const model = createMeaGateway({baseURL: 'https://gateway.invalid/v1',  apiKey: 'test', endpointType: 'gemini', fetch })(modelId)
+    const model = createMeaGateway({
+      baseURL: 'https://gateway.invalid/v1',
+      apiKey: 'test',
+      endpointType: 'gemini',
+      fetch
+    })(modelId)
     return generateText({
       model: wrapLanguageModel({ model, middleware: middlewares }),
       messages: prompt,
@@ -103,7 +108,13 @@ describe('Gemini history signature replay', () => {
     const modelId = FLASH.slice('meacowork::'.length)
     const modelAt = async (baseURL: string, fetch: typeof globalThis.fetch, history?: CherryUIMessage[]) =>
       wrapLanguageModel({
-        model: createMeaGateway({ apiKey: 'fixture', geminiBaseURL: baseURL, endpointType: 'gemini', fetch })(modelId),
+        model: createMeaGateway({
+          apiKey: 'fixture',
+          baseURL,
+          geminiBaseURL: baseURL,
+          endpointType: 'gemini',
+          fetch
+        })(modelId),
         middleware: await geminiMiddleware(FLASH, baseURL, history)
       })
     const parts = [

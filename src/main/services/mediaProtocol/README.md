@@ -15,7 +15,7 @@ One scheme carries every kind, with the kind as the host segment. `protocol.regi
 
 An unknown kind is a 400, not a fallthrough to another kind's store — ids are per-kind, so serving `meacowork-media://video/<image-id>` would hand out the wrong bytes.
 
-Tool-result image previews use `cherry-media://tool-result/<topic>/<message>/<call>/<image-index>`.
+Tool-result image previews use `meacowork-media://tool-result/<topic>/<message>/<call>/<image-index>`.
 Each identity segment is percent-encoded. The responder reads the current result from its existing runtime or persisted owner and decodes only the requested image; it adds no store entry or temporary file. Replacing or deleting that result changes subsequent reads. Responses use `no-store`, and the renderer remounts image previews when its local detail request generation changes. Full copy and export still read the original result.
 
 ## Module map

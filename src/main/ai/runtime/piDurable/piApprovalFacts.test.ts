@@ -231,7 +231,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
     expect(emitted[0].request).toMatchObject({
       toolName: 'powershell',
       providerMetadata: {
-        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting Cherry Studio feedback') } }
+        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting 雪浪工匠 feedback') } }
       }
     })
   })

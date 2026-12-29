@@ -45,7 +45,7 @@ describe('McpOAuthClientProvider.clientMetadata', () => {
   it('uses the product display name with the existing repository and redirect URLs', () => {
     const provider = new McpOAuthClientProvider({ serverUrlHash: 'metadata' })
     expect(provider.clientMetadata).toMatchObject({
-      client_name: '雪浪工匠',
+      client_name: 'MEA Cowork',
       client_uri: 'https://github.com/nanaya1/mea-cowork',
       redirect_uris: ['http://127.0.0.1:12346/oauth/callback']
     })
