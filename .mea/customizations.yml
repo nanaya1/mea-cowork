@@ -936,6 +936,22 @@ customizations:
       - src/renderer/routes/settings/__tests__/mcp.test.tsx
       - src/renderer/pages/launchpad/__tests__/LaunchpadPage.test.tsx
 
+  - id: mcp-cowork-toolbox-auth
+    title: 公共 MCP 复用工具箱登录票据
+    owner: main
+    behavior: 平台公共远程连接器在浏览器 OAuth 前读取当前服务端登记，核对连接资源、HTTPS 授权端点及当前账号企业后，按登记工具编码申请一次性工具箱票据并追加至授权地址。保留用户确认和 PKCE 换证，未登记连接器沿用普通 OAuth。
+    touchpoints:
+      - src/main/enterprise/PersonalResourceClient.ts
+      - src/main/enterprise/personalResourceCatalog.ts
+      - src/main/enterprise/ToolboxClient.ts
+      - src/main/ai/mcp/McpRuntimeService.ts
+      - src/main/ai/mcp/connections/ExternalMcpConnection.ts
+      - src/main/ai/mcp/oauth/provider.ts
+    tests:
+      - src/main/enterprise/__tests__/personalResourceCatalog.test.ts
+      - src/main/enterprise/__tests__/ToolboxClient.test.ts
+      - src/main/ai/mcp/oauth/__tests__/provider.test.ts
+
   - id: builtin-mcp-names
     title: Preserve unprefixed builtin MCP names
     owner: shared

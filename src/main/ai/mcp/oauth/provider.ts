@@ -24,8 +24,9 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
   private storage: JsonFileStorage
   private readonly authorizationFlow = new AsyncLocalStorage<{ discovery?: OAuthDiscoveryState; callback: boolean }>()
   public readonly config: Required<OAuthProviderOptions>
-  public prepareAuthorization?: (state: string) => Promise<void>
+  public prepareAuthorization?: (state: string) => Promise<AbortSignal>
   public beginAuthorization?: () => Promise<void>
+  public resolveAuthorizationUrl?: (url: URL, signal: AbortSignal, discoveredEndpoint?: string) => Promise<URL>
 
   constructor(options: OAuthProviderOptions & { serverUrl?: string }) {
     const configDir = application.getPath('feature.mcp.oauth')
@@ -108,18 +109,25 @@ export class McpOAuthClientProvider implements OAuthClientProvider {
     if (!prepareAuthorization) throw new UnauthorizedError()
     const state = await this.storage.getState()
     if (!state) throw new UnauthorizedError()
-    await prepareAuthorization(state)
+    const signal = await prepareAuthorization(state)
     if (this.prepareAuthorization !== prepareAuthorization) throw new UnauthorizedError()
     logger.info('MCP OAuth authorization redirect requested', {
       authorizationEndpoint: `${authorizationUrl.origin}${authorizationUrl.pathname}`,
       queryKeys: [...new Set(authorizationUrl.searchParams.keys())]
     })
+    const discoveredEndpoint =
+      this.authorizationFlow.getStore()?.discovery?.authorizationServerMetadata?.authorization_endpoint
+    const url = this.resolveAuthorizationUrl
+      ? await this.resolveAuthorizationUrl(authorizationUrl, signal, discoveredEndpoint)
+      : authorizationUrl
+    signal.throwIfAborted()
     try {
-      await open(sanitizeUrl(authorizationUrl.toString()))
+      await open(sanitizeUrl(url.toString()))
       logger.info('MCP OAuth browser opened')
-    } catch (error) {
-      logger.error('Could not open MCP OAuth browser', error as Error)
-      throw error
+    } catch {
+      // 浏览器启动错误可能包含完整命令行及票据，仅返回固定错误信息。
+      logger.error('Could not open MCP OAuth browser')
+      throw new Error('Could not open MCP OAuth browser')
     }
   }
 

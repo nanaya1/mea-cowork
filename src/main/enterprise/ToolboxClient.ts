@@ -38,8 +38,14 @@ function scopeOf(value: z.infer<typeof identity>) {
     .digest('hex')
 }
 
-async function read(session: ToolboxSession, path: `/api/v1/client/${string}`, json?: unknown) {
-  const signal = AbortSignal.timeout(15000)
+async function read(
+  session: ToolboxSession,
+  path: `/api/v1/client/${string}`,
+  json?: unknown,
+  requestSignal?: AbortSignal
+) {
+  const timeout = AbortSignal.timeout(15000)
+  const signal = requestSignal ? AbortSignal.any([requestSignal, timeout]) : timeout
   const response = await (json === undefined ? session.request(path, signal) : session.request(path, signal, json))
   if (response.status === 401 || response.status === 403) throw new ToolboxAccessError(String(response.status))
   const body = await response.text()
@@ -57,8 +63,8 @@ async function read(session: ToolboxSession, path: `/api/v1/client/${string}`, j
 
 export class ToolboxAccessError extends Error {}
 
-export async function listTools(session: ToolboxSession) {
-  const data = directory.parse(await read(session, `${base}/list`))
+export async function listTools(session: ToolboxSession, signal?: AbortSignal) {
+  const data = directory.parse(await read(session, `${base}/list`, undefined, signal))
   const scope = scopeOf(data)
   const hasItems = data.items.length > 0
   if (
@@ -77,6 +83,31 @@ export async function listTools(session: ToolboxSession) {
   }
 }
 
+async function issueToolboxTicket(session: ToolboxSession, code: string, external: boolean, signal?: AbortSignal) {
+  const entryCode = 'toolbox.' + toolboxCode.parse(code)
+  const issued = issuedTicket.safeParse(
+    await read(session, `${base}/ticket`, { entryCode, ...(external ? { openMode: 'BROWSER' } : {}) }, signal)
+  )
+  if (!issued.success) throw new Error('Invalid toolbox login ticket')
+  return issued.data
+}
+
+export async function issueMcpToolboxTicket(session: ToolboxSession, code: string, signal: AbortSignal) {
+  // 用已验权的工具箱目录绑定当前企业；授权浏览器地址由 MCP 目录提供。
+  const { scope, items } = await listTools(session, signal)
+  if (!items.some((item) => item.code === code)) throw new ToolboxAccessError('当前账号无权使用该工具箱条目')
+  signal.throwIfAborted()
+  const issued = await issueToolboxTicket(session, code, true, signal)
+  if (
+    scopeOf(issued) !== scope ||
+    issued.appCode !== code ||
+    issued.entryCode !== 'toolbox.' + code ||
+    issued.openMode !== 'BROWSER'
+  )
+    throw new ToolboxAccessError('工具箱票据与当前身份或工具不匹配')
+  return issued.ticket
+}
+
 export async function launchTool(session: ToolboxSession, scope: string, code: string, external: boolean) {
   const data = launch.parse(
     await read(session, `${base}/launch?code=${toolboxCode.parse(code)}${external ? '&openMode=BROWSER' : ''}`)
@@ -87,11 +118,7 @@ export async function launchTool(session: ToolboxSession, scope: string, code: s
   if (!url) throw new Error('Invalid toolbox URL')
   if (data.ticketRequired === true) {
     const entryCode = 'toolbox.' + data.code
-    const result = issuedTicket.safeParse(
-      await read(session, `${base}/ticket`, { entryCode, ...(external ? { openMode: 'BROWSER' } : {}) })
-    )
-    if (!result.success) throw new Error('Invalid toolbox login ticket')
-    const issued = result.data
+    const issued = await issueToolboxTicket(session, code, external)
     const callback = parseToolboxUrl(issued.callbackUrl)
     // MEA:toolbox-product-cards 两种协议均可签发，回调须与已验权入口的协议、主机和端口一致。
     if (

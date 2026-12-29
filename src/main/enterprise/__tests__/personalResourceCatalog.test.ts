@@ -17,7 +17,8 @@ import {
   installPersonalConnector,
   installPersonalSkill,
   listPersonalConnectors,
-  listPersonalSkills
+  listPersonalSkills,
+  withManagedMcpTicket
 } from '../personalResourceCatalog'
 
 const { request } = vi.hoisted(() => ({
@@ -211,5 +212,61 @@ describe('personal Cowork resource catalog', () => {
     granted = false
     await expect(assertPersonalConnectorAccess(installed.reference)).rejects.toThrow('OAuth')
     await expect(assertPersonalConnectorAccess(local.reference)).resolves.toBeUndefined()
+  })
+
+  it('uses a fresh toolbox ticket only for the registered MCP resource and HTTPS authorization endpoint', async () => {
+    const baseUrl = 'https://fixture.example/mcp'
+    const authorizationUrl = 'https://id.fixture.example/oauth/authorize'
+    const url = new URL(authorizationUrl + '?state=one&scope=mcp&resource=' + encodeURIComponent(baseUrl))
+    const connector = { ...baseItem, transportType: 'streamable_http', baseUrl, configJson: '{}' }
+    const identity = { serverInstanceId: 'cowork-test', userId: '7', tenantId: '10' }
+    const ticket = 't'.repeat(43)
+    const source = 'cowork-resource:mcp:' + createHash('sha256').update('cowork-test').digest('hex') + ':42'
+    const signal = new AbortController().signal
+    let issuedTenant = identity.tenantId
+    let invalidResponse = false
+    request.mockImplementation(async (path) => {
+      if (path === '/api/v1/client/mcp/detail?id=42') return data(connector)
+      if (path === '/api/v1/client/toolbox/list') {
+        return data({
+          ...identity,
+          enabled: true,
+          items: [{ code: 'Meo', name: 'MEO', openMode: 'BROWSER', coverPath: null }]
+        })
+      }
+      if (path === '/api/v1/client/toolbox/ticket') {
+        if (invalidResponse) return new Response(ticket)
+        return data({
+          ...identity,
+          tenantId: issuedTenant,
+          appCode: 'Meo',
+          entryCode: 'toolbox.Meo',
+          openMode: 'BROWSER',
+          callbackUrl: 'https://fixture.example/login',
+          ticket,
+          expiresIn: 60
+        })
+      }
+      throw new Error('Unexpected test request ' + path)
+    })
+
+    expect(await withManagedMcpTicket(source, baseUrl, url, signal)).toBe(url)
+    connector.configJson = JSON.stringify({ coworkAuth: { toolboxCode: 'Meo', authorizationUrl } })
+    await expect(withManagedMcpTicket(source, baseUrl + '/other', url, signal)).rejects.toThrow('登记不一致')
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl + '?next=other')).rejects.toThrow(
+      '登记不一致'
+    )
+    expect(request.mock.calls.every(([path]) => path.startsWith('/api/v1/client/mcp/detail'))).toBe(true)
+
+    const result = await withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl)
+    expect([...result.searchParams]).toEqual([...url.searchParams, ['cowork_ticket', ticket]])
+    expect(request).toHaveBeenLastCalledWith('/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
+      entryCode: 'toolbox.Meo',
+      openMode: 'BROWSER'
+    })
+    issuedTenant = '20'
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow('身份或工具不匹配')
+    invalidResponse = true
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow(/^申请工具箱登录票据失败$/)
   })
 })
