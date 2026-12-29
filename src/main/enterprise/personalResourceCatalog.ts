@@ -249,18 +249,19 @@ export async function withManagedMcpTicket(
   const config = coworkAuthConfig.safeParse(metadata.coworkAuth)
   if (!config.success) throw new Error('MCP Cowork 认证配置无效')
   const registered = parseToolboxUrl(config.data.authorizationUrl)
-  const destination = new URL(authorizationUrl)
-  const endpoint = new URL(destination)
-  endpoint.search = ''
+  const destination = parseToolboxUrl(authorizationUrl.href)
+  const discovered = discoveredEndpoint === undefined ? destination : parseToolboxUrl(discoveredEndpoint)
   const transport = personalConnectorType(item.transportType)
   const resource = item.baseUrl == null ? null : parseToolboxUrl(item.baseUrl)
+  // 授权路径由 OAuth 发现结果决定，Ticket 只发往已登记的协议、主机和端口。
   if (
     !registered ||
     config.data.authorizationUrl.includes('?') ||
     config.data.authorizationUrl.includes('#') ||
-    !/^[/A-Za-z0-9_.~-]*$/.test(registered.pathname) ||
-    endpoint.href !== registered.href ||
-    (discoveredEndpoint !== undefined && URL.parse(discoveredEndpoint)?.href !== registered.href) ||
+    !destination ||
+    destination.hash ||
+    destination.origin !== registered.origin ||
+    discovered?.origin !== registered.origin ||
     [...destination.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket') ||
     (transport !== 'sse' && transport !== 'streamableHttp') ||
     !resource ||

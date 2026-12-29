@@ -214,10 +214,11 @@ describe('personal Cowork resource catalog', () => {
     await expect(assertPersonalConnectorAccess(local.reference)).resolves.toBeUndefined()
   })
 
-  it.each(['http', 'https'])('uses a fresh toolbox ticket only for the registered %s MCP addresses', async (scheme) => {
+  it.each(['http', 'https'])('limits %s toolbox tickets to the registered MCP and origin', async (scheme) => {
     const baseUrl = scheme + '://fixture.example/mcp'
     const authorizationUrl = scheme + '://id.fixture.example/oauth/authorize'
-    const url = new URL(authorizationUrl + '?state=one&scope=mcp&resource=' + encodeURIComponent(baseUrl))
+    const discovered = new URL('/v2/login/authorize', authorizationUrl)
+    const url = new URL(discovered.href + '?state=one&scope=mcp&resource=' + encodeURIComponent(baseUrl))
     const connector = {
       ...baseItem,
       tenantId: null as number | null,
@@ -261,16 +262,21 @@ describe('personal Cowork resource catalog', () => {
     expect(await withManagedMcpTicket(source, baseUrl, url, signal)).toBe(url)
     connector.configJson = JSON.stringify({ coworkAuth: { toolboxCode: 'Meo', authorizationUrl } })
     await expect(withManagedMcpTicket(source, baseUrl + '/other', url, signal)).rejects.toThrow('登记不一致')
-    await expect(withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl + '?next=other')).rejects.toThrow(
+    const unexpectedOrigin = new URL(url)
+    unexpectedOrigin.port = '5175'
+    await expect(withManagedMcpTicket(source, baseUrl, url, signal, unexpectedOrigin.href)).rejects.toThrow(
       '登记不一致'
     )
+    await expect(withManagedMcpTicket(source, baseUrl, unexpectedOrigin, signal)).rejects.toThrow('登记不一致')
     const alternate = new URL(url)
     alternate.protocol = scheme === 'https' ? 'http:' : 'https:'
     await expect(withManagedMcpTicket(source, baseUrl, alternate, signal)).rejects.toThrow('登记不一致')
     expect(request.mock.calls.every(([path]) => path.startsWith('/api/v1/client/mcp/detail'))).toBe(true)
 
-    const result = await withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl)
-    expect([...result.searchParams]).toEqual([...url.searchParams, ['cowork_ticket', ticket]])
+    const result = await withManagedMcpTicket(source, baseUrl, url, signal, discovered.href)
+    const expectedUrl = new URL(url)
+    expectedUrl.searchParams.set('cowork_ticket', ticket)
+    expect(result.href).toBe(expectedUrl.href)
     expect(request).toHaveBeenLastCalledWith('/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
       entryCode: 'toolbox.Meo',
       openMode: 'BROWSER'
@@ -281,8 +287,8 @@ describe('personal Cowork resource catalog', () => {
     confirmedBinding = { ...expectedBinding, authorizationUrl: authorizationUrl + '/other' }
     await expect(withManagedMcpTicket(source, baseUrl, url, signal)).rejects.toThrow('未确认该 MCP 认证绑定')
     confirmedBinding = expectedBinding
-    const tenantResult = await withManagedMcpTicket(source, baseUrl, url, signal, authorizationUrl)
-    expect(tenantResult.searchParams.get('cowork_ticket')).toBe(ticket)
+    const tenantResult = await withManagedMcpTicket(source, baseUrl, url, signal, discovered.href)
+    expect(tenantResult.href).toBe(expectedUrl.href)
     expect(request).toHaveBeenLastCalledWith('/api/v1/client/toolbox/ticket', expect.any(AbortSignal), {
       entryCode: 'toolbox.Meo',
       openMode: 'BROWSER',
