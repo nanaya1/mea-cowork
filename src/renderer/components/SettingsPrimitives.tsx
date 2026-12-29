@@ -255,16 +255,19 @@ export const SettingGroup = ({
     const { header, body } = extractCardHeader(children)
     if (header) {
       return (
-        <section data-theme-mode={theme} className="mt-7 first:mt-0" {...props}>
-          <div className="mb-2.5 px-4">{header}</div>
-          <div
-            style={{
-              backgroundColor: 'var(--settings-group-background, var(--card))',
-              ...style
-            }}
-            className={cn('rounded-xl border border-border/60 bg-card px-4 py-3.5 dark:border-border/80', className)}>
-            {body}
-          </div>
+        <section
+          data-theme-mode={theme}
+          style={{
+            backgroundColor: 'var(--settings-group-background, var(--card))',
+            ...style
+          }}
+          className={cn(
+            'mt-7 rounded-xl border border-border/60 bg-card p-4 first:mt-0 dark:border-border/80',
+            className
+          )}
+          {...props}>
+          <div className="mb-2.5">{header}</div>
+          <div>{body}</div>
         </section>
       )
     }

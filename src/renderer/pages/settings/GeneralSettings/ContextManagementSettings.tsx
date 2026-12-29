@@ -23,11 +23,7 @@ import {
 import { useModelById } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { useTheme } from '@renderer/hooks/useTheme'
-import {
-  settingsControlClasses,
-  settingsFlatDividerClassName,
-  settingsFlatGroupClassName
-} from '@renderer/pages/settings/settingsStyles'
+import { settingsControlClasses, settingsFlatDividerClassName } from '@renderer/pages/settings/settingsStyles'
 import {
   MAX_COMPRESS_THRESHOLD_PERCENT,
   MIN_COMPRESS_THRESHOLD_PERCENT,
@@ -73,7 +69,7 @@ export const ContextManagementSettings = () => {
   )
 
   return (
-    <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+    <SettingGroup theme={theme} className="mt-7">
       <SettingTitle role="heading" aria-level={2} className="justify-start gap-1.5">
         {t('settings.models.context_management.title')}{' '}
         <HelpTooltip content={t('settings.models.context_management.scope_description')} />

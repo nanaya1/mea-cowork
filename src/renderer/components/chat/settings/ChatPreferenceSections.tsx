@@ -18,8 +18,7 @@ import Selector from '@renderer/components/Selector'
 import {
   settingsControlClasses,
   settingsFlatDividerClassName,
-  settingsFlatFieldClassName,
-  settingsFlatGroupClassName
+  settingsFlatFieldClassName
 } from '@renderer/components/settingsLayoutStyles'
 import { SettingDivider, SettingGroup, SettingRow, SettingTitle } from '@renderer/components/SettingsPrimitives'
 import { useCodeStyleThemeCatalog } from '@renderer/hooks/useCodeStyle'
@@ -190,7 +189,7 @@ const ChatPreferenceSections: FC<ChatPreferenceSectionsProps> = ({ sectionClassN
   )
 
   const renderSection = (title: string, children: ReactNode) => (
-    <SettingGroup theme={theme} variant="plain" className={cn(settingsFlatGroupClassName, sectionClassName)}>
+    <SettingGroup theme={theme} className={cn('mt-7', sectionClassName)}>
       <SettingTitle role="heading" aria-level={2}>
         {title}
       </SettingTitle>
