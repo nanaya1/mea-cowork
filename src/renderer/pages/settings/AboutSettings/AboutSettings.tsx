@@ -1,6 +1,6 @@
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { debounce } from 'es-toolkit/compat'
-import { Bug, ExternalLink, Globe, Rss /* Stethoscope */ } from 'lucide-react'
+import { ArrowUpRight, Bug, Globe, Rss /* Stethoscope */ } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -315,7 +315,7 @@ const AboutSettings: FC = () => {
           icon={<Globe className="size-4.5" />}
           title={t('settings.about.meaWebsite.title')}
           actionLabel={t('settings.about.meaWebsite.button')}
-          actionIcon={<ExternalLink className="size-3.5" />}
+          actionIcon={<ArrowUpRight className="size-3.5" />}
           onAction={() => openExternalWebsite(MEA_OFFICIAL_WEBSITE_URL)}
         />
         {/* Cherry 官方更新日志外链在 MEA Cowork 中保持隐藏。 */}
