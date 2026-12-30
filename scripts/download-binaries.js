@@ -58,10 +58,23 @@ function resolveSharedCacheRoot() {
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim()
     if (!commonDir) return null
-    return path.join(path.resolve(REPO_ROOT, commonDir), 'cherry-binaries')
+    const cacheRoot = path.join(path.resolve(REPO_ROOT, commonDir), 'cherry-binaries')
+    // A worktree can resolve to a shared .git directory outside the writable
+    // checkout sandbox. Probe it before downloading so a chmod/write failure
+    // there falls back to the worktree-local bundle instead of aborting `pnpm dev`.
+    fs.mkdirSync(cacheRoot, { recursive: true })
+    fs.accessSync(cacheRoot, fs.constants.W_OK | fs.constants.X_OK)
+    const probe = path.join(cacheRoot, `.permissions-${process.pid}-${Date.now()}`)
+    fs.writeFileSync(probe, '')
+    try {
+      fs.chmodSync(probe, 0o755)
+    } finally {
+      fs.rmSync(probe, { force: true })
+    }
+    return cacheRoot
   } catch (error) {
-    // Not a git checkout is legitimate (a source tarball); anything else — git
-    // missing, safe.directory refusal — silently disables sharing, so say so.
+    // Not a git checkout is legitimate (a source tarball). An inaccessible
+    // shared .git directory also falls back to a checkout-local bundle.
     console.warn(`Shared binary cache unavailable, downloading into resources/: ${error.message}`)
     return null
   }

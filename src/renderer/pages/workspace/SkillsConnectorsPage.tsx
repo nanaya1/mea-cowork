@@ -1,6 +1,6 @@
 import { Boxes, Hammer, Link } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
@@ -46,6 +46,10 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   const [catalogSearch, setCatalogSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
   const activeSkillTab = !account && skillTab === 'org' ? 'skillhub' : skillTab
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab)
+  }, [initialTab])
   const skillsCatalog = useOrgSkills(
     Boolean(account) && activeTab === 'skill' && (activeSkillTab === 'org' || activeSkillTab === 'installed')
   )

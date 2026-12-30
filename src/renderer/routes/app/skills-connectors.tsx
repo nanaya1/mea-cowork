@@ -36,7 +36,7 @@ function SkillsConnectorsRouteComponent() {
           protocolInstallRequestId={protocolInstallRequestId}
         />
       }
-      initialTab={tab}
+      initialTab={tab ?? (connectorView || serverId || protocolInstallRequestId ? 'connector' : undefined)}
     />
   )
 }

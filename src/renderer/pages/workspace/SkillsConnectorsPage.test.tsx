@@ -193,4 +193,13 @@ describe('SkillsConnectorsPage', () => {
     await user.click(screen.getByRole('tab', { name: 'Engineers' }))
     expect(screen.getByText('engineer catalog')).toBeVisible()
   })
+
+  it('updates the primary tab when navigation changes initialTab on the reused page', () => {
+    const view = render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} initialTab="engineer" />)
+
+    view.rerender(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} initialTab="connector" />)
+
+    expect(screen.getByRole('tab', { name: 'Connectors', selected: true })).toBeVisible()
+    expect(screen.getByText('connector catalog')).toBeVisible()
+  })
 })

@@ -206,6 +206,22 @@ describe('McpServersList protocol install', () => {
     expect(screen.getByRole('dialog')).toHaveClass('flex', 'flex-col', 'h-fit', 'max-h-[80vh]')
   })
 
+  it('opens a marketplace connector by serverId even though catalog listings hide it', async () => {
+    mocks.pendingProtocolInstalls = []
+    mocks.servers = [
+      {
+        ...protocolServers[0],
+        id: 'marketplace-server',
+        name: 'Marketplace connector',
+        reference: 'cowork-resource:mcp:source:42'
+      }
+    ]
+
+    render(<McpCatalog installed initialServerId="marketplace-server" />)
+
+    expect(await screen.findByRole('heading', { name: 'Edit marketplace-server' })).toBeVisible()
+  })
+
   it('opens run confirmation for the last installed connector inside the catalog', async () => {
     const user = userEvent.setup()
     mocks.refetch.mockImplementationOnce(async () => {

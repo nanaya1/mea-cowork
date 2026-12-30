@@ -115,6 +115,7 @@ function ConnectorDetailDialog({
   onOpenChange,
   runtimeStatus,
   onOpenConnectorSettings,
+  onConnectConnector,
   localState,
   onDisconnect,
   onRevoke
@@ -126,6 +127,7 @@ function ConnectorDetailDialog({
   onOpenChange: (open: boolean) => void
   runtimeStatus?: McpRuntimeStatus
   onOpenConnectorSettings?: (serverId?: string) => void
+  onConnectConnector?: (server: McpServer) => void
   localState?: EngineerConnectorLocalState
   onDisconnect?: (server: McpServer) => void
   onRevoke?: (server: McpServer) => void
@@ -162,7 +164,7 @@ function ConnectorDetailDialog({
       ? asString(getDetailValue(detail, 'baseUrl')) || officialResource.baseUrl
       : localResource.baseUrl || localResource.command
   const connectionAction =
-    onOpenConnectorSettings && !localConnected
+    (onOpenConnectorSettings || onConnectConnector) && !localConnected
       ? linkedServer
         ? linkedServer.isTrusted === false || linkedServer.shouldConfig
           ? t('workspace.resources.engineerConnectNow', { defaultValue: '授权并连接' })
@@ -177,6 +179,10 @@ function ConnectorDetailDialog({
       : undefined
   const canDisconnect = Boolean(linkedServer && localConnected && onDisconnect)
   const canRevoke = Boolean(linkedServer && linkedServer.isTrusted && onRevoke)
+  // 对齐原型 processing 弹窗：浏览器 OAuth 等待回调期间不再允许从详情页重复发起连接。
+  // 正常路径下详情页已关闭并切到 EngineerConnectionQueueDialog，这里只兜底用户中途
+  // 关掉确认弹窗、再从工程师详情重新点进连接器的情况。
+  const authorizationPending = Boolean(linkedServer && effectiveRuntimeStatus?.authorizing)
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -329,14 +335,20 @@ function ConnectorDetailDialog({
               {t('workspace.resources.engineerDisconnect', { defaultValue: '断开连接' })}
             </Button>
           ) : null}
-          {connectionAction && onOpenConnectorSettings ? (
+          {connectionAction && (onOpenConnectorSettings || onConnectConnector) ? (
             <Button
+              disabled={authorizationPending}
+              loading={authorizationPending}
               onClick={() => {
+                if (authorizationPending) return
                 const serverId = linkedServer?.id ?? (target.source === 'local' ? localResource.id : undefined)
+                if (linkedServer && onConnectConnector) onConnectConnector(linkedServer)
+                else onOpenConnectorSettings?.(serverId)
                 onOpenChange(false)
-                onOpenConnectorSettings(serverId)
               }}>
-              {connectionAction}
+              {authorizationPending
+                ? t('workspace.resources.engineerConnectorAuthorizing', { defaultValue: '授权中…' })
+                : connectionAction}
             </Button>
           ) : null}
         </DialogFooter>
@@ -352,6 +364,7 @@ export function EngineerResourceDetailDialog({
   updatingSkillId,
   onUpdateSkill,
   onOpenConnectorSettings,
+  onConnectConnector,
   onOpenSkillSettings,
   mcpRuntimeStatuses,
   officialConnectorStates,
@@ -364,6 +377,7 @@ export function EngineerResourceDetailDialog({
   updatingSkillId?: number | null
   onUpdateSkill?: (skill: EngineerSkill) => void
   onOpenConnectorSettings?: (serverId?: string) => void
+  onConnectConnector?: (server: McpServer) => void
   onOpenSkillSettings?: () => void
   mcpRuntimeStatuses?: Readonly<Record<string, McpRuntimeStatus>>
   officialConnectorStates?: Readonly<Record<number, EngineerConnectorLocalState>>
@@ -456,6 +470,7 @@ export function EngineerResourceDetailDialog({
         runtimeStatus={localConnectorRuntimeStatus}
         localState={target.source === 'official' ? officialConnectorStates?.[target.resource.id] : undefined}
         onOpenConnectorSettings={onOpenConnectorSettings}
+        onConnectConnector={onConnectConnector}
         onDisconnect={onDisconnectConnector}
         onRevoke={onRevokeConnector}
         onOpenChange={onOpenChange}

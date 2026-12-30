@@ -481,7 +481,11 @@ const allConfigs: UserConfig = {
     // macOS environments Vite resolves `localhost` to `::1`, where binding can
     // fail with EPERM and leave Electron without a page to load.
     server: {
-      host: '127.0.0.1'
+      host: '127.0.0.1',
+      port: Number(process.env.VITE_PORT) || 5173,
+      // Let Vite select the next free port when 5173 is already occupied.
+      // electron-vite passes the selected renderer URL to Electron.
+      strictPort: false
     },
     optimizeDeps: {
       exclude: ['pyodide'],

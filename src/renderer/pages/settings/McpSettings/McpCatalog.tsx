@@ -1,4 +1,4 @@
-import { use, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
@@ -55,6 +55,10 @@ export default function McpCatalog({
   const [selectedProvider, setSelectedProvider] = useState<ProviderConfig | null>(
     () => providers.find(({ key }) => key === initialProvider) ?? null
   )
+
+  useEffect(() => {
+    if (installed || initialServerId || protocolInstallRequestId) setSelectedTab('mine')
+  }, [initialServerId, installed, protocolInstallRequestId])
 
   const actions = (
     <>

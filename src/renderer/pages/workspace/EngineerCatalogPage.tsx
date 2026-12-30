@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router'
 import { ChevronRight, Clock3, FileText, HardDrive, UsersRound } from 'lucide-react'
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -21,6 +22,7 @@ import {
   TabsTrigger
 } from '@cherrystudio/ui'
 import { useMutation } from '@data/hooks/useDataApi'
+import { loggerService } from '@logger'
 import engineerMarketTeamImage from '@renderer/assets/images/engineer-market-team.webp'
 import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import { CatalogAvatar, catalogCardClass } from '@renderer/components/resourceCatalog/CatalogCard'
@@ -90,6 +92,7 @@ const updateBadgeClassName =
   'border-success-border bg-success-subtle px-1.5 py-px text-[11px] text-success-subtle-foreground'
 const updateButtonClassName = 'h-7 px-1.5 text-warning-foreground hover:bg-warning-subtle hover:text-warning-foreground'
 const engineerCardClassName = `${catalogCardClass} p-5`
+const logger = loggerService.withContext('EngineerCatalogPage')
 
 function formatDate(value?: string | null): string {
   return value?.slice(0, 10) || '—'
@@ -238,6 +241,7 @@ function EngineerMarketBanner() {
 
 export default function EngineerCatalogPage() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const headerTarget = use(CatalogHeaderContext)
   const [keyword, setKeyword] = useState('')
   const [sort, setSort] = useState<'default' | 'latest' | 'hot'>('default')
@@ -557,6 +561,17 @@ export default function EngineerCatalogPage() {
       mode: 'agent',
       agentId,
       ...(question ? { guideQuestion: question } : {})
+    })
+  }
+
+  const openConnectorSettings = (serverId?: string) => {
+    void navigate({
+      to: '/app/skills-connectors',
+      search: {
+        tab: 'connector',
+        connectorView: 'installed',
+        ...(serverId ? { serverId } : {})
+      }
     })
   }
 
@@ -1364,12 +1379,9 @@ export default function EngineerCatalogPage() {
         onGuideAction={(question) => {
           if (detail) void handleGuideAction(detail, question)
         }}
-        onOpenConnectorSettings={() => {
+        onOpenConnectorSettings={(serverId) => {
           setRecruitTarget(null)
-          openRoute('/app/skills-connectors', {
-            tab: 'connector',
-            connectorView: 'marketplace'
-          })
+          openConnectorSettings(serverId)
         }}
         officialConnectorStates={selectedOfficialConnectorStates}
         onDisconnectConnector={(server) => queueConnectorAction('disconnect', server)}
@@ -1669,11 +1681,16 @@ export default function EngineerCatalogPage() {
         target={selectedLocalResource}
         onOpenConnectorSettings={(serverId) => {
           setSelectedLocalResource(null)
-          openRoute('/app/skills-connectors', {
-            tab: 'connector',
-            connectorView: 'installed',
-            ...(serverId ? { serverId } : {})
-          })
+          setSelectedLocalAgent(null)
+          openConnectorSettings(serverId)
+        }}
+        onConnectConnector={(server) => {
+          const agentId = selectedLocalAgent?.id
+          if (!agentId) return
+          setSelectedLocalResource(null)
+          setSelectedLocalAgent(null)
+          setConnectError(null)
+          setConnectQueue({ agentId, servers: [server], index: 0, reason: 'update', direct: true })
         }}
         onOpenSkillSettings={() => openRoute('/app/skills-connectors', { tab: 'skill' })}
         mcpRuntimeStatuses={mcpRuntimeStatuses}
@@ -1709,9 +1726,17 @@ export default function EngineerCatalogPage() {
         queue={connectQueue}
         busy={connectBusy}
         error={connectError}
-        onOpenChange={(open) => !open && !connectBusy && closeConnectorQueue()}
+        onOpenChange={(open) => {
+          if (!open && (!connectBusy || connectQueue?.direct)) closeConnectorQueue()
+        }}
         onConnect={() => void connectCurrentConnector()}
         onSkip={() => void skipCurrentConnector()}
+        onCancelAuthorization={(server) => {
+          // 对齐原型 processing 弹窗：取消时中止后台授权等待，而不是让流程继续跑到回调。
+          void ipcApi
+            .request('mcp.server.cancel_authorization', { serverId: server.id })
+            .catch((error) => logger.warn('Failed to cancel MCP authorization', { error }))
+        }}
       />
 
       <ConfirmDialog

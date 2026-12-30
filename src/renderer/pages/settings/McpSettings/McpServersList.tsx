@@ -137,6 +137,10 @@ const McpServersList: FC<McpServersListProps> = ({
   // Keep typing responsive: the list re-filters on the deferred value.
   const deferredSearchText = useDeferredValue(isCatalog ? catalogSearch : searchText)
 
+  useEffect(() => {
+    setSelection(initialServerId ? { id: initialServerId } : null)
+  }, [initialServerId])
+
   const updateProtocolInstallQueue = useCallback(
     (update: (queue: ProtocolMcpInstallRequest[]) => ProtocolMcpInstallRequest[]) => {
       const nextQueue = update(protocolInstallQueueRef.current)
@@ -311,7 +315,12 @@ const McpServersList: FC<McpServersListProps> = ({
     }
   }, [exporting, mcpServers, t])
 
-  const selectedServer = selection ? mcpServers.find((server) => server.id === selection.id) : undefined
+  // Catalog listings intentionally hide managed marketplace connectors, but an
+  // explicit serverId from an external navigation still needs to open them.
+  const selectedServer = selection
+    ? (mcpServers.find((server) => server.id === selection.id) ??
+      allServers.find((server) => server.id === selection.id))
+    : undefined
 
   const addServerMenu = (
     <Popover open={isAddMenuOpen} onOpenChange={setIsAddMenuOpen}>

@@ -31,6 +31,7 @@ import {
   type EngineerConnectorLocalState,
   type EngineerResourceDetailTarget
 } from '@renderer/components/workspace/EngineerResourceDetailDialog'
+import { useSharedCacheValue } from '@renderer/data/hooks/useCache'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import type {
   EngineerConnector,
@@ -49,6 +50,7 @@ export type EngineerConnectionQueue = {
   reason?: EngineerConnectionQueueReason
   servers: McpServer[]
   index: number
+  direct?: boolean
 }
 
 /** Local state of the locked Skill package required by an official engineer. */
@@ -977,6 +979,8 @@ type EngineerConnectionQueueDialogProps = {
   onOpenChange: (open: boolean) => void
   onConnect: () => void
   onSkip: () => void
+  /** 等待浏览器授权回调期间用户点「取消」时中止授权流程；对齐原型 processing 弹窗的「取消」。 */
+  onCancelAuthorization?: (server: McpServer) => void
 }
 
 export function EngineerConnectionQueueDialog({
@@ -985,39 +989,108 @@ export function EngineerConnectionQueueDialog({
   error,
   onOpenChange,
   onConnect,
-  onSkip
+  onSkip,
+  onCancelAuthorization
 }: EngineerConnectionQueueDialogProps) {
   const { t } = useTranslation()
   const current = queue?.servers[queue.index]
+  const cachedTools = useSharedCacheValue(current ? `mcp.tools.${current.id}` : 'mcp.tools.__empty__')
+  const endpoint = current?.baseUrl || current?.command
+  const cancelDirect = () => {
+    if (busy && current) onCancelAuthorization?.(current)
+    onOpenChange(false)
+  }
   return (
     <Dialog open={Boolean(queue)} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[520px]">
+      <DialogContent
+        className={
+          queue?.direct
+            ? 'grid max-h-[90vh] w-[calc(100%-2.5rem)] sm:max-w-[680px] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-[24px] p-0'
+            : 'max-w-[520px]'
+        }>
         {queue ? (
           <>
-            <DialogHeader>
-              <DialogTitle>
-                {t('workspace.resources.engineerConnectDialogTitle', { defaultValue: '连接工程师' })}
+            <DialogHeader
+              className={
+                queue.direct
+                  ? 'min-h-[60px] flex-row items-center border-border-subtle border-b px-6 py-4 pr-14'
+                  : undefined
+              }>
+              <DialogTitle className={queue.direct ? 'text-lg' : undefined}>
+                {queue.direct
+                  ? current?.isTrusted === false
+                    ? t('workspace.resources.engineerAuthorizeConnector', { defaultValue: '授权并连接' })
+                    : t('workspace.resources.engineerConfirmConnector', { defaultValue: '确认连接' })
+                  : t('workspace.resources.engineerConnectDialogTitle', { defaultValue: '连接工程师' })}
               </DialogTitle>
-              <p className="text-muted-foreground text-sm">
-                {t('workspace.resources.engineerConnectProgress', {
-                  defaultValue: '连接器 {{current}}/{{total}}',
-                  current: Math.min(queue.index + 1, queue.servers.length),
-                  total: queue.servers.length
-                })}
-              </p>
+              {!queue.direct ? (
+                <p className="text-muted-foreground text-sm">
+                  {t('workspace.resources.engineerConnectProgress', {
+                    defaultValue: '连接器 {{current}}/{{total}}',
+                    current: Math.min(queue.index + 1, queue.servers.length),
+                    total: queue.servers.length
+                  })}
+                </p>
+              ) : null}
             </DialogHeader>
             {current ? (
-              <div className="space-y-3 py-2">
-                <div className="rounded-xl border border-border-subtle bg-muted/20 px-4 py-3">
-                  <p className="font-medium">{current.name}</p>
-                  <p className="mt-1 text-muted-foreground text-xs">
-                    {current.description || t('settings.mcp.noDescriptionAvailable')}
-                  </p>
+              <div className={queue.direct ? 'min-h-0 space-y-5 overflow-y-auto px-6 py-5' : 'space-y-3 py-2'}>
+                <div
+                  className={
+                    queue.direct
+                      ? 'flex items-center gap-4'
+                      : 'rounded-xl border border-border-subtle bg-muted/20 px-4 py-3'
+                  }>
+                  {queue.direct ? <CatalogAvatar name={current.name} colorKey={current.id} detail /> : null}
+                  <div className="min-w-0">
+                    <p className={queue.direct ? 'font-semibold text-xl' : 'font-medium'}>{current.name}</p>
+                    <p className="mt-1 text-muted-foreground text-sm">
+                      {queue.direct ? '本地工程师' : current.description || t('settings.mcp.noDescriptionAvailable')}
+                    </p>
+                  </div>
                 </div>
+                {queue.direct && endpoint ? (
+                  <div className="rounded-xl bg-muted/50 px-3.5 py-3">
+                    <p className="text-muted-foreground text-xs">
+                      {current.type === 'stdio' ? '启动命令' : '服务地址'} ·{' '}
+                      {current.type === 'streamableHttp' ? 'Streamable HTTP' : current.type?.toUpperCase()}
+                    </p>
+                    <p className="mt-1 break-all font-mono text-sm">{endpoint}</p>
+                  </div>
+                ) : null}
+                {queue.direct && Array.isArray(cachedTools) && cachedTools.length > 0 ? (
+                  <div>
+                    <p className="mb-2 font-medium text-[15px]">允许的操作</p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2 text-muted-foreground text-sm">
+                      {cachedTools.map((tool) => (
+                        <span key={tool.name} className="inline-flex items-center gap-1.5">
+                          ✓ {tool.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {queue.direct ? (
+                  <p className="text-muted-foreground text-sm leading-6">
+                    仅模拟连接与授权，不会启动程序或传输任务数据。
+                  </p>
+                ) : null}
                 <p className="text-muted-foreground text-sm leading-6">
-                  {t('workspace.resources.engineerConnectHint', {
-                    defaultValue: '点击连接后将启用连接器，并在需要时打开授权页面。'
-                  })}
+                  {busy
+                    ? t('workspace.resources.engineerConnectorAuthorizingHint', {
+                        defaultValue: '正在等待浏览器完成授权，请稍候…'
+                      })
+                    : queue.direct
+                      ? current.isTrusted === false
+                        ? t('workspace.resources.engineerAuthorizeConnectorHint', {
+                            defaultValue: '请核对授权范围。确认后将以当前账号连接此服务。'
+                          })
+                        : t('workspace.resources.engineerConfirmConnectorHint', {
+                            defaultValue: '请核对服务地址和运行条件，确认后连接此服务。'
+                          })
+                      : t('workspace.resources.engineerConnectHint', {
+                          defaultValue: '点击连接后将启用连接器，并在需要时打开授权页面。'
+                        })}
                 </p>
                 {error ? (
                   <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive text-sm">
@@ -1026,14 +1099,21 @@ export function EngineerConnectionQueueDialog({
                 ) : null}
               </div>
             ) : null}
-            <DialogFooter>
-              <Button variant="outline" disabled={busy} onClick={onSkip}>
-                {t('workspace.resources.engineerConnectSkip', { defaultValue: '跳过此项' })}
+            <DialogFooter className={queue.direct ? 'border-border-subtle border-t px-6 py-4' : undefined}>
+              <Button
+                variant="outline"
+                disabled={!queue.direct && busy}
+                onClick={() => (queue.direct ? cancelDirect() : onSkip())}>
+                {queue.direct
+                  ? t('common.cancel')
+                  : t('workspace.resources.engineerConnectSkip', { defaultValue: '跳过此项' })}
               </Button>
               <Button disabled={busy} loading={busy} onClick={onConnect}>
                 {error
                   ? t('common.retry')
-                  : t('workspace.resources.engineerConnectNow', { defaultValue: '连接并继续' })}
+                  : queue.direct
+                    ? t('workspace.resources.engineerConnectNow', { defaultValue: '允许并连接' })
+                    : t('workspace.resources.engineerConnectNow', { defaultValue: '连接并继续' })}
               </Button>
             </DialogFooter>
           </>
