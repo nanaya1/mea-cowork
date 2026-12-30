@@ -7,13 +7,11 @@ import {
   SidebarShortcutRegistry,
   SidebarShortcutRegistryProvider
 } from '@renderer/components/app/sidebarShortcuts'
-import { ClientUpdateButton } from '@renderer/components/ClientUpdateButton'
 import { ClientUpdateDialog } from '@renderer/components/ClientUpdateDialog'
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
-import { EnterpriseLogin } from '@renderer/components/EnterpriseLogin'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
 import { AppShell } from '@renderer/components/layout/AppShell'
@@ -26,7 +24,6 @@ import { ResourceEditDialogEventHost } from '@renderer/components/resourceCatalo
 import { ThemeProvider } from '@renderer/components/ThemeProvider'
 import ToastHost from '@renderer/components/ToastHost'
 import { VoicePlaybackHost } from '@renderer/components/VoicePlaybackHost'
-import { WindowControls } from '@renderer/components/WindowControls'
 import { WindowFatalFallback } from '@renderer/components/WindowFatalFallback'
 import { useMainWindowNavigation } from '@renderer/hooks/tab'
 import { useAutoReadPreferenceSync } from '@renderer/hooks/useAutoReadPreferenceSync'
@@ -164,19 +161,7 @@ export function MainWindowContent(): React.ReactElement {
   )
 
   if (!account) return <BootFallback />
-  if (!account.signedIn) {
-    return (
-      <main className="drag fixed inset-0 grid place-items-center overflow-y-auto bg-[#fbf7f8] pt-16 pb-12 text-foreground dark:bg-background">
-        {/* MEA:manual-update-download Keep background downloads accessible before sign-in. */}
-        <div className="fixed top-3 right-0 z-10 flex items-center pr-5">
-          <ClientUpdateButton />
-          <WindowControls />
-        </div>
-        <EnterpriseLogin expired={account.expired} />
-      </main>
-    )
-  }
-
+  if (!account.signedIn) return <BootFallback />
   return (
     <TabsProvider initialDefaultTab={initialDefaultTab}>
       <PersonalModelPreparationNotice />
