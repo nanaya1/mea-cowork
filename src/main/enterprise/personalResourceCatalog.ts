@@ -1,14 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
 
+import * as z from 'zod'
+
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
 import { mcpServerService } from '@data/services/McpServerService'
 import { loggerService } from '@logger'
 import { MAX_SKILL_SIZE } from '@main/ai/skills/skillArchive'
 import { UpdateMcpServerSchema } from '@shared/data/api/schemas/mcpServers'
+import { toolboxCode } from '@shared/ipc/schemas/enterprise'
 
 import { orgStateStore } from './OrgStateStore'
 import { requirePersonalResourceSession } from './personalAccountRuntime'
 import { type PersonalConnector, PersonalResourceClient, personalConnectorType } from './PersonalResourceClient'
+import { issueMcpToolboxTicket, parseToolboxUrl, ToolboxAccessError } from './ToolboxClient'
 
 const logger = loggerService.withContext('PersonalResourceCatalog')
 const mcpSourcePattern = /^cowork-resource:mcp:[a-f0-9]{64}:([1-9][0-9]*)$/
@@ -22,11 +26,13 @@ const connectorConfig = UpdateMcpServerSchema.pick({
   timeout: true,
   disabledTools: true
 }).strip()
+const coworkAuthConfig = z.strictObject({ toolboxCode, authorizationUrl: z.string() })
 
 function sessionClient() {
   const session = requirePersonalResourceSession()
   const source = createHash('sha256').update(session.serverInstanceId).digest('hex')
   return {
+    session,
     client: new PersonalResourceClient(session),
     userId: session.userId,
     assertCurrent: session.assertCurrent,
@@ -217,12 +223,66 @@ export async function installPersonalConnector(id: string) {
   })
 }
 
-export async function assertPersonalConnectorAccess(source: string | undefined) {
-  if (!source?.startsWith('cowork-resource:mcp:')) return
+async function readManagedConnector(source: string, signal?: AbortSignal) {
   const id = mcpSourcePattern.exec(source)?.[1]
-  const { client, key } = sessionClient()
+  const { client, key, session } = sessionClient()
   if (!id || source !== key('mcp', id)) throw new Error('雪浪工匠连接器不属于当前账号服务')
-  await client.getConnector(id)
+  return { item: await client.getConnector(id, signal), session }
+}
+
+export async function assertPersonalConnectorAccess(source: string | undefined, signal?: AbortSignal) {
+  if (!source?.startsWith('cowork-resource:mcp:')) return
+  await readManagedConnector(source, signal)
+}
+
+export async function withManagedMcpTicket(
+  source: string,
+  baseUrl: string,
+  authorizationUrl: URL,
+  signal: AbortSignal,
+  discoveredEndpoint?: string
+): Promise<URL> {
+  // 在浏览器授权发生时重新从服务端取登记，避免使用本地修改或已失效的配置。
+  const { item, session } = await readManagedConnector(source, signal)
+  const metadata: unknown = JSON.parse(item.configJson || '{}')
+  if (!metadata || typeof metadata !== 'object' || !('coworkAuth' in metadata)) return authorizationUrl
+  const config = coworkAuthConfig.safeParse(metadata.coworkAuth)
+  if (!config.success) throw new Error('MCP Cowork 认证配置无效')
+  const registered = parseToolboxUrl(config.data.authorizationUrl)
+  const destination = parseToolboxUrl(authorizationUrl.href)
+  const discovered = discoveredEndpoint === undefined ? destination : parseToolboxUrl(discoveredEndpoint)
+  const transport = personalConnectorType(item.transportType)
+  const resource = item.baseUrl == null ? null : parseToolboxUrl(item.baseUrl)
+  // 授权路径由 OAuth 发现结果决定，Ticket 只发往已登记的协议、主机和端口。
+  if (
+    !registered ||
+    config.data.authorizationUrl.includes('?') ||
+    config.data.authorizationUrl.includes('#') ||
+    !destination ||
+    destination.hash ||
+    destination.origin !== registered.origin ||
+    discovered?.origin !== registered.origin ||
+    [...destination.searchParams.keys()].some((key) => key.toLowerCase() === 'cowork_ticket') ||
+    (transport !== 'sse' && transport !== 'streamableHttp') ||
+    !resource ||
+    resource.href !== URL.parse(baseUrl)?.href
+  )
+    throw new Error('MCP 资源或授权地址与 Cowork 登记不一致')
+
+  signal.throwIfAborted()
+  const binding = item.tenantId == null ? undefined : { resourceUrl: resource.href, authorizationUrl: registered.href }
+  const ticket = await issueMcpToolboxTicket(session, config.data.toolboxCode, signal, binding).catch(
+    (error: unknown) => {
+      signal.throwIfAborted()
+      if (error instanceof ToolboxAccessError) throw error
+      // 响应解析异常可能包含原始票据内容，向连接器只返回固定错误信息。
+      throw new Error('申请工具箱登录票据失败')
+    }
+  )
+  signal.throwIfAborted()
+  session.assertCurrent()
+  destination.searchParams.set('cowork_ticket', ticket)
+  return destination
 }
 
 export async function listAuthorizedPersonalSkillKeys(): Promise<Set<string>> {

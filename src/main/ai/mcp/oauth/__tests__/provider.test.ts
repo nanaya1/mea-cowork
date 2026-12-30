@@ -14,6 +14,7 @@ import {
   type StoredOAuthTokens
 } from '@modelcontextprotocol/client'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import open from 'open'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CallBackServer } from '../callback'
@@ -188,6 +189,7 @@ describe('McpOAuthClientProvider.invalidateCredentials', () => {
         session = new CallBackServer({ port: 0, path: '/oauth/callback', state: registeredState })
         sessions.push(session)
         await session.getServer
+        return new AbortController().signal
       }
       await provider.redirectToAuthorization(new URL('https://example.com/authorize?state=' + state))
       if (!session) throw new Error('Missing callback session')
@@ -211,6 +213,26 @@ describe('McpOAuthClientProvider.invalidateCredentials', () => {
       await Promise.all(sessions.map((session) => session.close()))
     }
   })
+
+  it.each(['http', 'https'])(
+    'opens the resolved %s authorization URL and leaves the OAuth request unchanged',
+    async (scheme) => {
+      const provider = new McpOAuthClientProvider({ serverUrlHash: 'managed-redirect', configDir })
+      const state = await provider.state()
+      const signal = new AbortController().signal
+      provider.prepareAuthorization = async () => signal
+      const original = new URL(scheme + '://example.com/oauth/authorize?state=' + state + '&code_challenge=test')
+      provider.resolveAuthorizationUrl = async (url) => {
+        const destination = new URL(url)
+        destination.searchParams.append('cowork_ticket', 'fixture-ticket')
+        return destination
+      }
+
+      await provider.redirectToAuthorization(original)
+      expect(open).toHaveBeenLastCalledWith(original.href + '&cowork_ticket=fixture-ticket')
+      expect(original.searchParams.has('cowork_ticket')).toBe(false)
+    }
+  )
 
   it('rejects a callback with a mismatched state and consumes the saved state', async () => {
     const provider = makeProvider()

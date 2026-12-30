@@ -40,6 +40,7 @@ const skill = resource.extend({
   tagItems: z.array(facet).nullish()
 })
 const connector = resource.extend({
+  tenantId: z.unknown().optional(),
   transportType: z.string(),
   baseUrl: z.string().nullish(),
   configJson: z.string().nullish()
@@ -123,9 +124,9 @@ export class PersonalResourceClient {
     return items.filter(isActive)
   }
 
-  async getConnector(id: string) {
+  async getConnector(id: string, signal?: AbortSignal) {
     const resourceId = requireId(id)
-    const item = connector.parse(await this.json(`/api/v1/client/mcp/detail?id=${resourceId}`))
+    const item = connector.parse(await this.json(`/api/v1/client/mcp/detail?id=${resourceId}`, undefined, signal))
     if (!isActive(item) || item.id !== resourceId) throw new Error('连接器不可用')
     return item
   }

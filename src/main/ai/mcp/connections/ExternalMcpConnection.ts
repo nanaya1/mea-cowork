@@ -136,6 +136,13 @@ export async function createExternalMcpConnection({
   const authProvider = new McpOAuthClientProvider({
     serverUrlHash: oauthServerUrlHash(server.baseUrl || '')
   })
+  const { reference, baseUrl } = server
+  if (reference?.startsWith('cowork-resource:mcp:') && baseUrl) {
+    authProvider.resolveAuthorizationUrl = async (url, signal, discoveredEndpoint) => {
+      const { withManagedMcpTicket } = await import('@main/enterprise/personalResourceCatalog')
+      return withManagedMcpTicket(reference, baseUrl, url, signal, discoveredEndpoint)
+    }
+  }
   const headers = mergeHeaders(defaultAppHeaders(), server.headers)
   const useOAuth = prefersOAuth(server)
   logger.info('MCP connection configured', {
@@ -323,6 +330,7 @@ export async function createExternalMcpConnection({
       )
     }
     operation.lease.signal.throwIfAborted()
+    return operation.lease.signal
   }
 
   const releasePendingAuthorization = async (operation: AuthOperation, reason: unknown): Promise<void> => {

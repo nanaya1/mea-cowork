@@ -502,7 +502,7 @@ export class McpRuntimeService extends BaseService {
     }
     if (server.reference?.startsWith('cowork-resource:mcp:')) {
       const { assertPersonalConnectorAccess } = await import('@main/enterprise/personalResourceCatalog')
-      await assertPersonalConnectorAccess(server.reference)
+      await assertPersonalConnectorAccess(server.reference, signal)
       signal?.throwIfAborted()
     }
 
