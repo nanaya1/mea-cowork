@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import useSWR from 'swr'
 
 import {
   Avatar,
@@ -121,6 +122,12 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, loginOnly = false, pro
   const [avatarPopoverView, setAvatarPopoverView] = useState<AvatarPopoverView>('menu')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { t } = useTranslation()
+  const { data: personalStatus } = useSWR(
+    'enterprise.personal.status',
+    () => ipcApi.request('enterprise.personal.status'),
+    { shouldRetryOnError: false }
+  )
+  const enterpriseMode = personalStatus?.isolation === true
   const avatar = useAvatar()
   // [enterprise] T0 企业服务登录状态（登录走系统浏览器，回调经 meacowork://auth 深链）
   const {
@@ -308,7 +315,7 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, loginOnly = false, pro
             />
           </div>
         )}
-        {open && !profileOnly && (
+        {open && personalStatus && !profileOnly && !enterpriseMode && (
           <PersonalAccountActions
             editing={editingAccount}
             setEditing={loginOnly ? () => resolve({}) : setEditingAccount}
@@ -319,7 +326,7 @@ const PopupContainer: React.FC<Props> = ({ open, resolve, loginOnly = false, pro
         {!profileOnly &&
         !editingAccount &&
         orgLoadState !== 'loading' &&
-        (orgLoadState === 'error' || orgStatus?.phase === 'signed-in') ? (
+        (orgLoadState === 'error' || enterpriseMode || orgStatus?.phase === 'signed-in') ? (
           <RowFlex className="border-border-subtle border-t px-5 py-4">
             {orgLoadState === 'error' ? (
               <ColFlex className="w-full gap-2">

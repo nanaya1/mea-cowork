@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Dirent } from 'node:fs'
-import { copyFile, lstat, mkdir, opendir, readFile, stat } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, opendir, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 export interface TransferFile {
@@ -46,7 +46,7 @@ async function directorySize(root: string): Promise<number> {
     if (entry.isSymbolicLink()) continue
     if (entry.isDirectory()) total += await directorySize(child)
     else if (entry.isFile()) total += (await stat(child)).size
-    else throw new Error(`Refusing to copy unsupported filesystem entry: ${child}`)
+    else continue
   }
   return total
 }
@@ -54,8 +54,20 @@ async function directorySize(root: string): Promise<number> {
 export async function scanTransferTree(root: string, classify: TransferClassifier): Promise<TransferPlan> {
   const files: TransferFile[] = []
   const excluded: TransferExcluded[] = []
+  const canonicalRoot = await realpath(root)
+  const activeDirectories = new Set<string>()
+
+  const isWithinRoot = (candidate: string): boolean =>
+    candidate === canonicalRoot || candidate.startsWith(`${canonicalRoot}${path.sep}`)
 
   async function visit(directoryPath: string, relativeDirectory: string): Promise<void> {
+    const canonicalDirectory = await realpath(directoryPath)
+    if (!isWithinRoot(canonicalDirectory)) throw new Error(`Refusing to copy path outside source root: ${directoryPath}`)
+    if (activeDirectories.has(canonicalDirectory)) {
+      excluded.push({ path: relativeDirectory, category: 'symlink-cycle', size: 0 })
+      return
+    }
+    activeDirectories.add(canonicalDirectory)
     const directory = await opendir(directoryPath)
     const entries: Dirent<string>[] = []
     for await (const entry of directory) entries.push(entry)
@@ -64,9 +76,37 @@ export async function scanTransferTree(root: string, classify: TransferClassifie
     for (const entry of entries) {
       const absolute = path.join(directoryPath, entry.name)
       const relative = portableRelative(path.join(relativeDirectory, entry.name))
-      if (entry.isSymbolicLink()) throw new Error(`Refusing to copy symbolic link: ${absolute}`)
+      if (entry.isSymbolicLink()) {
+        const decision = classify(relative, true)
+        if (decision.action === 'exclude') {
+          excluded.push({ path: relative, category: decision.category, size: 0 })
+          continue
+        }
+        let target: string
+        try {
+          target = await realpath(absolute)
+        } catch {
+          excluded.push({ path: relative, category: 'symlink-broken', size: 0 })
+          continue
+        }
+        if (!isWithinRoot(target)) {
+          excluded.push({ path: relative, category: 'symlink-external', size: 0 })
+          continue
+        }
+        const targetStats = await lstat(target)
+        if (targetStats.isDirectory()) {
+          await visit(target, relative)
+        } else if (targetStats.isFile()) {
+          const size = targetStats.size
+          files.push({ path: relative, size, sha256: await hashFile(target) })
+        } else {
+          excluded.push({ path: relative, category: 'symlink-unsupported', size: 0 })
+        }
+        continue
+      }
       if (!entry.isDirectory() && !entry.isFile()) {
-        throw new Error(`Refusing to copy unsupported filesystem entry: ${absolute}`)
+        excluded.push({ path: relative, category: 'special-filesystem-entry', size: 0 })
+        continue
       }
       const decision = classify(relative, entry.isDirectory())
       if (decision.action === 'exclude') {
@@ -83,6 +123,7 @@ export async function scanTransferTree(root: string, classify: TransferClassifie
         files.push({ path: relative, size, sha256: await hashFile(absolute) })
       }
     }
+    activeDirectories.delete(canonicalDirectory)
   }
 
   const rootStats = await lstat(root)
@@ -102,10 +143,18 @@ export async function copyTransferPlan(
     const source = path.join(sourceRoot, ...file.path.split('/'))
     const target = path.join(targetRoot, ...file.path.split('/'))
     await mkdir(path.dirname(target), { recursive: true })
-    await copier(source, target)
-    const copied = await stat(target)
-    if (copied.size !== file.size || (await hashFile(target)) !== file.sha256) {
-      throw new Error(`Copied file verification failed: ${file.path}`)
+    let verified = false
+    let lastError: unknown
+    for (let attempt = 0; attempt < 2 && !verified; attempt++) {
+      try {
+        await copier(source, target)
+        const copied = await stat(target)
+        verified = copied.size === file.size && (await hashFile(target)) === file.sha256
+        if (!verified) lastError = new Error(`Copied file verification failed: ${file.path}`)
+      } catch (error) {
+        lastError = error
+      }
     }
+    if (!verified) throw lastError ?? new Error(`Copied file verification failed: ${file.path}`)
   }
 }

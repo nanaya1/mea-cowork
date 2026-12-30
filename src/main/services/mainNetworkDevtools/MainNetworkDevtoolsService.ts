@@ -18,6 +18,7 @@ const logger = loggerService.withContext('MainNetworkDevtoolsService')
 // Fixed localhost port the bundled DevTools panel connects to. Keep in sync with
 // resources/devtools/main-network/panel.js.
 const MAIN_NETWORK_DEVTOOLS_DEFAULT_PORT = 38997
+const MAIN_NETWORK_DEVTOOLS_PORT = resolveMainNetworkDevtoolsPort()
 
 const MAX_EVENTS = 1000
 const MAX_BODY_CHARS = 128 * 1024
@@ -170,7 +171,13 @@ export class MainNetworkDevtoolsService extends BaseService {
     try {
       await this.startWebSocketServer()
     } catch (error) {
-      logger.error('Failed to start Main Network DevTools websocket server', error as Error)
+      if (isAddressInUseError(error)) {
+        logger.warn(
+          `Main Network DevTools websocket server is already running on 127.0.0.1:${MAIN_NETWORK_DEVTOOLS_PORT}`
+        )
+      } else {
+        logger.error('Failed to start Main Network DevTools websocket server', error as Error)
+      }
     }
   }
 
@@ -496,12 +503,14 @@ export class MainNetworkDevtoolsService extends BaseService {
     this.broadcast({ type: 'event', event })
   }
 
-  private async startWebSocketServer(port = MAIN_NETWORK_DEVTOOLS_DEFAULT_PORT): Promise<number> {
+  private async startWebSocketServer(port = MAIN_NETWORK_DEVTOOLS_PORT): Promise<number> {
     const { WebSocketServer } = await import('ws')
     const server = new WebSocketServer({ host: '127.0.0.1', port })
 
     server.on('error', (error) => {
-      logger.error('Main Network DevTools websocket server error', error)
+      if (!isAddressInUseError(error)) {
+        logger.error('Main Network DevTools websocket server error', error)
+      }
     })
 
     server.on('connection', (socket, request) => {
@@ -884,6 +893,15 @@ function isSensitiveName(name: string, extraNames: readonly string[] | undefined
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function resolveMainNetworkDevtoolsPort(): number {
+  const configuredPort = Number.parseInt(process.env.MAIN_NETWORK_DEVTOOLS_PORT ?? '', 10)
+  return configuredPort >= 1 && configuredPort <= 65535 ? configuredPort : MAIN_NETWORK_DEVTOOLS_DEFAULT_PORT
+}
+
+function isAddressInUseError(error: unknown): error is NodeJS.ErrnoException {
+  return Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'EADDRINUSE')
 }
 
 function normalizeOrigin(origin: string): string {

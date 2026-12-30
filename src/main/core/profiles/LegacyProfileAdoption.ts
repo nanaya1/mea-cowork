@@ -21,7 +21,7 @@ export interface LegacyAdoptionManifestV1 {
   quarantine: Array<{ path: string; category: string; size: number }>
 }
 
-export type SqliteIntegrityValidator = (filePath: string) => Promise<void>
+export type SqliteIntegrityValidator = (filePath: string) => Promise<void | string>
 
 interface LegacyProfileAdoptionOptions {
   legacyRoot: string
@@ -38,12 +38,11 @@ const SENSITIVE = /^(?:Sensitive|Credentials|Session|Cookies)(?:\/|$)/i
 const ENTERPRISE_SESSION = /(?:^|\/)enterprise\/(?:org-session|session|credentials?)\.json$/i
 const AGENT_RUNTIME = /^Data\/Agents\/\.claude(?:\/|$)/i
 
-export async function validateSqliteIntegrity(filePath: string): Promise<void> {
+export async function validateSqliteIntegrity(filePath: string): Promise<string | void> {
   const database = new Database(filePath, { readonly: true, fileMustExist: true })
   try {
     const rows = database.pragma('integrity_check') as Array<Record<string, unknown>>
-    if (rows.length !== 1 || Object.values(rows[0])[0] !== 'ok')
-      throw new Error(`SQLite integrity check failed: ${filePath}`)
+    if (rows.length !== 1 || Object.values(rows[0])[0] !== 'ok') return 'integrity_check reported corruption'
   } finally {
     database.close()
   }

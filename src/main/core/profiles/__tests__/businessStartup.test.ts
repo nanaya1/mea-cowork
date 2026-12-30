@@ -106,6 +106,7 @@ vi.mock('../../../ipc', () => ({ registerIpc: vi.fn() }))
 vi.mock('../../../services/VersionService', () => ({ versionService: { recordCurrentVersion: vi.fn() } }))
 
 import { startBusinessRuntime } from '../businessStartup'
+import { runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'
 const serviceRegistryLoadedDuringImport = mocks.loadServiceRegistry.mock.calls.length > 0
 import type { ProfileLaunchContext } from '../ProfilePrebootCoordinator'
 import {
@@ -324,6 +325,12 @@ describe('同进程业务启动', () => {
     expect(mocks.recover).not.toHaveBeenCalled()
     expect(mocks.mark).toHaveBeenCalledWith(context)
     expect(profileBusinessAccessGate.isAllowed()).toBe(true)
+  })
+
+  it('业务启动不以隔离恢复会话身份运行备份恢复闸门，否则会在身份校验后立即 relaunch', async () => {
+    await startBusinessRuntime(context)
+    expect(runBackupRestoreGate).toHaveBeenCalledWith(false)
+    expect(runBackupRestoreGate).not.toHaveBeenCalledWith(true)
   })
 
   it('bootstrap 返回失败不能报告激活成功', async () => {

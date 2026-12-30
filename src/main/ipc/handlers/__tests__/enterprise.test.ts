@@ -1,11 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const { applicationGetMock } = vi.hoisted(() => ({
-  applicationGetMock: vi.fn()
+const { applicationGetMock, personalMocks } = vi.hoisted(() => ({
+  applicationGetMock: vi.fn(),
+  personalMocks: {
+    isProfileIsolationRuntime: vi.fn(() => false),
+    readPersonalProfileSelection: vi.fn(() => ({ kind: 'guest' }))
+  }
 }))
 
 vi.mock('@application', () => ({
   application: { get: applicationGetMock }
+}))
+vi.mock('@main/core/preboot/userDataLocation', () => ({
+  getPersonalDataRoot: vi.fn(() => '/mock/personalRoot'),
+  isProfileIsolationRuntime: personalMocks.isProfileIsolationRuntime
+}))
+vi.mock('@main/core/preboot/personalProfileSelection', () => ({
+  readPersonalProfileSelection: personalMocks.readPersonalProfileSelection
 }))
 
 import { enterpriseRequestSchemas, enterpriseStatusSchema } from '@shared/ipc/schemas/enterprise'
@@ -15,6 +26,22 @@ import { enterpriseHandlers } from '../enterprise'
 const ctx = { senderId: 'w1' }
 
 describe('enterprise 登录生命周期契约', () => {
+  it('profile 隔离运行时个人登录门禁不适用，且不触碰未初始化的个人数据根', async () => {
+    personalMocks.isProfileIsolationRuntime.mockReturnValueOnce(true)
+    await expect(enterpriseHandlers['enterprise.personal.status'](undefined, ctx)).resolves.toEqual({
+      signedIn: false,
+      expired: false,
+      isolation: true
+    })
+    expect(personalMocks.readPersonalProfileSelection).not.toHaveBeenCalled()
+    personalMocks.isProfileIsolationRuntime.mockReturnValueOnce(false)
+    await expect(enterpriseHandlers['enterprise.personal.status'](undefined, ctx)).resolves.toEqual({
+      signedIn: false,
+      expired: false
+    })
+    expect(personalMocks.readPersonalProfileSelection).toHaveBeenCalledOnce()
+  })
+
   it('取消输入严格校验 attemptId，输出保持布尔 ok', () => {
     const route = enterpriseRequestSchemas['enterprise.login.cancel']
     expect(route.input.parse({ attemptId: 'a1' })).toEqual({ attemptId: 'a1' })

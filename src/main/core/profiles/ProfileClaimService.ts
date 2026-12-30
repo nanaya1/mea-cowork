@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { copyFile, lstat, mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 import { ProfileControlStore } from './ProfileControlStore'
@@ -18,6 +18,7 @@ export type ProfileClaimCategory =
   | 'enterprise-resource'
   | 'sensitive'
   | 'runtime'
+  | 'sqlite-unreadable'
 
 export interface ProfileClaimPreviewItem {
   category: ProfileClaimCategory
@@ -29,20 +30,21 @@ export interface ProfileClaimPreviewItem {
 export type ProfileClaimPreview =
   | { status: 'already-claimed' }
   | { status: 'staged' }
-  | { status: 'unsupported'; reason: 'target-not-empty' }
+  | { status: 'unsupported'; reason: 'target-not-empty' | 'target-not-writable'; detail?: string }
   | {
       status: 'ready'
       previewId: string
       totalBytes: number
       included: ProfileClaimPreviewItem[]
       excluded: ProfileClaimPreviewItem[]
+      warnings?: string[]
     }
 
 interface ProfileClaimServiceOptions {
   localUserData: string
   targetUserData: string
   journalPath?: string
-  sqliteValidator?: (filePath: string) => Promise<void>
+  sqliteValidator?: (filePath: string) => Promise<void | string>
   rename?: (source: string, target: string) => Promise<void>
   confirmDurability?: ConstructorParameters<typeof ProfileControlStore<ProfileClaimJournalV1>>[2]
 }
@@ -50,6 +52,7 @@ interface ProfileClaimServiceOptions {
 interface StoredPreview {
   previewId: string
   plan: Awaited<ReturnType<typeof scanTransferTree>>
+  warnings: string[]
 }
 
 const NEVER_ALLOWED = new Set<ProfileClaimCategory>([
@@ -74,6 +77,14 @@ export class ProfileClaimService {
   }
 
   async preview(): Promise<ProfileClaimPreview> {
+    const writable = await this.canWriteTargetParent()
+    if (!writable) {
+      return {
+        status: 'unsupported',
+        reason: 'target-not-writable',
+        detail: `Migration skipped because the target profile path is not writable: ${this.options.targetUserData}`
+      }
+    }
     const recovered = await this.recoverInterruptedCopy()
     if (recovered === 'committed') return { status: 'already-claimed' }
     if (recovered === 'staged') return { status: 'staged' }
@@ -81,7 +92,7 @@ export class ProfileClaimService {
       return { status: 'unsupported', reason: 'target-not-empty' }
     }
     const previewId = randomUUID()
-    const plan = await scanTransferTree(this.options.localUserData, (relativePath, directory) => {
+    const classify = (relativePath: string, directory: boolean) => {
       if (directory && this.requiresLeafClassification(relativePath)) {
         return { action: 'include', category: 'business-data' }
       }
@@ -89,21 +100,52 @@ export class ProfileClaimService {
       return NEVER_ALLOWED.has(category) || category === 'api-key' || category === 'ordinary-config'
         ? { action: 'exclude', category }
         : { action: 'include', category }
-    })
+    }
+    let plan = await scanTransferTree(this.options.localUserData, classify)
+    let stable = false
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      const next = await scanTransferTree(this.options.localUserData, classify)
+      if (this.sameTransferSnapshot(plan, next)) {
+        stable = true
+        break
+      }
+      plan = next
+    }
+    if (!stable) throw new Error('Legacy source data did not stabilize before migration')
+    const warnings: string[] = plan.excluded
+      .filter((item) => item.category === 'special-filesystem-entry')
+      .map((item) => `${item.path}: special filesystem entry excluded`)
+    const files = [...plan.files]
+    const excluded = [...plan.excluded]
     if (this.options.sqliteValidator) {
-      for (const file of plan.files) {
+      for (const file of [...files]) {
         if (/\.(?:sqlite|sqlite3|db)$/i.test(file.path)) {
-          await this.options.sqliteValidator(path.join(this.options.localUserData, ...file.path.split('/')))
+          const filePath = path.join(this.options.localUserData, ...file.path.split('/'))
+          try {
+            const warning = await this.options.sqliteValidator(filePath)
+            if (warning) warnings.push(`${file.path}: ${warning}`)
+          } catch (error) {
+            files.splice(files.indexOf(file), 1)
+            excluded.push({
+              path: file.path,
+              category: 'sqlite-unreadable',
+              size: (await stat(filePath)).size
+            })
+            warnings.push(`${file.path}: SQLite could not be opened and was excluded (${String(error)})`)
+          }
         }
       }
     }
-    this.previewState = { previewId, plan }
+    const preparedPlan = { ...plan, files, excluded, totalBytes: files.reduce((total, file) => total + file.size, 0) }
+    this.previewState = { previewId, plan: preparedPlan, warnings }
     return {
       status: 'ready',
       previewId,
-      totalBytes: plan.totalBytes,
-      included: this.summarizeFiles(plan.files),
-      excluded: this.summarizeExcluded(plan.excluded)
+      totalBytes: preparedPlan.totalBytes,
+      included: this.summarizeFiles(preparedPlan.files),
+      excluded: this.summarizeExcluded(preparedPlan.excluded),
+      warnings
     }
   }
 
@@ -283,10 +325,98 @@ export class ProfileClaimService {
       const stats = await lstat(directory)
       if (stats.isSymbolicLink()) throw new Error(`Refusing profile claim symbolic link: ${directory}`)
       if (!stats.isDirectory()) return true
-      return (await readdir(directory)).length > 0
+      return this.hasBusinessData(directory, '')
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
       throw error
     }
+  }
+
+  private async canWriteTargetParent(): Promise<boolean> {
+    let current = this.options.targetUserData
+    while (true) {
+      try {
+        const stats = await lstat(current)
+        if (stats.isSymbolicLink()) return false
+        if (stats.isDirectory()) break
+        return false
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+        const parent = path.dirname(current)
+        if (parent === current) return false
+        current = parent
+      }
+    }
+    const probe = path.join(current, `.profile-claim-write-${randomUUID()}.tmp`)
+    try {
+      await writeFile(probe, '')
+      await rm(probe, { force: true })
+      return true
+    } catch {
+      await rm(probe, { force: true }).catch(() => undefined)
+      return false
+    }
+  }
+
+  private async hasBusinessData(directory: string, relativeDirectory: string): Promise<boolean> {
+    const ignoredRuntimeRoots = new Set([
+      'Cache',
+      'Code Cache',
+      'Crashpad',
+      'DawnGraphiteCache',
+      'DawnWebGPUCache',
+      'GPUCache',
+      'IndexedDB',
+      'Local State',
+      'Local Storage',
+      'Network Persistent State',
+      'Preferences',
+      'Session Storage',
+      'Service Worker',
+      'Shared Dictionary',
+      'SingletonCookie',
+      'SingletonLock',
+      'SingletonSocket',
+      'TransportSecurity',
+      'WebStorage',
+      'defaultSessionData',
+      'logs',
+      'sessionData',
+      'temp',
+      'crashDumps',
+      'users',
+      'Partitions'
+    ])
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const relative = relativeDirectory ? path.join(relativeDirectory, entry.name) : entry.name
+      if (!relativeDirectory && ignoredRuntimeRoots.has(entry.name)) continue
+      if (!relativeDirectory && entry.name === 'Data') return true
+      if (entry.isSymbolicLink()) throw new Error(`Refusing profile claim symbolic link: ${path.join(directory, entry.name)}`)
+      if (entry.isDirectory()) {
+        if (await this.hasBusinessData(path.join(directory, entry.name), relative)) return true
+      } else if (entry.isFile()) {
+        if (!relativeDirectory && /^(?:\.updaterId|window-state\.json)$/i.test(entry.name)) continue
+        return true
+      } else {
+        return true
+      }
+    }
+    return false
+  }
+
+  private sameTransferSnapshot(
+    left: Awaited<ReturnType<typeof scanTransferTree>>,
+    right: Awaited<ReturnType<typeof scanTransferTree>>
+  ): boolean {
+    if (left.files.length !== right.files.length || left.excluded.length !== right.excluded.length) return false
+    const filesEqual = left.files.every((file, index) => {
+      const other = right.files[index]
+      return file.path === other.path && file.size === other.size && file.sha256 === other.sha256
+    })
+    if (!filesEqual) return false
+    return left.excluded.every((item, index) => {
+      const other = right.excluded[index]
+      return item.path === other.path && item.category === other.category && item.size === other.size
+    })
   }
 }

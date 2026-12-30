@@ -478,7 +478,17 @@ function verifyHash(filePath, expected) {
 }
 
 function chmodExec(filePath) {
-  if (process.platform !== 'win32') fs.chmodSync(filePath, 0o755)
+  if (process.platform === 'win32') return
+
+  try {
+    fs.chmodSync(filePath, 0o755)
+  } catch (error) {
+    // A shared cache can be read-only in restricted development environments.
+    // If the cached binary is already executable, its mode does not need to be
+    // changed for the bundle to work.
+    const mode = fs.statSync(filePath).mode
+    if ((mode & 0o111) === 0) throw error
+  }
 }
 
 function isUpToDate(binaryPaths, versionPath, expectedVersion) {

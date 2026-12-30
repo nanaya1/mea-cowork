@@ -77,6 +77,12 @@ export function resolveRendererEdition(value: string | undefined): AppEdition {
 }
 
 const DEFAULT_XUELANG_API_ORIGIN = 'https://api.xuelanglm.com'
+const DEFAULT_RENDERER_DEV_SERVER_PORT = 5173
+
+function resolveRendererDevServerPort(): number {
+  const configuredPort = Number.parseInt(process.env.MAIN_RENDERER_PORT ?? '', 10)
+  return configuredPort >= 1 && configuredPort <= 65535 ? configuredPort : DEFAULT_RENDERER_DEV_SERVER_PORT
+}
 
 /**
  * Resolve the Xuelang gateway origin for a custom deployment build.
@@ -311,6 +317,10 @@ export default defineConfig({
     }
   },
   renderer: {
+    server: {
+      port: resolveRendererDevServerPort(),
+      strictPort: true
+    },
     define: {
       __APP_EDITION__: JSON.stringify(rendererEdition),
       __XUELANG_API_ORIGIN__: JSON.stringify(xuelangApiOrigin),

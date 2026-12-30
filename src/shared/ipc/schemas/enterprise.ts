@@ -139,7 +139,12 @@ export const enterpriseRequestSchemas = {
   }),
   'enterprise.personal.status': defineRoute({
     input: z.void(),
-    output: z.strictObject({ signedIn: z.boolean(), expired: z.boolean().optional() })
+    output: z.strictObject({
+      signedIn: z.boolean(),
+      expired: z.boolean().optional(),
+      /** True when the personal sign-in gate does not apply (enterprise profile isolation). */
+      isolation: z.boolean().optional()
+    })
   }),
   'enterprise.personal.oauth_start': defineRoute({
     input: z.void(),

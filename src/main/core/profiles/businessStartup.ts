@@ -275,7 +275,14 @@ async function completeBusinessStartup(
   // Backup-restore gate: swap in a staged restored DB (if any) before the v2
   // migration gate reads the DB. Never throws; on any failure the old DB
   // stays live and the app starts normally.
-  await runBackupRestoreGate(Boolean(context))
+  //
+  // The second argument means "this launch is the isolated restore session and
+  // must relaunch once its journal is consumed". Profile isolation never
+  // prepares such a session (main.ts passes `false` to prepareBackupRestoreSession
+  // when isolation is enabled), so this gate always runs in normal mode here.
+  // Passing `Boolean(context)` made every business launch relaunch right after
+  // the identity check.
+  await runBackupRestoreGate(false)
   // 'handled' = migration window took over OR fatal error already quit the app.
   const migrationResult = await runV2MigrationGate()
   if (migrationResult === 'handled') {

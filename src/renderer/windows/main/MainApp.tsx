@@ -123,7 +123,7 @@ export function MainWindowContent(): React.ReactElement {
   }, [needsProfileCheck])
   const showOnboarding = providerSetupStatus === 'pending' && isAccountSpace === false
   */
-  const [account, setAccount] = useState<{ signedIn: boolean; expired?: boolean }>()
+  const [account, setAccount] = useState<{ signedIn: boolean; expired?: boolean; isolation?: boolean }>()
   useEffect(() => {
     let active = true
     document.getElementById('spinner')?.remove()
@@ -161,7 +161,8 @@ export function MainWindowContent(): React.ReactElement {
   )
 
   if (!account) return <BootFallback />
-  if (!account.signedIn) return <BootFallback />
+  // 企业版（profile 隔离）在打开主窗口前已完成 Java 身份校验，个人版登录门禁不适用。
+  if (!account.isolation && !account.signedIn) return <BootFallback />
   return (
     <TabsProvider initialDefaultTab={initialDefaultTab}>
       <PersonalModelPreparationNotice />

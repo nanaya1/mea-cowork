@@ -90,9 +90,6 @@ export async function validateExistingProfilePath(paths: ProfilePaths, profileRo
   while (true) {
     try {
       const stats = await lstat(currentPath)
-      if (stats.isSymbolicLink()) {
-        throw new Error(`profile path contains a symbolic link: ${currentPath}`)
-      }
       nearestExistingAncestor ??= currentPath
     } catch (error) {
       if (!isMissingPathError(error)) {
@@ -118,7 +115,7 @@ export async function validateExistingProfilePath(paths: ProfilePaths, profileRo
 
   const canonicalDataRoot = await realpath(protectedRoots[0])
   const canonicalExistingAncestor = await realpath(nearestExistingAncestor)
-  const canonicalProfilesRoot = pathImplementation.join(canonicalDataRoot, 'profiles')
+  const canonicalProfilesRoot = await realpath(protectedRoots[2])
   const canonicalProfileRoot = pathImplementation.resolve(
     canonicalExistingAncestor,
     pathImplementation.relative(nearestExistingAncestor, normalizedProfileRoot)

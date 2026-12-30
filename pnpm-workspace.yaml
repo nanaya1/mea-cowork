@@ -143,6 +143,7 @@ patchedDependencies:
   "@modelcontextprotocol/client@2.3.0": patches/@modelcontextprotocol__client@2.3.0.patch
 
 allowBuilds:
+  '@deepseek-ai/dsh-subprocess-local': set this to true or false
   "@google/genai": false
   # Local prepare installs prek on demand; CI does not need the Git hook binary.
   "@j178/prek": false
@@ -154,8 +155,10 @@ allowBuilds:
   electron: true
   electron-winstaller: true
   esbuild: true
+  koffi: set this to true or false
   msw: true
   node-mac-permissions: true
+  node-pty: set this to true or false
   onnxruntime-node: true
   protobufjs: true
   registry-js: true

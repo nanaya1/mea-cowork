@@ -4,6 +4,8 @@ import path from 'node:path'
 import { app, dialog } from 'electron'
 
 import { loggerService } from '@logger'
+// eslint-disable-next-line barrel/closed -- preboot 最底层不能经 profiles barrel 提前加载服务注册表。
+import { isProfileIsolationEnabled } from '@main/core/profiles/ProfileFeatureFlag'
 import {
   BOOT_CONFIG_PATH,
   DEV_PROFILE_ROOT,
@@ -21,6 +23,20 @@ import { readPersonalProfileSelection, recoverPersonalProfileCommit } from './pe
 
 const logger = loggerService.withContext('Preboot')
 let personalDataRoot: string | undefined
+
+/**
+ * Whether this process runs with enterprise profile isolation. In that mode the
+ * personal profile location is never activated (`main.ts` skips
+ * `requirePersonalProfileLocation()`), so every personal-edition surface that
+ * reads the personal data root must short-circuit instead of throwing.
+ */
+export function isProfileIsolationRuntime(): boolean {
+  return isProfileIsolationEnabled({
+    isPackaged: app.isPackaged,
+    profileIsolationEnabled: bootConfigService.get('app.profile_isolation_enabled'),
+    env: process.env
+  })
+}
 export interface PersonalDataSpace {
   root: string
   kind: 'guest' | 'account'
@@ -39,6 +55,15 @@ export function isPersonalAccountSpace(): boolean {
 export function getPersonalDataRoot(): string {
   if (!personalDataRoot) throw new Error('Personal data root has not been initialized')
   return personalDataRoot
+}
+
+/**
+ * Data root for the "app data path" surface (settings, diagnostics, backups).
+ * Profile-isolated runs have no personal data root; their equivalent is the
+ * active profile's userData, which is where the user's data actually lives.
+ */
+export function getAppDataPath(): string {
+  return personalDataRoot ?? app.getPath('userData')
 }
 
 export function getPersonalBackupScope(): string {

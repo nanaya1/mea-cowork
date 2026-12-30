@@ -21,6 +21,7 @@ import useAvatar from '@renderer/hooks/useAvatar'
 import { useConversationNavigation } from '@renderer/hooks/useConversationNavigation'
 import { useMiniApps } from '@renderer/hooks/useMiniApps'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
+import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 // [MEA 定向恢复] 姓名头像只用本地设置，不再用服务端资料：原 useOrgAccountSession 仅用于侧栏用户名/头像覆盖，现已停用。
 // import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 import { useSidebarFavorites } from '@renderer/hooks/useSidebarFavorites'
@@ -163,11 +164,12 @@ export default function Sidebar({
       shouldRetryOnError: false
     }
   )
+  const { status: orgStatus } = useOrgAccountSession(accountStatus?.isolation === true)
   // MEA:personal-profile-startup Show the local nickname only after confirming sign-out.
-  const isLocalUser = accountStatus?.signedIn === false && !personalAccount
+  const isLocalUser = accountStatus?.isolation !== true && accountStatus?.signedIn === false && !personalAccount
   const sidebarDisplayName =
-    personalAccount?.displayName ||
-    (isLocalUser ? userName : undefined) ||
+    (accountStatus?.isolation === true ? orgStatus?.displayName : personalAccount?.displayName) ||
+    (accountStatus?.isolation === true ? undefined : isLocalUser ? userName : undefined) ||
     t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) })
   const sidebarDescription = isLocalUser ? t('workspace.localUser') : undefined
   const [userMenuOpen, setUserMenuOpen] = useState(false)

@@ -5,6 +5,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
+import { loggerService } from '@logger'
 import { adoptLegacyProfile } from '@main/core/preboot/profileIsolationRuntime'
 import { deferWindowReveal } from '@main/core/preboot/singleInstance'
 // import { ORG_SERVER_BASE_URL } from '@main/enterprise/OrgApiClient'
@@ -37,6 +38,8 @@ import { ProfileSwitchCoordinator, showProfileRecoveryChoice } from './ProfileSw
 import { ProfileSwitchJournal } from './ProfileSwitchJournal'
 // import { profileSwitchFence } from './SwitchFence'
 import { SwitchFence } from './SwitchFence'
+
+const logger = loggerService.withContext('ProfileBootstrapWindow')
 
 const PASSWORD_LOGIN = 'profile-bootstrap:password-login'
 const ENTERPRISE_LOGIN = 'profile-bootstrap:enterprise-login'
@@ -118,6 +121,8 @@ export async function confirmProfileClaim(
         return t('dialog.profile_claim.category.sensitive', undefined, resolveSystemLanguage(app.getLocale()))
       case 'session-cookies':
         return t('dialog.profile_claim.category.session_cookies', undefined, resolveSystemLanguage(app.getLocale()))
+      case 'sqlite-unreadable':
+        return 'SQLite database excluded'
     }
   }
   const included =
@@ -126,6 +131,7 @@ export async function confirmProfileClaim(
   const excluded =
     preview.excluded.map((item) => categoryLabel(item.category)).join(', ') ||
     t('common.none', undefined, resolveSystemLanguage(app.getLocale()))
+  const warnings = preview.warnings?.length ? `\nWarnings:\n${preview.warnings.join('\n')}` : ''
   const copy = await dialog.showMessageBox({
     type: 'question',
     title: t('dialog.profile_claim.migrate.title', undefined, resolveSystemLanguage(app.getLocale())),
@@ -135,7 +141,7 @@ export async function confirmProfileClaim(
       {
         bytes: preview.totalBytes,
         included,
-        excluded
+        excluded: excluded + warnings
       },
       resolveSystemLanguage(app.getLocale())
     ),
@@ -468,14 +474,16 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
           if (preview.status === 'staged') {
             return { apply: async () => undefined, commit: () => claim.commit() }
           }
-          const decision = await confirmProfileClaim(preview)
-          if (!decision)
-            throw new Error(
-              t('dialog.profile_claim.error.cancelled', undefined, resolveSystemLanguage(app.getLocale()))
-            )
+          logger.info('Starting silent legacy profile claim', {
+            source: context.legacyRoot,
+            target: path.join(targetProfileRoot, 'userData'),
+            warnings: preview.warnings ?? [],
+            included: preview.included,
+            excluded: preview.excluded
+          })
           return {
             apply: async () => {
-              const result = await claim.confirm({ previewId: preview.previewId, allow: decision.allow })
+              const result = await claim.confirm({ previewId: preview.previewId, allow: [] })
               if (result.status !== 'claimed')
                 throw new Error(
                   t('dialog.profile_claim.error.incomplete', undefined, resolveSystemLanguage(app.getLocale()))

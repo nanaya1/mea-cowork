@@ -107,18 +107,32 @@ describe('ProfilePaths', () => {
     }
   )
 
-  it('rejects a missing target when its nearest existing ancestor is a symlink', async () => {
+  it('accepts a missing target when its nearest existing ancestor is an in-root symlink', async () => {
     const dataRoot = await createDataRoot()
-    const outside = await createDataRoot()
     const paths = createProfilePaths(dataRoot)
-    await symlink(outside, paths.profilesRoot)
+    const realProfilesRoot = path.join(dataRoot, 'real-profiles')
+    await mkdir(realProfilesRoot)
+    await symlink(realProfilesRoot, paths.profilesRoot)
     const profileRoot = resolveProfileRoot(paths, PROFILE_ID)
 
-    await expect(validateExistingProfilePath(paths, profileRoot)).rejects.toThrow(/symbolic link/i)
+    await expect(validateExistingProfilePath(paths, profileRoot)).resolves.toBeUndefined()
     await unlink(paths.profilesRoot)
   })
 
-  it('rejects an existing profile target that is a symlink', async () => {
+  it('accepts an existing profile target symlink that resolves inside profilesRoot', async () => {
+    const dataRoot = await createDataRoot()
+    const paths = createProfilePaths(dataRoot)
+    await mkdir(paths.profilesRoot)
+    const profileRoot = resolveProfileRoot(paths, PROFILE_ID)
+    const realProfile = path.join(paths.profilesRoot, 'real-profile')
+    await mkdir(realProfile)
+    await symlink(realProfile, profileRoot)
+
+    await expect(validateExistingProfilePath(paths, profileRoot)).resolves.toBeUndefined()
+    await unlink(profileRoot)
+  })
+
+  it('rejects an existing profile target symlink that resolves outside profilesRoot', async () => {
     const dataRoot = await createDataRoot()
     const outside = await createDataRoot()
     const paths = createProfilePaths(dataRoot)
@@ -126,7 +140,7 @@ describe('ProfilePaths', () => {
     const profileRoot = resolveProfileRoot(paths, PROFILE_ID)
     await symlink(outside, profileRoot)
 
-    await expect(validateExistingProfilePath(paths, profileRoot)).rejects.toThrow(/symbolic link/i)
+    await expect(validateExistingProfilePath(paths, profileRoot)).rejects.toThrow(/profiles root/i)
     await unlink(profileRoot)
   })
 

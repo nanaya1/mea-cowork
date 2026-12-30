@@ -12,6 +12,16 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn()
 }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: mocks.request } }))
+vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
+  useOrgAccountSession: () => ({
+    status: null,
+    loadState: 'ready',
+    login: vi.fn(),
+    logout: vi.fn(),
+    isLoggingIn: false,
+    isLoggingOut: false
+  })
+}))
 vi.mock('@renderer/services/toast', () => ({ toast: mocks }))
 vi.mock('../../UserPopup', () => ({ default: { show: mocks.show } }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))

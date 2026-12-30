@@ -92,14 +92,29 @@ describe('ProfileClaimService', () => {
     })
   })
 
-  it('validates SQLite business data before offering migration', async () => {
+  it('continues migration with an integrity warning', async () => {
     const { localUserData, targetUserData } = await fixture()
     const sqliteValidator = vi.fn().mockRejectedValue(new Error('SQLite integrity check failed'))
     const service = new ProfileClaimService({ localUserData, targetUserData, sqliteValidator })
 
-    await expect(service.preview()).rejects.toThrow('SQLite integrity check failed')
+    const preview = await service.preview()
+    expect(preview).toMatchObject({ status: 'ready', warnings: [expect.stringContaining('SQLite could not be opened')] })
     expect(sqliteValidator).toHaveBeenCalledWith(path.join(localUserData, 'Data', 'app.db'))
-    await expect(access(targetUserData)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(preview.status === 'ready' && preview.excluded).toEqual(
+      expect.arrayContaining([expect.objectContaining({ category: 'sqlite-unreadable', path: 'Data/app.db' })])
+    )
+  })
+
+  it('keeps an integrity warning without excluding a readable SQLite file', async () => {
+    const { localUserData, targetUserData } = await fixture()
+    const sqliteValidator = vi.fn().mockResolvedValue('integrity_check reported corruption')
+    const service = new ProfileClaimService({ localUserData, targetUserData, sqliteValidator })
+
+    const preview = await service.preview()
+    expect(preview).toMatchObject({ status: 'ready', warnings: [expect.stringContaining('integrity_check')] })
+    expect(preview.status === 'ready' && preview.excluded).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ category: 'sqlite-unreadable' })])
+    )
   })
 
   it('copies only previewed business data after explicit confirmation and preserves local', async () => {
@@ -136,6 +151,29 @@ describe('ProfileClaimService', () => {
     await expect(access(path.join(targetUserData, 'Data', 'Agents', '.claude'))).rejects.toMatchObject({
       code: 'ENOENT'
     })
+  })
+
+  it('expands an in-root directory symlink into an ordinary directory in the claimed profile', async () => {
+    const { localUserData, targetUserData } = await fixture()
+    const sharedSkill = path.join(localUserData, 'Data', 'Skills', 'text_to_cad')
+    await mkdir(sharedSkill, { recursive: true })
+    await writeFile(path.join(sharedSkill, 'SKILL.md'), 'skill content')
+    const linkedSkill = path.join(localUserData, 'Data', 'Agents', 'agent-1', '.claude', 'skills', 'text_to_cad')
+    await mkdir(path.dirname(linkedSkill), { recursive: true })
+    await symlink(sharedSkill, linkedSkill, 'dir')
+
+    const service = new ProfileClaimService({ localUserData, targetUserData })
+    const preview = await service.preview()
+    expect(preview.status).toBe('ready')
+    if (preview.status !== 'ready') throw new Error('expected ready preview')
+    await service.confirm({ previewId: preview.previewId, allow: [] })
+
+    await expect(readFile(path.join(targetUserData, 'Data', 'Agents', 'agent-1', '.claude', 'skills', 'text_to_cad', 'SKILL.md'), 'utf8')).resolves.toBe('skill content')
+    const targetLink = path.join(targetUserData, 'Data', 'Agents', 'agent-1', '.claude', 'skills', 'text_to_cad')
+    await expect(import('node:fs/promises').then(({ lstat }) => lstat(targetLink))).resolves.toMatchObject({
+      isSymbolicLink: expect.any(Function)
+    })
+    expect((await import('node:fs/promises').then(({ lstat }) => lstat(targetLink))).isSymbolicLink()).toBe(false)
   })
 
   it('allows ordinary config/API key only with the matching explicit option', async () => {
@@ -194,6 +232,45 @@ describe('ProfileClaimService', () => {
     await expect(service.preview()).resolves.toEqual({ status: 'unsupported', reason: 'target-not-empty' })
     await expect(readFile(path.join(targetUserData, 'existing'), 'utf8')).resolves.toBe('keep')
   })
+
+  it('allows a target containing only Electron initialization files', async () => {
+    const { localUserData, targetUserData } = await fixture()
+    await mkdir(path.join(targetUserData, 'Cache'), { recursive: true })
+    await mkdir(path.join(targetUserData, 'logs'), { recursive: true })
+    await writeFile(path.join(targetUserData, 'Preferences'), '{}')
+    await writeFile(path.join(targetUserData, 'Cache', 'index'), 'runtime')
+
+    await expect(new ProfileClaimService({ localUserData, targetUserData }).preview()).resolves.toMatchObject({
+      status: 'ready'
+    })
+  })
+
+  it('skips migration when the target parent is not writable', async () => {
+    const { localUserData, targetUserData } = await fixture()
+    const targetParent = path.dirname(targetUserData)
+    await rm(targetParent, { recursive: true, force: true })
+    await writeFile(targetParent, 'not a directory')
+
+    await expect(new ProfileClaimService({ localUserData, targetUserData }).preview()).resolves.toEqual({
+      status: 'unsupported',
+      reason: 'target-not-writable',
+      detail: expect.stringContaining('not writable')
+    })
+  })
+
+  it.each(['Data', 'cherrystudio.sqlite', 'business.txt'])(
+    'rejects a target that already contains business data %s',
+    async (entry) => {
+      const { localUserData, targetUserData } = await fixture()
+      if (entry === 'Data') await mkdir(path.join(targetUserData, entry), { recursive: true })
+      else await writeFile(path.join(targetUserData, entry), 'business')
+
+      await expect(new ProfileClaimService({ localUserData, targetUserData }).preview()).resolves.toEqual({
+        status: 'unsupported',
+        reason: 'target-not-empty'
+      })
+    }
+  )
 
   it('continues migration when Windows cannot confirm directory fsync durability', async () => {
     const { localUserData, targetUserData } = await fixture()

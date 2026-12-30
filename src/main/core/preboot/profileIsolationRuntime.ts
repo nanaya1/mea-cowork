@@ -28,6 +28,7 @@ import { OrgCredentialStore } from '@main/enterprise/OrgCredentialStore'
 import { createStartupCurrentUserTransport, type ElectronSessionLike } from '@main/enterprise/orgCurrentUserTransport'
 
 import { acquireDataRootLock, releaseDataRootLock } from './dataRootLock'
+import { hasUsableLegacyUserData } from './legacyDataProbe'
 import { applyProfileIsolationPaths, lockProfileDataRoot, resolveProfileDataRoot } from './profileIsolationPreboot'
 import { getLegacyNormalizedExecutablePath, getNormalizedExecutablePath } from './userDataLocation'
 
@@ -106,7 +107,7 @@ export async function initializeLockedProfileIsolation(
   const coordinator = new ProfilePrebootCoordinator({
     dataRoot,
     legacyRoot,
-    legacyDataExists: async () => fs.existsSync(path.join(legacyRoot, 'Data')),
+    legacyDataExists: async () => hasUsableLegacyUserData(legacyRoot),
     cleanupCommittedSource: async (profileRoot) => {
       // await rm(path.join(profileRoot, 'userData', 'Sensitive', 'Enterprise', 'org-session.json.quarantine'), { force: true })
       await OrgCredentialStore.forJava(profileRoot).discardQuarantined()

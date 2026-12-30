@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -124,6 +125,39 @@ describe('ProfilePrebootCoordinator', () => {
     await expect(readFile(path.join(dataRoot, 'control', 'active-profile.json'), 'utf8')).resolves.toContain(
       'signed-out'
     )
+  })
+
+  it.each(['missing-root', 'file-root', 'directory-without-Data'])(
+    'does not attach a legacy root or trigger migration when the old source is %s',
+    async (sourceKind) => {
+      const dataRoot = await createDataRoot()
+      const legacyRoot = path.join(dataRoot, sourceKind)
+      if (sourceKind === 'file-root') await writeFile(legacyRoot, 'not a directory')
+      else if (sourceKind === 'directory-without-Data') await mkdir(legacyRoot, { recursive: true })
+
+      const context = await new ProfilePrebootCoordinator({
+        dataRoot,
+        legacyRoot,
+        legacyDataExists: async () => existsSync(path.join(legacyRoot, 'Data'))
+      }).initialize()
+
+      expect(context).toMatchObject({ mode: 'signed-out', profileId: 'signed-out' })
+      expect(context.legacyRoot).toBeUndefined()
+    }
+  )
+
+  it('attaches a legacy root only when the old source contains Data', async () => {
+    const dataRoot = await createDataRoot()
+    const legacyRoot = path.join(dataRoot, 'legacy-with-data')
+    await mkdir(path.join(legacyRoot, 'Data'), { recursive: true })
+
+    const context = await new ProfilePrebootCoordinator({
+      dataRoot,
+      legacyRoot,
+      legacyDataExists: async () => existsSync(path.join(legacyRoot, 'Data'))
+    }).initialize()
+
+    expect(context).toMatchObject({ mode: 'signed-out', profileId: 'signed-out', legacyRoot })
   })
 
   it('commits a staged legacy claim for the active authenticated profile before business startup', async () => {

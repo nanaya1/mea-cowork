@@ -3,7 +3,7 @@ import { shell } from 'electron'
 import { application } from '@application'
 import { providerService } from '@data/services/ProviderService'
 import { readPersonalProfileSelection } from '@main/core/preboot/personalProfileSelection'
-import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
+import { getPersonalDataRoot, isProfileIsolationRuntime } from '@main/core/preboot/userDataLocation'
 import {
   cancelPersonalOAuth,
   getPersonalOAuthStatus,
@@ -36,7 +36,8 @@ import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { enterpriseRequestSchemas } from '@shared/ipc/schemas/enterprise'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
-const isPersonalAccount = () => readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account'
+const isPersonalAccount = () =>
+  !isProfileIsolationRuntime() && readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account'
 
 // [enterprise] T0 企业扩展 IPC 处理器。实现主体在 @main/enterprise/*。
 export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas> = {
@@ -58,10 +59,16 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   'enterprise.personal.authorize_display_name': async () => authorizePersonalDisplayNameEditing(),
   'enterprise.personal.phone': async () => getPersonalAccountPhone(),
   'enterprise.personal.details': async () => getPersonalAccountDetails(),
-  'enterprise.personal.status': async () => ({
-    signedIn: readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account',
-    expired: wasPersonalLoginExpired()
-  }),
+  'enterprise.personal.status': async () => {
+    // Profile-isolated (enterprise) runs are authenticated by the Java profile
+    // gate before the main window opens; the personal sign-in gate does not apply
+    // and the personal data root is never initialized there.
+    if (isProfileIsolationRuntime()) return { signedIn: false, expired: false, isolation: true }
+    return {
+      signedIn: readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account',
+      expired: wasPersonalLoginExpired()
+    }
+  },
   'enterprise.personal.oauth_start': async () =>
     startPersonalOAuth(
       async (profile) =>
