@@ -115,6 +115,7 @@ describe('ProviderRegistryUpdaterService.check', () => {
   beforeEach(() => {
     netFetchMock.mockReset()
     getCatalogVersionMock.mockReset()
+    getRegistryFallbacksMock.mockReset().mockReturnValue([])
     notifyDataChangeMock.mockReset()
     probeOverrideSnapshotMock.mockReset().mockReturnValue(null)
     readActiveManifestMock.mockReset()
@@ -409,7 +410,10 @@ describe('ProviderRegistryUpdaterService.check (real filesystem)', () => {
         return response('', false)
       })
 
-      const updater = new RealUpdaterService()
+      class RealFilesystemRegistryUpdater extends RealUpdaterService {
+        protected override readonly registryRoot = 'https://registry.example'
+      }
+      const updater = new RealFilesystemRegistryUpdater()
       await updater.check()
 
       expect(probeOverrideSnapshot()).toBeNull()

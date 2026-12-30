@@ -1,6 +1,7 @@
 import { shell } from 'electron'
 import * as z from 'zod'
 
+import { reportClientAuthFailure } from '@main/services/clientAnalytics/ClientAnalyticsBridge'
 import { LoopbackCallbackTransport } from '@main/services/oauth/runtime/LoopbackCallbackTransport'
 import { PkceOAuthClient } from '@main/services/oauth/runtime/PkceOAuthClient'
 
@@ -186,7 +187,10 @@ export async function startPersonalOAuth(activate: (session: PersonalOAuthSessio
   attempt = active
   lastError = null
   const timeout = setTimeout(() => {
-    if (cancelPersonalOAuth(active.id)) lastError = 'timeout'
+    if (cancelPersonalOAuth(active.id)) {
+      lastError = 'timeout'
+      reportClientAuthFailure('callback', 'TIMEOUT')
+    }
   }, oauthTimeout)
   timeout.unref()
   active.controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
@@ -207,17 +211,20 @@ async function finishPersonalOAuth(
 ): Promise<void> {
   let credential: PersonalOAuthCredential | undefined
   let activated = false
+  let failureStage: 'callback' | 'token' | 'profile' | 'session' = 'callback'
   try {
     const code = await codeResult
     if (attempt !== active || active.controller.signal.aborted) return
     active.phase = 'authorizing'
     transport.close()
     const signal = active.controller.signal
+    failureStage = 'token'
     credential = await requestTokens(
       active.config,
       { grant_type: 'authorization_code', code, code_verifier: active.verifier, redirect_uri: callbackUri },
       signal
     )
+    failureStage = 'profile'
     const response = await fetch(`${active.config.origin}/api/v1/client/user/self`, {
       redirect: 'error',
       headers: { Authorization: `Bearer ${credential.accessToken}` },
@@ -227,6 +234,7 @@ async function finishPersonalOAuth(
     const account = identitySchema.parse(await response.json())
     if (attempt !== active || signal.aborted) return
     active.phase = 'activating'
+    failureStage = 'session'
     activated = await activate({
       credential,
       serverInstanceId: account.serverInstanceId,
@@ -234,9 +242,23 @@ async function finishPersonalOAuth(
       username: account.username,
       displayName: account.showName?.trim() || undefined
     })
-    if (!activated) lastError = 'failed'
+    if (!activated) {
+      reportClientAuthFailure('session', 'SESSION_FAILED')
+      lastError = 'failed'
+    }
   } catch (error) {
     if (attempt === active) {
+      const errorCode =
+        error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+          ? 'TIMEOUT'
+          : error instanceof TypeError
+            ? 'NETWORK_ERROR'
+            : failureStage === 'session'
+              ? 'SESSION_FAILED'
+              : failureStage === 'token' || failureStage === 'profile'
+                ? 'REQUEST_FAILED'
+                : 'UNKNOWN'
+      reportClientAuthFailure(failureStage, errorCode)
       lastError = error instanceof Error && error.message.endsWith(': access_denied') ? 'denied' : 'failed'
     }
   } finally {

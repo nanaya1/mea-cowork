@@ -21,14 +21,14 @@ describe('tool result image resource projection', () => {
         output.content[0],
         {
           type: 'resource_link',
-          uri: 'cherry-media://tool-result/topic%3A1/message%2F1/call%201/0',
+          uri: 'meacowork-media://tool-result/topic%3A1/message%2F1/call%201/0',
           name: 'image',
           mimeType: 'image/png'
         },
         output.content[2],
         {
           type: 'resource_link',
-          uri: 'cherry-media://tool-result/topic%3A1/message%2F1/call%201/1',
+          uri: 'meacowork-media://tool-result/topic%3A1/message%2F1/call%201/1',
           name: 'image',
           mimeType: 'image/jpeg'
         }
@@ -38,12 +38,14 @@ describe('tool result image resource projection', () => {
   })
 
   it('decodes only complete bounded image identities', () => {
-    expect(parseToolResultImageUrl(new URL('cherry-media://tool-result/topic%3A1/message%2F1/call%201/0'))).toEqual({
+    expect(parseToolResultImageUrl(new URL('meacowork-media://tool-result/topic%3A1/message%2F1/call%201/0'))).toEqual({
       ...ref,
       imageIndex: 0
     })
     expect(
-      parseToolResultImageUrl(new URL('cherry-media://tool-result/topic%3A1/message%2F1/call%201/0?part=stable-part'))
+      parseToolResultImageUrl(
+        new URL('meacowork-media://tool-result/topic%3A1/message%2F1/call%201/0?part=stable-part')
+      )
     ).toEqual({ ...ref, partId: 'stable-part', imageIndex: 0 })
     for (const suffix of [
       'topic/message/call/-1',
@@ -52,7 +54,7 @@ describe('tool result image resource projection', () => {
       'topic/message/call/0/extra',
       'topic/message/%xx/0'
     ]) {
-      expect(parseToolResultImageUrl(new URL(`cherry-media://tool-result/${suffix}`))).toBeUndefined()
+      expect(parseToolResultImageUrl(new URL(`meacowork-media://tool-result/${suffix}`))).toBeUndefined()
     }
   })
 })

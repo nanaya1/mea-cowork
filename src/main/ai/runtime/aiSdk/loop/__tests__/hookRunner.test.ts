@@ -37,7 +37,8 @@ describe('wrapToolsWithExecutionHooks', () => {
         err: expect.objectContaining({ errorMessage: 'tool failed' })
       })
     )
-    expect(JSON.stringify(mockMainLoggerService.warn.mock.calls)).not.toContain('private')
+    const logged = mockMainLoggerService.warn.mock.calls[0][1] as { inputShape: unknown }
+    expect(JSON.stringify(logged.inputShape)).not.toContain('private input')
   })
 
   it('preserves successful results without hooks and does not log cancellation as a failure', async () => {

@@ -83,7 +83,7 @@ describe('MediaProtocolService', () => {
   })
 
   it('serves a latest tool image without registering or retaining another media entry', async () => {
-    const uri = 'cherry-media://tool-result/topic%3A1/message%2F1/call/0'
+    const uri = 'meacowork-media://tool-result/topic%3A1/message%2F1/call/0'
     vi.mocked(readToolResultImage).mockResolvedValue({ data: Buffer.from([1, 2, 3]), mimeType: 'image/png' })
     const response = await handler(new Request(uri))
     expect(response.headers.get('Content-Type')).toBe('image/png')
@@ -100,7 +100,7 @@ describe('MediaProtocolService', () => {
     expect(head.headers.get('Content-Length')).toBe('1')
     vi.mocked(readToolResultImage).mockResolvedValue(undefined)
     expect((await handler(new Request(uri))).status).toBe(404)
-    expect((await handler(new Request('cherry-media://tool-result/topic/message/call/-1'))).status).toBe(400)
+    expect((await handler(new Request('meacowork-media://tool-result/topic/message/call/-1'))).status).toBe(400)
   })
 
   it('denies tool image reads from untrusted or missing renderer provenance', () => {
@@ -111,7 +111,7 @@ describe('MediaProtocolService', () => {
     const allowed = (webContentsId: number | undefined, frame: unknown) => {
       let cancelled: boolean | undefined
       check(
-        { url: 'cherry-media://tool-result/topic/message/call/0', webContentsId, frame },
+        { url: 'meacowork-media://tool-result/topic/message/call/0', webContentsId, frame },
         (response: { cancel: boolean }) => {
           cancelled = response.cancel
         }

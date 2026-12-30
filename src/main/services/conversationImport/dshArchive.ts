@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { open, realpath } from 'node:fs/promises'
+import path from 'node:path'
 import { addAbortSignal } from 'node:stream'
 import { constants, createZstdDecompress } from 'node:zlib'
 
@@ -20,8 +21,10 @@ async function* decodeFrames(input: Buffer, signal: AbortSignal) {
 }
 
 export async function readDshArchive(file: string, signal: AbortSignal, onLine: (text: string, line: number) => void) {
-  if ((await realpath(file)) !== file) throw new Error('source_changed')
-  const handle = await open(file, 'r')
+  const canonicalFile = await realpath(file)
+  const canonicalFileFromParent = path.join(await realpath(path.dirname(file)), path.basename(file))
+  if (canonicalFile !== canonicalFileFromParent) throw new Error('source_changed')
+  const handle = await open(canonicalFile, 'r')
   try {
     const before = await handle.stat()
     if (!before.isFile() || !before.size) throw new Error('incomplete_source')

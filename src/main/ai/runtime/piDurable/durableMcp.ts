@@ -8,6 +8,7 @@ import { MCP_FORWARDING_TIMEOUT_MS } from '@main/ai/mcp/mcpRequestOptions'
 import { isAlwaysLoadMcpTool } from '@main/ai/mcp/mcpToolLoading'
 import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { GEN_UI_TOOL_NAME } from '@main/ai/tools/genUi'
+import { isBuiltinToolsMcpServer } from '@shared/ai/tools/mcpToolName'
 
 import type { AgentMcpServer } from '../agentMcpServers'
 import { buildPiMcpToolName } from './piMcpExtension'
@@ -39,7 +40,10 @@ export async function createDurableMcp(servers: Record<string, AgentMcpServer>) 
       const serverId = server.id ?? server.name
       const names = catalog.map((tool) => buildPiMcpToolName(serverId, tool.name))
       for (const tool of catalog) {
-        const cherryTool = serverId === CHERRY_MCP_SERVER.CHERRY_TOOLS
+        const cherryTool =
+          serverId === CHERRY_MCP_SERVER.CHERRY_TOOLS ||
+          isBuiltinToolsMcpServer(serverId) ||
+          isBuiltinToolsMcpServer(server.name)
         const raw = buildPiMcpToolName(serverId, tool.name)
         const name = buildPiMcpToolName(serverId, tool.name, names.indexOf(raw) !== names.lastIndexOf(raw))
         metadata.set(name, { type: 'mcp', name: tool.name, serverId, serverName: server.name })
