@@ -9,14 +9,12 @@ export default function ProfileBootstrapApp() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [oauthBusy, setOauthBusy] = useState(false)
   const [migrationNotice, setMigrationNotice] = useState(true)
 
   useEffect(() => {
     const listener = (_event: unknown, value: AuthErrorEvent | string) => {
       setError(typeof value === 'string' ? value : value.error)
       setBusy(false)
-      setOauthBusy(false)
     }
     return window.profileBootstrap.onAuthError(listener)
   }, [])
@@ -34,17 +32,6 @@ export default function ProfileBootstrapApp() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '用户名或密码登录失败，请重试')
       setBusy(false)
-    }
-  }
-
-  const loginWithOAuth = async () => {
-    setOauthBusy(true)
-    setError('')
-    try {
-      await window.profileBootstrap.enterpriseLogin()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '企业授权暂不可用，请使用用户名和密码登录')
-      setOauthBusy(false)
     }
   }
 
@@ -69,7 +56,7 @@ export default function ProfileBootstrapApp() {
           )}
           <button
             type="button"
-            disabled={oauthBusy || busy}
+            disabled={busy}
             onClick={() => void loginWithOAuth()}
             className="mt-6 h-11 w-full rounded-xl bg-[#17191c] font-medium text-white disabled:opacity-50">
             {oauthBusy ? '正在等待企业授权…' : '使用企业账号登录'}
