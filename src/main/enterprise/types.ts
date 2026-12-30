@@ -97,7 +97,7 @@ export function parseOrgAuthCallback(url: URL): OrgAuthCallback | null {
     const token = params.get('token')
     return token ? { token } : null
   }
-  if (url.pathname === '/callback') {
+  if (url.pathname === '/callback' || url.pathname === '/sso/callback') {
     const code = params.get('code')
     const state = params.get('state')
     return code && state ? { code, state } : null
