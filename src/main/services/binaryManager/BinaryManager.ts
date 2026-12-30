@@ -7,6 +7,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 
 import { Mutex } from 'async-mutex'
+import { app } from 'electron'
 import { valid as semverValid } from 'semver'
 
 import { application } from '@application'
@@ -375,7 +376,8 @@ export class BinaryManager extends BaseService {
     // hasReachedAllReady so it only touches PreferenceService once the app has fully
     // bootstrapped (always true by the time any restart runs).
     if (this.hasReachedAllReady) this.registerPreferenceInvalidation()
-    await this.extractBundledBinaries()
+    if (app.isPackaged) await this.extractBundledBinaries()
+    else logger.info('Skipping bundled binary extraction in development mode')
     this.miseBin = await this.findMiseBin()
     if (!this.miseBin) {
       logger.warn('mise binary not found, binary management disabled')
