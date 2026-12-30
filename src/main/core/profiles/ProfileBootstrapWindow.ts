@@ -41,6 +41,20 @@ import { SwitchFence } from './SwitchFence'
 const PASSWORD_LOGIN = 'profile-bootstrap:password-login'
 const ENTERPRISE_LOGIN = 'profile-bootstrap:enterprise-login'
 const ADOPT_LEGACY = 'profile-bootstrap:adopt-legacy'
+
+function relaunchProfileProcess(): void {
+  if (app.isPackaged) {
+    application.relaunch()
+    return
+  }
+
+  // The first login changes Electron's profile paths, so development builds
+  // must restart the actual process instead of showing the generic manual
+  // restart dialog.
+  app.relaunch({ args: process.argv.slice(1) })
+  app.exit(0)
+}
+
 const profileBootstrapWindows = new Set<BrowserWindow>()
 let activeBootstrap:
   | {
@@ -492,7 +506,11 @@ function registerSignedOutHandlers(context: ProfileLaunchContext, window: Browse
       activePointer,
       // 业务 fence 在登出后保持关闭；登录窗口拥有独立的切换周期。
       fence: loginFence,
-      application,
+      application: {
+        prepareProfileSwitch: application.prepareProfileSwitch.bind(application),
+        forceExit: application.forceExit.bind(application),
+        relaunch: relaunchProfileProcess
+      },
       // Same-process activation is reserved for the last business identity.
       // First login and different accounts fall through to a clean relaunch.
       activateAuthenticated: async (record) => {
