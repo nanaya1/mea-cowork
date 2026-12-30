@@ -18,8 +18,7 @@ export default function ProfileBootstrapApp() {
       setBusy(false)
       setOauthBusy(false)
     }
-    const off = window.electron.ipcRenderer.on('profile-bootstrap:auth-error', listener)
-    return off
+    return window.profileBootstrap.onAuthError(listener)
   }, [])
 
   const loginWithPassword = async (event: React.FormEvent) => {

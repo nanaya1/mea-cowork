@@ -10,6 +10,7 @@ declare global {
     profileBootstrap: {
       passwordLogin: (input: { identifier: string; password: string }) => Promise<unknown>
       enterpriseLogin: () => Promise<unknown>
+      onAuthError: (listener: (value: unknown) => void) => () => void
       adoptLegacy: () => Promise<unknown>
       cancelSwitch: () => Promise<unknown>
       exportDiagnostics: () => Promise<unknown>
