@@ -17,6 +17,7 @@ import {
 import { dataApiService } from '@data/DataApiService'
 import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference'
 import AppLogo from '@renderer/assets/images/logo.png'
+import UserPopup from '@renderer/components/UserPopup'
 import { WindowControls } from '@renderer/components/WindowControls'
 import { useDefaultModel, useModels } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
@@ -79,10 +80,6 @@ export default function OnboardingPage() {
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false)
   const [privacyAccepted, setPrivacyAccepted] = useState(true)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
-  const [enterpriseUser, setEnterpriseUser] = useState('')
-  const [enterprisePassword, setEnterprisePassword] = useState('')
-  const [enterpriseBusy, setEnterpriseBusy] = useState(false)
-  const [enterpriseError, setEnterpriseError] = useState('')
   const eligibleProviderIds = new Set(
     enabledProviders
       .filter((provider) => isProviderVisibleInMea(provider) && !isManagedCherryProviderId(provider.id))
@@ -292,58 +289,15 @@ export default function OnboardingPage() {
                       type="button"
                       size="lg"
                       className="h-11 w-full rounded-xl"
-                      disabled={enterpriseBusy}
-                      onClick={async () => {
-                        setEnterpriseBusy(true)
-                        setEnterpriseError('')
-                        try {
-                          await ipcApi.request('enterprise.login.start')
-                        } catch (error) {
-                          setEnterpriseError(error instanceof Error ? error.message : '企业 OAuth 登录失败')
-                        } finally {
-                          setEnterpriseBusy(false)
-                        }
-                      }}>
+                      disabled={isUpdatingPrivacy}
+                      onClick={() =>
+                        void runAfterPrivacyChoice(async () => {
+                          await UserPopup.show({ loginOnly: true })
+                        })
+                      }>
                       <LogIn size={16} />
-                      {enterpriseBusy ? '正在打开企业授权…' : '使用企业账号登录'}
+                      {t('onboarding.welcome.account_login')}
                     </Button>
-                    <form
-                      className="flex w-full flex-col gap-2"
-                      onSubmit={async (event) => {
-                        event.preventDefault()
-                        setEnterpriseBusy(true)
-                        setEnterpriseError('')
-                        try {
-                          await ipcApi.request('enterprise.login.password', {
-                            identifier: enterpriseUser,
-                            password: enterprisePassword
-                          })
-                        } catch (error) {
-                          setEnterpriseError(error instanceof Error ? error.message : '用户名密码登录失败')
-                        } finally {
-                          setEnterpriseBusy(false)
-                        }
-                      }}>
-                      <input
-                        aria-label="企业用户名"
-                        className="h-10 rounded-xl border bg-background px-3 text-sm"
-                        placeholder="企业用户名"
-                        value={enterpriseUser}
-                        onChange={(event) => setEnterpriseUser(event.target.value)}
-                      />
-                      <input
-                        aria-label="企业密码"
-                        className="h-10 rounded-xl border bg-background px-3 text-sm"
-                        placeholder="企业密码"
-                        type="password"
-                        value={enterprisePassword}
-                        onChange={(event) => setEnterprisePassword(event.target.value)}
-                      />
-                      <Button type="submit" variant="outline" disabled={enterpriseBusy} className="h-10 rounded-xl">
-                        使用用户名和密码登录
-                      </Button>
-                    </form>
-                    {enterpriseError && <p className="text-sm text-destructive">{enterpriseError}</p>}
                     <Button
                       type="button"
                       variant="outline"
