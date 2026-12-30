@@ -210,6 +210,10 @@ export const enterpriseRequestSchemas = {
     input: z.void(),
     output: z.strictObject({ authorizationUrl: z.string() })
   }),
+  'enterprise.login.password': defineRoute({
+    input: z.strictObject({ identifier: z.string().min(1), password: z.string().min(1) }),
+    output: z.strictObject({ ok: z.boolean() })
+  }),
   'enterprise.login.cancel': defineRoute({
     input: z.strictObject({ attemptId: z.string() }),
     output: z.strictObject({ ok: z.boolean() })

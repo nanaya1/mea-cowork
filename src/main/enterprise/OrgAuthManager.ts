@@ -287,6 +287,26 @@ export class OrgAuthManager {
     } */
   }
 
+  async passwordLogin(identifier: string, password: string): Promise<void> {
+    if (!this.dependencies?.profileSession) throw new Error('企业登录会话不可用')
+    if (!identifier.trim() || !password) throw new Error('请输入用户名和密码')
+    if (!ORG_SERVER_BASE_URL) throw new Error('企业服务地址未配置')
+    const client = new JavaAuthClient({
+      baseUrl: ORG_SERVER_BASE_URL,
+      publicKeyBase64: import.meta.env.MAIN_VITE_ORG_RSA_PUBLIC_KEY
+    })
+    const tokens = await client.login(identifier.trim(), password)
+    const profile = await client.fetchMe(tokens.accessToken)
+    if (tokens.tenantId !== profile.tenantId) throw new Error('登录企业与用户企业不一致，请重新登录')
+    const completed = this.broker.javaManagement({ ...profile, id: profile.userId }, tokens.accessToken)
+    const result = await this.dependencies.profileSession.completeAuthentication({
+      ...completed,
+      prepareTargetSession: async () => undefined
+    })
+    if (result.kind !== 'relaunching' && result.kind !== 'activated')
+      throw new Error(`profile switch failed: ${result.kind}`)
+  }
+
   async handleAuthCallback(url: URL): Promise<void> {
     if (ORG_AUTH_MODE !== 'management-oauth') throw new Error('当前企业环境未启用 OAuth 登录')
     const callback = parseOrgAuthCallback(url)
