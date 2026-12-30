@@ -22,8 +22,18 @@ import { prepareAccountDatabase } from '@main/core/preboot/accountDatabase'
 import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'
 import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
 import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
+import {
+  initializeLockedProfileIsolation,
+  lockCurrentProfileDataRoot,
+  reportDataRootBusyAndQuit,
+  resolveCurrentProfileDataRoot,
+  shouldUseProfileIsolation
+} from '@main/core/preboot/profileIsolationRuntime'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
 import { requirePersonalProfileLocation, resolveUserDataLocation } from '@main/core/preboot/userDataLocation'
+import { createProfileBootstrapWindow, setProfileLaunchContext, type ProfileLaunchContext } from '@main/core/profiles'
+// eslint-disable-next-line barrel/closed -- 启动模块不能经 profiles barrel 提前加载服务注册表。
+import { startBusinessRuntime } from '@main/core/profiles/businessStartup'
 import { syncPersonalModelConfig } from '@main/enterprise/personalAccountRuntime'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
 import { runDataReset } from '@main/services/dataReset'
@@ -37,28 +47,57 @@ import { registerIpc } from './ipc'
 import { versionService } from './services/VersionService'
 
 // should be the first to resolveUserDataLocation()
+const profileIsolationEnabled = shouldUseProfileIsolation()
 resolveUserDataLocation()
 requireSingleInstance()
 const relocation = readUserDataRelocationState(app.getPath('userData'))
-const personalProfile = relocation ? undefined : requirePersonalProfileLocation()
-configureChromiumFlags()
-configureRemoteDebugging()
-initCrashTelemetry()
-// Freeze the path registry — bootstrap() asserts this completed.
-application.initPathRegistry(personalProfile)
-const isolatedRestoreSession = relocation ? false : prepareBackupRestoreSession()
+const personalProfile = relocation || profileIsolationEnabled ? undefined : requirePersonalProfileLocation()
+if (!profileIsolationEnabled) {
+  configureChromiumFlags()
+  configureRemoteDebugging()
+  initCrashTelemetry()
+  // Freeze the path registry — bootstrap() asserts this completed.
+  application.initPathRegistry(personalProfile)
+}
+const isolatedRestoreSession = relocation || profileIsolationEnabled ? false : prepareBackupRestoreSession()
 initSentry()
 // Privileged schemes must be declared before the app is ready, and only ONCE per
 // process — startApp() itself awaits app.whenReady(), so this cannot move in there.
 protocol.registerSchemesAsPrivileged([MEACOWORK_MEDIA_SCHEME_DECLARATION, MINI_APP_SCHEME_DECLARATION])
 
 const logger = loggerService.withContext('MainEntry')
+let profileLaunchContext: ProfileLaunchContext | undefined
 
 const startApp = async () => {
   if (relocation) {
     await runUserDataRelocation(relocation)
     return
   }
+
+  if (profileIsolationEnabled) {
+    const legacyUserData = app.getPath('userData')
+    const dataRoot = resolveCurrentProfileDataRoot(legacyUserData)
+    if (!lockCurrentProfileDataRoot(dataRoot)) {
+      await reportDataRootBusyAndQuit()
+      return
+    }
+    profileLaunchContext = await initializeLockedProfileIsolation(legacyUserData, dataRoot)
+    setProfileLaunchContext(profileLaunchContext)
+    if (!profileLaunchContext) {
+      application.quit()
+      return
+    }
+    configureChromiumFlags()
+    initCrashTelemetry()
+    await app.whenReady()
+    if (profileLaunchContext.mode !== 'business') {
+      createProfileBootstrapWindow(profileLaunchContext)
+      return
+    }
+    await startBusinessRuntime(profileLaunchContext)
+    return
+  }
+
   // Reset before backup, migration, or services open user data.
   runDataReset()
   if (personalProfile?.kind === 'account') await prepareAccountDatabase(application.getPath('app.database.file'))
