@@ -288,7 +288,9 @@
     {
       "targetKey": "chat.web_search.default_fetch_urls_provider",
       "type": "PreferenceTypes.WebSearchProviderId",
-      "defaultValue": "jina",
+      "defaultValue": "fetch",
+      "meaOriginalDefaultValue": "jina",
+      "meaRollbackComment": "MEA:default-fetch-provider 恢复上游默认的网页读取服务商 Jina。",
       "status": "classified",
       "description": "Default Web Search provider for URL fetch capability"
     },

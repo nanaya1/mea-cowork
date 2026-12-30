@@ -617,6 +617,19 @@ customizations:
       - src/renderer/pages/translate/__tests__/TranslatePage.test.tsx
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
 
+  - id: default-fetch-provider
+    title: 网页读取默认使用内置 fetch
+    owner: shared
+    behavior: 「网络搜索 → 网页读取」的默认服务商由上游 Jina 改为内置 fetch，首次启动不依赖第三方读取服务。生成源与生成结果以回滚注释保留上游默认值；已有账号保留已保存的选择。
+    markers:
+      - MEA:default-fetch-provider
+    touchpoints:
+      - scripts/data-classify/data/target-key-definitions.json
+      - scripts/data-classify/scripts/generate-preferences.js
+      - src/shared/data/preference/preferenceSchemas.ts
+    tests:
+      - src/shared/data/preference/__tests__/preferenceSchemas.test.ts
+
   - id: manual-update-download
     title: MEA Cowork unpublished update guidance
     owner: renderer
