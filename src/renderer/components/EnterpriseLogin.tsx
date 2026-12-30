@@ -33,31 +33,31 @@ export function EnterpriseLogin({ expired = false }: { expired?: boolean }) {
     }
   }
   return (
-    <div className="mx-auto flex w-full max-w-[520px] flex-col items-center px-8 py-10">
+    <div className="nodrag mx-auto flex w-full max-w-[520px] flex-col items-center px-8 py-10">
       <img src={AppLogo} alt="雪浪工匠 企业版" className="mb-6 size-16 rounded-xl" />
       <h1 className="text-center text-3xl font-bold">登录雪浪工匠 企业版</h1>
       {expired && <p className="mt-2 text-sm text-destructive">企业会话已失效，请重新登录</p>}
-      <Button className="mt-8 h-12 w-full rounded-xl" disabled={busy} onClick={() => void oauth()}>
+      <Button className="nodrag mt-8 h-12 w-full rounded-xl" disabled={busy} onClick={() => void oauth()}>
         {busy ? '正在打开企业授权…' : '使用企业账号登录'}
       </Button>
       <div className="my-5 text-sm text-muted-foreground">或使用兼容方式</div>
       <form className="flex w-full flex-col gap-3" onSubmit={(e) => void passwordLogin(e)}>
         <input
           aria-label="企业用户名"
-          className="h-11 rounded-xl border bg-background px-4"
+          className="nodrag h-11 rounded-xl border bg-background px-4"
           placeholder="企业用户名"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
         />
         <input
           aria-label="企业密码"
-          className="h-11 rounded-xl border bg-background px-4"
+          className="nodrag h-11 rounded-xl border bg-background px-4"
           placeholder="企业密码"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <Button type="submit" variant="outline" className="h-11 rounded-xl" disabled={busy}>
+        <Button type="submit" variant="outline" className="nodrag h-11 rounded-xl" disabled={busy}>
           使用用户名和密码登录
         </Button>
       </form>
