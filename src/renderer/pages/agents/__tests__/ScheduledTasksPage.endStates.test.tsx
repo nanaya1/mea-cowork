@@ -21,8 +21,8 @@ import ScheduledTasksPage from '../ScheduledTasksPage'
 vi.unmock('@cherrystudio/ui')
 vi.unmock('@data/hooks/useDataApi')
 vi.mock('../useAgentConversationBootstrap', () => ({ useAgentConversationBootstrap: (value: unknown) => value }))
-vi.mock('@renderer/components/ScheduledTask/TaskFormDialog', () => ({
-  TaskFormDialog: ({ open, onCreate, onOpenChange }: ComponentProps<typeof TaskFormDialog>) =>
+vi.mock('@renderer/components/ScheduledTask/SelectableTaskFormDialog', () => ({
+  SelectableTaskFormDialog: ({ open, onCreate, onOpenChange }: ComponentProps<typeof TaskFormDialog>) =>
     open && onCreate ? (
       <button
         type="button"

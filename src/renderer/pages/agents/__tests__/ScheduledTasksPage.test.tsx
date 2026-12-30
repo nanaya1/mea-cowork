@@ -14,11 +14,12 @@ vi.unmock('@cherrystudio/ui')
 
 const state = vi.hoisted(() => ({
   visible: true,
+  taskId: 'task' as string | undefined,
   notificationId: undefined as string | undefined,
   runStatus: 'failed' as 'failed' | 'completed'
 }))
 vi.mock('@tanstack/react-router', () => ({
-  getRouteApi: () => ({ useSearch: () => ({ taskId: 'task', notificationId: state.notificationId }) }),
+  getRouteApi: () => ({ useSearch: () => ({ taskId: state.taskId, notificationId: state.notificationId }) }),
   useNavigate: () => vi.fn()
 }))
 vi.mock('@renderer/hooks/agent/useTasks', () => ({
@@ -55,13 +56,39 @@ vi.mock('../AgentChat', () => ({
     </>
   )
 }))
+vi.mock('@renderer/components/resourceCatalog/selectors', () => ({
+  AgentSelector: () => null
+}))
+vi.mock('@renderer/components/ScheduledTask/TaskFormDialog', () => ({
+  TaskFormDialog: ({ agentSelector }: { agentSelector?: unknown }) => (
+    <div data-testid="task-form-agent-selector">{agentSelector ? 'present' : 'missing'}</div>
+  )
+}))
 
 afterEach(() => {
   clearConversationLocate('task-tab')
   state.visible = true
+  state.taskId = 'task'
   state.notificationId = undefined
   state.runStatus = 'failed'
   MockUseDataApiUtils.resetMocks()
+})
+
+it('uses the selectable task form when creating a scheduled task', async () => {
+  state.taskId = undefined
+  MockUseDataApiUtils.mockQueryResult('/agents', { data: { items: [] } as never })
+
+  render(
+    <TabIdContext value="task-tab">
+      <ScheduledTasksPage />
+    </TabIdContext>
+  )
+
+  await act(async () => {
+    screen.getByRole('button', { name: '添加定时任务' }).click()
+  })
+
+  expect(await screen.findByTestId('task-form-agent-selector')).toHaveTextContent('present')
 })
 
 it.each(['message', null])('delivers navigation %s only when the task conversation is visible', (messageId) => {
