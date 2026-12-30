@@ -238,11 +238,10 @@ diff --git a/out/main.js b/out/main.js
 index 7052a0e9726f2ac26155f77319a108ff86c61396..a401598afad378effc8d1c58a829789d33be4580 100644
 --- a/out/main.js
 +++ b/out/main.js
-@@ -84,3 +84,4 @@ Object.defineProperty(exports, "autoUpdater", {
+@@ -84,3 +84,3 @@ Object.defineProperty(exports, "autoUpdater", {
      },
  });
  //# sourceMappingURL=main.js.map
-+Object.defineProperty(exports, "PortableUpdater", { enumerable: true, get: function () { return require("./PortableUpdater").PortableUpdater; } });
 diff --git a/out/portableInstallScript.js b/out/portableInstallScript.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..b9b41304b48c915259c3f38e43f6e5108b74a29d
