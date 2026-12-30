@@ -83,6 +83,9 @@ class CopilotServiceError extends Error {
 }
 
 class CopilotService {
+  resetProfileCache(): void {
+    // Profile-scoped credentials are read from disk on demand.
+  }
   // Memoized backing field for the lazy `tokenFilePath` getter below.
   // `undefined` until first access; resolved exactly once and cached.
   private _tokenFilePath: string | undefined

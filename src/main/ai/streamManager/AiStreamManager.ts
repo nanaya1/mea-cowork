@@ -775,6 +775,10 @@ export class AiStreamManager extends BaseService {
     await Promise.allSettled(loopPromises)
   }
 
+  async cancelActiveWork(reason: string): Promise<void> {
+    await this.cancelActiveStreams(reason === 'app-shutdown' ? 'app-shutdown' : 'profile-switch')
+  }
+
   protected onDestroy(): void {
     this.completedBatchTasks.clear()
     this.failedCompletionAttempts.clear()

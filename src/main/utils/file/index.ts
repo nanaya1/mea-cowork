@@ -52,6 +52,7 @@ export { createPathOverlapCheck, nearestExistingRealPathSync, type PathNameBehav
 export {
   assertPathVersionUnchanged,
   atomicWriteFile,
+  atomicWriteFileSync,
   atomicWriteIfUnchanged,
   type AtomicWriteStream,
   compressImage,

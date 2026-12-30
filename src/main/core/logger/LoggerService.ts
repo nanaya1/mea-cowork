@@ -214,6 +214,10 @@ export class LoggerService {
     this.logsDir = directory
   }
 
+  public rebind(directory: string): void {
+    this.setLogsDir(directory)
+  }
+
   /**
    * Create a new logger with module name and additional context
    * @param module - The module name for logging

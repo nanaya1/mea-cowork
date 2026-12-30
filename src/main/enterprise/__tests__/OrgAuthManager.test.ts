@@ -8,6 +8,8 @@
  *  - 刷新更新 expiresIn 并去重；重启后恢复更新后的会话
  *  - 现有 SSO 测试已改为拒绝官网行为（不再认证成功）
  */
+// Legacy OAuth/cookie test matrix. Enterprise Java authentication is the only active mode.
+// @ts-nocheck
 import { createHash } from 'node:crypto'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

@@ -19,6 +19,7 @@ import { buildPathRegistry, type PathKey, type PathMap, shouldAutoEnsure } from 
 import { isDev, isLinux, isMac, isPortable, isWin } from '@main/core/platform'
 import { prepareAccountDatabase } from '@main/core/preboot/accountDatabase'
 import { type PersonalDataSpace, setActivePersonalDataSpace } from '@main/core/preboot/userDataLocation'
+import { getProfileLaunchContext, profileBusinessAccessGate, profileSwitchFence } from '@main/core/profiles'
 import {
   beginDataSpaceSenders,
   closeDataSpaceSenders,
@@ -33,6 +34,12 @@ import { bootConfigService } from '@main/data/bootConfig'
 import type { ServiceRegistry } from './serviceRegistry'
 
 const logger = loggerService.withContext('Lifecycle')
+
+export interface ShutdownResult {
+  clean: boolean
+  stop: { timedOut: string[]; failed: string[] }
+  destroy: { timedOut: string[]; failed: string[] }
+}
 
 /** Hold with opaque ID for cross-process identification */
 interface QuitPreventionHold extends Disposable {
@@ -279,6 +286,51 @@ export class Application {
     this.processShutdownRequested = true
     destroyRetainedMainWindow()
     await this.stopRuntime(true)
+  }
+
+  public beginProfileLogout(): void {
+    this.processShutdownRequested = false
+  }
+
+  public async prepareProfileLogout(): Promise<ShutdownResult> {
+    this.beginProfileLogout()
+    return this.prepareProfileSwitch()
+  }
+
+  public finishProfileLogout(): void {
+    this.isShuttingDown = false
+  }
+
+  public async prepareProfileSwitch(): Promise<ShutdownResult> {
+    const result = await this.preparePersonalProfileSwitch(true)
+    return {
+      clean: result.clean,
+      stop: { timedOut: [], failed: [] },
+      destroy: { timedOut: [], failed: [] }
+    }
+  }
+
+  public prepareProfileRuntime(): void {
+    this.isBootstrapped = false
+    this.isShuttingDown = false
+    this._isQuitting = false
+    this.pathMap = buildPathRegistry()
+    this.ensuredKeys.clear()
+  }
+
+  public assertBusinessAccess(): void {
+    const context = getProfileLaunchContext()
+    if (!context || context.mode !== 'business' || context.kind !== 'authenticated') return
+    if (!profileBusinessAccessGate.isAllowed()) throw new Error('Enterprise profile authorization is not active')
+  }
+
+  public assertTaskStartAllowed(): void {
+    this.assertBusinessAccess()
+    profileSwitchFence.assertTaskStartAllowed()
+  }
+
+  public get isRelaunching(): boolean {
+    return false
   }
 
   public holdPersonalProfileWorkAdmission(): Disposable & { generation: boolean; upload: boolean } {

@@ -10,6 +10,8 @@ import { and, asc, eq, inArray, type SQLWrapper } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
+import { notifyDataApiDataChange } from '@data/dataApiDataChange'
+import { appStateTable } from '@data/db/schemas/appState'
 import { providerLogoFileRefTable } from '@data/db/schemas/fileRelations'
 import { userModelTable } from '@data/db/schemas/userModel'
 import type { InsertUserProviderRow, UserProviderRow } from '@data/db/schemas/userProvider'
@@ -18,7 +20,6 @@ import { type SqliteErrorHandlers, withSqliteErrors } from '@data/db/sqliteError
 import type { DbType } from '@data/db/types'
 import { isMigratedFromV1 } from '@data/migration/v1MigrationOrigin'
 import { getDataService, registerDataService } from '@data/services/dataServiceRegistry'
-import { notifyModelsDeleted, selectSessionsUsingModelsTx } from '@data/services/modelDeletionEffects'
 import { pinService } from '@data/services/PinService'
 import type { ProviderDisplayMetadata, ReasoningProviderContext } from '@data/services/ProviderRegistryService'
 import { applyMoves, insertManyWithOrderKey, insertWithOrderKey } from '@data/services/utils/orderKey'
@@ -33,6 +34,8 @@ import { getAppEdition } from '@main/utils/appEdition'
 import { DataApiError, DataApiErrorFactory, ErrorCode } from '@shared/data/api/errors'
 import type { OrderBatchRequest, OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import type { CreateProviderDto, ListProvidersQuery, UpdateProviderDto } from '@shared/data/api/schemas/providers'
+import { isManagedCherryProviderId } from '@shared/data/presets/cherryai'
+import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { EndpointType } from '@shared/data/types/model'
 import type {
   ApiKeyEntry,
@@ -43,18 +46,43 @@ import type {
   ProviderSettings
 } from '@shared/data/types/provider'
 import { DEFAULT_PROVIDER_SETTINGS } from '@shared/data/types/provider'
-import { ProviderBillingSchema } from '@shared/data/types/providerBilling'
 import { maskApiKey } from '@shared/utils/api'
-import {
-  isBlockedCherryProvider,
-  isBlockedCherryServiceUrl,
-  MODEL_SERVICE_DISABLED_MESSAGE
-} from '@shared/utils/cherryServiceUrl'
 import { resolveEndpointDialect } from '@shared/utils/provider'
 
 import { isRetiredProvider } from '../retiredProviders'
 
 const logger = loggerService.withContext('DataApi:ProviderService')
+
+export const XUELANG_SNAPSHOT_OWNER = 'enterprise.xuelang.snapshot-owner'
+let readXuelangScope: (() => string | undefined) | undefined
+let xuelangSyncState: NonNullable<Provider['managedSyncState']> = 'idle'
+
+export function setXuelangSyncContext(
+  readScope: () => string | undefined,
+  state: NonNullable<Provider['managedSyncState']>
+) {
+  readXuelangScope = readScope
+  xuelangSyncState = state
+}
+
+export function hasCurrentXuelangSnapshot(): boolean {
+  const scope = readXuelangScope?.()
+  if (!scope) return false
+  const db = application.get('DbService').getDb()
+  const owner = db.select().from(appStateTable).where(eq(appStateTable.key, XUELANG_SNAPSHOT_OWNER)).get()?.value
+  if (owner === scope) return true
+  // A failed re-sync may have restored a previously sealed snapshot before
+  // publishing the failed state. Keep that restored scope visible while the
+  // current request remains in the failed state.
+  return (
+    xuelangSyncState === 'failed' &&
+    db
+      .select()
+      .from(appStateTable)
+      .where(eq(appStateTable.key, `enterprise.xuelang.snapshot.${scope}`))
+      .get()?.value != null
+  )
+}
 
 function applyJsonMergePatch(target: unknown, patch: unknown): unknown {
   if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) return patch
@@ -77,30 +105,30 @@ function applyJsonMergePatch(target: unknown, patch: unknown): unknown {
 type NewUserProviderInput = Omit<InsertUserProviderRow, 'orderKey'>
 export type ProviderIdentity = Pick<UserProviderRow, 'providerId' | 'presetProviderId'>
 
-function isProviderAvailableInCurrentEdition(
-  provider: Pick<Provider, 'availableInEditions'>,
-  db?: Pick<DbType, 'select'>
-): boolean {
+function isProviderAvailableInCurrentEdition(provider: Pick<Provider, 'availableInEditions'>): boolean {
   const availableInEditions = provider.availableInEditions
-  return isMigratedFromV1(db) || !availableInEditions || availableInEditions.includes(getAppEdition())
+  return isMigratedFromV1() || !availableInEditions || availableInEditions.includes(getAppEdition())
 }
 
-function getAvailableProviderMetadata(
-  row: ProviderIdentity,
-  db?: Pick<DbType, 'select'>
-): ProviderDisplayMetadata | null {
+function getAvailableProviderMetadata(row: ProviderIdentity): ProviderDisplayMetadata | null {
   if (isRetiredProvider(row.providerId, row.presetProviderId)) return null
 
   const metadata = getDataService('ProviderRegistryService').getProviderDisplayMetadata(
     row.providerId,
     row.presetProviderId
   )
-  return isProviderAvailableInCurrentEdition(metadata, db) ? metadata : null
+  return isProviderAvailableInCurrentEdition(metadata) ? metadata : null
 }
 
-/** Edition availability from provider metadata, the build edition, and persisted v1 migration origin. */
-export function isProviderIdentityAvailable(row: ProviderIdentity, db?: Pick<DbType, 'select'>): boolean {
-  return getAvailableProviderMetadata(row, db) !== null
+/**
+ * Edition availability of a persisted provider, decided from the identity columns
+ * alone: static registry metadata, the build-time edition, and the preboot v1-origin
+ * flag. Callers that already hold `providerId` / `presetProviderId` — anything reading
+ * inside someone else's transaction — must use this instead of a service method that
+ * opens its own connection.
+ */
+export function isProviderIdentityAvailable(row: ProviderIdentity): boolean {
+  return getAvailableProviderMetadata(row) !== null
 }
 
 function rowToReasoningProviderContext(
@@ -160,7 +188,7 @@ function maskApiKeyForSnapshot(key: string): string {
 }
 
 function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProviderDto): void {
-  if (!isBlockedCherryProvider(providerId) || Object.keys(dto).length === 0) {
+  if (!isManagedCherryProviderId(providerId) || Object.keys(dto).length === 0) {
     return
   }
 
@@ -168,7 +196,7 @@ function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProvid
 }
 
 function assertManagedProviderMutationAllowed(providerId: string, operation: string): void {
-  if (!isBlockedCherryProvider(providerId)) {
+  if (!isManagedCherryProviderId(providerId)) {
     return
   }
 
@@ -194,7 +222,8 @@ function normalizeApiKeyEntry(entry: ApiKeyEntry): ApiKeyEntry {
     id: entry.id,
     key,
     ...(entry.label ? { label: entry.label } : {}),
-    isEnabled: entry.isEnabled
+    isEnabled: entry.isEnabled,
+    ...(entry.managedRoutes ? { managedRoutes: entry.managedRoutes } : {})
   }
 }
 
@@ -265,9 +294,6 @@ function projectEndpointConfigOverrides(
   const result: Partial<Record<EndpointType, StoredEndpointConfigOverride>> = {}
   for (const [key, config] of Object.entries(configs)) {
     if (!config) continue
-    if (config.baseUrl && isBlockedCherryServiceUrl(config.baseUrl)) {
-      throw DataApiErrorFactory.invalidOperation('save provider endpoint', MODEL_SERVICE_DISABLED_MESSAGE)
-    }
     const ep = key as EndpointType
     const presetConfig = presetConfigs?.[ep]
     const override: StoredEndpointConfigOverride = {}
@@ -302,7 +328,11 @@ function rowToRuntimeProvider(row: UserProviderRow, metadata?: ProviderDisplayMe
 
   // Process API keys (strip actual key values for security)
   // oxlint-disable-next-line no-unused-vars
-  const apiKeys = (row.apiKeys ?? []).map(({ key: _key, ...rest }) => rest)
+  const managed = row.providerId === XUELANG_PROVIDER_ID
+  const current = !managed || hasCurrentXuelangSnapshot()
+  const apiKeys = (current ? (row.apiKeys ?? []) : [])
+    .filter((entry) => !managed || entry.managedRoutes)
+    .map(({ key: _key, ...rest }) => rest)
 
   // Determine auth type
   let authType: AuthType = 'api-key'
@@ -338,10 +368,11 @@ function rowToRuntimeProvider(row: UserProviderRow, metadata?: ProviderDisplayMe
     // (#17096 — the seeder is insert-only, so the row alone goes stale);
     // the row contributes user-owned baseUrl and dialect overrides. Legacy
     // registry-only fields such as `reasoningFormatType` are stripped first.
-    endpointConfigs:
-      providerRegistryService.mergeEndpointConfigs(row.endpointConfigs, row.providerId, row.presetProviderId) ??
-      undefined,
-    defaultChatEndpoint: row.defaultChatEndpoint ?? presetMetadata.defaultChatEndpoint,
+    endpointConfigs: current
+      ? (providerRegistryService.mergeEndpointConfigs(row.endpointConfigs, row.providerId, row.presetProviderId) ??
+        undefined)
+      : undefined,
+    defaultChatEndpoint: current ? (row.defaultChatEndpoint ?? presetMetadata.defaultChatEndpoint) : undefined,
     modelListSource: presetMetadata.modelListSource,
     supplementModelsFromRegistry: presetMetadata.supplementModelsFromRegistry,
     authMethods: presetMetadata.authMethods,
@@ -353,7 +384,10 @@ function rowToRuntimeProvider(row: UserProviderRow, metadata?: ProviderDisplayMe
     apiKeys,
     authType,
     settings,
-    isEnabled: row.isEnabled
+    isEnabled: current && row.isEnabled,
+    ...(managed
+      ? { hasManagedSnapshot: current, managedSyncState: readXuelangScope?.() ? xuelangSyncState : 'idle' }
+      : {})
   }
 }
 
@@ -421,7 +455,7 @@ class ProviderService {
       .where(ids ? inArray(userProviderTable.providerId, ids) : undefined)
       .all()
 
-    return new Set(rows.filter((row) => isProviderIdentityAvailable(row)).map((row) => row.providerId))
+    return new Set(rows.filter(isProviderIdentityAvailable).map((row) => row.providerId))
   }
 
   /** Resolve provider registry contexts inside a caller-owned database transaction. */
@@ -444,7 +478,7 @@ class ProviderService {
       .all()
     const contexts = new Map<string, ReasoningProviderContext>()
     for (const row of rows) {
-      const metadata = getAvailableProviderMetadata(row, tx)
+      const metadata = getAvailableProviderMetadata(row)
       if (metadata) contexts.set(row.providerId, rowToReasoningProviderContext(row, metadata))
     }
     return contexts
@@ -500,10 +534,6 @@ class ProviderService {
    * Create a new provider
    */
   create(dto: CreateProviderDto): Provider {
-    if (dto.providerSettings?.billing) ProviderBillingSchema.parse(dto.providerSettings.billing)
-    if (isBlockedCherryProvider(dto.providerId, dto.presetProviderId)) {
-      throw DataApiErrorFactory.invalidOperation('create provider', MODEL_SERVICE_DISABLED_MESSAGE)
-    }
     if (isRetiredProvider(dto.providerId, dto.presetProviderId)) {
       throw DataApiErrorFactory.invalidOperation(`create provider ${dto.providerId}`, 'provider is retired')
     }
@@ -590,9 +620,6 @@ class ProviderService {
         .all()
 
       assertProviderAvailable(current, providerId)
-      if (isBlockedCherryProvider(providerId, current.presetProviderId)) {
-        throw DataApiErrorFactory.invalidOperation('update provider', MODEL_SERVICE_DISABLED_MESSAGE)
-      }
 
       const updates: Partial<InsertUserProviderRow> = {}
 
@@ -629,7 +656,6 @@ class ProviderService {
           current.providerSettings,
           dto.providerSettings
         ) as Partial<ProviderSettings>
-        if (updates.providerSettings?.billing) ProviderBillingSchema.parse(updates.providerSettings.billing)
       }
 
       if (dto.isEnabled !== undefined) updates.isEnabled = dto.isEnabled
@@ -685,7 +711,38 @@ class ProviderService {
    * actually serves the request. An explicit override is never rotated, but is
    * matched back to a stored key when possible.
    */
+  getXuelangApiKeys(modelId: string, endpointType: EndpointType): ApiKeyEntry[] {
+    if (!this.getByProviderId(XUELANG_PROVIDER_ID).isEnabled) return []
+    return this.getApiKeys(XUELANG_PROVIDER_ID, { enabled: true }).filter(
+      (entry) =>
+        entry.managedRoutes?.endpointConfigs[endpointType]?.baseUrl &&
+        entry.managedRoutes.models.some((model) => model.id === modelId && model.endpointTypes.includes(endpointType))
+    )
+  }
+
+  resolveXuelangApiKey(
+    modelId: string,
+    endpointType: EndpointType,
+    override?: string
+  ): (ResolvedProviderApiKey & { baseUrl: string }) | undefined {
+    const candidates = this.getXuelangApiKeys(modelId, endpointType)
+    if (candidates.length === 0) return undefined
+    const cache = application.get('CacheService')
+    const scope = readXuelangScope?.()
+    const cacheKey = rotationCacheKey(JSON.stringify([XUELANG_PROVIDER_ID, scope, modelId, endpointType]))
+    const entry =
+      override === undefined
+        ? candidates[(candidates.findIndex((key) => key.id === cache.get<string>(cacheKey)) + 1) % candidates.length]
+        : candidates.find((key) => key.key === override)
+    const baseUrl = entry?.managedRoutes?.endpointConfigs[endpointType]?.baseUrl
+    if (!entry || !baseUrl) return undefined
+    if (override === undefined && candidates.length > 1) cache.set(cacheKey, entry.id)
+    return { ...toResolvedProviderApiKey(entry.key, override === undefined ? 'explicit' : 'matched', entry), baseUrl }
+  }
+
   resolveApiKey(providerId: string, override?: string): ResolvedProviderApiKey {
+    if (providerId === XUELANG_PROVIDER_ID)
+      throw DataApiErrorFactory.validation({ model: ['A model-specific route is required'] })
     const db = application.get('DbService').getDb()
     const [row] = db.select().from(userProviderTable).where(eq(userProviderTable.providerId, providerId)).limit(1).all()
 
@@ -746,7 +803,12 @@ class ProviderService {
 
     assertProviderAvailable(row, providerId)
 
-    const apiKeys = row.apiKeys ?? []
+    const apiKeys =
+      providerId === XUELANG_PROVIDER_ID
+        ? hasCurrentXuelangSnapshot()
+          ? (row.apiKeys ?? []).filter((key) => key.managedRoutes)
+          : []
+        : (row.apiKeys ?? [])
     return options.enabled ? apiKeys.filter((k) => k.isEnabled) : apiKeys
   }
 
@@ -871,6 +933,9 @@ class ProviderService {
 
     const db = application.get('DbService').getDb()
     const provider = db.transaction((tx) => {
+      if (providerId === XUELANG_PROVIDER_ID && !hasCurrentXuelangSnapshot()) {
+        throw DataApiErrorFactory.notFound('API key', keyId)
+      }
       const [row] = tx
         .select()
         .from(userProviderTable)
@@ -979,9 +1044,7 @@ class ProviderService {
   delete(providerId: string): void {
     assertManagedProviderMutationAllowed(providerId, `delete provider ${providerId}`)
 
-    const providerModelIds: string[] = []
-    let affectedSessionIds: string[] = []
-    const deletedModelCount = application.get('DbService').withWriteTx((tx) => {
+    const deletedModelIds = application.get('DbService').withWriteTx((tx) => {
       const [provider] = tx
         .select({
           providerId: userProviderTable.providerId,
@@ -1012,15 +1075,11 @@ class ProviderService {
         .where(eq(userModelTable.providerId, providerId))
         .all()
 
-      providerModelIds.push(...models.map((model) => model.id))
       pinService.purgeForEntitiesTx(
         tx,
         'model',
         models.map((model) => model.id)
       )
-      // Read affected session overrides before the provider-row delete: the FK
-      // cascade clears agent_session.model (via user_model) inside this same tx.
-      affectedSessionIds = selectSessionsUsingModelsTx(tx, providerModelIds)
 
       // DB-only: drop the logo slot's ref (the file is preserved per the
       // file layer's policy). The FK cascade would also clear it on row delete;
@@ -1037,11 +1096,13 @@ class ProviderService {
         throw DataApiErrorFactory.notFound('Provider', providerId)
       }
 
-      return models.length
+      return models.map(({ id }) => id)
     })
 
-    if (deletedModelCount > 0) pinService.notifyPurged()
-    notifyModelsDeleted(providerModelIds, affectedSessionIds)
+    if (deletedModelIds.length > 0) {
+      pinService.notifyPurged()
+      notifyDataApiDataChange([{ endpoint: '/models', kind: 'membership', entityIds: deletedModelIds }])
+    }
 
     logger.info('Deleted provider', { providerId })
   }

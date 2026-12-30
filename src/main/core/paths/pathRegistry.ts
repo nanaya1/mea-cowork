@@ -58,6 +58,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
   const logs = dataSpace ? path.join(dataSpace.root, 'SpaceLogs') : app.getPath('logs')
   const appUserDataData = path.join(appUserData, 'Data')
   const appUserDataRuntime = path.join(appUserData, 'Runtime')
+  const appUserDataEnterprise = path.join(appUserData, 'Sensitive', 'Enterprise')
   const appUserDataProviderRegistryOverride = path.join(appUserDataRuntime, 'provider-registry-override')
   const appUserDataToolchain = path.join(appUserData, 'Toolchain')
   const appUserDataToolchainMise = path.join(appUserDataToolchain, 'mise')
@@ -75,6 +76,7 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'meacowork.home': MEACOWORK_HOME,
     'meacowork.bin': path.join(MEACOWORK_HOME, 'bin'),
     'meacowork.config': path.join(MEACOWORK_HOME, 'config'),
+    'cherry.home': MEACOWORK_HOME,
 
     // -- B. sys.* — OS directories (prefer app.* or meacowork.* for app-owned paths) --
     'sys.home': sysHome,
@@ -109,6 +111,8 @@ export function buildPathRegistry(dataSpace?: { root: string; kind: 'guest' | 'a
     'app.database.migrations': app.isPackaged
       ? path.join(appExtraResources, 'migrations/sqlite-drizzle')
       : path.join(__dirname, '../../migrations/sqlite-drizzle'),
+    'feature.enterprise.state_file': path.join(appUserDataEnterprise, 'org-state.json'),
+    'feature.enterprise.credentials_file': path.join(appUserDataEnterprise, 'org-session.json'),
 
     // -- D. feature.* — grouped by feature, physical location is irrelevant --
     'feature.external_app.native_file': path.join(

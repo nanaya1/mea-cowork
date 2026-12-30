@@ -745,6 +745,16 @@ export class SkillService {
   // Core install logic
   // ===========================================================================
 
+  installJavaResource(
+    skillDir: string,
+    resourceKey: string,
+    assertAuthority: () => void,
+    catalogDisplayMetadata?: CatalogDisplayMetadata
+  ): Promise<InstalledSkill> {
+    assertAuthority()
+    return this.installSkillDir(skillDir, 'local', resourceKey, { catalogDisplayMetadata })
+  }
+
   private installSkillDir(
     skillDir: string,
     source: string,

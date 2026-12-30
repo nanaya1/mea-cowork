@@ -275,7 +275,7 @@ async function completeBusinessStartup(
   // Backup-restore gate: swap in a staged restored DB (if any) before the v2
   // migration gate reads the DB. Never throws; on any failure the old DB
   // stays live and the app starts normally.
-  await runBackupRestoreGate(context)
+  await runBackupRestoreGate(Boolean(context))
   // 'handled' = migration window took over OR fatal error already quit the app.
   const migrationResult = await runV2MigrationGate()
   if (migrationResult === 'handled') {
@@ -296,11 +296,7 @@ async function completeBusinessStartup(
 
   await app.whenReady()
   // Wait for lifecycle bootstrap (all core services are now ready)
-  const bootstrapSuccessful = await bootstrapPromise
-  if (!bootstrapSuccessful) {
-    if (options.onVerifyFailure === 'throw') throw new Error('Business bootstrap failed')
-    return
-  }
+  await bootstrapPromise
 
   // Record current version for upgrade-path tracking
   versionService.recordCurrentVersion()

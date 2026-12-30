@@ -2839,9 +2839,11 @@ export class OrgKnowledgeService {
 
   private requireDeletedShareState(state: string): void {
     if (state === 'DELETED') return
-    if (state === 'ACTIVE') throw new CloudRecoveryStateError(t('enterprise.knowledge.share.cloud_exists'))
-    if (state === 'LEGACY') throw new CloudRecoveryStateError(t('enterprise.knowledge.share.legacy'))
-    throw new CloudRecoveryStateError(t('enterprise.knowledge.share.unconfirmed'))
+    if (state === 'ACTIVE')
+      throw new CloudRecoveryStateError(t('enterprise.knowledge.share.cloud_exists') || '云端知识库仍然存在')
+    if (state === 'LEGACY')
+      throw new CloudRecoveryStateError(t('enterprise.knowledge.share.legacy') || '历史知识库未确认')
+    throw new CloudRecoveryStateError(t('enterprise.knowledge.share.unconfirmed') || '云端删除结果待核查')
   }
 
   private async runRecovery<T>(
@@ -3078,7 +3080,8 @@ export class OrgKnowledgeService {
         state.phase !== 'completed' &&
         (state.spaceId === shareId || state.localBaseId === localBaseId || state.localCopies?.includes(localBaseId))
     )
-    if (pending.length > 1) return Promise.reject(new Error(t('enterprise.knowledge.share.cancel_pending')))
+    if (pending.length > 1)
+      return Promise.reject(new Error(t('enterprise.knowledge.share.cancel_pending') || '取消分享尚未完成'))
     // MEA:enterprise-knowledge-page 取消未收尾时先恢复状态，不能复用completed旧关联或直接重建。
     if (pending.length === 1) {
       return this.resumeUnshareBeforeSharing(localBaseId, pending[0][1].spaceId, lease, verifyOnly, uploadOriginal)
@@ -3096,15 +3099,16 @@ export class OrgKnowledgeService {
     const restoredBaseId = await this.runRecovery(encodeOrgId(spaceId), lease, async ({ recovery, key }) => {
       const saved = orgStateStore.getCloudRecovery(key)
       if (!saved || saved.deleteLocal || saved.mode === 'delete-only')
-        throw new Error(t('enterprise.knowledge.share.removal_pending'))
+        throw new Error(t('enterprise.knowledge.share.removal_pending') || '取消分享尚未完成')
       if (saved.phase === 'delete-unknown') await recovery.confirmDeleteResult()
       else if (!['deleted', 'local-cleanup'].includes(saved.phase))
-        throw new Error(t('enterprise.knowledge.share.cancel_pending'))
+        throw new Error(t('enterprise.knowledge.share.cancel_pending') || '取消分享尚未完成')
       return recovery.cancel(false, false)
     })
     this.assertLease(lease)
     // 恢复库可能与历史原库不同；要求从最终保留库重开，避免旧资料回流。
-    if (restoredBaseId !== localBaseId) throw new Error(t('enterprise.knowledge.share.use_restored'))
+    if (restoredBaseId !== localBaseId)
+      throw new Error(t('enterprise.knowledge.share.use_restored') || '请从恢复后的本地知识库重新分享')
     return this.startShare(localBaseId, verifyOnly, uploadOriginal)
   }
 
@@ -3163,7 +3167,7 @@ export class OrgKnowledgeService {
       // return this.checked(() => this.javaKnowledge.getSpace(existing.shareId), lease).then((space) => {
       return this.checked(() => this.javaKnowledge.getLocalShareState(existing.shareId), lease).then(async (state) => {
         if (state !== 'ACTIVE') {
-          if (state === 'DELETED') throw new Error(t('enterprise.knowledge.share.deleted'))
+          if (state === 'DELETED') throw new Error(t('enterprise.knowledge.share.deleted') || '云端知识库已删除')
           this.requireDeletedShareState(state)
         }
         const space = await this.checked(() => this.javaKnowledge.getSpace(existing.shareId), lease)
@@ -3175,7 +3179,7 @@ export class OrgKnowledgeService {
           orgStateStore.getShareAssociation(key)?.shareId !== existing.shareId ||
           (recovery && recovery.phase !== 'completed')
         )
-          throw new Error(t('enterprise.knowledge.share.cancel_pending'))
+          throw new Error(t('enterprise.knowledge.share.cancel_pending') || '取消分享尚未完成')
         if (space.id !== existing.shareId || typeof space.allowLocalFileUpload !== 'boolean')
           throw new Error('空间源文件上传策略未确认')
         if (existing.completion === 'completed')

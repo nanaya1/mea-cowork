@@ -1,15 +1,21 @@
-import { app } from 'electron'
+import { app, BrowserWindow } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 
 const logger = loggerService.withContext('SingleInstance')
+const pendingWindowReveal = new WeakSet<BrowserWindow>()
+
+export function deferWindowReveal(window: BrowserWindow): () => void {
+  pendingWindowReveal.add(window)
+  return () => pendingWindowReveal.delete(window)
+}
 
 /**
- * Require this process to be the primary 雪浪工匠 instance.
+ * Require this process to be the primary Cherry Studio instance.
  *
  * Claims Electron's single-instance lock via `app.requestSingleInstanceLock()`.
- * If another 雪浪工匠 process already holds the lock, this function
+ * If another Cherry Studio process already holds the lock, this function
  * logs the outcome, calls `application.quit()` to let the shared quit
  * machinery run, and then calls `process.exit(0)` as a belt-and-suspenders
  * terminator in case the Electron `quit` path is slow or blocked. Callers
@@ -31,14 +37,35 @@ const logger = loggerService.withContext('SingleInstance')
  *     cannot copy/commit the same `temp.user_data_relocation`.
  *   - Does not depend on any lifecycle-managed service: `application.quit()`
  *     is the container's own top-level method, identical in spirit to
- *     how legacyUpgradeGate uses it on its fatal branches.
+ *     how v2MigrationGate uses it on its fatal branches.
  *
  * See core/preboot/README.md for the preboot membership criteria.
  */
 export function requireSingleInstance(): void {
-  if (app.requestSingleInstanceLock()) return
+  if (app.requestSingleInstanceLock()) {
+    // 第二实例被拒后把已有窗口拉到前台：用户重复点击图标时得到明确反馈，
+    // 而不是“点了没反应”再点出第三个进程。
+    // MEA:second-instance-window-reveal 协议回调由路由负责，普通启动只能唤醒已展示的就绪窗口。
+    app.on('second-instance', (_event, argv) => {
+      if (argv?.some((arg) => /^[a-z][a-z\d+.-]*:\/\//i.test(arg))) return
+      // const [window] = BrowserWindow.getAllWindows()
+      const window = BrowserWindow.getAllWindows().find(
+        (candidate) =>
+          !candidate.isDestroyed() &&
+          !pendingWindowReveal.has(candidate) &&
+          (candidate.isVisible() || candidate.isMinimized())
+      )
+      // if (!window || window.isDestroyed()) return
+      // if (!window || window.isDestroyed() || pendingWindowReveal.has(window)) return
+      if (!window) return
+      if (window.isMinimized()) window.restore()
+      window.show()
+      window.focus()
+    })
+    return
+  }
 
-  logger.info('Another 雪浪工匠 instance already holds the single-instance lock; exiting')
+  logger.info('Another Cherry Studio instance already holds the single-instance lock; exiting')
   application.quit()
   process.exit(0)
 }

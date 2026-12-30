@@ -78,13 +78,40 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   'enterprise.personal.legacy_import': async ({ attemptId, migrate }) =>
     getPersonalOAuthStatus().attemptId === attemptId && choosePersonalLegacyImport(migrate),
   'enterprise.personal.change_account': async ({ confirmation }) => changePersonalAccount(null, confirmation),
+  'enterprise.knowledge_connectors.list': async () => ({
+    connectors: await application.get('EnterprisePlugin').externalConnectors.list()
+  }),
+  'enterprise.knowledge_connectors.set_active': async ({ resourceKey, active }) =>
+    application.get('EnterprisePlugin').externalConnectors.setActive(resourceKey, active),
+  'enterprise.models.sync': async () => application.get('EnterprisePlugin').syncCoworkModelConfig(),
+  'enterprise.skills.list_resources': async () => {
+    const catalog = application.get('EnterprisePlugin').skills
+    return { skills: await catalog.listResources(), installedKeys: catalog.installedResourceKeys() }
+  },
+  'enterprise.skills.install_resource': async ({ resourceKey }) => {
+    await application.get('EnterprisePlugin').skills.installResource(resourceKey)
+    return { ok: true }
+  },
+  'enterprise.skills.remove_resource': async ({ resourceKey }) => {
+    await application.get('EnterprisePlugin').skills.removeResource(resourceKey)
+    return { ok: true }
+  },
+  'enterprise.connectors.list_resources': async () => {
+    const catalog = application.get('EnterprisePlugin').connectors
+    return { connectors: await catalog.listResources(), installedKeys: catalog.installedResourceKeys() }
+  },
+  'enterprise.connectors.install_resource': async ({ resourceKey }) => {
+    await application.get('EnterprisePlugin').connectors.installResource(resourceKey)
+    return { ok: true }
+  },
+  'enterprise.verification.get': async () => application.get('EnterprisePlugin').auth.getVerificationStatus(),
+  'enterprise.verification.retry': async () => {
+    await application.get('EnterprisePlugin').auth.retryVerification()
+  },
   'enterprise.status.get': async () => application.get('EnterprisePlugin').auth.getStatus(),
   'enterprise.login.start': async () => application.get('EnterprisePlugin').auth.startLogin(),
   'enterprise.login.cancel': async ({ attemptId }) => application.get('EnterprisePlugin').auth.cancelLogin(attemptId),
-  'enterprise.session.logout': async () => {
-    application.get('EnterprisePlugin').auth.logout()
-    return { ok: true }
-  },
+  'enterprise.session.logout': async () => application.get('EnterprisePlugin').auth.logout(),
   // [enterprise] installedSlugs：随目录返回已装状态（对话框据此标记「已安装」）
   // force：UI 手动刷新穿透目录 TTL 缓存
   'enterprise.skills.list': async ({ force }) => {
@@ -94,7 +121,7 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   },
   'enterprise.skills.install': async ({ slug, expectedVersion }) => {
     if (isPersonalAccount()) await installPersonalSkill(slug, expectedVersion)
-    else await application.get('EnterprisePlugin').skills.install(slug, expectedVersion)
+    else await application.get('EnterprisePlugin').skills.install(slug)
     return { ok: true }
   },
   'enterprise.skills.reportExec': async ({ slug, detail }) => {

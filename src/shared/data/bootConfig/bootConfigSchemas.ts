@@ -20,8 +20,10 @@
 import * as z from 'zod'
 
 export const bootConfigSchema = z.object({
+  'app.data_root_path': z.record(z.string(), z.string()),
   // redux/settings/disableHardwareAcceleration
   'app.disable_hardware_acceleration': z.boolean(),
+  'app.profile_isolation_enabled': z.boolean(),
   // preboot/chromium/remoteDebuggingEnabled
   'app.remote_debugging.enabled': z.boolean(),
   // preboot/chromium/remoteDebuggingPort
@@ -45,6 +47,21 @@ export const bootConfigSchema = z.object({
    */
   // configfile/legacy-home/appDataPath
   'app.user_data_path': z.record(z.string(), z.string()),
+
+  'temp.data_root_relocation': z
+    .union([
+      z.object({ status: z.literal('pending'), taskId: z.uuid(), from: z.string(), to: z.string() }),
+      z.object({ status: z.literal('cleanup-pending'), taskId: z.uuid(), from: z.string(), to: z.string() }),
+      z.object({
+        status: z.literal('failed'),
+        taskId: z.uuid(),
+        from: z.string(),
+        to: z.string(),
+        error: z.string(),
+        failedAt: z.string()
+      })
+    ])
+    .nullable(),
 
   /**
    * In-flight relocation of the Electron userData directory tree
@@ -99,10 +116,13 @@ export const bootConfigSchema = z.object({
 export type BootConfigSchema = z.infer<typeof bootConfigSchema>
 
 export const DefaultBootConfig: BootConfigSchema = {
+  'app.data_root_path': {},
   'app.disable_hardware_acceleration': false,
+  'app.profile_isolation_enabled': true,
   'app.remote_debugging.enabled': false,
   'app.remote_debugging.port': 9222,
   'app.user_data_path': {},
+  'temp.data_root_relocation': null,
   'temp.user_data_relocation': null
 }
 

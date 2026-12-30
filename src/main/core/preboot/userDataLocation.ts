@@ -179,3 +179,5 @@ export function requirePersonalProfileLocation(): PersonalDataSpace {
     process.exit(1)
   }
 }
+
+export const getLegacyNormalizedExecutablePath = getNormalizedExecutablePath

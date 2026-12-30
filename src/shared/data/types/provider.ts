@@ -66,7 +66,13 @@ export const ApiKeyEntrySchema = z.object({
   /** User-friendly label */
   label: z.string().optional(),
   /** Whether this key is enabled */
-  isEnabled: z.boolean()
+  isEnabled: z.boolean(),
+  managedRoutes: z
+    .object({
+      endpointConfigs: z.partialRecord(EndpointTypeSchema, z.object({ baseUrl: z.string() })),
+      models: z.array(z.object({ id: z.string(), endpointTypes: z.array(EndpointTypeSchema) }))
+    })
+    .optional()
 })
 
 export type ApiKeyEntry = z.infer<typeof ApiKeyEntrySchema>
@@ -308,6 +314,8 @@ export const ProviderSchema = z.object({
   fastMode: z.object({ transport: FastModeTransportSchema, serviceTier: z.string().optional() }).optional(),
   /** API Keys (without actual key values) */
   apiKeys: z.array(RuntimeApiKeySchema),
+  managedSyncState: z.enum(['idle', 'syncing', 'success', 'failed']).optional(),
+  hasManagedSnapshot: z.boolean().optional(),
   /** Authentication type (no sensitive data) */
   authType: AuthTypeSchema,
   /** Provider settings */

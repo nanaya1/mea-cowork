@@ -1,9 +1,12 @@
-import { application } from '@application'
-import type { DbType } from '@data/db/types'
+type MigrationOriginReader = () => boolean
 
-import { readMigrationV2Status } from './migrationStatus'
+let readMigrationOrigin: MigrationOriginReader = () => false
 
-export function isMigratedFromV1(db: Pick<DbType, 'select'> = application.get('DbService').getDb()): boolean {
-  const status = readMigrationV2Status(db)
-  return status?.status === 'completed' && status.migratedFromV1 === true
+export function isMigratedFromV1(): boolean {
+  return readMigrationOrigin()
+}
+
+/** Registered by MigrationEngine when its singleton is initialized. */
+export function registerMigrationOriginReader(reader: MigrationOriginReader): void {
+  readMigrationOrigin = reader
 }

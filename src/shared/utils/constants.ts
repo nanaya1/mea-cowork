@@ -15,7 +15,8 @@ export const MEA_MOBILE_DOWNLOADS: {
   testFlight?: string
 } | null = null
 
-export const APP_NAME = '雪浪工匠'
+export const APP_NAME = 'MEA Cowork 企业版'
+export const APP_PROTOCOL_SCHEME = 'meacowork-enterprise'
 export const APP_FILE_NAME_PREFIX = 'meacowork'
 export const BACKUP_FILE_NAME_PREFIX = APP_FILE_NAME_PREFIX
 export const LATEST_PRIVACY_POLICY_VERSION = '20260820'

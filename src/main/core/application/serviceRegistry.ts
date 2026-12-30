@@ -235,3 +235,7 @@ export type ServiceRegistry = {
 
 /** Service list for Application.registerAll() */
 export const serviceList = Object.values(services) as ServiceConstructor[]
+
+export function getServiceListForProfileMode(_mode?: string): ServiceConstructor[] {
+  return serviceList
+}

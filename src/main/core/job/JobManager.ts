@@ -8,6 +8,8 @@ import {
   BaseService,
   DependsOn,
   type Disposable,
+  Emitter,
+  type Event,
   Injectable,
   Phase,
   SERVICE_STOP_TIMEOUT_MS,
@@ -32,6 +34,7 @@ import {
   type JobHandler,
   type JobScheduleRegistrationInput
 } from './types'
+import type { JobSettledEvent } from './types'
 
 const logger = loggerService.withContext('JobManager')
 
@@ -141,6 +144,8 @@ interface RecoveryResumePoint {
 @ServicePhase(Phase.WhenReady)
 @DependsOn(['SchedulerService', 'RuntimeActivityService'])
 export class JobManager extends BaseService {
+  private readonly jobSettledEmitter = this.registerDisposable(new Emitter<JobSettledEvent>())
+  public readonly onJobSettled: Event<JobSettledEvent> = this.jobSettledEmitter.event
   private readonly handlers = new Map<string, JobHandler>()
   private readonly queues = new Map<string, DispatchQueue>()
   private readonly abortControllers = new Map<string, AbortController>()
@@ -1967,21 +1972,24 @@ export class JobManager extends BaseService {
     if (!txFailed) this.publishState(snapshot)
     this.resolveAndDispatch(jobId, snapshot)
 
+    const settledEvent: JobSettledEvent = {
+      jobId,
+      type: snapshot.type,
+      scheduleId: snapshot.scheduleId,
+      parentId: snapshot.parentId,
+      status: snapshot.status as 'completed' | 'failed' | 'cancelled',
+      input: snapshot.input,
+      output: snapshot.output,
+      error: snapshot.error,
+      attempt: snapshot.attempt,
+      metadata: snapshot.metadata
+    }
+    this.jobSettledEmitter.fire(settledEvent)
+
     const handler = this.handlers.get(snapshot.type)
     if (handler?.onSettled) {
       try {
-        await handler.onSettled({
-          jobId,
-          type: snapshot.type,
-          scheduleId: snapshot.scheduleId,
-          parentId: snapshot.parentId,
-          status: snapshot.status as 'completed' | 'failed' | 'cancelled',
-          input: snapshot.input,
-          output: snapshot.output,
-          error: snapshot.error,
-          attempt: snapshot.attempt,
-          metadata: snapshot.metadata
-        })
+        await handler.onSettled(settledEvent)
       } catch (settledErr) {
         logger.warn('handler.onSettled threw — ignoring', {
           jobId,

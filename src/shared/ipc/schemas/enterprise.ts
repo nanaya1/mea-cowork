@@ -5,19 +5,43 @@ import { defineRoute } from '../define'
 // [enterprise] T0 企业扩展 IPC 契约。
 
 export const enterpriseStatusSchema = z.strictObject({
-  phase: z.enum(['signed-out', 'authorizing', 'signed-in']),
+  phase: z.enum(['signed-out', 'authorizing', 'signed-in', 'switching']),
   // [enterprise] authMode 仅支持管理端 PKCE OAuth。
   // authMode: z.enum(['management-oauth', 'management-exchange', 'official-direct']) // [enterprise] 旧多模式 schema 已删除
-  authMode: z.literal('management-oauth'),
+  authMode: z.enum([
+    'management-java',
+    'management-oauth',
+    'management-cookie',
+    'management-exchange',
+    'official-direct'
+  ]),
   displayName: z.string().nullable(),
   phone: z.string().nullable(),
   role: z.string().nullable(),
   loginAttemptId: z.string().nullable().optional(),
   loginStartedAt: z.number().nullable().optional(),
-  loginError: z.enum(['timeout', 'failed', 'denied']).nullable().optional()
+  loginError: z.string().nullable().optional()
 })
 
 export type EnterpriseStatus = z.infer<typeof enterpriseStatusSchema>
+
+export const externalKnowledgeConnectorItemSchema = z.strictObject({
+  resourceKey: z.string().min(1),
+  id: z.string().min(1),
+  name: z.string(),
+  description: z.string(),
+  kind: z.string(),
+  serverId: z.string().nullable(),
+  isActive: z.boolean()
+})
+export type ExternalKnowledgeConnectorItem = z.infer<typeof externalKnowledgeConnectorItemSchema>
+
+const enterpriseVerificationStatusSchema = z.strictObject({
+  owner: z.string(),
+  revision: z.number().int().nonnegative(),
+  state: z.enum(['unknown', 'verified', 'unavailable', 'blocked', 'switching']),
+  reason: z.string().optional()
+})
 
 // [enterprise] 分类/标签 facet：只透传展示所需字段，忽略服务端其余字段（id/sort_order/enabled 等）
 // 注意：IpcRouter 只运行时校验 input，output 是编译期契约；字符串→facet 的归一化在 OrgSkillCatalog 完成
@@ -150,6 +174,37 @@ export const enterpriseRequestSchemas = {
     }),
     output: z.enum(['updated', 'cancelled', 'busy', 'recovered', 'relaunching', 'stop_failed'])
   }),
+  'enterprise.knowledge_connectors.list': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ connectors: z.array(externalKnowledgeConnectorItemSchema) })
+  }),
+  'enterprise.knowledge_connectors.set_active': defineRoute({
+    input: z.strictObject({ resourceKey: z.string().min(1), active: z.boolean() }),
+    output: externalKnowledgeConnectorItemSchema
+  }),
+  'enterprise.models.sync': defineRoute({ input: z.void(), output: z.boolean() }),
+  'enterprise.skills.list_resources': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ skills: z.array(z.unknown()), installedKeys: z.array(z.string()) })
+  }),
+  'enterprise.skills.install_resource': defineRoute({
+    input: z.strictObject({ resourceKey: z.string() }),
+    output: z.strictObject({ ok: z.boolean() })
+  }),
+  'enterprise.skills.remove_resource': defineRoute({
+    input: z.strictObject({ resourceKey: z.string() }),
+    output: z.strictObject({ ok: z.boolean() })
+  }),
+  'enterprise.connectors.list_resources': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ connectors: z.array(z.unknown()), installedKeys: z.array(z.string()) })
+  }),
+  'enterprise.connectors.install_resource': defineRoute({
+    input: z.strictObject({ resourceKey: z.string() }),
+    output: z.strictObject({ ok: z.boolean() })
+  }),
+  'enterprise.verification.get': defineRoute({ input: z.void(), output: enterpriseVerificationStatusSchema }),
+  'enterprise.verification.retry': defineRoute({ input: z.void(), output: z.void() }),
   'enterprise.status.get': defineRoute({ input: z.void(), output: enterpriseStatusSchema }),
   'enterprise.login.start': defineRoute({
     input: z.void(),
@@ -159,7 +214,10 @@ export const enterpriseRequestSchemas = {
     input: z.strictObject({ attemptId: z.string() }),
     output: z.strictObject({ ok: z.boolean() })
   }),
-  'enterprise.session.logout': defineRoute({ input: z.void(), output: z.strictObject({ ok: z.boolean() }) }),
+  'enterprise.session.logout': defineRoute({
+    input: z.void(),
+    output: z.strictObject({ state: z.enum(['switching', 'signed-out']), revocationWarning: z.string().nullable() })
+  }),
   'enterprise.skills.list': defineRoute({
     // force: UI 手动刷新时穿透主进程目录 TTL 缓存；默认空对象兼容旧窗口的无参调用
     input: z.strictObject({ force: z.boolean().optional() }).default({}),
@@ -205,4 +263,5 @@ export const enterpriseRequestSchemas = {
 
 export type EnterpriseEventSchemas = {
   'enterprise.status_changed': EnterpriseStatus
+  'enterprise.verification_changed': z.infer<typeof enterpriseVerificationStatusSchema>
 }

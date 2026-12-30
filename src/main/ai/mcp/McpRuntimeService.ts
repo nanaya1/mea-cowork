@@ -1212,7 +1212,7 @@ export class McpRuntimeService extends BaseService {
     }
   }
 
-  private abortActiveToolCalls(serverId?: string): void {
+  public abortActiveToolCalls(serverId?: string): void {
     for (const [key, activeCalls] of this.activeToolCalls) {
       for (const active of activeCalls) {
         if (!serverId || active.serverId === serverId) {
@@ -1222,6 +1222,10 @@ export class McpRuntimeService extends BaseService {
       }
       if (activeCalls.size === 0) this.activeToolCalls.delete(key)
     }
+  }
+
+  public async stopUnauthorizedOrgConnectors(): Promise<void> {
+    this.abortActiveToolCalls()
   }
 
   private cancelPendingInteractions(): void {

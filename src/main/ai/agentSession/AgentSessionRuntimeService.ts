@@ -399,6 +399,9 @@ class AgentSessionRuntimeTerminalListener implements StreamListener {
   'RuntimeActivityService'
 ])
 export class AgentSessionRuntimeService extends BaseService {
+  async cancelActiveWork(_reason: string): Promise<void> {
+    await this.forks.cancel()
+  }
   private readonly forks = new AgentSessionForkOperations()
   private readonly failedClosures = new Map<string, Set<AgentRuntimeConnection>>()
   private readonly failedClosureResumeTokens = new WeakMap<AgentRuntimeConnection, string>()

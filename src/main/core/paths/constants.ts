@@ -38,6 +38,7 @@ export const DEV_PROFILE_ROOT = resolveDevProfileRoot()
 export const MEACOWORK_HOME = DEV_PROFILE_ROOT
   ? path.join(DEV_PROFILE_ROOT, MEACOWORK_HOME_DIRNAME)
   : path.join(os.homedir(), MEACOWORK_HOME_DIRNAME)
+export const CHERRY_HOME = MEACOWORK_HOME
 export const BOOT_CONFIG_PATH = path.join(MEACOWORK_HOME, 'boot-config.json')
 
 const DEFAULT_DEV_USER_DATA_SUFFIX = 'Dev'

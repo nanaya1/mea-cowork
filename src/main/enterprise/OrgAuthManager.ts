@@ -1,6 +1,5 @@
 // import { createHash } from 'node:crypto'
 import { randomBytes } from 'node:crypto'
-
 // import { session as electronSession, shell } from 'electron'
 // import { shell } from 'electron'
 
@@ -20,10 +19,10 @@ import {
 } from '@main/core/profiles'
 import { runAuthSessionOperation, getProfileAuthSession } from '@main/core/profiles'
 
+import { JavaAuthClient } from './JavaAuthClient'
 // import { OrgApiClient, ORG_AUTH_MODE, OFFICIAL_API_BASE_URL, ORG_SERVER_BASE_URL } from './OrgApiClient'
 import { OrgApiClient, ORG_AUTH_MODE, ORG_SERVER_BASE_URL } from './OrgApiClient'
 import type { OrgCredentialStore, OrgSession } from './OrgCredentialStore'
-import { JavaAuthClient } from './JavaAuthClient'
 import { createStartupCurrentUserTransport } from './orgCurrentUserTransport'
 // import { orgStateStore } from './OrgStateStore'
 import { ProfileAuthBroker } from './ProfileAuthBroker'
@@ -173,7 +172,18 @@ export class OrgAuthManager {
     return this.session ? 'signed-in' : 'signed-out'
   }
 
-  getStatus() {
+  getStatus(): {
+    phase: OrgAuthPhase
+    generation: number
+    authMode: typeof ORG_AUTH_MODE
+    groupId: string | null
+    displayName: string | null
+    phone: string | null
+    role: string | null
+    loginAttemptId: string | null
+    loginStartedAt: number | null
+    loginError: string | null
+  } {
     return {
       phase: this.getPhase(),
       generation: this.generation,
@@ -181,8 +191,15 @@ export class OrgAuthManager {
       groupId: this.session?.groupId ?? null,
       displayName: this.session?.displayName ?? null,
       phone: this.session?.phone ?? null,
-      role: this.session?.role ?? null
+      role: this.session?.role ?? null,
+      loginAttemptId: null,
+      loginStartedAt: null,
+      loginError: null
     }
+  }
+
+  cancelLogin(_loginAttemptId: string): { ok: boolean } {
+    return { ok: false }
   }
 
   getVerificationStatus(): OrgVerificationStatus {
