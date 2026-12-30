@@ -69,7 +69,53 @@ describe('useOrgConnectors', () => {
     expect(result.current.connectors).toEqual([])
   })
 
-  it('resets available and the connector list when disabled', async () => {
+  it('keeps the loaded directory when disabled and refreshes in the background after re-enabling', async () => {
+    const connector = {
+      slug: 'c1',
+      name: 'C1',
+      description: '',
+      type: 'sse' as const,
+      baseUrl: 'http://example.com',
+      config: {}
+    }
+    const refreshed = deferred<{ connectors: (typeof connector)[] }>()
+    let call = 0
+    mocks.request.mockImplementation((route: string) => {
+      if (route === 'enterprise.connectors.list') {
+        call += 1
+        if (call === 1) return Promise.resolve({ connectors: [connector] })
+        return refreshed.promise
+      }
+      throw new Error(`unexpected route: ${route}`)
+    })
+    const { result, rerender } = renderHook(({ enabled }) => useOrgConnectors(enabled), {
+      initialProps: { enabled: true }
+    })
+
+    await waitFor(() => expect(result.current.available).toBe(true))
+    expect(result.current.connectors).toEqual([connector])
+
+    // 切走页签：目录与可用性保留，加载态结束
+    rerender({ enabled: false })
+    expect(result.current.loading).toBe(false)
+    expect(result.current.available).toBe(true)
+    expect(result.current.connectors).toEqual([connector])
+
+    // 切回页签：后台刷新（请求在途时 loading 保持 false，不闪整屏 loading）
+    rerender({ enabled: true })
+    expect(result.current.loading).toBe(false)
+    expect(mocks.request).toHaveBeenCalledWith('enterprise.connectors.list')
+
+    const refreshedConnector = { ...connector, slug: 'c2', name: 'C2' }
+    await act(async () => {
+      refreshed.resolve({ connectors: [refreshedConnector] })
+    })
+    await waitFor(() => expect(result.current.connectors).toEqual([refreshedConnector]))
+    expect(result.current.available).toBe(true)
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('clears the loaded directory when the account identity changes (resetKey)', async () => {
     const connector = {
       slug: 'c1',
       name: 'C1',
@@ -82,15 +128,16 @@ describe('useOrgConnectors', () => {
       if (route === 'enterprise.connectors.list') return { connectors: [connector] }
       throw new Error(`unexpected route: ${route}`)
     })
-    const { result, rerender } = renderHook(({ enabled }) => useOrgConnectors(enabled), {
-      initialProps: { enabled: true }
+    const { result, rerender } = renderHook(({ enabled, resetKey }) => useOrgConnectors(enabled, { resetKey }), {
+      initialProps: { enabled: true, resetKey: 'user-a' }
     })
 
     await waitFor(() => expect(result.current.available).toBe(true))
     expect(result.current.connectors).toEqual([connector])
 
-    rerender({ enabled: false })
-    await waitFor(() => expect(result.current.available).toBe(false))
+    // 登出（resetKey 变化）：清空目录，避免向新账号展示旧账号的企业数据
+    rerender({ enabled: false, resetKey: '' })
+    expect(result.current.available).toBe(false)
     expect(result.current.connectors).toEqual([])
   })
 
@@ -132,7 +179,7 @@ describe('useOrgConnectors', () => {
   })
 
   it('re-requests and becomes available after the initial mount fails, is unmounted, and remounts', async () => {
-    const initial = deferred<{ connectors: typeof sampleConnector[] }>()
+    const initial = deferred<{ connectors: (typeof sampleConnector)[] }>()
     mocks.request.mockImplementation((route: string) => {
       if (route === 'enterprise.connectors.list') return initial.promise
       throw new Error(`unexpected route: ${route}`)
@@ -153,7 +200,7 @@ describe('useOrgConnectors', () => {
     act(() => first.unmount())
 
     // 重新挂载，目录此时可达
-    const restored = deferred<{ connectors: typeof sampleConnector[] }>()
+    const restored = deferred<{ connectors: (typeof sampleConnector)[] }>()
     mocks.request.mockImplementation((route: string) => {
       if (route === 'enterprise.connectors.list') return restored.promise
       throw new Error(`unexpected route: ${route}`)
@@ -174,8 +221,8 @@ describe('useOrgConnectors', () => {
   })
 
   it('keeps the new list when an old pending request resolves after a newer request succeeds', async () => {
-    const oldReq = deferred<{ connectors: typeof sampleConnector[] }>()
-    const newReq = deferred<{ connectors: typeof sampleConnector[] }>()
+    const oldReq = deferred<{ connectors: (typeof sampleConnector)[] }>()
+    const newReq = deferred<{ connectors: (typeof sampleConnector)[] }>()
     const oldConnector = { ...sampleConnector, slug: 'old', name: 'Old' }
     const newConnector = { ...sampleConnector, slug: 'new', name: 'New' }
 

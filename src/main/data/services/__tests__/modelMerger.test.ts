@@ -101,9 +101,9 @@ describe('mergePresetModel', () => {
     maxOutputTokens: 4096
   } as any
 
-  it('resolves CherryIN Fable 5.2 with its limits and sends xhigh through Messages', () => {
+  it('resolves gateway Fable 5.2 with its limits and sends xhigh through Messages', () => {
     const apiModelId = 'anthropic/claude-fable-5.2'
-    const override = registryLoader.findOverride('cherryin', apiModelId)
+    const override = registryLoader.findOverride('gateway', apiModelId)
     assert(override)
     const preset = registryLoader.findModel(override.modelId)
     assert(preset)
@@ -111,11 +111,10 @@ describe('mergePresetModel', () => {
       endpointType: 'anthropic-messages',
       wireDialect: preset.reasoning?.wireDialect
     })
-    const model = mergePresetModel(preset, override, 'cherryin', wire)
+    const model = mergePresetModel(preset, override, 'gateway', wire)
 
     expect(model).toMatchObject({
       apiModelId,
-      endpointTypes: ['anthropic-messages', 'openai-chat-completions'],
       contextWindow: 1000000,
       maxOutputTokens: 128000,
       parameterSupport: { temperature: { supported: false }, topP: { supported: false }, topK: { supported: false } },
@@ -168,27 +167,25 @@ describe('mergePresetModel', () => {
   })
 })
 
-describe('CherryIN Qwen media capability overrides', () => {
+describe('OpenRouter Qwen media capability overrides', () => {
   const unsupportedAudioModels = [
     ['qwen/qwen3.5-122b-a10b', 'qwen3-5-122b-a10b', ['text', 'image', 'video']],
     ['qwen/qwen3.5-27b', 'qwen3-5-27b', ['text', 'image', 'video']],
     ['qwen/qwen3.5-35b-a3b', 'qwen3-5-35b-a3b', ['text', 'image', 'video']],
-    ['qwen/qwen3.5-35b-a3b(free)', 'qwen3-5-35b-a3b', ['text', 'image']],
     ['qwen/qwen3.5-397b-a17b', 'qwen3-5-397b-a17b', ['text', 'image', 'video']],
-    ['qwen/qwen3.5-4b(free)', 'qwen3-5-4b', ['text', 'image']],
-    ['qwen/qwen3.5-9b(free)', 'qwen3-5-9b', ['text', 'image']]
+    ['qwen/qwen3.5-9b', 'qwen3-5-9b', ['text', 'image', 'video']]
   ] as const
 
   it.each(unsupportedAudioModels)(
     'resolves %s without unsupported media',
     (apiModelId, presetModelId, inputModalities) => {
-      const override = registryLoader.findOverride('cherryin', apiModelId)
+      const override = registryLoader.findOverride('openrouter', apiModelId)
       expect(override).not.toBeNull()
 
       const presetModel = registryLoader.findModel(override!.modelId)
       expect(presetModel?.id).toBe(presetModelId)
 
-      const model = mergePresetModel(presetModel!, override, 'cherryin')
+      const model = mergePresetModel(presetModel!, override, 'openrouter')
       expect(model.apiModelId).toBe(apiModelId)
       expect(model.capabilities).not.toContain('audio-recognition')
       expect(model.inputModalities).toEqual(inputModalities)
@@ -201,7 +198,7 @@ describe('CherryIN Qwen media capability overrides', () => {
   )
 
   it('preserves Qwen Omni audio support', () => {
-    expect(registryLoader.findOverride('cherryin', 'qwen3-omni-flash')).toBeNull()
+    expect(registryLoader.findOverride('openrouter', 'qwen3-omni-flash')).toBeNull()
 
     const presetModel = registryLoader.findModel('qwen3-omni-flash')
     expect(presetModel?.capabilities).toContain('audio-recognition')

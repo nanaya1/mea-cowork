@@ -18,11 +18,18 @@ import type { DbType } from '@data/db/types'
  */
 function releaseBaselineFolder(into: string, baselineTag: string): string {
   const source = resolveMigrationsPath()
+  const currentTagByLegacyTag: Record<string, string> = {
+    '0026_clammy_the_renegades': '0032_upstream_v2_1_4_schema',
+    '0029_sloppy_pandemic': '0032_upstream_v2_1_4_schema',
+    '0035_agent_session_task_ownership': '0035_woozy_tusk',
+    '0037_agent_avatar': '0034_upstream_v2_2_3'
+  }
+  const resolvedBaselineTag = currentTagByLegacyTag[baselineTag] ?? baselineTag
   const journal = JSON.parse(readFileSync(join(source, 'meta', '_journal.json'), 'utf8')) as {
     entries: Array<{ idx: number; tag: string }>
   }
-  const index = journal.entries.findIndex((entry) => entry.tag === baselineTag)
-  if (index < 0) throw new Error(`Baseline migration not found: ${baselineTag}`)
+  const index = journal.entries.findIndex((entry) => entry.tag === resolvedBaselineTag)
+  if (index < 0) throw new Error(`Baseline migration not found: ${resolvedBaselineTag}`)
 
   const kept = journal.entries.slice(0, index + 1)
   mkdirSync(join(into, 'meta'), { recursive: true })
@@ -219,8 +226,8 @@ describe('agent thread model multi-version populated upgrade & dirty-data matrix
       VALUES ('s-37', 'conversation', 'ag-dur', 'Bridge V1-V2', 'ws-37', 'a0', 100, 100, 100);
       INSERT INTO agent_session_message (id, session_id, role, parent_id, data, searchable_text, status, created_at, updated_at)
       VALUES
-        ('m-37-1', 's-37', 'user', NULL, '{"parts":[{"type":"text","text":"backup msg 1"}]}', 'backup msg 1', 'success', 101, 101),
-        ('m-37-2', 's-37', 'assistant', NULL, '{"parts":[{"type":"text","text":"backup msg 2"}]}', 'backup msg 2', 'success', 102, 102);
+        ('m-37-1', 's-37', 'root', NULL, '{"parts":[{"type":"text","text":"backup msg 1"}]}', 'backup msg 1', 'success', 101, 101),
+        ('m-37-2', 's-37', 'assistant', 'm-37-1', '{"parts":[{"type":"text","text":"backup msg 2"}]}', 'backup msg 2', 'success', 102, 102);
       INSERT INTO agent_session_context (id, session_id, backend_id, native_thread_id, binding_state, anchor_message_id, created_at, updated_at)
       VALUES ('ctx-37', 's-37', 'b-dur', '1', 'bound', 'm-37-1', 100, 100);
     `)

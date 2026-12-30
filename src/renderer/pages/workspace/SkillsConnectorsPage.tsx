@@ -19,6 +19,7 @@ import {
   secondaryTabClassName
 } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
+import { ConnectorCatalogContext, useOrgConnectors } from '@renderer/hooks/useOrgConnectors'
 import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
@@ -50,9 +51,17 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab)
   }, [initialTab])
+  // resetKey 取账号名：登出/切换账号时清空目录，避免向新账号展示旧账号企业数据
+  const accountResetKey = account?.username ?? ''
   const skillsCatalog = useOrgSkills(
-    Boolean(account) && activeTab === 'skill' && (activeSkillTab === 'org' || activeSkillTab === 'installed')
+    Boolean(account) && activeTab === 'skill' && (activeSkillTab === 'org' || activeSkillTab === 'installed'),
+    { resetKey: accountResetKey }
   )
+  // [enterprise] 连接器目录提升到页面级：一级页签切换卸载 McpCatalog 时保留数据，
+  // 切回时即时回显（SkillHub 同款 stale-while-revalidate），不再整页重拉闪 loading
+  const connectorsCatalog = useOrgConnectors(Boolean(account) && activeTab === 'connector', {
+    resetKey: accountResetKey
+  })
   const skillController = useResourceCatalogController('skill', {
     clientSideSkillSearch: true,
     onCreateSkillWithAgent: (skill) => openRoute('/app/new-task', { mode: 'agent', skillId: skill.id })
@@ -122,7 +131,9 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
         </Tabs>
       </TabsContent>
       <TabsContent value="connector" className="min-h-0 flex-1">
-        <CatalogHeaderContext value={connectorHeader}>{connectorView}</CatalogHeaderContext>
+        <ConnectorCatalogContext value={connectorsCatalog}>
+          <CatalogHeaderContext value={connectorHeader}>{connectorView}</CatalogHeaderContext>
+        </ConnectorCatalogContext>
       </TabsContent>
       <TabsContent value="engineer" className="min-h-0 flex-1">
         <CatalogHeaderContext value={engineerHeader}>

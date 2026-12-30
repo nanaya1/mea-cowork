@@ -33,7 +33,7 @@ function orgSkillErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? 'Unknown error')
 }
 
-export function useOrgSkills(enabled: boolean) {
+export function useOrgSkills(enabled: boolean, options: { resetKey?: string } = {}) {
   const [skills, setSkills] = useState<OrgSkillItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,56 +48,65 @@ export function useOrgSkills(enabled: boolean) {
   // [enterprise] 追踪是否已成功加载过目录，用于区分「首次失败」与「刷新失败」
   const availableRef = useRef(false)
   const invalidate = useInvalidateSkills()
+  // resetKey 变化（登出/切换账号）时清空目录，避免向新账号展示旧账号的企业数据
+  const resetKey = options.resetKey ?? ''
+  const resetKeyRef = useRef(resetKey)
 
-  const refetch = useCallback(async () => {
-    const requestId = ++requestRef.current
-    if (!enabled) {
-      // 登出/未启用：重置目录与可用性，清空错误
-      setSkills([])
-      setAvailable(false)
-      availableRef.current = false
-      setError(null)
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      // [enterprise] 目录响应携带 installedSlugs（原解构注释保留）
-      // const { skills: list } = await ipcApi.request('enterprise.skills.list')
-      // force: 用户主动刷新必须穿透主进程目录 TTL 缓存（管理台启停后立即生效）
-      const { skills: list, installedSlugs: installed } = await ipcApi.request('enterprise.skills.list', {
-        force: true
-      })
-      if (requestId !== requestRef.current) return
-      setSkills(list)
-      setInstalledSlugs(new Set(installed))
-      // 目录实际请求成功即标记可用（空数组也成功）
-      availableRef.current = true
-      setAvailable(true)
-      // [enterprise] C2：并行查询停用列表（查询失败不影响目录展示）
-      try {
-        const { disabled } = await ipcApi.request('enterprise.skills.listDisabled')
-        if (requestId !== requestRef.current) return
-        setDisabledSlugs(disabled)
-      } catch {
-        if (requestId === requestRef.current) setDisabledSlugs([])
-      }
-    } catch (cause) {
-      if (requestId !== requestRef.current) return
-      const message = orgSkillErrorMessage(cause)
-      logger.warn('Failed to list org skills', { error: message })
-      // 原逻辑：失败即清空列表 setSkills([])
-      // 新逻辑：错误照常记录；仅「从未成功过」时保持不可用，刷新失败保留列表与 available=true
-      if (!availableRef.current) {
-        availableRef.current = false
+  const refetch = useCallback(
+    async (force = false) => {
+      const requestId = ++requestRef.current
+      if (resetKeyRef.current !== resetKey) {
+        resetKeyRef.current = resetKey
+        setSkills([])
+        setInstalledSlugs(new Set())
+        setDisabledSlugs([])
         setAvailable(false)
+        availableRef.current = false
+        setError(null)
       }
-      setError(message)
-    } finally {
-      if (requestId === requestRef.current) setLoading(false)
-    }
-  }, [enabled])
+      if (!enabled) {
+        // 切走页签/登出：仅作废在途请求并结束加载态；保留已加载目录供切回时即时回显
+        setLoading(false)
+        return
+      }
+      // 已加载过目录时后台刷新（不闪整屏 loading），首次加载才阻塞
+      if (!availableRef.current) setLoading(true)
+      setError(null)
+      try {
+        // force: 用户手动刷新必须穿透主进程目录 TTL 缓存（管理台启停后立即生效）；
+        // 自动刷新走 TTL 缓存（≤5 分钟），避免每次切换页签都全量拉取
+        const { skills: list, installedSlugs: installed } = await ipcApi.request('enterprise.skills.list', { force })
+        if (requestId !== requestRef.current) return
+        setSkills(list)
+        setInstalledSlugs(new Set(installed))
+        // 目录实际请求成功即标记可用（空数组也成功）
+        availableRef.current = true
+        setAvailable(true)
+        // [enterprise] C2：并行查询停用列表（查询失败不影响目录展示）
+        try {
+          const { disabled } = await ipcApi.request('enterprise.skills.listDisabled')
+          if (requestId !== requestRef.current) return
+          setDisabledSlugs(disabled)
+        } catch {
+          if (requestId === requestRef.current) setDisabledSlugs([])
+        }
+      } catch (cause) {
+        if (requestId !== requestRef.current) return
+        const message = orgSkillErrorMessage(cause)
+        logger.warn('Failed to list org skills', { error: message })
+        // 原逻辑：失败即清空列表 setSkills([])
+        // 新逻辑：错误照常记录；仅「从未成功过」时保持不可用，刷新失败保留列表与 available=true
+        if (!availableRef.current) {
+          availableRef.current = false
+          setAvailable(false)
+        }
+        setError(message)
+      } finally {
+        if (requestId === requestRef.current) setLoading(false)
+      }
+    },
+    [enabled, resetKey]
+  )
 
   useEffect(() => {
     void refetch()

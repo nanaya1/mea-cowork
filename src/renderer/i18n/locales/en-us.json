@@ -4697,6 +4697,8 @@
   "settings.about.feedback.recommended": "Recommended",
   "settings.about.feedback.title": "Feedback",
   "settings.about.label": "About & Feedback",
+  "settings.about.meaWebsite.button": "Visit Website",
+  "settings.about.meaWebsite.title": "About 雪浪工匠",
   "settings.about.releases.button": "Releases",
   "settings.about.releases.title": "Release Notes",
   "settings.about.repository": "GitHub Repository",

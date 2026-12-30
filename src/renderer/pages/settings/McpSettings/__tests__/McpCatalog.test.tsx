@@ -25,9 +25,11 @@ vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
   usePersonalAccountDetails: () => ({ data: personalSession.signedIn ? { username: 'cowork-test' } : null })
 }))
 
-vi.mock('@renderer/hooks/useOrgConnectors', () => ({
-  useOrgConnectors: () => connectorsCatalogMock
-}))
+vi.mock('@renderer/hooks/useOrgConnectors', async () => {
+  const { createContext } = await import('react')
+  const ConnectorCatalogContext = createContext<unknown>(null)
+  return { useOrgConnectors: () => connectorsCatalogMock, ConnectorCatalogContext }
+})
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
   useMcpServers: () => ({ mcpServers: [{ id: 'installed-server' }] })

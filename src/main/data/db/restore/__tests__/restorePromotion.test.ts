@@ -444,7 +444,10 @@ describe('runRestorePromotion', () => {
   ])('promotes a backup with earlier 0042 hash %s and preserves its recorded hash', async (hash) => {
     makeDb(livePath(), 'old')
     makeDb(workPath(), 'new')
-    const original = { folderMillis: 1795662594367, hash }
+    const current = chainOf(workPath()).find(
+      ({ hash: appliedHash }) => appliedHash === '097f9f78219f81f5b7559a0121dbb3cec79ef63e1fe1931354504b6145991b7a'
+    )!
+    const original = { folderMillis: current.folderMillis, hash }
     const sqlite = new Database(workPath())
     try {
       const update = sqlite.prepare('UPDATE __drizzle_migrations SET hash = ? WHERE created_at = ? AND hash != ?')

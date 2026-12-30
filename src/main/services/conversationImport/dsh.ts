@@ -12,10 +12,12 @@ import {
 } from './types'
 
 async function* directories(parent: string, signal: AbortSignal) {
-  if ((await realpath(parent)) !== parent) throw new Error('source_changed')
-  for (const entry of await readdir(parent, { withFileTypes: true })) {
+  const canonicalParent = await realpath(parent)
+  const canonicalParentFromParent = path.join(await realpath(path.dirname(parent)), path.basename(parent))
+  if (canonicalParent !== canonicalParentFromParent) throw new Error('source_changed')
+  for (const entry of await readdir(canonicalParent, { withFileTypes: true })) {
     signal.throwIfAborted()
-    if (entry.isDirectory()) yield path.join(parent, entry.name)
+    if (entry.isDirectory()) yield path.join(canonicalParent, entry.name)
   }
 }
 

@@ -1,6 +1,6 @@
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { debounce } from 'es-toolkit/compat'
-import { Bug, Rss /* Stethoscope */ } from 'lucide-react'
+import { ArrowUpRight, Bug, Globe, Rss /* Stethoscope */ } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,12 +36,15 @@ import { useTheme } from '@renderer/hooks/useTheme'
 import { ipcApi } from '@renderer/ipc'
 // import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
-// import { openExternalWebsite } from '@renderer/services/website'
+import { openExternalWebsite } from '@renderer/services/website'
 import { cn } from '@renderer/utils/style'
 import { UpgradeChannel } from '@shared/data/preference/preferenceTypes'
 import { DOCTOR_OPEN_QUERY_PARAM, type DoctorPanel } from '@shared/utils/doctor'
 
 const MEA_ENABLE_CHERRY_AUTO_UPDATE = false
+
+// MEA：官网入口，地址与分发渠道一起维护，不在客户端内拼接其他域名。
+const MEA_OFFICIAL_WEBSITE_URL = 'https://www.xuelangyun.com'
 
 const AboutSettings: FC = () => {
   const [autoCheckUpdate, setAutoCheckUpdate] = usePreference('app.dist.auto_update.enabled')
@@ -307,15 +310,27 @@ const AboutSettings: FC = () => {
       )}
 
       <SettingGroup theme={theme}>
+        <AboutActionRow
+          id="setting-about-mea-website"
+          icon={<Globe className="size-4.5" />}
+          title={t('settings.about.meaWebsite.title')}
+          actionLabel={t('settings.about.meaWebsite.button')}
+          actionIcon={<ArrowUpRight className="size-3.5" />}
+          onAction={() => openExternalWebsite(MEA_OFFICIAL_WEBSITE_URL)}
+        />
         {/* Cherry 官方更新日志外链在 MEA Cowork 中保持隐藏。 */}
         {MEA_ENABLE_CHERRY_AUTO_UPDATE && (
-          <AboutActionRow
-            icon={<Rss className="size-4.5" />}
-            title={t('settings.about.releases.title')}
-            actionLabel={t('settings.about.releases.button')}
-            onAction={showReleases}
-          />
+          <>
+            <Divider className="my-3" />
+            <AboutActionRow
+              icon={<Rss className="size-4.5" />}
+              title={t('settings.about.releases.title')}
+              actionLabel={t('settings.about.releases.button')}
+              onAction={showReleases}
+            />
+          </>
         )}
+        <Divider className="my-3" />
         <AboutActionRow
           id="setting-about-debug-tools"
           icon={<Bug className="size-4.5" />}
@@ -329,12 +344,14 @@ const AboutSettings: FC = () => {
 }
 
 function AboutActionRow({
+  actionIcon,
   actionLabel,
   icon,
   id,
   onAction,
   title
 }: {
+  actionIcon?: ReactNode
   actionLabel: ReactNode
   icon: ReactNode
   id?: string
@@ -349,6 +366,7 @@ function AboutActionRow({
       </SettingRowTitle>
       <Button size="sm" onClick={() => void onAction()} variant="outline">
         {actionLabel}
+        {actionIcon}
       </Button>
     </SettingRow>
   )

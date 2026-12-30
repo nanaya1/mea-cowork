@@ -4745,6 +4745,8 @@
   "settings.about.feedback.recommended": "Рекомендуется",
   "settings.about.feedback.title": "Обратная связь",
   "settings.about.label": "О программе и обратная связь",
+  "settings.about.meaWebsite.button": "Перейти на сайт",
+  "settings.about.meaWebsite.title": "О приложении 雪浪工匠",
   "settings.about.releases.button": "Релизы",
   "settings.about.releases.title": "Заметки о релизах",
   "settings.about.repository": "Репозиторий GitHub",

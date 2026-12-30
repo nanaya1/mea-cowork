@@ -1,3 +1,4 @@
+import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import { isBlockedCherryProvider, MODEL_SERVICE_DISABLED_MESSAGE } from '@shared/utils/cherryServiceUrl'
 
 /**
@@ -39,7 +40,7 @@ export function formatGatewayModelId(providerId: string, apiModelId: string): st
   if (providerId.includes(':')) {
     throw new Error(`Provider id "${providerId}" contains ":" and cannot be addressed through the API gateway`)
   }
-  if (isBlockedCherryProvider(providerId)) {
+  if (isBlockedCherryProvider(providerId) && !isManagedCherryCloudModel(providerId)) {
     throw new Error(MODEL_SERVICE_DISABLED_MESSAGE)
   }
   return `${providerId}:${apiModelId}`

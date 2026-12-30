@@ -4697,6 +4697,8 @@
   "settings.about.feedback.recommended": "おすすめ",
   "settings.about.feedback.title": "フィードバック",
   "settings.about.label": "について",
+  "settings.about.meaWebsite.button": "公式サイトへ",
+  "settings.about.meaWebsite.title": "雪浪工匠について",
   "settings.about.releases.button": "リリース",
   "settings.about.releases.title": "リリースノート",
   "settings.about.repository": "GitHubリポジトリ",

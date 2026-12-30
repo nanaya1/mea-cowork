@@ -44,7 +44,7 @@ export function projectToolResultImageResources(output: unknown, ref: DeferredTo
     if (image.success) {
       return {
         type: 'resource_link',
-        uri: `cherry-media://tool-result/${prefix}/${imageIndex++}${ref.partId ? `?part=${encodeURIComponent(ref.partId)}` : ''}`,
+        uri: `meacowork-media://tool-result/${prefix}/${imageIndex++}${ref.partId ? `?part=${encodeURIComponent(ref.partId)}` : ''}`,
         name: 'image',
         mimeType: image.data.mimeType
       }

@@ -24,7 +24,7 @@ export interface OrgSkillCatalogData {
   error: string | null
   install: (slug: string) => Promise<boolean>
   installing: Set<string>
-  refetch: () => Promise<void>
+  refetch: (force?: boolean) => Promise<void>
   disabledSlugs: string[]
   installedSlugs: Set<string>
   remove: (slug: string) => Promise<boolean>
@@ -149,7 +149,7 @@ export function OrgSkillCatalogViewContent({
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3">
         <EmptyState title={t('common.error')} description={error} />
-        <Button variant="outline" size="sm" onClick={() => void refetch()}>
+        <Button variant="outline" size="sm" onClick={() => void refetch(true)}>
           {t('common.refresh')}
         </Button>
       </div>
@@ -164,7 +164,7 @@ export function OrgSkillCatalogViewContent({
           role="alert"
           className="mb-3 flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm">
           <span className="min-w-0 flex-1 truncate">{error}</span>
-          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+          <Button variant="outline" size="sm" onClick={() => void refetch(true)}>
             {t('common.refresh')}
           </Button>
         </div>

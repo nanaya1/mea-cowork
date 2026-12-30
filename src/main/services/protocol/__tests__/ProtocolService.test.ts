@@ -58,7 +58,9 @@ const {
   const windowManagerMock = {
     getWindowType: vi.fn(() => 'main'),
     getWindowsByType: vi.fn<() => unknown[]>(),
-    getWindow: vi.fn<() => EventEmitter & { webContents: EventEmitter }>()
+    getWindow: vi.fn<() => EventEmitter & { webContents: EventEmitter }>(),
+    onWindowCreatedByType: vi.fn(() => () => undefined),
+    onWindowDestroyedByType: vi.fn(() => () => undefined)
   }
   return {
     appMock,

@@ -15,7 +15,7 @@ import type * as ProcessRunner from '@main/utils/processRunner'
 import type { Model } from '@shared/data/types/model'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
-import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
+import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli, DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'
 
 import type * as DeepSeekHarnessConfigModule from '../config'
 
@@ -446,7 +446,7 @@ describe('DeepSeekHarnessService', () => {
     '        api: openai-responses',
     '        baseURL: https://example.org'
   ].join('\n')
-  const route = 'meacowork-codemate-gateway'
+  const route = DEEPSEEK_HARNESS_GATEWAY_ROUTE
 
   it('saves a gateway selection with only its agent preset, without the user-facing gateway', async () => {
     await withGatewayHome(async ({ home, preferences }) => {
