@@ -1,5 +1,5 @@
-appId: com.meacowork.desktop
-productName: 雪浪工匠
+appId: com.meacowork.enterprise
+productName: 雪浪工匠 企业版
 extraMetadata:
   meaEdition: global
 electronLanguages:

@@ -41,7 +41,7 @@ export const MEACOWORK_HOME = DEV_PROFILE_ROOT
 export const CHERRY_HOME = MEACOWORK_HOME
 export const BOOT_CONFIG_PATH = path.join(MEACOWORK_HOME, 'boot-config.json')
 
-const DEFAULT_DEV_USER_DATA_SUFFIX = 'Dev'
+const DEFAULT_DEV_USER_DATA_SUFFIX = 'Enterprise'
 
 // The suffix is concatenated into directory names, so it must stay a single
 // path component: separators, drive colons, and control/Windows-forbidden

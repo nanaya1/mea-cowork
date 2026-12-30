@@ -52,12 +52,12 @@ export default function ProfileBootstrapApp() {
     <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-6 text-[#1f2329]">
       <section className="w-full max-w-[860px] overflow-hidden rounded-3xl bg-white shadow-[0_18px_60px_rgba(31,35,41,0.12)] md:grid md:grid-cols-[1.05fr_0.95fr]">
         <div className="hidden bg-[#eef8f7] p-12 md:block">
-          <img src={AppLogo} alt="MEA Cowork" className="mb-16 size-12 rounded-2xl" />
+          <img src={AppLogo} alt="雪浪工匠 企业版" className="mb-16 size-12 rounded-2xl" />
           <h1 className="text-4xl font-semibold leading-tight">企业协作空间</h1>
           <p className="mt-5 text-base leading-7 text-[#646a73]">使用企业账号安全访问知识库、技能和协作资源。</p>
         </div>
         <div className="p-8 md:p-12">
-          <img src={AppLogo} alt="MEA Cowork" className="mb-8 size-10 rounded-xl md:hidden" />
+          <img src={AppLogo} alt="雪浪工匠 企业版" className="mb-8 size-10 rounded-xl md:hidden" />
           <h2 className="text-2xl font-semibold">登录企业账号</h2>
           {migrationNotice && (
             <div className="mt-4 rounded-xl bg-[#f3f7ff] px-4 py-3 text-sm leading-6 text-[#4b5870]">

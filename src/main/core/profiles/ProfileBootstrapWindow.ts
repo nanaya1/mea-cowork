@@ -241,7 +241,7 @@ export function createProfileBootstrapWindow(
     // show: !isBusinessStartup,
     show: false, // MEA:profile-online-login 认证窗口也必须等待首帧。
     // title: 'MEACowork Profile',
-    title: 'MEA Cowork 企业版',
+    title: '雪浪工匠 企业版',
     webPreferences: {
       preload: path.join(__dirname, '../preload/profileBootstrap.js'),
       contextIsolation: true,
