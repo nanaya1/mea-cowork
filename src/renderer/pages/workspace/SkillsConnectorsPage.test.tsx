@@ -74,6 +74,22 @@ vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
   usePersonalAccountDetails: () => ({ data: personalSession.signedIn ? { username: 'cowork-test' } : null })
 }))
 
+const connectorsCatalogMock = vi.hoisted(() => ({
+  available: false,
+  connectors: [] as Array<{ slug: string }>,
+  loading: false,
+  error: null as string | null,
+  install: vi.fn(),
+  installing: new Set<string>(),
+  refetch: vi.fn()
+}))
+
+vi.mock('@renderer/hooks/useOrgConnectors', async () => {
+  const { createContext } = await import('react')
+  const ConnectorCatalogContext = createContext<unknown>(null)
+  return { useOrgConnectors: () => connectorsCatalogMock, ConnectorCatalogContext }
+})
+
 vi.mock('@renderer/hooks/useOrgSkills', () => ({
   useOrgSkills: () => skillsCatalogMock
 }))

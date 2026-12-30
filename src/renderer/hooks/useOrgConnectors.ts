@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 
 import { loggerService } from '@logger'
 import { ipcApi } from '@renderer/ipc'
@@ -24,7 +24,7 @@ function orgConnectorErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error ?? 'Unknown error')
 }
 
-export function useOrgConnectors(enabled: boolean) {
+export function useOrgConnectors(enabled: boolean, options: { resetKey?: string } = {}) {
   const [connectors, setConnectors] = useState<OrgConnectorItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -34,19 +34,26 @@ export function useOrgConnectors(enabled: boolean) {
   const requestRef = useRef(0)
   // [enterprise] 追踪是否已成功加载过目录，用于区分「首次失败」与「刷新失败」
   const availableRef = useRef(false)
+  // resetKey 变化（登出/切换账号）时清空目录，避免向新账号展示旧账号的企业数据
+  const resetKey = options.resetKey ?? ''
+  const resetKeyRef = useRef(resetKey)
 
   const refetch = useCallback(async () => {
     const requestId = ++requestRef.current
-    if (!enabled) {
-      // 登出/未启用：重置目录与可用性，清空错误
+    if (resetKeyRef.current !== resetKey) {
+      resetKeyRef.current = resetKey
       setConnectors([])
       setAvailable(false)
       availableRef.current = false
       setError(null)
+    }
+    if (!enabled) {
+      // 切走页签/登出：仅作废在途请求并结束加载态；保留已加载目录供切回时即时回显
       setLoading(false)
       return
     }
-    setLoading(true)
+    // 已加载过目录时后台刷新（不闪整屏 loading），首次加载才阻塞
+    if (!availableRef.current) setLoading(true)
     setError(null)
     try {
       const { connectors: list } = await ipcApi.request('enterprise.connectors.list')
@@ -69,7 +76,7 @@ export function useOrgConnectors(enabled: boolean) {
     } finally {
       if (requestId === requestRef.current) setLoading(false)
     }
-  }, [enabled])
+  }, [enabled, resetKey])
 
   useEffect(() => {
     void refetch()
@@ -101,3 +108,10 @@ export function useOrgConnectors(enabled: boolean) {
 
   return { connectors, loading, error, available, install, installing, refetch }
 }
+
+export type OrgConnectorsCatalog = ReturnType<typeof useOrgConnectors>
+
+// [enterprise] 页面级（SkillsConnectorsPage）提升后的同一 catalog 实例，供 McpCatalog 消费，
+// 避免一级页签切换卸载 McpCatalog 时丢失目录数据导致整页重拉
+export const ConnectorCatalogContext = createContext<OrgConnectorsCatalog | null>(null)
+ConnectorCatalogContext.displayName = 'ConnectorCatalogContext'

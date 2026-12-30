@@ -88,8 +88,8 @@ describe('OrgConnectorList', () => {
   it('refreshes My MCP after installing an organization connector', async () => {
     const user = userEvent.setup()
     render(<OrgConnectorList />)
-    await waitFor(() => expect(mocks.refetchMcpServers).toHaveBeenCalled())
-    mocks.refetchMcpServers.mockClear()
+    // 目录加载不再触发多余的 /mcp-servers 重拉（去掉了 mount 时的目录联动 refetch）
+    expect(mocks.refetchMcpServers).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'settings.mcp.connector.connect' }))
 

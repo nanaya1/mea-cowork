@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, EmptyState, ScrollArea } from '@cherrystudio/ui'
@@ -54,10 +54,6 @@ const OrgConnectorListContent: FC<{
   const statuses = useMcpRuntimeStatusMap(mcpServers)
   // const [pending, setPending] = useState<Set<string>>(() => new Set())
   const isCatalog = variant === 'catalog'
-
-  useEffect(() => {
-    if (!loading && !error) void refetchMcpServers()
-  }, [error, loading, refetchMcpServers])
 
   const filteredConnectors = useMemo(() => {
     const keyword = searchText.trim().toLowerCase()

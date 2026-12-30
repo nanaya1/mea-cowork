@@ -89,7 +89,7 @@ export function OrgSkillDialog({ open, onOpenChange }: Props) {
               placeholder={t('library.org_skill.search_placeholder')}
               className="flex-1"
             />
-            <Button variant="ghost" size="sm" onClick={() => void refetch()} className="shrink-0">
+            <Button variant="ghost" size="sm" onClick={() => void refetch(true)} className="shrink-0">
               {t('common.refresh')}
             </Button>
           </div>

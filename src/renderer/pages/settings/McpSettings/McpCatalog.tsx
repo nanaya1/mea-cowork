@@ -12,7 +12,7 @@ import {
   secondaryTabClassName
 } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
-import { useOrgConnectors } from '@renderer/hooks/useOrgConnectors'
+import { ConnectorCatalogContext, useOrgConnectors } from '@renderer/hooks/useOrgConnectors'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
 import MarketplaceMcpProvider from '@renderer/pages/marketplace/MarketplaceMcpProvider'
 import { type ProviderConfig, providers } from '@renderer/pages/marketplace/providers/config'
@@ -51,7 +51,11 @@ export default function McpCatalog({
   const { data: account } = usePersonalAccountDetails()
   const [selectedTab, setSelectedTab] = useState(installed ? 'mine' : 'org')
   const activeTab = account ? selectedTab : 'mine'
-  const connectorsCatalog = useOrgConnectors(activeTab === 'org')
+  // [enterprise] 页面级提升的同一 catalog 实例（避免一级页签切换丢数据重拉）；
+  // 独立使用（测试等无 Provider 场景）回退到内部 hook
+  const hoistedCatalog = use(ConnectorCatalogContext)
+  const internalCatalog = useOrgConnectors(hoistedCatalog ? false : activeTab === 'org')
+  const connectorsCatalog = hoistedCatalog ?? internalCatalog
   const [selectedProvider, setSelectedProvider] = useState<ProviderConfig | null>(
     () => providers.find(({ key }) => key === initialProvider) ?? null
   )

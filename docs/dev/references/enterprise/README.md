@@ -16,6 +16,10 @@ It coordinates the organization account, skill catalog and MCP connector catalog
 `OrgAuthManager` owns the organization session.
 
 The skills view displays installation status and lets users open installed skills.
+Loaded organization skill and connector catalogs survive workspace tab switches:
+switching away keeps the data, returning refreshes silently without a blocking
+reload, the manual refresh button bypasses the main-process catalog TTL cache,
+and signing out or switching accounts clears the catalog.
 The connector catalog tracks installed resources even when their local display
 names change. Skills and featured connectors share a detail dialog. Users can
 connect from the featured card or its dialog and follow browser authorization
