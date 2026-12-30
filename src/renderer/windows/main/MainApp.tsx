@@ -13,6 +13,7 @@ import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
+import { EnterpriseLogin } from '@renderer/components/EnterpriseLogin'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
 import { AppShell } from '@renderer/components/layout/AppShell'
@@ -20,7 +21,6 @@ import { TabsProvider } from '@renderer/components/layout/TabsProvider'
 import { MandatoryGateProvider } from '@renderer/components/MandatoryGateProvider'
 import { McpInteractionHost } from '@renderer/components/McpInteractionHost'
 import { PersonalModelPreparationNotice } from '@renderer/components/PersonalModelPreparationNotice'
-import { PersonalOAuthLogin } from '@renderer/components/PersonalOAuthLogin'
 import { PopupHost } from '@renderer/components/PopupHost'
 import { ResourceEditDialogEventHost } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { ThemeProvider } from '@renderer/components/ThemeProvider'
@@ -172,7 +172,7 @@ export function MainWindowContent(): React.ReactElement {
           <ClientUpdateButton />
           <WindowControls />
         </div>
-        <PersonalOAuthLogin expired={account.expired} />
+        <EnterpriseLogin expired={account.expired} />
       </main>
     )
   }
