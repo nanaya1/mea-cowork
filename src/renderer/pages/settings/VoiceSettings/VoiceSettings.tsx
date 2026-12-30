@@ -29,11 +29,7 @@ import {
 } from '@renderer/components/SettingsPrimitives'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { appLanguageOptions, isAppLanguage } from '@renderer/i18n/languages'
-import {
-  settingsControlClasses,
-  settingsFlatDividerClassName,
-  settingsFlatGroupClassName
-} from '@renderer/pages/settings/settingsStyles'
+import { settingsControlClasses, settingsFlatDividerClassName } from '@renderer/pages/settings/settingsStyles'
 import { popup } from '@renderer/services/popup'
 import {
   enumerateMicrophones,
@@ -879,12 +875,14 @@ function VoiceSettings({ embedded = false }: VoiceSettingsProps) {
 
   const content = (
     <>
-      {!embedded && (<SettingsPageHeader
-        title={t('settings.voice.title')}
-        description={t('settings.voice.description')}
-        className="mb-5"
-      />)}
-      <SettingGroup theme={theme} variant="plain" className={cn(settingsFlatGroupClassName, 'mt-6')}>
+      {!embedded && (
+        <SettingsPageHeader
+          title={t('settings.voice.title')}
+          description={t('settings.voice.description')}
+          className="mb-5"
+        />
+      )}
+      <SettingGroup theme={theme} className="mt-7">
         <SettingTitle role="heading" aria-level={2}>
           {t('settings.voice.recognition.title')}
         </SettingTitle>
@@ -1122,7 +1120,7 @@ function VoiceSettings({ embedded = false }: VoiceSettingsProps) {
         <SettingDivider className={settingsFlatDividerClassName} />
       </SettingGroup>
 
-      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+      <SettingGroup theme={theme} className="mt-7">
         <SettingTitle role="heading" aria-level={2}>
           {t('settings.voice.speech.title')}
         </SettingTitle>

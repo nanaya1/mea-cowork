@@ -7,6 +7,8 @@ interface Props {
   logo: string | object | undefined
   size?: number
   shape?: 'circle' | 'rounded'
+  /** Render the default 1px border. Disable for hero logos that look cleaner without it. */
+  bordered?: boolean
   className?: string
   /** Accessible name for URL logos. Pass `""` when the image is decorative. */
   alt?: string
@@ -16,10 +18,10 @@ interface Props {
  * Renders either a CompoundIcon avatar or a plain image avatar,
  * depending on whether the logo is a CompoundIcon or a string URL.
  */
-const LogoAvatar: FC<Props> = ({ logo, size = 32, shape = 'rounded', className, alt }) => {
+const LogoAvatar: FC<Props> = ({ logo, size = 32, shape = 'rounded', bordered = true, className, alt }) => {
   if (!logo) return null
 
-  const borderClass = 'border border-border'
+  const borderClass = bordered ? 'border border-border' : ''
 
   if (typeof logo !== 'string') {
     const Icon = logo as CompoundIcon

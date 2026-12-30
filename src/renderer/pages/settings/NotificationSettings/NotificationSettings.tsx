@@ -14,11 +14,7 @@ import {
   SettingTitle
 } from '@renderer/components/SettingsPrimitives'
 import { useTheme } from '@renderer/hooks/useTheme'
-import {
-  settingsControlClasses,
-  settingsFlatDividerClassName,
-  settingsFlatGroupClassName
-} from '@renderer/pages/settings/settingsStyles'
+import { settingsControlClasses, settingsFlatDividerClassName } from '@renderer/pages/settings/settingsStyles'
 import { toast } from '@renderer/services/toast'
 import type { NotificationSource } from '@renderer/types/notification'
 import { cn } from '@renderer/utils/style'
@@ -66,12 +62,14 @@ const NotificationSettings: FC<NotificationSettingsProps> = ({ embedded = false 
 
   const content = (
     <>
-      {!embedded && (<SettingsPageHeader
-        title={t('settings.notification.title')}
-        description={t('settings.notification.description')}
-        className="mb-5"
-      />)}
-      <SettingGroup theme={theme} variant="plain" className={cn(settingsFlatGroupClassName, 'mt-6')}>
+      {!embedded && (
+        <SettingsPageHeader
+          title={t('settings.notification.title')}
+          description={t('settings.notification.description')}
+          className="mb-5"
+        />
+      )}
+      <SettingGroup theme={theme} className="mt-7">
         <SettingTitle role="heading" aria-level={2}>
           {t('settings.notification.center')}
         </SettingTitle>
@@ -99,7 +97,7 @@ const NotificationSettings: FC<NotificationSettingsProps> = ({ embedded = false 
         </SettingRow>
         <SettingDivider className={settingsFlatDividerClassName} />
       </SettingGroup>
-      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+      <SettingGroup theme={theme} className="mt-7">
         <SettingTitle role="heading" aria-level={2}>
           {t('notification.center.usage')}
         </SettingTitle>
@@ -152,7 +150,7 @@ const NotificationSettings: FC<NotificationSettingsProps> = ({ embedded = false 
         </SettingRow>
         <SettingDivider className={settingsFlatDividerClassName} />
       </SettingGroup>
-      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+      <SettingGroup theme={theme} className="mt-7">
         <SettingTitle role="heading" aria-level={2}>
           {t('settings.notification.popups')}
         </SettingTitle>

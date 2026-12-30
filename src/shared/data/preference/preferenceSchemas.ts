@@ -884,7 +884,9 @@ export const DefaultPreferences: PreferenceSchemas = {
     'chat.topics.sort': { by: 'lastActivityAt', direction: 'desc' },
     'chat.web_search.compression.cutoff_limit': 2000,
     'chat.web_search.compression.method': 'cutoff',
-    'chat.web_search.default_fetch_urls_provider': 'jina',
+    // MEA:default-fetch-provider 恢复上游默认的网页读取服务商 Jina。
+    // 'chat.web_search.default_fetch_urls_provider': 'jina',
+    'chat.web_search.default_fetch_urls_provider': 'fetch',
     'chat.web_search.default_search_keywords_provider': 'exa-mcp',
     'chat.web_search.exclude_domains': [],
     'chat.web_search.max_results': 5,

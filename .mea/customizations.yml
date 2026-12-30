@@ -494,6 +494,15 @@ customizations:
       - src/renderer/hooks/__tests__/useOrgAccountSession.test.ts
       - src/renderer/components/__tests__/UserPopup.test.tsx
 
+  - id: profile-management-center-label
+    title: Profile management center button label
+    owner: renderer
+    behavior: 个人主页设置中的管理中心入口按钮文案在简体中文使用「个人中心」、繁体中文使用「個人中心」，其余语言保持原译；i18n key、IPC 路由与打开行为不变。
+    touchpoints:
+      - src/renderer/i18n/locales
+    tests:
+      - src/renderer/pages/settings/__tests__/ProfileSettings.test.tsx
+
   - id: oauth-branding
     title: MEA OAuth callback and repository identity
     owner: main
@@ -616,6 +625,19 @@ customizations:
       - src/renderer/components/composer/variants/__tests__/ChatComposer.test.tsx
       - src/renderer/pages/translate/__tests__/TranslatePage.test.tsx
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
+
+  - id: default-fetch-provider
+    title: 网页读取默认使用内置 fetch
+    owner: shared
+    behavior: 「网络搜索 → 网页读取」的默认服务商由上游 Jina 改为内置 fetch，首次启动不依赖第三方读取服务。生成源与生成结果以回滚注释保留上游默认值；已有账号保留已保存的选择。
+    markers:
+      - MEA:default-fetch-provider
+    touchpoints:
+      - scripts/data-classify/data/target-key-definitions.json
+      - scripts/data-classify/scripts/generate-preferences.js
+      - src/shared/data/preference/preferenceSchemas.ts
+    tests:
+      - src/shared/data/preference/__tests__/preferenceSchemas.test.ts
 
   - id: manual-update-download
     title: MEA Cowork unpublished update guidance

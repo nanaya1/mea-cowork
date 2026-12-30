@@ -5,6 +5,12 @@ import { DefaultPreferences } from '../preferenceSchemas'
 import { createSidebarShortcutId, type SidebarShortcutTarget } from '../preferenceTypes'
 
 describe('DefaultPreferences', () => {
+  it('defaults URL fetching to the built-in fetch provider instead of a third party', () => {
+    const defaults = DefaultPreferences.default as Record<string, unknown>
+
+    expect(defaults['chat.web_search.default_fetch_urls_provider']).toBe('fetch')
+  })
+
   it('keeps notification history enabled while sound, usage popups and an unset budget remain opt-in', () => {
     const defaults = DefaultPreferences.default as Record<string, unknown>
     expect({

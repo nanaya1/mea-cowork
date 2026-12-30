@@ -87,8 +87,9 @@ class PreferencesGenerator {
           targetKey: def.targetKey,
           type: def.type,
           defaultValue: def.defaultValue,
-          // MEA:resource-icons 将旧默认值保留到生成的回滚注释。
+          // MEA 定制改写默认值时，JSON 源用 meaOriginalDefaultValue 保留旧值，meaRollbackComment 标记归属。
           meaOriginalDefaultValue: def.meaOriginalDefaultValue,
+          meaRollbackComment: def.meaRollbackComment,
           source: 'target-key-definitions',
           sourceCategory: def.source || 'complex',
           originalKey: def.source || 'complex',
@@ -410,10 +411,10 @@ export const DefaultPreferences: PreferenceSchemas = {`
       if (value.type) {
         // 叶子节点 - 实际的配置项，直接使用targetKey
         const defaultVal = this.formatDefaultValue(value.defaultValue)
-        // MEA:resource-icons JSON 源保留旧值，生成结果保留原默认行供回滚。
-        const originalDefault = value.originalItem.meaOriginalDefaultValue
+        // MEA 定制改写默认值时，生成结果保留原默认行供回滚；未指定注释时沿用 resource-icons 文案。
+        const { meaOriginalDefaultValue: originalDefault, meaRollbackComment } = value.originalItem
         if (originalDefault !== undefined) {
-          code += `${indent}// MEA:resource-icons 恢复隐藏资源头像的默认值。\n`
+          code += `${indent}// ${meaRollbackComment ?? 'MEA:resource-icons 恢复隐藏资源头像的默认值。'}\n`
           code += `${indent}// '${key}': ${this.formatDefaultValue(originalDefault)}${isLast ? '' : ','}\n`
         }
         code += `${indent}'${key}': ${defaultVal}${isLast ? '' : ','}\n`
