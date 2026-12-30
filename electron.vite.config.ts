@@ -398,6 +398,7 @@ export default defineConfig({
           selectionAgent: resolve(__dirname, 'src/renderer/windows/selection/agent/index.html'),
           selectionCapsule: resolve(__dirname, 'src/renderer/windows/selection/capsule/index.html'),
           legacyUpgrade: resolve(__dirname, 'src/renderer/windows/legacyUpgrade/index.html'),
+          profileBootstrap: resolve(__dirname, 'src/renderer/windows/profileBootstrap/index.html'),
           userDataRelocation: resolve(__dirname, 'src/renderer/windows/userDataRelocation/index.html'),
           subWindow: resolve(__dirname, 'src/renderer/windows/subWindow/index.html'),
           screenshot: resolve(__dirname, 'src/renderer/windows/screenshot/index.html')

@@ -7,5 +7,12 @@ declare global {
   interface Window {
     electron: ElectronAPI
     api: WindowApiType
+    profileBootstrap: {
+      passwordLogin: (input: { identifier: string; password: string }) => Promise<unknown>
+      enterpriseLogin: () => Promise<unknown>
+      adoptLegacy: () => Promise<unknown>
+      cancelSwitch: () => Promise<unknown>
+      exportDiagnostics: () => Promise<unknown>
+    }
   }
 }

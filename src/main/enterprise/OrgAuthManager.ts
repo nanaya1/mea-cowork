@@ -1,7 +1,6 @@
-// import { createHash } from 'node:crypto'
-import { randomBytes } from 'node:crypto'
-// import { session as electronSession, shell } from 'electron'
-// import { shell } from 'electron'
+import { createHash, randomBytes } from 'node:crypto'
+
+import { shell } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -25,9 +24,8 @@ import { OrgApiClient, ORG_AUTH_MODE, ORG_SERVER_BASE_URL } from './OrgApiClient
 import type { OrgCredentialStore, OrgSession } from './OrgCredentialStore'
 import { createStartupCurrentUserTransport } from './orgCurrentUserTransport'
 // import { orgStateStore } from './OrgStateStore'
-import { ProfileAuthBroker } from './ProfileAuthBroker'
-// import { parseOrgAuthCallback, type OrgAuthPhase } from './types'
-import type { OrgAuthPhase } from './types'
+import { ProfileAuthBroker, type CompletedAuthentication } from './ProfileAuthBroker'
+import { parseOrgAuthCallback, type OrgAuthPhase } from './types'
 import {
   VerificationError,
   // verificationHttpError,
@@ -37,9 +35,9 @@ import {
 
 const logger = loggerService.withContext('OrgAuthManager')
 // const OFFICIAL_LOGIN_URL = import.meta.env.MAIN_VITE_OFFICIAL_LOGIN_URL?.trim() || 'https://mro.xuelangyun.com/login'
-// const CLIENT_ID = 'meacowork-desktop'
-// const REDIRECT_URI = 'meacowork://auth/callback'
-// const PENDING_TTL_MS = 10 * 60 * 1000
+const CLIENT_ID = import.meta.env.MAIN_VITE_ORG_OAUTH_CLIENT_ID?.trim() || 'meacowork-desktop'
+const REDIRECT_URI = 'meacowork://auth/callback'
+const PENDING_TTL_MS = 10 * 60 * 1000
 const TOKEN_EXPIRY_MARGIN_MS = 60 * 1000
 
 // MEA:profile-verification-network-tolerance Only structured, authoritative evidence may invalidate an account.
@@ -225,11 +223,36 @@ export class OrgAuthManager {
   }
 
   async startLogin(): Promise<{ authorizationUrl: string }> {
-    // if (this.dependencies?.profileSession && this.switching) throw new Error('Profile transition requires restart')
     if (this.switching) throw new Error('Profile transition requires restart')
-    // profileSwitchFence.assertTaskStartAllowed()
     ;(this.dependencies?.fence ?? profileSwitchFence).assertTaskStartAllowed()
-    throw new Error('浏览器登录已停用，请使用用户名和密码登录')
+    if (ORG_AUTH_MODE !== 'management-oauth') throw new Error('当前企业环境未启用 OAuth 登录，请使用用户名和密码登录')
+    if (!ORG_SERVER_BASE_URL) throw new Error('企业 OAuth 服务地址未配置')
+    const generation = ++this.generation
+    this.epoch.advanceAuth()
+    this.broker.invalidate()
+    const state = randomBytes(16).toString('base64url')
+    const codeVerifier = randomBytes(32).toString('base64url')
+    const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: CLIENT_ID,
+      redirect_uri: REDIRECT_URI,
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256'
+    })
+    const pending: PendingAuth = { state, codeVerifier, createdAt: Date.now(), generation }
+    this.pending = pending
+    this.emitStatus()
+    const authorizationUrl = `${ORG_SERVER_BASE_URL}/authorize?${params}`
+    try {
+      await shell.openExternal(authorizationUrl)
+      return { authorizationUrl }
+    } catch (error) {
+      if (this.pending === pending) this.pending = null
+      this.emitStatus()
+      throw error
+    }
     /* let authorizationUrl = OFFICIAL_LOGIN_URL
     const generation = ++this.generation
     this.epoch.advanceAuth()
@@ -265,9 +288,38 @@ export class OrgAuthManager {
   }
 
   async handleAuthCallback(url: URL): Promise<void> {
-    // MEA:enterprise-java-auth 旧深链不得恢复任何会话。
-    void url
-    throw new Error('旧登录回调已停用，请使用用户名和密码登录')
+    if (ORG_AUTH_MODE !== 'management-oauth') throw new Error('当前企业环境未启用 OAuth 登录')
+    const callback = parseOrgAuthCallback(url)
+    const pending = this.pending
+    if (
+      !callback ||
+      !pending ||
+      Date.now() - pending.createdAt > PENDING_TTL_MS ||
+      !('code' in callback) ||
+      callback.state !== pending.state
+    ) {
+      this.pending = null
+      this.emitStatus()
+      return
+    }
+    if (pending.generation !== this.generation) return
+    try {
+      const completed = await this.exchangeOAuthCallback(callback.code, pending)
+      ;(this.dependencies?.fence ?? profileSwitchFence).assertWritable()
+      this.pending = null
+      this.switching = true
+      if (!this.dependencies?.profileSession) throw new Error('企业登录会话不可用')
+      const result = await this.dependencies.profileSession.completeAuthentication(completed)
+      if (result.kind !== 'relaunching' && result.kind !== 'activated')
+        throw new Error(`profile switch failed: ${result.kind}`)
+      this.switching = false
+      this.emitStatus()
+    } catch (error) {
+      this.pending = null
+      this.switching = false
+      this.emitStatus()
+      throw error
+    }
     /* const callback = parseOrgAuthCallback(url)
     const pending = this.pending
     if (!callback || !pending || Date.now() - pending.createdAt > PENDING_TTL_MS) {
@@ -825,6 +877,48 @@ export class OrgAuthManager {
     }
   }
 
+  private async exchangeOAuthCallback(code: string, pending: PendingAuth): Promise<CompletedAuthentication> {
+    if (!ORG_SERVER_BASE_URL || !pending.codeVerifier || !pending.state) throw new Error('企业 OAuth 登录参数缺失')
+    const response = await fetch(`${ORG_SERVER_BASE_URL}/api/token`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        code_verifier: pending.codeVerifier,
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI
+      })
+    })
+    if (!response.ok) throw new Error(`企业 OAuth 换取令牌失败（${response.status}）`)
+    const data = (await response.json()) as {
+      access_token?: string
+      refresh_token?: string
+      expires_in?: number
+    }
+    if (!data.access_token) throw new Error('企业 OAuth 响应缺少访问令牌')
+
+    // OAuth 只负责取得令牌，企业身份、租户和角色必须再次由 Java /me 权威确认。
+    // 这样 OAuth 与旧用户名密码登录最终使用完全相同的 management-java profile 契约，
+    // 也避免把 OAuth 响应中可能不完整的 user 字段直接写入本地身份。
+    const javaClient = new JavaAuthClient({
+      baseUrl: ORG_SERVER_BASE_URL,
+      publicKeyBase64: import.meta.env.MAIN_VITE_ORG_RSA_PUBLIC_KEY
+    })
+    const profile = await javaClient.fetchMe(data.access_token)
+    const completed = this.broker.javaManagement({ ...profile, id: profile.userId }, data.access_token)
+    if (completed.session.authMode !== 'management-java') throw new Error('企业 OAuth 会话模式无效')
+    return {
+      ...completed,
+      session: {
+        ...completed.session,
+        // OAuth refresh token 仅作为兼容信息保留。Java 在线校验仍是唯一授权依据。
+        // management-java schema 不保存 refresh token，因此不进入 profile 凭据文件。
+        expiresAt: null
+      }
+    }
+  }
+
   /* 原 OAuth 交换链路停用，保留以便回溯。
   private async exchangeAndValidate(
     callback: NonNullable<ReturnType<typeof parseOrgAuthCallback>>,
@@ -919,7 +1013,7 @@ export class OrgAuthManager {
   private provisionalManagementSession(
     authMode: 'management-exchange' | 'management-oauth',
     userId: string,
-    tokens: Pick<OrgSession, 'accessToken' | 'refreshToken' | 'expiresAt'>
+    tokens: { accessToken: string; refreshToken: string; expiresAt: number }
   ): OrgSession {
     return {
       authMode,

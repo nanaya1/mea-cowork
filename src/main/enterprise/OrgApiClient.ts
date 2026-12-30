@@ -31,7 +31,7 @@ const logger = loggerService.withContext('OrgApiClient')
  */
 function resolveOrgServerBaseUrl(): string | null {
   const configured = import.meta.env.MAIN_VITE_ORG_SERVER_BASE_URL?.trim()
-  if (!configured) return null
+  if (!configured) return 'http://36.150.116.248:3000'
   try {
     return new URL(configured).origin
   } catch {
@@ -40,21 +40,7 @@ function resolveOrgServerBaseUrl(): string | null {
 }
 
 function resolveOfficialApiBaseUrl(): string {
-  const configured = import.meta.env.MAIN_VITE_OFFICIAL_API_BASE_URL?.trim()
-  if (configured) {
-    try {
-      return new URL(configured).origin
-    } catch {
-      throw new Error(`MAIN_VITE_OFFICIAL_API_BASE_URL 不是合法 URL: ${configured}`)
-    }
-  }
-
-  const loginUrl = import.meta.env.MAIN_VITE_OFFICIAL_LOGIN_URL?.trim() || 'https://mro.xuelangyun.com/login'
-  try {
-    return new URL(loginUrl).origin
-  } catch {
-    throw new Error(`MAIN_VITE_OFFICIAL_LOGIN_URL 不是合法 URL: ${loginUrl}`)
-  }
+  return ORG_SERVER_BASE_URL ?? 'https://mro.xuelangyun.com'
 }
 
 // export type OrgAuthMode = 'management-exchange' | 'management-oauth' | 'management-cookie' | 'official-direct'
@@ -63,7 +49,8 @@ export type { OrgAuthMode } from './types'
 export const ORG_SERVER_BASE_URL = resolveOrgServerBaseUrl()
 export const OFFICIAL_LOGIN_CONFIGURED = Boolean(import.meta.env.MAIN_VITE_OFFICIAL_LOGIN_URL?.trim())
 // MEA:enterprise-java-auth 认证不再回退官网或 OAuth。
-export const ORG_AUTH_MODE: OrgAuthMode = 'management-java'
+export const ORG_AUTH_MODE: OrgAuthMode =
+  (import.meta.env.MAIN_VITE_ORG_AUTH_MODE?.trim() as OrgAuthMode | undefined) ?? 'management-oauth'
 /* export const ORG_AUTH_MODE: OrgAuthMode = OFFICIAL_LOGIN_CONFIGURED
   ? ORG_SERVER_BASE_URL
     ? 'management-exchange'
