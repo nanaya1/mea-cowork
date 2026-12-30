@@ -48,24 +48,12 @@ export default function ProfileBootstrapApp() {
           <h2 className="text-2xl font-semibold">登录企业账号</h2>
           {migrationNotice && (
             <div className="mt-4 rounded-xl bg-[#f3f7ff] px-4 py-3 text-sm leading-6 text-[#4b5870]">
-              检测到旧版企业登录方式。推荐使用企业账号授权完成升级，原有知识库和本地数据不会受到影响。
+              兼容旧版企业账号登录，原有知识库和本地数据不会受到影响。
               <button className="ml-2 underline" onClick={() => setMigrationNotice(false)}>
                 知道了
               </button>
             </div>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void loginWithOAuth()}
-            className="mt-6 h-11 w-full rounded-xl bg-[#17191c] font-medium text-white disabled:opacity-50">
-            {oauthBusy ? '正在等待企业授权…' : '使用企业账号登录'}
-          </button>
-          <div className="my-6 flex items-center gap-3 text-xs text-[#8b9199]">
-            <span className="h-px flex-1 bg-[#e5e7eb]" />
-            或使用兼容方式
-            <span className="h-px flex-1 bg-[#e5e7eb]" />
-          </div>
           <form onSubmit={loginWithPassword} className="space-y-3">
             <input
               aria-label="用户名"
@@ -86,7 +74,7 @@ export default function ProfileBootstrapApp() {
             />
             <button
               type="submit"
-              disabled={busy || oauthBusy}
+              disabled={busy}
               className="h-11 w-full rounded-xl border border-[#17191c] font-medium disabled:opacity-50">
               {busy ? '正在登录…' : '使用用户名和密码登录'}
             </button>
