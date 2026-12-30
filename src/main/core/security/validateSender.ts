@@ -90,7 +90,11 @@ export function isAppRendererUrl(
     } catch {
       return false
     }
-    const appRoot = resolveAppRoot(appRootDir)
+    const resolvedAppRoot = resolveAppRoot(appRootDir)
+    // electron-vite dev/build output keeps main and renderer as sibling
+    // directories under `out`. The main process reports `out/main` as its
+    // app root while the window itself loads `out/renderer/**`.
+    const appRoot = basename(resolvedAppRoot) === 'main' ? dirname(resolvedAppRoot) : resolvedAppRoot
     if (!isOutsidePath(relative(appRoot, filePath))) return true
 
     const resolvedFilePath = resolveRendererPath(filePath)
