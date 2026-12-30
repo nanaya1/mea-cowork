@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 
 import { app } from 'electron'
 
@@ -6,8 +7,8 @@ import { application } from '@application'
 import type { AppEdition } from '@shared/types/appEdition'
 
 const APPLICATION_IDS = {
-  global: 'com.meacowork.desktop',
-  cn: 'com.meacowork.desktop.cn'
+  global: 'com.meacowork.enterprise',
+  cn: 'com.meacowork.enterprise.cn'
 } as const satisfies Record<AppEdition, string>
 
 function parseAppEdition(value: unknown): AppEdition {
@@ -26,7 +27,10 @@ function resolveAppEdition(): AppEdition {
     return parseAppEdition(developmentEdition)
   }
 
-  const packageMetadata = JSON.parse(readFileSync(application.getPath('app.root', 'package.json'), 'utf8')) as {
+  const packagePath = app.isPackaged
+    ? application.getPath('app.root', 'package.json')
+    : path.resolve(process.cwd(), 'package.json')
+  const packageMetadata = JSON.parse(readFileSync(packagePath, 'utf8')) as {
     meaEdition?: unknown
     cherryEdition?: unknown
   }
