@@ -38,14 +38,28 @@ import {
   listPersonalSkills,
   reportPersonalSkillExecution
 } from '@main/enterprise/personalResourceCatalog'
-import { PersonalResourceClient } from '@main/enterprise/PersonalResourceClient'
+import { PersonalResourceClient, PersonalResourceError } from '@main/enterprise/PersonalResourceClient'
 import { openToolboxItem, readToolboxCover, refreshToolbox } from '@main/enterprise/toolboxCatalog'
 import { t } from '@main/i18n'
+import { IpcError } from '@shared/ipc/errors/IpcError'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { enterpriseRequestSchemas } from '@shared/ipc/schemas/enterprise'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
 const isPersonalAccount = () => readPersonalProfileSelection(getPersonalDataRoot()).kind === 'account'
+
+async function personalResourceRequest<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request()
+  } catch (error) {
+    if (!(error instanceof PersonalResourceError)) throw error
+    const resourceError = error
+    throw new IpcError(`PERSONAL_RESOURCE_${String(resourceError.kind).toUpperCase()}`, resourceError.message, {
+      status: resourceError.status,
+      retryable: resourceError.retryable === true
+    })
+  }
+}
 
 // [enterprise] T0 企业扩展 IPC 处理器。实现主体在 @main/enterprise/*。
 export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas> = {
@@ -185,18 +199,18 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     else await application.get('EnterprisePlugin').connectors.install(slug)
     return { ok: true }
   },
-  'enterprise.engineers.list': async (query) => officialAgentService.list(query),
-  'enterprise.engineers.detail': async ({ id }) => officialAgentService.detail(id),
-  'enterprise.engineers.recruit': async (command) => officialAgentService.recruit(command),
-  'enterprise.engineers.mine': async () => officialAgentService.listMine(),
+  'enterprise.engineers.list': async (query) => personalResourceRequest(() => officialAgentService.list(query)),
+  'enterprise.engineers.detail': async ({ id }) => personalResourceRequest(() => officialAgentService.detail(id)),
+  'enterprise.engineers.recruit': async (command) => personalResourceRequest(() => officialAgentService.recruit(command)),
+  'enterprise.engineers.mine': async () => personalResourceRequest(() => officialAgentService.listMine()),
   'enterprise.engineers.toggle': async ({ agentId, isEnabled }) => officialAgentService.setEnabled(agentId, isEnabled),
   'enterprise.engineers.remove': async ({ agentId }) => {
     await officialAgentService.remove(agentId)
   },
-  'enterprise.engineers.check_updates': async () => officialAgentService.checkUpdates(),
-  'enterprise.engineers.update': async (command) => officialAgentService.update(command),
+  'enterprise.engineers.check_updates': async () => personalResourceRequest(() => officialAgentService.checkUpdates()),
+  'enterprise.engineers.update': async (command) => personalResourceRequest(() => officialAgentService.update(command)),
   'enterprise.engineers.update_skill': async ({ officialSkillId, expectedVersion }) =>
-    officialAgentService.updateSkill(officialSkillId, expectedVersion),
+    personalResourceRequest(() => officialAgentService.updateSkill(officialSkillId, expectedVersion)),
   'enterprise.engineers.preflight': async ({ agentId, selectedMcpIds }) =>
     selectedMcpIds === undefined
       ? engineerPreflightService.check(agentId)

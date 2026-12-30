@@ -52,6 +52,7 @@ export class EngineerPreflightService {
       if (agent && selectedMcpIds !== undefined) {
         this.checkLocalConnectors(this.resolveLocalConnectorIds(agent.mcps, selectedMcpIds), blockedBy)
       }
+      if (agent) this.checkLocalSkills(agentId, blockedBy)
       return { agentId, officialId: null, snapshotId: null, canRun: blockedBy.length === 0, blockedBy, checkedAt }
     }
 
@@ -119,12 +120,32 @@ export class EngineerPreflightService {
     for (const serverId of serverIds) {
       const server = mcpServerService.getByIdSafe(serverId)
       if (!server || !server.isActive || server.isTrusted !== true) {
+        const message = !server
+          ? `连接器 ${serverId} 尚未安装，请先完成连接`
+          : !server.isActive
+            ? `连接器 ${server.name} 已关闭，请重新开启后再试`
+            : `连接器 ${server.name} 尚未完成授权，请先授权后再试`
         blockedBy.push({
           kind: 'mcp',
           id: serverId,
           ...(server ? { localResourceId: server.id } : {}),
           reason: !server ? 'not_installed' : !server.isActive ? 'inactive' : 'not_trusted',
-          message: `连接器 ${server?.name || serverId} 尚未完成连接或授权`
+          message
+        })
+      }
+    }
+  }
+
+  private checkLocalSkills(agentId: string, blockedBy: EngineerBlockedItem[]) {
+    const joins = agentGlobalSkillService.listJoinByAgent(agentId)
+    for (const join of joins) {
+      const skill = agentGlobalSkillService.getById(join.skillId)
+      if (!skill || !skill.isGlobalEnabled || !join.isEnabled) {
+        blockedBy.push({
+          kind: 'skill',
+          id: join.skillId,
+          reason: !skill ? 'not_installed' : !skill.isGlobalEnabled ? 'globally_disabled' : 'agent_disabled',
+          message: `技能 ${skill?.displayName || skill?.name || join.skillId} ${!skill ? '尚未安装' : '已关闭'}，请先恢复技能状态`
         })
       }
     }
@@ -195,6 +216,11 @@ export class EngineerPreflightService {
       const binding = bindingByOfficialId.get(connector.id)
       const server = binding ? mcpServerService.getByIdSafe(binding.mcpServerId) : null
       if (!binding || !binding.isEnabled || !server || !server.isActive || server.isTrusted !== true) {
+        const message = !server
+          ? `连接器 ${connector.displayName || connector.name} 尚未安装，请先完成连接`
+          : !server.isActive
+            ? `连接器 ${connector.displayName || connector.name} 已关闭，请重新开启后再试`
+            : `连接器 ${connector.displayName || connector.name} 尚未完成授权，请先授权后再试`
         blockedBy.push({
           kind: 'mcp',
           id: connector.id,
@@ -207,7 +233,7 @@ export class EngineerPreflightService {
               : server.isTrusted !== true
                 ? 'not_trusted'
                 : 'disabled',
-          message: `连接器 ${connector.displayName || connector.name} 尚未完成连接或授权`
+          message
         })
         break
       }
@@ -272,9 +298,19 @@ export class EngineerPreflightService {
     if (runtimeBindings.length > 0) {
       const joins = agentGlobalSkillService.listJoinByAgent(agentId)
       const runtimeByOfficialId = new Map(runtimeBindings.map((binding) => [binding.officialSkillId, binding]))
-      const expectedSkills = snapshot.skills.filter((item) => item.status === 'active' && item.enabled === 1)
+      const expectedSkills = snapshot.skills.filter((item) => item.enabled === 1)
       const expectedOfficialIds = new Set(expectedSkills.map((skill) => skill.id))
       for (const skill of expectedSkills) {
+        if (skill.status !== 'active') {
+          blockedBy.push({
+            kind: 'skill',
+            id: skill.id,
+            version: skill.version,
+            reason: 'platform_disabled',
+            message: `技能 ${skill.displayName || skill.name} 已被平台停用，平台恢复后可继续使用`
+          })
+          continue
+        }
         const binding = runtimeByOfficialId.get(skill.id)
         if (binding && !binding.isEnabled) continue
         const installed = binding ? agentGlobalSkillService.getById(binding.skillId) : null
@@ -321,7 +357,17 @@ export class EngineerPreflightService {
       .all()
     const bindingByOfficialId = new Map(bindings.map((binding) => [binding.officialSkillId, binding]))
 
-    for (const skill of snapshot.skills.filter((item) => item.status === 'active' && item.enabled === 1)) {
+    for (const skill of snapshot.skills.filter((item) => item.enabled === 1)) {
+      if (skill.status !== 'active') {
+        blockedBy.push({
+          kind: 'skill',
+          id: skill.id,
+          version: skill.version,
+          reason: 'platform_disabled',
+          message: `技能 ${skill.displayName || skill.name} 已被平台停用，平台恢复后可继续使用`
+        })
+        continue
+      }
       const binding = bindingByOfficialId.get(skill.id)
       const installed = binding ? agentGlobalSkillService.getById(binding.skillId) : null
       const agentJoin = binding
@@ -358,7 +404,17 @@ export class EngineerPreflightService {
       .all()
     const bindingByOfficialId = new Map(bindings.map((binding) => [binding.officialConnectorId, binding]))
 
-    for (const connector of snapshot.connectors.filter((item) => item.status === 'active' && item.enabled === 1)) {
+    for (const connector of snapshot.connectors.filter((item) => item.enabled === 1)) {
+      if (connector.status !== 'active') {
+        blockedBy.push({
+          kind: 'mcp',
+          id: connector.id,
+          version: connector.version,
+          reason: 'platform_disabled',
+          message: `连接器 ${connector.displayName || connector.name} 已被平台停用，平台恢复后可继续使用`
+        })
+        continue
+      }
       const binding = bindingByOfficialId.get(connector.id)
       const server = binding ? mcpServerService.getByIdSafe(binding.mcpServerId) : null
       if (!binding || !binding.isEnabled || !server || !server.isActive || server.isTrusted !== true) {

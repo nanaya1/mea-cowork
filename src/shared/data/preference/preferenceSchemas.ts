@@ -764,7 +764,7 @@ export const DefaultPreferences: PreferenceSchemas = {
     'agent.input.suggestions.enabled': true,
     'agent.input.toolbar.pinned_tools': ['composer:new-session', 'skills', 'permission-mode'],
     'agent.language': null,
-    'agent.personal_memory.store': { global: [], engineers: {} },
+    'agent.personal_memory.store': { engineers: {} },
     'agent.session.display_mode': 'workdir',
     'agent.session.position': 'left',
     'agent.session.sort': { by: 'lastActivityAt', direction: 'desc' },

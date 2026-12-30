@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { PersonalResourceClient } from '@main/enterprise/PersonalResourceClient'
+import { PersonalResourceClient, PersonalResourceError } from '@main/enterprise/PersonalResourceClient'
 
 const hash = 'a'.repeat(64)
 const card = {
@@ -91,5 +91,37 @@ describe('PersonalResourceClient engineer APIs', () => {
     ])
     expect(calls[2].body).toEqual({ id: 7, version: '1.2.0', contentHash: hash })
     expect(calls[3].body).toEqual({ versions: [{ id: 7, version: '1.0.0', contentHash: hash }] })
+  })
+
+  it.each([
+    [401, 'auth', false],
+    [403, 'auth', false],
+    [429, 'rate_limit', true],
+    [503, 'server', true]
+  ] as const)('将 HTTP %s 映射为可判断的资源错误', async (status, kind, retryable) => {
+    request.mockResolvedValue(new Response(JSON.stringify({ message: '服务端提示' }), { status }))
+
+    const client = new PersonalResourceClient(session)
+    const error = await client.getEngineer(7).catch((cause) => cause)
+
+    expect(error).toBeInstanceOf(PersonalResourceError)
+    expect(error).toMatchObject({ kind, status, retryable })
+    expect((error as Error).message).toBe(kind === 'auth' ? '当前 OAuth 授权已失效，请重新登录雪浪工匠后重试' : '服务端提示')
+  })
+
+  it('拒绝越界分页参数，避免把无效请求发给服务端', async () => {
+    const client = new PersonalResourceClient(session)
+
+    await expect(client.listEngineers({ page: 0 })).rejects.toThrow('page 参数无效')
+    await expect(client.listEngineers({ pageSize: 101 })).rejects.toThrow('pageSize 参数无效')
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('将网络异常标记为可重试，同时保留取消语义', async () => {
+    request.mockRejectedValue(new TypeError('fetch failed'))
+    const client = new PersonalResourceClient(session)
+
+    await expect(client.getEngineer(7)).rejects.toMatchObject({ kind: 'network', retryable: true })
+    await expect(client.getEngineer(7)).rejects.toThrow('无法连接雪浪工匠')
   })
 })

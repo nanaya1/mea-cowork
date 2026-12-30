@@ -515,7 +515,6 @@ describe('app Sidebar', () => {
     expect(moreMenu?.label).toBe('More')
     expect(moreMenu?.entries.map((entry) => entry.key)).toEqual([
       'workspace:resources',
-      'workspace:personal-memory',
       'app:translate',
       'app:paintings'
     ])

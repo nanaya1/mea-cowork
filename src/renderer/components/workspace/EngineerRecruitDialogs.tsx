@@ -366,7 +366,8 @@ export function EngineerDetailDialog({
                           <li key={item.kind + ':' + item.id}>{item.message || item.reason}</li>
                         ))}
                       </ul>
-                      {preflight.blockedBy.some((item) => item.kind === 'mcp') && onOpenConnectorSettings ? (
+                      {preflight.blockedBy.some((item) => item.kind === 'mcp' && item.reason !== 'platform_disabled') &&
+                      onOpenConnectorSettings ? (
                         <Button
                           variant="outline"
                           size="sm"
@@ -380,6 +381,31 @@ export function EngineerDetailDialog({
                           {t('workspace.resources.engineerOpenConnectorSettings')}
                         </Button>
                       ) : null}
+                      {preflight.blockedBy.map((item) => {
+                        const resource =
+                          item.kind === 'skill'
+                            ? detail.skills.find((skill) => skill.id === item.id)
+                            : detail.connectors.find((connector) => connector.id === item.id)
+                        if (!resource) return null
+                        return (
+                          <Button
+                            key={`resource-status:${item.kind}:${item.id}`}
+                            variant="outline"
+                            size="sm"
+                            className="mt-2 ml-2"
+                            onClick={() =>
+                              setAssetTarget({
+                                kind: item.kind === 'skill' ? 'skill' : 'connector',
+                                source: 'official',
+                                resource
+                              } as EngineerAssetTarget)
+                            }>
+                            {t('workspace.resources.engineerViewResourceStatus', {
+                              defaultValue: '查看资源状态'
+                            })}
+                          </Button>
+                        )
+                      })}
                     </div>
                   ) : null}
                   <p className="whitespace-pre-wrap text-sm leading-6">{detail.description}</p>

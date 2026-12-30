@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { ipcApi } from '@renderer/ipc'
+import { IpcError } from '@shared/ipc/errors/IpcError'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import type {
   EngineerCard,
@@ -17,10 +18,33 @@ export function useOfficialEngineers(query: EngineerListQuery = {}) {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [errorKind, setErrorKind] = useState<'auth' | 'rate_limit' | 'network' | 'server' | 'unknown'>('unknown')
+
+  const refreshMarket = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    setErrorKind('unknown')
+    try {
+      const result = await ipcApi.request('enterprise.engineers.list', query)
+      setItems(result.items)
+      setTotal(result.total)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+      if (cause instanceof IpcError) {
+        const kind = cause.code.replace('PERSONAL_RESOURCE_', '').toLowerCase()
+        if (kind === 'auth' || kind === 'rate_limit' || kind === 'network' || kind === 'server') {
+          setErrorKind(kind)
+        }
+      }
+    } finally {
+      setLoading(false)
+    }
+  }, [query])
 
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
+    setErrorKind('unknown')
     try {
       const result = await ipcApi.request('enterprise.engineers.list', query)
       setItems(result.items)
@@ -49,6 +73,12 @@ export function useOfficialEngineers(query: EngineerListQuery = {}) {
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
+      if (cause instanceof IpcError) {
+        const kind = cause.code.replace('PERSONAL_RESOURCE_', '').toLowerCase()
+        if (kind === 'auth' || kind === 'rate_limit' || kind === 'network' || kind === 'server') {
+          setErrorKind(kind)
+        }
+      }
       try {
         setProfiles(await ipcApi.request('enterprise.engineers.mine'))
       } catch {
@@ -123,5 +153,20 @@ export function useOfficialEngineers(query: EngineerListQuery = {}) {
     []
   )
 
-  return { items, profiles, total, loading, error, refresh, detail, recruit, update, toggle, remove, preflight }
+  return {
+    items,
+    profiles,
+    total,
+    loading,
+    error,
+    errorKind,
+    refresh,
+    refreshMarket,
+    detail,
+    recruit,
+    update,
+    toggle,
+    remove,
+    preflight
+  }
 }

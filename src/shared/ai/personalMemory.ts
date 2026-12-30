@@ -2,7 +2,7 @@ import type { PersonalMemoryRecord, PersonalMemoryStore } from '@shared/data/pre
 
 export const PERSONAL_MEMORY_MAX_TEXT_LENGTH = 4000
 
-export const EMPTY_PERSONAL_MEMORY_STORE: PersonalMemoryStore = { global: [], engineers: {} }
+export const EMPTY_PERSONAL_MEMORY_STORE: PersonalMemoryStore = { engineers: {} }
 
 /** Personal memory is an engineer capability. Ordinary agents keep their existing memory files. */
 export function isEngineerAgentConfiguration(configuration: unknown): boolean {
@@ -13,11 +13,10 @@ export function isEngineerAgentConfiguration(configuration: unknown): boolean {
 
 export function clonePersonalMemoryStore(store: PersonalMemoryStore): PersonalMemoryStore {
   return {
-    global: store.global.map((item) => ({ ...item })),
     engineers: Object.fromEntries(
       Object.entries(store.engineers).map(([engineerId, scope]) => [
         engineerId,
-        { useGlobal: scope.useGlobal, items: scope.items.map((item) => ({ ...item })) }
+        { items: scope.items.map((item) => ({ ...item })) }
       ])
     )
   }
@@ -28,22 +27,20 @@ export function normalizePersonalMemoryStore(value: unknown): PersonalMemoryStor
     return clonePersonalMemoryStore(EMPTY_PERSONAL_MEMORY_STORE)
 
   const candidate = value as Partial<PersonalMemoryStore>
-  const global = normalizeItems(candidate.global, null)
   const engineers: PersonalMemoryStore['engineers'] = {}
   if (candidate.engineers && typeof candidate.engineers === 'object' && !Array.isArray(candidate.engineers)) {
     for (const [engineerId, scope] of Object.entries(candidate.engineers)) {
       if (!scope || typeof scope !== 'object' || Array.isArray(scope)) continue
       engineers[engineerId] = {
-        useGlobal: (scope as { useGlobal?: unknown }).useGlobal !== false,
         items: normalizeItems((scope as { items?: unknown }).items, engineerId)
       }
     }
   }
 
-  return { global, engineers }
+  return { engineers }
 }
 
-function normalizeItems(value: unknown, engineerId: string | null): PersonalMemoryRecord[] {
+function normalizeItems(value: unknown, engineerId: string): PersonalMemoryRecord[] {
   if (!Array.isArray(value)) return []
   return value.flatMap((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return []
@@ -70,8 +67,7 @@ function normalizeItems(value: unknown, engineerId: string | null): PersonalMemo
 
 export function getEffectivePersonalMemories(store: PersonalMemoryStore, agentId: string): PersonalMemoryRecord[] {
   const scope = store.engineers[agentId]
-  const inherited = scope?.useGlobal === false ? [] : store.global
-  return [...inherited, ...(scope?.items ?? [])].filter((item) => item.enabled)
+  return (scope?.items ?? []).filter((item) => item.enabled)
 }
 
 export function formatPersonalMemoryContext(items: readonly PersonalMemoryRecord[]): string {

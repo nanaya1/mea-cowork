@@ -8,7 +8,7 @@ const PersonalMemoryDialog = React.lazy(() =>
   import('./PersonalMemoryDialog').then((module) => ({ default: module.PersonalMemoryDialog }))
 )
 
-export function openPersonalMemoryDialog(agentId?: string) {
+export function openPersonalMemoryDialog(agentId: string) {
   void EventEmitter.emit(EVENT_NAMES.OPEN_PERSONAL_MEMORY_DIALOG, { agentId })
 }
 

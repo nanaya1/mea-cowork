@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronRight, Clock3, FileText, HardDrive, UsersRound } from 'lucide-react'
+import { ChevronRight, Clock3, FileText, HardDrive, RefreshCw, UsersRound } from 'lucide-react'
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -96,6 +96,36 @@ const logger = loggerService.withContext('EngineerCatalogPage')
 
 function formatDate(value?: string | null): string {
   return value?.slice(0, 10) || '—'
+}
+
+function EngineerCatalogErrorState({
+  kind,
+  onRetry
+}: {
+  kind: 'auth' | 'rate_limit' | 'network' | 'server' | 'unknown'
+  onRetry: () => void
+}) {
+  const { t } = useTranslation()
+  const message =
+    kind === 'rate_limit'
+      ? '请求过于频繁，请稍后重试'
+      : kind === 'network'
+        ? '网络连接异常，请重试'
+        : kind === 'auth'
+          ? '登录状态已失效，请重新登录'
+          : '工程师市场暂时不可用，请重试'
+
+  return (
+    <div className="flex flex-1 items-center justify-center px-4 py-10">
+      <div className="flex items-center gap-3 text-muted-foreground text-sm">
+        <span>{message}</span>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw aria-hidden className="mr-1.5 size-3.5" />
+          {t('common.retry', { defaultValue: '重试' })}
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 function isLocalEngineerEnabled(agent: AgentEntity): boolean {
@@ -1298,15 +1328,29 @@ export default function EngineerCatalogPage() {
         </div>
 
         <TabsContent value="market" className="flex min-h-0 flex-1 flex-col">
-          {catalog.error ? <p className="mb-3 text-destructive text-sm">{catalog.error}</p> : null}
-          {catalog.items.length === 0 ? (
+          {catalog.error && catalog.items.length === 0 ? (
+            <EngineerCatalogErrorState
+              kind={catalog.errorKind}
+              onRetry={() => void catalog.refreshMarket()}
+            />
+          ) : catalog.items.length === 0 ? (
             <EmptyState title={t('workspace.resources.engineerNoResults')} className="flex-1" />
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto">
-              <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-1 gap-4 pb-4 @[700px]/catalog:grid-cols-2 @[1100px]/catalog:grid-cols-3">
-                {catalog.items.map(renderMarketCard)}
+            <>
+              {catalog.error ? (
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2 text-sm">
+                  <span className="text-warning-subtle-foreground">{catalog.error}</span>
+                  <Button variant="outline" size="sm" onClick={() => void catalog.refreshMarket()}>
+                    {t('common.retry', { defaultValue: '重试' })}
+                  </Button>
+                </div>
+              ) : null}
+              <div className="min-h-0 flex-1 overflow-auto">
+                <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-1 gap-4 pb-4 @[700px]/catalog:grid-cols-2 @[1100px]/catalog:grid-cols-3">
+                  {catalog.items.map(renderMarketCard)}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </TabsContent>
 
@@ -1492,6 +1536,15 @@ export default function EngineerCatalogPage() {
                         {t('workspace.resources.engineerOpenConnectorSettings')}
                       </Button>
                     ) : null}
+                    {localPreflight.blockedBy.some((item) => item.kind === 'skill') ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2 ml-2"
+                        onClick={() => openRoute('/app/skills-connectors', { tab: 'skill' })}>
+                        {t('workspace.resources.engineerOpenSkillSettings', { defaultValue: '去管理技能' })}
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
                 {selectedLocalAgent.instructions ? (
@@ -1560,8 +1613,8 @@ export default function EngineerCatalogPage() {
                           <span className="truncate">
                             {getSkillDisplayName(skill, i18n.resolvedLanguage ?? i18n.language)}
                           </span>
-                          <Badge variant={skill.isGlobalEnabled ? 'secondary' : 'outline'}>
-                            {skill.isGlobalEnabled ? 'v' + (skill.version || '—') : '已关闭'}
+                          <Badge variant={skill.isEnabled ? 'secondary' : 'outline'}>
+                            {skill.isEnabled ? 'v' + (skill.version || '—') : '已关闭'}
                           </Badge>
                         </button>
                       ))}

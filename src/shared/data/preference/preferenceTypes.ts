@@ -50,7 +50,7 @@ export type PersonalMemoryKind = (typeof PERSONAL_MEMORY_KINDS)[number]
 
 export type PersonalMemoryRecord = {
   id: string
-  engineerId: string | null
+  engineerId: string
   kind: PersonalMemoryKind
   text: string
   enabled: boolean
@@ -60,12 +60,10 @@ export type PersonalMemoryRecord = {
 }
 
 export type PersonalMemoryEngineerScope = {
-  useGlobal: boolean
   items: PersonalMemoryRecord[]
 }
 
 export type PersonalMemoryStore = {
-  global: PersonalMemoryRecord[]
   engineers: Record<string, PersonalMemoryEngineerScope>
 }
 

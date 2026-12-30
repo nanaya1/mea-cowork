@@ -28,6 +28,7 @@ export type HomeEngineer = {
   agentId?: string
   officialId?: number
   isEnabled: boolean
+  isAvailable?: boolean
 }
 
 const engineerIcons: Record<string, LucideIcon> = {
@@ -134,9 +135,11 @@ export function EngineerHomeModule({
             const isRecruited = Boolean(engineer.agentId)
             const label = !isRecruited
               ? t('workspace.resources.engineerRecruit')
-              : engineer.isEnabled
-                ? t('workspace.resources.engineerUse')
-                : t('workspace.resources.engineerEnable')
+              : engineer.isAvailable === false
+                ? t('workspace.resources.engineerViewStatus', { defaultValue: '查看状态' })
+                : engineer.isEnabled
+                  ? t('workspace.resources.engineerUse')
+                  : t('workspace.resources.engineerEnable')
             return (
               <article
                 key={engineer.key}
@@ -171,7 +174,7 @@ export function EngineerHomeModule({
                     disabled={busyKey === engineer.key}
                     onClick={(event) => {
                       event.stopPropagation()
-                      onActivate(engineer)
+                      engineer.isAvailable === false && onOpenDetail ? onOpenDetail(engineer) : onActivate(engineer)
                     }}>
                     {!isRecruited ? <Plus className="size-3.5" /> : null}
                     {label}

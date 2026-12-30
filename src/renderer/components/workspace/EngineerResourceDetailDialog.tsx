@@ -148,6 +148,7 @@ function ConnectorDetailDialog({
     linkedServer?.isActive &&
     linkedServer.isTrusted === true
   const isAvailable = target.source === 'official' ? officialResource.status === 'active' : localResource.isActive
+  const platformDisabled = target.source === 'official' && !isAvailable
   const status = linkedServer
     ? statusLabel({ kind: 'connector', source: 'local', resource: linkedServer }, t, effectiveRuntimeStatus)
     : target.source === 'official'
@@ -164,7 +165,7 @@ function ConnectorDetailDialog({
       ? asString(getDetailValue(detail, 'baseUrl')) || officialResource.baseUrl
       : localResource.baseUrl || localResource.command
   const connectionAction =
-    (onOpenConnectorSettings || onConnectConnector) && !localConnected
+    !platformDisabled && (onOpenConnectorSettings || onConnectConnector) && !localConnected
       ? linkedServer
         ? linkedServer.isTrusted === false || linkedServer.shouldConfig
           ? t('workspace.resources.engineerConnectNow', { defaultValue: '授权并连接' })
@@ -485,7 +486,7 @@ export function EngineerResourceDetailDialog({
   }
 
   const actions =
-    target.kind === 'skill' && target.source === 'local' && !target.resource.isGlobalEnabled && onOpenSkillSettings ? (
+    target.kind === 'skill' && target.source === 'local' && !target.resource.isEnabled && onOpenSkillSettings ? (
       <Button variant="outline" size="sm" className="mt-2" onClick={onOpenSkillSettings}>
         {t('workspace.resources.engineerOpenSkillSettings', { defaultValue: '去开启技能' })}
       </Button>

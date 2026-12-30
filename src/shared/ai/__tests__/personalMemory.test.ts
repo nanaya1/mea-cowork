@@ -8,9 +8,8 @@ import {
 } from '../personalMemory'
 
 describe('personal memory', () => {
-  it('merges enabled global and engineer-specific memories by default', () => {
+  it('returns enabled memories for the requested engineer', () => {
     const store = normalizePersonalMemoryStore({
-      global: [{ id: 'g', text: 'Use millimeters', kind: 'preference', enabled: true }],
       engineers: {
         'engineer-a': {
           items: [
@@ -21,24 +20,28 @@ describe('personal memory', () => {
       }
     })
 
-    expect(getEffectivePersonalMemories(store, 'engineer-a').map((item) => item.id)).toEqual(['g', 'a'])
+    expect(getEffectivePersonalMemories(store, 'engineer-a').map((item) => item.id)).toEqual(['a'])
   })
 
-  it('excludes global memories when an engineer disables inheritance', () => {
+  it('ignores legacy global memories', () => {
     const store = normalizePersonalMemoryStore({
-      global: [{ id: 'g', text: 'Global', kind: 'preference' }],
-      engineers: { 'engineer-a': { useGlobal: false, items: [{ id: 'a', text: 'Local', kind: 'method' }] } }
+      global: [{ id: 'legacy', text: 'Legacy global', kind: 'preference', enabled: true }],
+      engineers: { 'engineer-a': { items: [{ id: 'local', text: 'Local', kind: 'method', enabled: true }] } }
     })
 
-    expect(getEffectivePersonalMemories(store, 'engineer-a').map((item) => item.id)).toEqual(['a'])
+    expect(getEffectivePersonalMemories(store, 'engineer-a').map((item) => item.id)).toEqual(['local'])
   })
 
   it('renders a prompt section without exposing disabled records', () => {
     const store = normalizePersonalMemoryStore({
-      global: [
-        { id: 'active', text: 'Use MPa', kind: 'term', enabled: true },
-        { id: 'disabled', text: 'Do not include', kind: 'preference', enabled: false }
-      ]
+      engineers: {
+        'engineer-a': {
+          items: [
+            { id: 'active', text: 'Use MPa', kind: 'term', enabled: true },
+            { id: 'disabled', text: 'Do not include', kind: 'preference', enabled: false }
+          ]
+        }
+      }
     })
 
     const context = formatPersonalMemoryContext(getEffectivePersonalMemories(store, 'engineer-a'))

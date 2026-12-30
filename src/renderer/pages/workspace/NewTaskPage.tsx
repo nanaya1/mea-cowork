@@ -127,6 +127,12 @@ function getEngineerConnectorActionLabel(reason: string, t: ReturnType<typeof us
     : t('workspace.resources.engineerGoConnect', { defaultValue: '去连接' })
 }
 
+function getEngineerSkillActionLabel(reason: string, t: ReturnType<typeof useTranslation>['t']): string {
+  return reason === 'not_installed'
+    ? t('workspace.resources.engineerGoInstallSkill', { defaultValue: '去安装技能' })
+    : t('workspace.resources.engineerGoEnableSkill', { defaultValue: '去开启技能' })
+}
+
 type ChatSeed = ReturnType<typeof useTopicMessagesCache>['seedReservedMessages']
 type AgentSeed = ReturnType<typeof useAgentSessionParts>['seedReservedMessages']
 type TaskMode = 'chat' | 'agent'
@@ -585,7 +591,19 @@ export default function NewTaskPage() {
                 }
               })
             } else {
-              toast.error(result.blockedBy.map((item) => item.message || item.reason).join('；'))
+              const blockedSkill = result.blockedBy.find((item) => item.kind === 'skill')
+              toast.error({
+                title: result.blockedBy.map((item) => item.message || item.reason).join('；'),
+                action: {
+                  label: blockedSkill
+                    ? getEngineerSkillActionLabel(blockedSkill.reason, t)
+                    : t('workspace.resources.engineerReplace', { defaultValue: '更换工程师' }),
+                  onClick: () =>
+                    openRoute('/app/skills-connectors', {
+                      tab: blockedSkill ? 'skill' : 'engineer'
+                    })
+                }
+              })
             }
             agentInFlightRef.current = false
             return false
@@ -805,7 +823,8 @@ export default function NewTaskPage() {
           avatarKey: item.avatarKey ?? String(item.id),
           officialId: item.id,
           agentId: profile?.removed ? undefined : profile?.agentId,
-          isEnabled: profile?.isEnabled ?? false
+          isEnabled: profile?.isEnabled ?? false,
+          isAvailable: profile?.agentId ? engineerPreflightByAgentId[profile.agentId] !== false : true
         }
       })
     }

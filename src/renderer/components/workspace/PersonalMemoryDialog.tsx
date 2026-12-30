@@ -1,4 +1,4 @@
-import { Brain, Download, Plus, Power, Trash2, UserRound, X } from 'lucide-react'
+import { Brain, Download, Plus, Power, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,17 +9,15 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
-  DialogTitle,
-  Switch
+  DialogTitle
 } from '@cherrystudio/ui'
 import { preferenceService } from '@renderer/data/PreferenceService'
-import { useAgent, useAgents } from '@renderer/hooks/agent/useAgent'
+import { useAgent } from '@renderer/hooks/agent/useAgent'
 import { toast } from '@renderer/services/toast'
 import {
   EMPTY_PERSONAL_MEMORY_STORE,
   PERSONAL_MEMORY_MAX_TEXT_LENGTH,
   clonePersonalMemoryStore,
-  isEngineerAgentConfiguration,
   normalizePersonalMemoryStore
 } from '@shared/ai/personalMemory'
 import {
@@ -28,8 +26,6 @@ import {
   type PersonalMemoryRecord,
   type PersonalMemoryStore
 } from '@shared/data/preference/preferenceTypes'
-
-type PersonalMemoryScope = 'global' | string
 
 const KIND_LABEL_KEYS: Record<PersonalMemoryKind, string> = {
   preference: 'workspace.personalMemory.kind.preference',
@@ -40,16 +36,14 @@ const KIND_LABEL_KEYS: Record<PersonalMemoryKind, string> = {
 
 export type PersonalMemoryDialogProps = {
   open: boolean
-  agentId?: string
+  agentId: string
   onOpenChange: (open: boolean) => void
 }
 
 export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMemoryDialogProps) {
   const { t } = useTranslation()
-  const { agent } = useAgent(agentId ?? null)
-  const { agents } = useAgents({ enabled: !agentId })
+  const { agent } = useAgent(agentId)
   const [store, setStore] = useState<PersonalMemoryStore>(EMPTY_PERSONAL_MEMORY_STORE)
-  const [scope, setScope] = useState<PersonalMemoryScope>(agentId ?? 'global')
   const [loading, setLoading] = useState(false)
   const [adding, setAdding] = useState(false)
   const [kind, setKind] = useState<PersonalMemoryKind>('preference')
@@ -59,7 +53,6 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
 
   useEffect(() => {
     if (!open) return
-    setScope(agentId ?? 'global')
     setAdding(false)
     setDraft('')
     setLoading(true)
@@ -73,31 +66,9 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
       .finally(() => setLoading(false))
   }, [agentId, open, t])
 
-  const currentItems = useMemo(() => {
-    if (scope === 'global') return store.global
-    return store.engineers[scope]?.items ?? []
-  }, [scope, store])
-  const engineerOptions = useMemo(
-    () =>
-      agentId
-        ? agent
-          ? [agent]
-          : []
-        : agents.filter((candidate) => isEngineerAgentConfiguration(candidate.configuration)),
-    [agent, agentId, agents]
-  )
-  const engineerScope = scope === 'global' ? undefined : store.engineers[scope]
-  const targetLabel =
-    scope === 'global'
-      ? t('workspace.personalMemory.global')
-      : (engineerOptions.find((candidate) => candidate.id === scope)?.name ??
-        t('workspace.personalMemory.currentEngineer'))
+  const currentItems = useMemo(() => store.engineers[agentId]?.items ?? [], [agentId, store])
+  const targetLabel = agent?.name ?? t('workspace.personalMemory.currentEngineer')
   const kindLabel = (value: PersonalMemoryKind) => t(KIND_LABEL_KEYS[value])
-  const selectScope = (nextScope: PersonalMemoryScope) => {
-    setScope(nextScope)
-    setAdding(false)
-    setDraft('')
-  }
 
   const persist = async (next: PersonalMemoryStore, message?: string) => {
     setStore(next)
@@ -113,11 +84,8 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
 
   const updateScope = (updater: (items: PersonalMemoryRecord[]) => PersonalMemoryRecord[]) => {
     const next = clonePersonalMemoryStore(store)
-    if (scope === 'global') next.global = updater(next.global)
-    else {
-      next.engineers[scope] ??= { useGlobal: true, items: [] }
-      next.engineers[scope].items = updater(next.engineers[scope].items)
-    }
+    next.engineers[agentId] ??= { items: [] }
+    next.engineers[agentId].items = updater(next.engineers[agentId].items)
     return next
   }
 
@@ -134,7 +102,7 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
     const now = new Date().toISOString()
     const item: PersonalMemoryRecord = {
       id: crypto.randomUUID(),
-      engineerId: scope === 'global' ? null : scope,
+      engineerId: agentId,
       kind,
       text,
       enabled: true,
@@ -148,17 +116,6 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
     )
     setAdding(false)
     setDraft('')
-  }
-
-  const toggleGlobal = async (checked: boolean) => {
-    if (scope === 'global') return
-    const next = clonePersonalMemoryStore(store)
-    next.engineers[scope] ??= { useGlobal: true, items: [] }
-    next.engineers[scope].useGlobal = checked
-    await persist(
-      next,
-      checked ? t('workspace.personalMemory.globalEnabled') : t('workspace.personalMemory.globalDisabled')
-    )
   }
 
   const toggleItem = async (item: PersonalMemoryRecord) => {
@@ -192,7 +149,7 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
   }
 
   const exportItems = () => {
-    const blob = new Blob([JSON.stringify({ scope, label: targetLabel, items: currentItems }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ engineerId: agentId, label: targetLabel, items: currentItems }, null, 2)], {
       type: 'application/json'
     })
     const url = URL.createObjectURL(blob)
@@ -218,50 +175,11 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
               <p className="font-medium">{t('workspace.personalMemory.introTitle')}</p>
               <p className="text-muted-foreground">{t('workspace.personalMemory.introDescription')}</p>
             </div>
-            {!agentId && engineerOptions.length ? (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={scope === 'global' ? 'default' : 'outline'}
-                  onClick={() => selectScope('global')}>
-                  <UserRound className="size-4" />
-                  {t('workspace.personalMemory.global')}
-                </Button>
-                {engineerOptions.map((engineer) => (
-                  <Button
-                    key={engineer.id}
-                    type="button"
-                    size="sm"
-                    variant={scope === engineer.id ? 'default' : 'outline'}
-                    onClick={() => selectScope(engineer.id)}>
-                    {engineer.name}
-                    {t('workspace.personalMemory.engineerSuffix')}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-            {scope !== 'global' ? (
-              <div className="flex items-center justify-between rounded-xl border border-border-subtle px-4 py-3">
-                <div>
-                  <p className="font-medium text-sm">{t('workspace.personalMemory.inheritGlobal')}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {t('workspace.personalMemory.inheritGlobalDescription')}
-                  </p>
-                </div>
-                <Switch
-                  checked={engineerScope?.useGlobal !== false}
-                  onCheckedChange={(checked) => void toggleGlobal(checked)}
-                />
-              </div>
-            ) : null}
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-semibold text-sm">{targetLabel}</p>
                 <p className="text-muted-foreground text-xs">
-                  {scope === 'global'
-                    ? t('workspace.personalMemory.globalUsage')
-                    : t('workspace.personalMemory.engineerUsage')}
+                  {t('workspace.personalMemory.engineerUsage')}
                 </p>
               </div>
               {!adding ? (

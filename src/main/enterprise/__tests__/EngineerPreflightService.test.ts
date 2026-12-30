@@ -440,7 +440,10 @@ describe('EngineerPreflightService', () => {
       .set({ isEnabled: false })
       .where(eq(agentGlobalSkillTable.id, 'local-preflight-skill'))
       .run()
-    expect(service.check(localAgentId)).toMatchObject({ canRun: true, blockedBy: [] })
+    expect(service.check(localAgentId)).toMatchObject({
+      canRun: false,
+      blockedBy: [expect.objectContaining({ kind: 'skill', reason: 'globally_disabled' })]
+    })
 
     dbh.db
       .update(agentTable)

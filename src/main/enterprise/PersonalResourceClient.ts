@@ -57,21 +57,76 @@ const engineerPage = EngineerListResponseSchema
 
 const isActive = (item: z.infer<typeof resource>) => item.enabled === 1 && item.status === 'active'
 
+export type PersonalResourceErrorKind = 'auth' | 'rate_limit' | 'server' | 'network' | 'protocol'
+
+export class PersonalResourceError extends Error {
+  constructor(
+    message: string,
+    readonly kind: PersonalResourceErrorKind,
+    readonly status?: number,
+    readonly retryable = false,
+    options?: ErrorOptions
+  ) {
+    super(message, options)
+    this.name = 'PersonalResourceError'
+  }
+}
+
 function requireId(id: string): number {
   const number = identifier.parse(Number(id))
   if (String(number) !== id) throw new Error('资源编号无效')
   return number
 }
 
-function verifyResponse(response: Response) {
-  if (response.status === 403) throw new Error('当前 OAuth 授权无法访问此资源，请重新登录雪浪工匠后重试')
-  if (!response.ok) throw new Error('雪浪工匠资源请求失败（HTTP ' + response.status + '）')
+function validatePageValue(value: number | undefined, name: 'page' | 'pageSize', max: number) {
+  if (value === undefined) return
+  if (!Number.isInteger(value) || value < 1 || value > max) throw new Error(`${name} 参数无效`)
+}
+
+async function verifyResponse(response: Response): Promise<void> {
+  if (response.ok) return
+
+  let remoteMessage: string | undefined
+  try {
+    const body = await response.clone().json()
+    if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+      remoteMessage = body.message.trim() || undefined
+    }
+  } catch {
+    // 非 JSON 错误响应仍按 HTTP 状态处理。
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new PersonalResourceError('当前 OAuth 授权已失效，请重新登录雪浪工匠后重试', 'auth', response.status)
+  }
+  if (response.status === 408 || response.status === 429) {
+    throw new PersonalResourceError(
+      remoteMessage || '雪浪工匠请求过于频繁或已超时，请稍后重试',
+      'rate_limit',
+      response.status,
+      true
+    )
+  }
+  if (response.status >= 500) {
+    throw new PersonalResourceError(
+      remoteMessage || '雪浪工匠服务暂时不可用，请稍后重试',
+      'server',
+      response.status,
+      true
+    )
+  }
+  throw new PersonalResourceError(
+    remoteMessage || `雪浪工匠资源请求失败（HTTP ${response.status}）`,
+    'protocol',
+    response.status
+  )
 }
 
 function unpack(value: unknown): unknown {
   const result = envelope.safeParse(value)
-  if (!result.success) throw new Error('雪浪工匠资源响应格式无效')
-  if (result.data.code !== 200) throw new Error('雪浪工匠资源请求失败（' + result.data.code + '）')
+  if (!result.success) throw new PersonalResourceError('雪浪工匠资源响应格式无效', 'protocol')
+  if (result.data.code !== 200) {
+    throw new PersonalResourceError(`雪浪工匠资源请求失败（${result.data.code}）`, 'protocol')
+  }
   return result.data.data
 }
 
@@ -86,15 +141,22 @@ export class PersonalResourceClient {
 
   private async json(path: ResourcePath, body?: unknown, signal?: AbortSignal) {
     const timeout = AbortSignal.timeout(30_000)
-    const response = await this.session.request(path, signal ? AbortSignal.any([timeout, signal]) : timeout, body)
-    verifyResponse(response)
-    const result = unpack(
-      await response.json().catch(() => {
-        throw new Error('雪浪工匠资源响应格式无效')
-      })
-    )
-    this.session.assertCurrent()
-    return result
+    try {
+      const response = await this.session.request(path, signal ? AbortSignal.any([timeout, signal]) : timeout, body)
+      await verifyResponse(response)
+      const result = unpack(
+        await response.json().catch(() => {
+          throw new PersonalResourceError('雪浪工匠资源响应格式无效', 'protocol')
+        })
+      )
+      this.session.assertCurrent()
+      return result
+    } catch (error) {
+      if (error instanceof PersonalResourceError) throw error
+      if (timeout.aborted) throw new PersonalResourceError('雪浪工匠请求超时，请稍后重试', 'network', undefined, true, { cause: error })
+      if (error instanceof Error && error.name === 'AbortError') throw error
+      throw new PersonalResourceError('无法连接雪浪工匠，请检查网络后重试', 'network', undefined, true, { cause: error })
+    }
   }
 
   async listSkills(): Promise<PersonalSkill[]> {
@@ -136,7 +198,7 @@ export class PersonalResourceClient {
       `/api/v1/client/file/view/${fileCode.parse(code)}`,
       AbortSignal.timeout(60_000)
     )
-    verifyResponse(response)
+    await verifyResponse(response)
     const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? ''
     const reader = response.body?.getReader()
     if (!reader) throw new Error('雪浪工匠资源文件为空')
@@ -194,6 +256,8 @@ export class PersonalResourceClient {
   }
 
   async listEngineers(query: EngineerListQuery = {}): Promise<EngineerListResponse> {
+    validatePageValue(query.page, 'page', 10_000)
+    validatePageValue(query.pageSize, 'pageSize', 100)
     const params = new URLSearchParams()
     if (query.keyword?.trim()) params.set('keyword', query.keyword.trim())
     if (query.sort) params.set('sort', query.sort)
