@@ -14,8 +14,9 @@ import {
 } from '@data/db/schemas/agentSession'
 import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { type AgentWorkspaceRow, agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
-import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { artifactTable } from '@data/db/schemas/artifact'
+import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
+import { agentOfficialProfileTable, agentOfficialSnapshotTable } from '@data/db/schemas/officialEngineer'
 import { pinTable } from '@data/db/schemas/pin'
 import { defaultHandlersFor, withSqliteErrors } from '@data/db/sqliteErrors'
 import type { DbOrTx } from '@data/db/types'
@@ -137,6 +138,7 @@ function rowToSession(row: JoinedSessionRow): AgentSessionEntity {
     id: clean.id,
     // agentId is legitimately nullable (orphans only via cascade) — preserve T | null.
     agentId: row.session.agentId,
+    officialSnapshotId: row.session.officialSnapshotId,
     selectedMcpIds: clean.selectedMcpIds,
     model: (row.session.model ?? null) as UniqueModelId | null,
     name: clean.name,
@@ -433,6 +435,8 @@ export class AgentSessionService {
       }
     }
 
+    const officialSnapshotId = this.resolveOfficialSnapshotIdTx(tx, dto.agentId, dto.officialSnapshotId)
+
     let workspaceId: string
     switch (dto.workspace.type) {
       case AGENT_WORKSPACE_TYPE.USER: {
@@ -463,6 +467,7 @@ export class AgentSessionService {
       id,
       type,
       agentId: dto.agentId,
+      officialSnapshotId,
       name: dto.name,
       description: dto.description,
       model: dto.model,
@@ -519,6 +524,40 @@ export class AgentSessionService {
       .all()
     if (!agent) throw DataApiErrorFactory.notFound('Agent', agentId)
     return agent
+  }
+
+  /** Resolve the current immutable snapshot for official Agents and reject cross-Agent references. */
+  private resolveOfficialSnapshotIdTx(tx: DbOrTx, agentId: string, requestedSnapshotId?: string | null): string | null {
+    const profile = tx
+      .select({
+        currentSnapshotId: agentOfficialProfileTable.currentSnapshotId,
+        officialId: agentOfficialProfileTable.officialId,
+        removed: agentOfficialProfileTable.removed
+      })
+      .from(agentOfficialProfileTable)
+      .where(eq(agentOfficialProfileTable.agentId, agentId))
+      .limit(1)
+      .get()
+    if (!profile || profile.removed) {
+      if (requestedSnapshotId) {
+        throw DataApiErrorFactory.invalidOperation('create session', 'Official engineer snapshot is unavailable')
+      }
+      return null
+    }
+    const snapshotId = requestedSnapshotId ?? profile.currentSnapshotId
+    const snapshot = tx
+      .select({ id: agentOfficialSnapshotTable.id, officialId: agentOfficialSnapshotTable.officialId })
+      .from(agentOfficialSnapshotTable)
+      .where(eq(agentOfficialSnapshotTable.id, snapshotId))
+      .limit(1)
+      .get()
+    if (!snapshot || snapshot.officialId !== profile.officialId) {
+      throw DataApiErrorFactory.invalidOperation(
+        'create session',
+        'Official engineer snapshot does not belong to Agent'
+      )
+    }
+    return snapshot.id
   }
 
   getConversationById(id: string, query: GetAgentSessionQuery = {}): AgentSessionEntity {
@@ -899,7 +938,13 @@ export class AgentSessionService {
           if (reusable) {
             const now = Date.now()
             this.advanceLastActivityAtTx(tx, reusable.session.id, now)
-            tx.update(sessionsTable).set({ selectedMcpIds }).where(eq(sessionsTable.id, reusable.session.id)).run()
+            tx.update(sessionsTable)
+              .set({
+                selectedMcpIds,
+                officialSnapshotId: this.resolveOfficialSnapshotIdTx(tx, dto.agentId)
+              })
+              .where(eq(sessionsTable.id, reusable.session.id))
+              .run()
             const updatedSession = tx
               .select({
                 session: sessionsTable,
@@ -1264,7 +1309,8 @@ export class AgentSessionService {
       .select({
         agentId: sessionsTable.agentId,
         taskScheduleId: sessionsTable.taskId,
-        model: sessionsTable.model
+        model: sessionsTable.model,
+        officialSnapshotId: sessionsTable.officialSnapshotId
       })
       .from(sessionsTable)
       .where(and(eq(sessionsTable.id, id), isNull(sessionsTable.deletedAt)))
@@ -1272,9 +1318,9 @@ export class AgentSessionService {
       .all()
     if (!current) return { row: undefined, clearedTaskScheduleIds: [], artifactOwnershipChanged: false }
     if (patch.agentId !== undefined) {
-        if (patch.agentId !== current.agentId) assertSessionTargetAvailable(patch.agentId)
-        this.assertAgentExistsTx(tx, patch.agentId)
-      }
+      if (patch.agentId !== current.agentId) assertSessionTargetAvailable(patch.agentId)
+      this.assertAgentExistsTx(tx, patch.agentId)
+    }
     if (patch.model !== undefined && patch.model !== null) {
       if (!isUniqueModelId(patch.model)) {
         throw DataApiErrorFactory.invalidOperation('update session', `unknown model: ${patch.model}`)
@@ -1297,8 +1343,14 @@ export class AgentSessionService {
 
     const previousAgentId = current.agentId
     const reassigned = patch.agentId !== undefined && patch.agentId !== previousAgentId
+    if (reassigned || patch.officialSnapshotId !== undefined) {
+      const effectiveAgentId = patch.agentId ?? current.agentId
+      patch.officialSnapshotId = effectiveAgentId
+        ? this.resolveOfficialSnapshotIdTx(tx, effectiveAgentId, patch.officialSnapshotId)
+        : null
+    }
     if (reassigned) {
-        patch.selectedMcpIds = []
+      patch.selectedMcpIds = []
       const owners = tx
         .select({ id: agentsTable.id, type: agentsTable.type })
         .from(agentsTable)
@@ -1448,6 +1500,7 @@ export class AgentSessionService {
       name: string
       description?: string
       model?: UniqueModelId | null
+      officialSnapshotId?: string | null
       workspaceId: string
       createdAt: number
       updatedAt: number

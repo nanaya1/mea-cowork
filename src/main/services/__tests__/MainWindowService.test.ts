@@ -1794,6 +1794,17 @@ describe('MainWindowService', () => {
       expect(applicationMock.relaunch).toHaveBeenCalledOnce()
     })
 
+    it('cleans up startup listeners safely when the window is destroyed after a load failure', async () => {
+      const { created } = await bootWith(false)
+      created({ window: win })
+      const loadError = win.webContents.on.mock.calls.find(([event]) => event === 'did-fail-load')![1]
+      loadError({}, -6, 'ERR_FILE_NOT_FOUND', 'file:///index.html', true)
+      win.isDestroyed.mockReturnValue(true)
+      win.webContents.isDestroyed.mockReturnValue(true)
+
+      expect(() => win.emit('closed')).not.toThrow()
+    })
+
     it('defers a failed tray launch until an explicit activation and honors Quit', async () => {
       vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false })
       const { created } = await bootWith(true)

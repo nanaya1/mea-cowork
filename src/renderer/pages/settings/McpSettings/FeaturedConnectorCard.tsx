@@ -220,6 +220,11 @@ export function FeaturedConnectorCard({
         <CatalogCardContent
           avatar={avatar}
           description={description}
+          metadata={
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="text-muted-foreground text-xs">{type}</span>
+            </div>
+          }
           status={
             waiting && (
               <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">

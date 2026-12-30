@@ -95,6 +95,7 @@ const AGENT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const SKILL_ID_1 = '11111111-1111-4111-8111-111111111111'
 const SKILL_ID_2 = '22222222-2222-4222-8222-222222222222'
 const SKILL_ID_BUILTIN = '33333333-3333-4333-8333-333333333333'
+const SKILL_ID_RUNTIME_BUILTIN = '44444444-4444-4444-8444-444444444444'
 
 type SkillServicePrivate = {
   installSkillDir: (
@@ -811,6 +812,33 @@ describe('SkillService', () => {
       const two = result.find((s) => s.id === SKILL_ID_2)
       expect(one?.isEnabled).toBe(true)
       expect(two?.isEnabled).toBe(false)
+    })
+
+    it('does not auto-enable regular builtins and keeps runtime builtins available without joins', async () => {
+      const skillService = new SkillService()
+      await seedAgent()
+      await seedSkills()
+      await dbh.db.insert(agentGlobalSkillTable).values({
+        id: SKILL_ID_RUNTIME_BUILTIN,
+        name: 'Runtime Builtin',
+        description: 'Injected runtime helper',
+        folderName: 'meacowork-tool-guide',
+        source: 'builtin',
+        contentHash: 'runtime-hash',
+        isEnabled: true
+      })
+
+      const initial = await skillService.list({ agentId: AGENT_ID })
+      expect(initial.find((skill) => skill.id === SKILL_ID_BUILTIN)?.isEnabled).toBe(false)
+      expect(initial.find((skill) => skill.id === SKILL_ID_RUNTIME_BUILTIN)?.isEnabled).toBe(true)
+
+      await dbh.db.insert(agentSkillTable).values([
+        { agentId: AGENT_ID, skillId: SKILL_ID_BUILTIN, isEnabled: true },
+        { agentId: AGENT_ID, skillId: SKILL_ID_RUNTIME_BUILTIN, isEnabled: false }
+      ])
+      const explicit = await skillService.list({ agentId: AGENT_ID })
+      expect(explicit.find((skill) => skill.id === SKILL_ID_BUILTIN)?.isEnabled).toBe(true)
+      expect(explicit.find((skill) => skill.id === SKILL_ID_RUNTIME_BUILTIN)?.isEnabled).toBe(false)
     })
 
     it('keeps the global state separate and lets it override an agent enablement without erasing it', async () => {
@@ -2878,7 +2906,6 @@ describe('SkillService', () => {
       expect(dbh.db.select().from(agentGlobalSkillTable).all()).toEqual([])
       expect(await fs.promises.readdir(path.join(root, 'feature.agents.skills.install.temp'))).toEqual([])
     })
-
   })
 
   describe('skill mirror', () => {
@@ -3410,10 +3437,17 @@ describe('SkillService', () => {
     it('persists and updates the SKILL.md version when reinstalling the same origin', async () => {
       const sourceDir = await createTempDir('versioned-skill-')
       const sourceUrl = pathToFileURL(sourceDir).href
+      await seedAgent()
+      await dbh.db
+        .update(agentTable)
+        .set({ configuration: { engineer: { source: 'official', version: '3.2.1', enabled: true } } })
+        .where(eq(agentTable.id, AGENT_ID))
+        .run()
       await fs.promises.writeFile(path.join(sourceDir, 'SKILL.md'), '# Version 1')
       vi.mocked(parseSkillMetadata).mockResolvedValue(skillMeta('versioned-skill', { version: '1.0.0' }))
 
       const installed = await skillService['installSkillDir'](sourceDir, 'local', sourceUrl)
+      await dbh.db.insert(agentSkillTable).values({ agentId: AGENT_ID, skillId: installed.id, isEnabled: true })
 
       expect(installed.version).toBe('1.0.0')
 
@@ -3423,6 +3457,11 @@ describe('SkillService', () => {
       const updated = await skillService['installSkillDir'](sourceDir, 'local', sourceUrl)
 
       expect(updated).toMatchObject({ id: installed.id, version: '2.0.0' })
+      expect(await dbh.db.select().from(agentSkillTable).where(eq(agentSkillTable.agentId, AGENT_ID))).toEqual([
+        expect.objectContaining({ agentId: AGENT_ID, skillId: installed.id, isEnabled: true })
+      ])
+      const agent = await dbh.db.select().from(agentTable).where(eq(agentTable.id, AGENT_ID)).get()
+      expect(agent?.configuration).toMatchObject({ engineer: { version: '3.2.1' } })
     })
 
     function skillMeta(folderName: string, overrides: Record<string, unknown> = {}) {

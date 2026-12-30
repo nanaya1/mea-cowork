@@ -13,9 +13,9 @@ import { agentSkillTable } from '@data/db/schemas/agentSkill'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import type { DbOrTx } from '@data/db/types'
 import { agentService } from '@data/services/AgentService'
+import { isBuiltinSkillDisabledByDefault } from '@data/services/builtinSkillDefaults'
 import { registerDataService } from '@data/services/dataServiceRegistry'
 import { timestampToISO } from '@data/services/utils/rowMappers'
-import { isBuiltinSkillDisabledByDefault } from '@main/ai/skills/builtinSkillDefaults'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { AgentSkillUpdateDto } from '@shared/data/api/schemas/agents'
 import {
@@ -23,6 +23,7 @@ import {
   type ListSkillsQuery,
   SKILL_LIST_MEMBERSHIP_DIMENSIONS
 } from '@shared/data/api/schemas/skills'
+import { isRuntimeBuiltinSkill } from '@shared/utils/skill'
 
 /**
  * DataApi service for the `agent_global_skill` and `agent_skill` join tables.
@@ -57,14 +58,25 @@ export class AgentGlobalSkillService {
     return this.rowToInstalledSkill(rows[0])
   }
 
+  getBySourceUrl(sourceUrl: string): InstalledSkill | null {
+    const rows = this.db
+      .select()
+      .from(agentGlobalSkillTable)
+      .where(eq(agentGlobalSkillTable.sourceUrl, sourceUrl))
+      .limit(1)
+      .all()
+    if (!rows[0]) return null
+    return this.rowToInstalledSkill(rows[0])
+  }
+
   /**
    * List skills with optional search + per-agent `isEnabled` projection.
    *
    * Without an agent, every installed skill is returned for the global
    * settings catalog and `isEnabled` is false. With `query.agentId`, globally
    * disabled skills are excluded from the Agent capability catalog; remaining
-   * rows project the `agent_skill` preference (with builtins enabled by
-   * default, except those listed in `builtinSkillDefaults`).
+   * rows project the explicit `agent_skill` preference. Runtime-only builtins
+   * remain available to the runtime without creating a user-visible binding.
    */
   list(query: ListSkillsQuery = {}): InstalledSkill[] {
     const conditions: SQL[] = []
@@ -72,7 +84,7 @@ export class AgentGlobalSkillService {
     if (query.agentId) {
       const agent = agentService.getAgent(query.agentId)
       if (!agent) throw DataApiErrorFactory.notFound('Agent', query.agentId)
-      conditions.push(eq(agentGlobalSkillTable.isEnabled, true))
+      if (!query.includeDisabled) conditions.push(eq(agentGlobalSkillTable.isEnabled, true))
     }
 
     if (query.search) {
@@ -98,10 +110,12 @@ export class AgentGlobalSkillService {
     if (!query.agentId) return skills
 
     const enabledMap = this.loadEnabledMap(query.agentId)
-    const isLocalAgent = agentService.getAgent(query.agentId)?.type === 'local'
     return skills.map((s) => ({
       ...s,
-      isEnabled: enabledMap.get(s.id) ?? ((isLocalAgent || s.source === 'builtin') && !isBuiltinSkillDisabledByDefault(s.folderName))
+      isBound: enabledMap.has(s.id),
+      isEnabled:
+        s.isGlobalEnabled &&
+        (enabledMap.get(s.id) ?? (isRuntimeBuiltinSkill(s) && !isBuiltinSkillDisabledByDefault(s.folderName)))
     }))
   }
 
@@ -390,6 +404,7 @@ export class AgentGlobalSkillService {
       contentHash: row.contentHash,
       isGlobalEnabled: row.isEnabled,
       mirrorEnabled: row.mirrorEnabled,
+      isBound: false,
       isEnabled: false,
       createdAt: timestampToISO(row.createdAt),
       updatedAt: timestampToISO(row.updatedAt)

@@ -43,6 +43,7 @@ import { frameScheduledTrigger } from '@main/ai/agents/scheduledTriggerFraming'
 import { LocalAgentSessionRestoreError } from '@main/ai/runtime/LocalAgentSessionRestoreError'
 import { ChannelAdapterListener, startAgentSessionRun, type StreamListener } from '@main/ai/streamManager'
 import type { JobContext } from '@main/core/job/types'
+import { engineerPreflightService, formatEngineerPreflightFailure } from '@main/enterprise/EngineerPreflightService'
 import { t } from '@main/i18n'
 import { isHeartbeatEnabled } from '@shared/ai/agentHeartbeat'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
@@ -155,6 +156,11 @@ export async function runAgentTask(ctx: JobContext<AgentTaskInput>): Promise<Age
   const agent = agentService.getAgent(agentId)
   if (!agent) {
     throw new Error(`Agent not found: ${agentId}`)
+  }
+
+  const engineerPreflight = await engineerPreflightService.checkWithRuntime(agentId, undefined, agent.mcps)
+  if (!engineerPreflight.canRun) {
+    return { kind: 'skipped', result: `Skipped (${formatEngineerPreflightFailure(engineerPreflight)})` }
   }
 
   const config = agent.configuration ?? {}

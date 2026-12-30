@@ -4,6 +4,11 @@ import path from 'node:path'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import {
+  formatPersonalMemoryContext,
+  getEffectivePersonalMemories,
+  normalizePersonalMemoryStore
+} from '@shared/ai/personalMemory'
 import type { AgentConfiguration } from '@shared/data/types/agent'
 
 import { buildBootstrapInstructions, SOUL_CONTENT_THRESHOLD } from '../bootstrap'
@@ -222,12 +227,12 @@ ${content}
   }
 
   /** Load a complete, replaceable identity snapshot, including explicitly empty sections. */
-  async buildMemoriesSection(agentDataPath: string): Promise<string> {
-    return `<agent_identity>\n${(await this.buildMemoriesContext(agentDataPath)).text}\n</agent_identity>`
+  async buildMemoriesSection(agentDataPath: string, agentId?: string, personalMemoryEnabled = false): Promise<string> {
+    return `<agent_identity>\n${(await this.buildMemoriesContext(agentDataPath, agentId, personalMemoryEnabled)).text}\n</agent_identity>`
   }
 
   /** The snapshot without its `<agent_identity>` tag: Pi adds the tag to every prompt section itself. */
-  async buildMemoriesContext(agentDataPath: string) {
+  async buildMemoriesContext(agentDataPath: string, agentId?: string, personalMemoryEnabled = false) {
     const memoryDir = path.join(agentDataPath, 'memory')
     const hasRealMemoryDirectory = await isRealDirectory(memoryDir)
 
@@ -249,9 +254,10 @@ ${content}
       `<facts>\n${factContent ?? ''}\n</facts>`
     ].join('\n\n')
 
+    const personalMemory = agentId && personalMemoryEnabled ? this.readPersonalMemory(agentId) : ''
     const text = `Current identity from ${agentDataPath}. This complete snapshot replaces all earlier snapshots of these files, including copies in conversation summaries. Empty sections withdraw previous file contents. Apply SOUL to your persona and USER/FACT to relevant context, within the Agent System Prompt and current user instructions.
 
-${sections}`
+${sections}${personalMemory ? `\n\n${personalMemory}` : ''}`
     const resources = [
       { path: soulPath, content: soulContent, tag: 'soul' },
       { path: userPath, content: userContent, tag: 'user' },
@@ -269,6 +275,12 @@ ${sections}`
         : []
     )
     return { text, resources }
+  }
+
+  private readPersonalMemory(agentId: string): string {
+    const preferenceService = application.getExisting('PreferenceService')
+    const store = preferenceService?.get('agent.personal_memory.store')
+    return formatPersonalMemoryContext(getEffectivePersonalMemories(normalizePersonalMemoryStore(store), agentId))
   }
 
   /**

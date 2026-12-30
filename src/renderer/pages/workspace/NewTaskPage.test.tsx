@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   updateModel: vi.fn(),
   setChatModel: vi.fn(),
   updateSession: vi.fn(),
+  handOffAgentDraft: vi.fn(),
   preferenceValues: {} as Record<string, unknown>,
   agentModel: null as string | null,
   assistants: [{ id: 'assistant-1' }, { id: 'assistant-2' }] as {
@@ -39,7 +40,7 @@ const mocks = vi.hoisted(() => ({
   agents: [
     { id: 'agent-1', name: 'Custom agent', configuration: {} },
     { id: 'craftsman-agent', name: 'User-renamed builtin', configuration: { builtin_role: 'assistant' } }
-  ],
+  ] as { id: string; name: string; configuration: Record<string, unknown> }[],
   lastUsedAssistantId: 'assistant-2' as string | null,
   setLastUsedAssistantId: vi.fn(),
   routeSearch: {} as { mode?: 'chat' | 'agent'; skillId?: string; mcpServerId?: string },
@@ -50,6 +51,10 @@ const mocks = vi.hoisted(() => ({
   refetchLaunchSkill: vi.fn(),
   agentSkillsByAgent: {} as Record<string, SkillFixture[]>,
   updateAgent: vi.fn(),
+  preflight: vi.fn(async () => ({
+    canRun: true,
+    blockedBy: [] as Array<{ kind: string; id: string; reason: string; message?: string }>
+  })),
   renderQuickPanelHarness: false,
   chatProps: undefined as Record<string, unknown> | undefined,
   agentProps: undefined as Record<string, unknown> | undefined
@@ -82,6 +87,48 @@ vi.mock('@cherrystudio/ui', async () => {
   return {
     Alert: ({ action, message }: { action?: ReactNode; message?: ReactNode }) =>
       React.createElement('div', { role: 'alert' }, message, action),
+    Badge: ({ children }: { children: ReactNode }) => React.createElement('span', null, children),
+    Dialog: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
+    DialogContent: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
+    DialogFooter: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
+    DialogHeader: ({ children }: { children: ReactNode }) => React.createElement('div', null, children),
+    DialogTitle: ({ children }: { children: ReactNode }) => React.createElement('h2', null, children),
+    ConfirmDialog: ({
+      open,
+      title,
+      description,
+      confirmText,
+      cancelText,
+      onConfirm,
+      onOpenChange
+    }: {
+      open?: boolean
+      title?: ReactNode
+      description?: ReactNode
+      confirmText?: string
+      cancelText?: string
+      onConfirm?: () => void
+      onOpenChange?: (open: boolean) => void
+    }) =>
+      open
+        ? React.createElement(
+            'div',
+            { role: 'dialog' },
+            React.createElement('h2', null, title),
+            React.createElement('div', null, description),
+            React.createElement('button', { onClick: () => onOpenChange?.(false) }, cancelText ?? 'Cancel'),
+            React.createElement(
+              'button',
+              {
+                onClick: () => {
+                  onConfirm?.()
+                  onOpenChange?.(false)
+                }
+              },
+              confirmText ?? 'Confirm'
+            )
+          )
+        : null,
     Button: ({
       children,
       loading,
@@ -94,6 +141,7 @@ vi.mock('@cherrystudio/ui', async () => {
       void variant
       return React.createElement('button', props, children)
     },
+    CustomTag: ({ children }: { children: ReactNode }) => React.createElement('span', null, children),
     Tabs: ({ children, onValueChange }: { children: ReactNode; onValueChange?: () => void }) => {
       void onValueChange
       return React.createElement('div', null, children)
@@ -225,6 +273,7 @@ vi.mock('@renderer/data/hooks/usePreference', () => ({
 
 vi.mock('@renderer/data/hooks/useDataApi', () => ({
   useInvalidateCache: () => mocks.invalidateCache,
+  useMutation: () => ({ trigger: vi.fn() }),
   useQuery: (path: string, options?: { params?: { skillId: string } }) => {
     if (path === '/skills/:skillId') {
       return {
@@ -245,7 +294,7 @@ vi.mock('@renderer/data/hooks/useDataApi', () => ({
 }))
 
 vi.mock('@renderer/hooks/useMcpServer', () => ({
-  useMcpServers: () => ({ mcpServers: mocks.servers })
+  useMcpServers: () => ({ mcpServers: mocks.servers, refetch: vi.fn(async () => ({ items: mocks.servers })) })
 }))
 
 vi.mock('@renderer/hooks/agent/useAgent', () => ({
@@ -314,6 +363,22 @@ vi.mock('@renderer/hooks/useSkills', () => ({
   })
 }))
 
+vi.mock('@renderer/hooks/useOfficialEngineers', () => ({
+  useOfficialEngineers: () => ({
+    items: [],
+    profiles: [],
+    loading: false,
+    error: null,
+    refresh: vi.fn(),
+    detail: vi.fn(),
+    recruit: vi.fn(),
+    update: vi.fn(),
+    toggle: vi.fn(),
+    remove: vi.fn(),
+    preflight: mocks.preflight
+  })
+}))
+
 vi.mock('@renderer/hooks/useTopicMessages', () => ({
   useTopicMessages: () => ({ mutate: vi.fn() })
 }))
@@ -322,6 +387,10 @@ vi.mock('@renderer/ipc', () => ({
   ipcApi: {
     request: (...args: unknown[]) => mocks.streamOpen(...args)
   }
+}))
+
+vi.mock('@renderer/services/agentDraftHandoff', () => ({
+  handOffAgentDraft: (...args: unknown[]) => mocks.handOffAgentDraft(...args)
 }))
 
 vi.mock('@renderer/hooks/useTopicMessagesCache', () => ({
@@ -414,6 +483,36 @@ describe('NewTaskPage', () => {
     expect(mocks.agentProps?.showAgentControl).toBe(false)
     expect(mocks.agentProps?.modelControlInSendAccessory).toBe(true)
     expect(mocks.agentProps?.toolShortcutsBeforeContextControls).toBe(true)
+  })
+
+  it('shows engineer guide questions and prepends the selected question to the draft', async () => {
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: 'Quality engineer',
+        configuration: { engineer: { source: 'local', enabled: true, guideQuestions: ['检查这张图纸的关键尺寸'] } }
+      },
+      { id: 'craftsman-agent', name: 'User-renamed builtin', configuration: { builtin_role: 'assistant' } }
+    ]
+
+    render(<NewTaskPage />)
+    await selectAgent()
+
+    const guideQuestion = '检查这张图纸的关键尺寸'
+    expect(mocks.agentProps?.leadingControl).not.toBeNull()
+    expect(
+      (mocks.agentProps?.additionalToolLaunchers as Array<{ id: string }> | undefined)?.map((item) => item.id)
+    ).toEqual(['engineers'])
+    expect(screen.getByRole('button', { name: guideQuestion })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: guideQuestion }))
+    expect(mocks.handOffAgentDraft).toHaveBeenCalledExactlyOnceWith('new-task:tab-1:agent:pending', {
+      text: guideQuestion,
+      tokens: [],
+      files: [],
+      knowledgeBaseIds: [],
+      prepend: true
+    })
   })
 
   it('keeps the chat slash panel open while the inactive agent composer is mounted', async () => {
@@ -638,6 +737,40 @@ describe('NewTaskPage', () => {
       { id: 'session-1', selectedMcpIds: ['other', 'weather'] },
       { showSuccessToast: false }
     )
+  })
+
+  it('blocks a local engineer send on a selected connector failure and keeps the draft context', async () => {
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: '本地工程师',
+        configuration: { engineer: { source: 'local', enabled: true } }
+      },
+      { id: 'craftsman-agent', name: 'User-renamed builtin', configuration: { builtin_role: 'assistant' } }
+    ]
+    mocks.bindings = ['broken-connector']
+    render(<NewTaskPage />)
+    await selectAgent()
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+
+    mocks.preflight.mockResolvedValueOnce({
+      canRun: false,
+      blockedBy: [{ kind: 'mcp', id: 'broken-connector', reason: 'inactive', message: '连接器连接失败' }]
+    })
+    const result = await getAgentOnSend()(undefined, {
+      body: { userMessageParts: [{ type: 'text', text: '保留这段草稿' }] }
+    })
+
+    expect(result).toBe(false)
+    expect(mocks.preflight).toHaveBeenLastCalledWith('agent-1', ['broken-connector'])
+    expect(mocks.toastError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: '连接器连接失败',
+        action: expect.objectContaining({ onClick: expect.any(Function) })
+      })
+    )
+    expect(mocks.reuseOrCreateSession).not.toHaveBeenCalled()
+    expect(mocks.agentProps?.agentId).toBe('agent-1')
   })
 
   it.each(['weather', 'missing'])(

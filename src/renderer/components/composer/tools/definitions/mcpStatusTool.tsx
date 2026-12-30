@@ -9,6 +9,7 @@ import { isMcpToolbarActive } from '@renderer/components/composer/tools/definiti
 import { defineTool, type ToolRenderContext, TopicType } from '@renderer/components/composer/tools/types'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
+import { getMcpConnectorStatusLabel } from '@renderer/components/resourceCatalog/dialogs/components/mcpCapabilityMetadata'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { useAssistantMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useMcpRuntimeStatusMap } from '@renderer/hooks/useMcpRuntimeStatus'
@@ -51,6 +52,7 @@ interface BuildMcpStatusItemsOptions {
   mcpStatuses: Record<string, McpRuntimeStatus | undefined>
   onToggleBinding?: (id: string, enabled: boolean) => void
   pendingServerId?: string | null
+  includeAuthorization?: boolean
   scope: TopicType.Chat | TopicType.Session
   t: TFunction
 }
@@ -85,10 +87,13 @@ function createEmptyMcpStatusItem(label: string): QuickPanelListItem {
 function createMcpStatusItem(
   server: McpServer,
   status: McpRuntimeStatus | undefined,
-  t: TFunction
+  t: TFunction,
+  includeAuthorization = false
 ): QuickPanelListItem {
   const state = server?.isActive ? (status?.state ?? 'connecting') : 'disabled'
-  const description = getMcpStatusLabel(t, state)
+  const description = includeAuthorization
+    ? getMcpConnectorStatusLabel(server, state, status?.authorizing)
+    : getMcpStatusLabel(t, state)
 
   return {
     id: `mcp-status:${server.id}`,
@@ -104,10 +109,13 @@ function buildBindingServerItems(
   boundIds: ReadonlySet<string>,
   mcpStatuses: Record<string, McpRuntimeStatus | undefined>,
   t: TFunction,
-  options: Pick<BuildMcpStatusItemsOptions, 'canEditBindings' | 'onToggleBinding' | 'pendingServerId'>
+  options: Pick<
+    BuildMcpStatusItemsOptions,
+    'canEditBindings' | 'onToggleBinding' | 'pendingServerId' | 'includeAuthorization'
+  >
 ) {
   return servers.map((server) => {
-    const item = createMcpStatusItem(server, mcpStatuses[server.id], t)
+    const item = createMcpStatusItem(server, mcpStatuses[server.id], t, options.includeAuthorization)
     const isBound = boundIds.has(server.id)
     const isSaving = options.pendingServerId === server.id
     const hasPendingSave = options.pendingServerId != null
@@ -172,9 +180,11 @@ export function buildMcpStatusItems({
   mcpStatuses,
   onToggleBinding,
   pendingServerId,
+  includeAuthorization,
   scope,
   t
 }: BuildMcpStatusItemsOptions): QuickPanelListItem[] {
+  const showAuthorization = includeAuthorization ?? scope === TopicType.Session
   if (scope === TopicType.Session) {
     const available = mcpServers.filter((server) => availableMcpIds?.includes(server.id))
     if (available.length === 0) {
@@ -183,7 +193,8 @@ export function buildMcpStatusItems({
     return buildBindingServerItems(available, new Set(selectedMcpIds ?? []), mcpStatuses, t, {
       canEditBindings,
       onToggleBinding,
-      pendingServerId
+      pendingServerId,
+      includeAuthorization: showAuthorization
     })
   }
 

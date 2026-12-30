@@ -7,6 +7,7 @@ import { Mutex } from 'async-mutex'
 
 import { application } from '@application'
 import { agentGlobalSkillService } from '@data/services/AgentGlobalSkillService'
+import { isBuiltinSkillDisabledByDefault } from '@data/services/builtinSkillDefaults'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 import { runPathMutationExclusive } from '@main/services/file'
@@ -42,7 +43,6 @@ import {
 } from '@shared/utils/skillMarketplace'
 import { skillInstallIdentity, subscriptionMemberSource } from '@shared/utils/skillSubscription'
 
-import { isBuiltinSkillDisabledByDefault } from './builtinSkillDefaults'
 import { supportsExternalSkillExports } from './externalSkillExports'
 import {
   assertSkillDirectoryWithinLimits,
@@ -468,7 +468,8 @@ export class SkillService {
     sourceKey: string,
     metadata: CatalogDisplayMetadata,
     assertCurrent: () => void,
-    remoteVersion?: string
+    remoteVersion?: string,
+    replacing?: InstalledSkill
   ): Promise<InstalledSkill> {
     const workDir = await createTempDir('cowork-skill-install')
     try {
@@ -487,7 +488,11 @@ export class SkillService {
       const skillDir = await resolveSkillDirectory(extracted, null, null)
       await assertSkillDirectoryWithinLimits(skillDir)
       // 同名技能用服务与资源的稳定键隔离，解包目录名不参与本地归属。
-      const folderName = 'cowork-' + createHash('sha256').update(sourceKey).digest('hex').slice(0, 32)
+      // A caller may explicitly replace a prior artifact whose source key was
+      // versioned. This keeps its global Skill id and agent joins while the
+      // stable official source key takes over future updates.
+      const folderName =
+        replacing?.folderName ?? 'cowork-' + createHash('sha256').update(sourceKey).digest('hex').slice(0, 32)
       const isolatedDir = path.join(workDir, folderName)
       await fs.promises.rename(skillDir, isolatedDir)
       return await this.mutationLock.runExclusive(() => {
@@ -495,7 +500,8 @@ export class SkillService {
         assertCurrent()
         return this.installSkillDirLocked(isolatedDir, 'local', sourceKey, {
           catalogDisplayMetadata: metadata,
-          remoteVersion
+          remoteVersion,
+          replacing
         })
       })
     } finally {
@@ -829,6 +835,10 @@ export class SkillService {
           contentHash,
           ...(source === 'marketplace' ? { sourceUrl } : {}),
           ...(source === 'system' ? { sourceUrl, namespace: provenance.namespace ?? null } : {}),
+          ...(source === 'local' &&
+          (sourceUrl?.startsWith('cowork-engineer:skill:') || sourceUrl?.startsWith('cowork-resource:skill:'))
+            ? { sourceUrl }
+            : {}),
           ...(source === 'catalog'
             ? {
                 catalogSkillId: provenance.catalogSkillId ?? null,

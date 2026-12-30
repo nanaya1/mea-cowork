@@ -1,5 +1,13 @@
 import * as z from 'zod'
 
+import {
+  EngineerDetailSchema,
+  EngineerPreflightResultSchema,
+  EngineerListResponseSchema,
+  EngineerRecruitResultSchema,
+  EngineerVersionCheckResponseSchema
+} from '@shared/data/types/officialEngineer'
+
 import { defineRoute } from '../define'
 
 // [enterprise] T0 企业扩展 IPC 契约。
@@ -55,6 +63,60 @@ const orgConnectorItemSchema = z.strictObject({
   iconUrl: z.string().nullable().optional(),
   sourceReference: z.string().optional(),
   installed: z.boolean().optional()
+})
+
+/**
+ * 个人资源服务端详情。详情接口返回的是服务端资源模型，渲染层会根据
+ * 官方工程师快照或本地资源状态补充运行时状态，不把这些字段当成本地安装记录。
+ */
+const personalSkillDetailSchema = z.strictObject({
+  id: z.number().int().positive(),
+  slug: z.string().min(1),
+  name: z.string(),
+  displayName: z.string().nullish(),
+  description: z.string().nullish(),
+  iconFileCode: z.string().nullish(),
+  status: z.string(),
+  enabled: z.number().int(),
+  version: z.string().min(1),
+  contentHash: z.string(),
+  packageFileCode: z.string(),
+  author: z.string().nullish(),
+  updateTime: z.string().nullish(),
+  downloadCount: z.number().int().nonnegative().nullish(),
+  categories: z.array(orgSkillFacetSchema).nullish(),
+  tagItems: z.array(orgSkillFacetSchema).nullish()
+})
+
+const personalConnectorDetailSchema = z.strictObject({
+  id: z.number().int().positive(),
+  slug: z.string().min(1),
+  name: z.string(),
+  displayName: z.string().nullish(),
+  description: z.string().nullish(),
+  iconFileCode: z.string().nullish(),
+  status: z.string(),
+  enabled: z.number().int(),
+  // 连接器详情接口当前不一定返回版本，官方工程师快照中的版本仍作为展示基准。
+  version: z.string().min(1).nullish(),
+  transportType: z.string(),
+  baseUrl: z.string().nullish(),
+  configJson: z.string().nullish()
+})
+
+const engineerProfileSchema = z.strictObject({
+  agentId: z.string(),
+  officialId: z.number().int().positive(),
+  source: z.literal('official').optional(),
+  currentVersion: z.string(),
+  currentContentHash: z.string(),
+  currentSnapshotId: z.string(),
+  isEnabled: z.boolean(),
+  lastCheckedAt: z.number().int().positive().optional(),
+  latestVersion: z.string().optional(),
+  updateAvailable: z.boolean().optional(),
+  marketStatus: z.enum(['published', 'unavailable']).optional(),
+  removed: z.boolean().optional()
 })
 
 export const toolboxCode = z.string().regex(/^[a-z][a-z0-9_-]{1,49}$/)
@@ -166,6 +228,10 @@ export const enterpriseRequestSchemas = {
     // [enterprise] installedSlugs：本地已安装的 org 技能 slug（对话框标记「已安装」状态）
     output: z.strictObject({ skills: z.array(orgSkillItemSchema), installedSlugs: z.array(z.string()) })
   }),
+  'enterprise.skills.detail': defineRoute({
+    input: z.strictObject({ id: z.number().int().positive() }),
+    output: personalSkillDetailSchema
+  }),
   'enterprise.skills.install': defineRoute({
     input: z.strictObject({ slug: z.string(), expectedVersion: z.string().optional() }),
     output: z.strictObject({ ok: z.boolean() })
@@ -197,9 +263,70 @@ export const enterpriseRequestSchemas = {
     input: z.void(),
     output: z.strictObject({ connectors: z.array(orgConnectorItemSchema) })
   }),
+  'enterprise.connectors.detail': defineRoute({
+    input: z.strictObject({ id: z.number().int().positive() }),
+    output: personalConnectorDetailSchema
+  }),
   'enterprise.connectors.install': defineRoute({
     input: z.strictObject({ slug: z.string() }),
     output: z.strictObject({ ok: z.boolean() })
+  }),
+  'enterprise.engineers.list': defineRoute({
+    input: z
+      .strictObject({
+        keyword: z.string().optional(),
+        sort: z.enum(['default', 'latest', 'hot']).optional(),
+        page: z.number().int().positive().optional(),
+        pageSize: z.number().int().positive().max(100).optional()
+      })
+      .default({}),
+    output: EngineerListResponseSchema.extend({ profiles: z.array(engineerProfileSchema) })
+  }),
+  'enterprise.engineers.detail': defineRoute({
+    input: z.strictObject({ id: z.number().int().positive() }),
+    output: EngineerDetailSchema
+  }),
+  'enterprise.engineers.recruit': defineRoute({
+    input: z.strictObject({ id: z.number().int().positive(), version: z.string(), contentHash: z.string().optional() }),
+    output: EngineerRecruitResultSchema
+  }),
+  'enterprise.engineers.mine': defineRoute({
+    input: z.void(),
+    output: z.array(engineerProfileSchema)
+  }),
+  'enterprise.engineers.toggle': defineRoute({
+    input: z.strictObject({ agentId: z.string().min(1), isEnabled: z.boolean() }),
+    output: engineerProfileSchema
+  }),
+  'enterprise.engineers.remove': defineRoute({
+    input: z.strictObject({ agentId: z.string().min(1) }),
+    output: z.void()
+  }),
+  'enterprise.engineers.check_updates': defineRoute({
+    input: z.void(),
+    output: EngineerVersionCheckResponseSchema
+  }),
+  'enterprise.engineers.update': defineRoute({
+    input: z.strictObject({
+      id: z.number().int().positive(),
+      version: z.string(),
+      contentHash: z.string(),
+      targetVersion: z.string(),
+      targetContentHash: z.string(),
+      purpose: z.enum(['update', 'repair']).optional()
+    }),
+    output: EngineerRecruitResultSchema
+  }),
+  'enterprise.engineers.update_skill': defineRoute({
+    input: z.strictObject({ officialSkillId: z.number().int().positive(), expectedVersion: z.string().optional() }),
+    output: z.strictObject({ skillId: z.number().int().positive(), version: z.string(), contentHash: z.string() })
+  }),
+  'enterprise.engineers.preflight': defineRoute({
+    input: z.strictObject({
+      agentId: z.string().min(1),
+      selectedMcpIds: z.array(z.string().min(1)).optional()
+    }),
+    output: EngineerPreflightResultSchema
   })
 }
 

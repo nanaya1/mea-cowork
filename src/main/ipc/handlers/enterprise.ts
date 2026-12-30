@@ -4,6 +4,13 @@ import { application } from '@application'
 import { providerService } from '@data/services/ProviderService'
 import { readPersonalProfileSelection } from '@main/core/preboot/personalProfileSelection'
 import { getPersonalDataRoot } from '@main/core/preboot/userDataLocation'
+import { engineerPreflightService } from '@main/enterprise/EngineerPreflightService'
+import { officialAgentService } from '@main/enterprise/OfficialAgentService'
+import {
+  isOfficialEngineerMockEnabled,
+  mockEngineerConnectorDetail,
+  mockEngineerSkillDetail
+} from '@main/enterprise/OfficialEngineerMock'
 import {
   cancelPersonalOAuth,
   getPersonalOAuthStatus,
@@ -19,6 +26,7 @@ import {
   getPersonalLegacyImportStatus,
   getPersonalModelSyncStatus,
   openPersonalManagementCenter,
+  requirePersonalResourceSession,
   syncPersonalModelConfig,
   updatePersonalDisplayName,
   wasPersonalLoginExpired
@@ -30,6 +38,7 @@ import {
   listPersonalSkills,
   reportPersonalSkillExecution
 } from '@main/enterprise/personalResourceCatalog'
+import { PersonalResourceClient } from '@main/enterprise/PersonalResourceClient'
 import { openToolboxItem, readToolboxCover, refreshToolbox } from '@main/enterprise/toolboxCatalog'
 import { t } from '@main/i18n'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
@@ -92,6 +101,32 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     const plugin = application.get('EnterprisePlugin')
     return { skills: await plugin.skills.list(force === true), installedSlugs: plugin.skills.installedSlugs() }
   },
+  'enterprise.skills.detail': async ({ id }) => {
+    if (isOfficialEngineerMockEnabled()) {
+      const item = mockEngineerSkillDetail(id)
+      return {
+        id: item.id,
+        slug: item.slug,
+        name: item.name,
+        displayName: item.displayName,
+        description: item.description,
+        iconFileCode: item.iconFileCode,
+        status: item.status,
+        enabled: item.enabled,
+        version: item.version,
+        contentHash: item.contentHash,
+        packageFileCode: item.packageFileCode,
+        author: item.author,
+        updateTime: item.updateTime,
+        downloadCount: item.downloadCount,
+        categories: item.categories,
+        tagItems: item.tagItems
+      }
+    }
+    if (!isPersonalAccount()) throw new Error('当前账号无法访问雪浪工匠资源详情')
+    const client = new PersonalResourceClient(requirePersonalResourceSession())
+    return client.getSkill(String(id))
+  },
   'enterprise.skills.install': async ({ slug, expectedVersion }) => {
     if (isPersonalAccount()) await installPersonalSkill(slug, expectedVersion)
     else await application.get('EnterprisePlugin').skills.install(slug, expectedVersion)
@@ -123,9 +158,47 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
     isPersonalAccount()
       ? listPersonalConnectors()
       : { connectors: await application.get('EnterprisePlugin').connectors.list() },
+  'enterprise.connectors.detail': async ({ id }) => {
+    if (isOfficialEngineerMockEnabled()) {
+      const item = mockEngineerConnectorDetail(id)
+      return {
+        id: item.id,
+        slug: item.slug,
+        name: item.name,
+        displayName: item.displayName,
+        description: item.description,
+        iconFileCode: item.iconFileCode,
+        status: item.status,
+        enabled: item.enabled,
+        version: item.version,
+        transportType: item.transportType,
+        baseUrl: item.baseUrl,
+        configJson: item.configJson
+      }
+    }
+    if (!isPersonalAccount()) throw new Error('当前账号无法访问雪浪工匠资源详情')
+    const client = new PersonalResourceClient(requirePersonalResourceSession())
+    return client.getConnector(String(id))
+  },
   'enterprise.connectors.install': async ({ slug }) => {
     if (isPersonalAccount()) await installPersonalConnector(slug)
     else await application.get('EnterprisePlugin').connectors.install(slug)
     return { ok: true }
-  }
+  },
+  'enterprise.engineers.list': async (query) => officialAgentService.list(query),
+  'enterprise.engineers.detail': async ({ id }) => officialAgentService.detail(id),
+  'enterprise.engineers.recruit': async (command) => officialAgentService.recruit(command),
+  'enterprise.engineers.mine': async () => officialAgentService.listMine(),
+  'enterprise.engineers.toggle': async ({ agentId, isEnabled }) => officialAgentService.setEnabled(agentId, isEnabled),
+  'enterprise.engineers.remove': async ({ agentId }) => {
+    await officialAgentService.remove(agentId)
+  },
+  'enterprise.engineers.check_updates': async () => officialAgentService.checkUpdates(),
+  'enterprise.engineers.update': async (command) => officialAgentService.update(command),
+  'enterprise.engineers.update_skill': async ({ officialSkillId, expectedVersion }) =>
+    officialAgentService.updateSkill(officialSkillId, expectedVersion),
+  'enterprise.engineers.preflight': async ({ agentId, selectedMcpIds }) =>
+    selectedMcpIds === undefined
+      ? engineerPreflightService.check(agentId)
+      : engineerPreflightService.checkWithRuntime(agentId, undefined, selectedMcpIds)
 }

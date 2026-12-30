@@ -131,11 +131,11 @@ export function useReconcileSkillsOnOpen(enabled: boolean): void {
  * revalidation separately so cached rows can remain visible while consumers
  * that initialize editable state wait for the authoritative projection.
  */
-export function useInstalledSkills(agentId?: string, options: { enabled?: boolean } = {}) {
+export function useInstalledSkills(agentId?: string, options: { enabled?: boolean; includeDisabled?: boolean } = {}) {
   const enabled = options.enabled !== false
   const { data, isLoading, isRefreshing, error, refetch } = useQuery('/skills', {
     enabled,
-    ...(agentId ? { query: { agentId } } : {})
+    ...(agentId ? { query: { agentId, ...(options.includeDisabled ? { includeDisabled: true } : {}) } } : {})
   })
   useDataChange(enabled ? '/skills' : [], () => refetch())
   const refresh = useCallback(async () => {

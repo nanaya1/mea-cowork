@@ -18,4 +18,6 @@ export interface ConversationDraftAttachment extends Omit<CacheComposerAttachmen
 /** An unsent composer draft handed to the window that opens the conversation. */
 export interface ConversationDraft extends Omit<CacheComposerDraftBase, 'files'> {
   files: ConversationDraftAttachment[]
+  /** Put this draft before the target composer draft when handing it across a window. */
+  prepend?: boolean
 }

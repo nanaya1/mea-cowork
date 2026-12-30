@@ -1,4 +1,4 @@
-import { Hammer, Link } from 'lucide-react'
+import { Boxes, Hammer, Link } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,10 +23,12 @@ import { useOrgSkills } from '@renderer/hooks/useOrgSkills'
 import { usePersonalAccountDetails } from '@renderer/hooks/usePersonalAccountDetails'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
 
+import EngineerCatalogPage from './EngineerCatalogPage'
+
 interface SkillsConnectorsPageProps {
   connectorView: ReactNode
-  // MEA: 外部跳转（智能/助手编辑弹窗）通过路由 search tab 参数定位二级 tab
-  initialTab?: 'skill' | 'connector'
+  // MEA: 外部跳转（智能/助手编辑弹窗）通过路由 search tab 参数定位一级页签
+  initialTab?: 'skill' | 'connector' | 'engineer'
 }
 
 // 一级切换 tab：选中态反色（bg-foreground + text-background）。全局 .lucide 规则会把
@@ -37,9 +39,10 @@ const primaryTabClassName =
 export default function SkillsConnectorsPage({ connectorView, initialTab }: SkillsConnectorsPageProps) {
   const { t } = useTranslation()
   // MEA: 显式 string 类型，保持 setActiveTab 与 Tabs onValueChange(value: string) 兼容
-  const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'skill')
+  const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'engineer')
   const [skillTab, setSkillTab] = useState('org')
   const [connectorHeader, setConnectorHeader] = useState<HTMLDivElement | null>(null)
+  const [engineerHeader, setEngineerHeader] = useState<HTMLDivElement | null>(null)
   const [catalogSearch, setCatalogSearch] = useState('')
   const { data: account } = usePersonalAccountDetails()
   const activeSkillTab = !account && skillTab === 'org' ? 'skillhub' : skillTab
@@ -55,6 +58,10 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
     <Tabs value={activeTab} onValueChange={setActiveTab} className={`${catalogTabsClass} h-full`}>
       <header className="mt-5 flex h-8 shrink-0 items-center justify-between gap-4 px-6">
         <TabsList className="h-8 shrink-0 gap-1 bg-transparent p-0">
+          <TabsTrigger value="engineer" className={primaryTabClassName}>
+            <Boxes className="size-3.5" />
+            {t('workspace.resources.engineers')}
+          </TabsTrigger>
           <TabsTrigger value="skill" className={primaryTabClassName}>
             <Hammer className="size-3.5" />
             {t('settings.skills.title')}
@@ -75,8 +82,10 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
             )}
             <SkillCatalogHeaderActions controller={skillController} showSearch={activeSkillTab === 'installed'} />
           </div>
-        ) : (
+        ) : activeTab === 'connector' ? (
           <div ref={setConnectorHeader} className="flex min-w-0 items-center gap-2" />
+        ) : (
+          <div ref={setEngineerHeader} className="flex min-w-0 items-center gap-2" />
         )}
       </header>
 
@@ -110,6 +119,11 @@ export default function SkillsConnectorsPage({ connectorView, initialTab }: Skil
       </TabsContent>
       <TabsContent value="connector" className="min-h-0 flex-1">
         <CatalogHeaderContext value={connectorHeader}>{connectorView}</CatalogHeaderContext>
+      </TabsContent>
+      <TabsContent value="engineer" className="min-h-0 flex-1">
+        <CatalogHeaderContext value={engineerHeader}>
+          <EngineerCatalogPage />
+        </CatalogHeaderContext>
       </TabsContent>
       <SkillCatalogDialogs controller={skillController} />
     </Tabs>

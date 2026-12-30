@@ -572,10 +572,12 @@ export class MainWindowService extends BaseService {
 
     const stop = () => {
       clearTimeout(logoTimer)
-      main.webContents.removeListener('did-fail-load', onLoadError)
-      main.webContents.removeListener('preload-error', onPreloadError)
+      if (!main.isDestroyed() && !main.webContents.isDestroyed()) {
+        main.webContents.removeListener('did-fail-load', onLoadError)
+        main.webContents.removeListener('preload-error', onPreloadError)
+      }
       this.pendingMainContent = undefined
-      main.off('closed', onClosed)
+      if (!main.isDestroyed()) main.off('closed', onClosed)
     }
     const onClosed = () => {
       stop()
@@ -660,7 +662,6 @@ export class MainWindowService extends BaseService {
         logger.error('Failed to show architecture warning', error)
       })
     })
-
 
     // Workaround for electron#10572: zoom factor resets to the cached value when
     // the main window is resized after navigating to a new route. Re-apply the

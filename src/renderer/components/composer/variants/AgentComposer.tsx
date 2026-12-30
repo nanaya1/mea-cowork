@@ -239,9 +239,12 @@ type Props = {
   resolvedAgent: AgentEntity | undefined
   resolvedModel: Model | undefined
   resolvedWorkspaceWarning: string | null
+  placeholder?: string
   externalContextControls?: boolean
   sendMessage: (message?: { text: string }, options?: AgentComposerSendOptions) => Promise<boolean | void>
   onDraftCleared?: () => void
+  leadingControl?: React.ReactNode
+  additionalToolLaunchers?: ComposerToolLauncher[]
   stop: () => Promise<void>
   onCreateEmptySession?: () => void | Promise<unknown>
   onAgentChange?: (agentId: string | null) => void | Promise<void>
@@ -281,11 +284,15 @@ const AgentComposerRoot = ({
   resolvedAgent,
   resolvedModel,
   resolvedWorkspaceWarning,
+  placeholder,
   sendMessage,
   stop,
+  onDraftCleared,
   onCreateEmptySession,
   onAgentChange,
   onDraftModelSelect,
+  leadingControl,
+  additionalToolLaunchers,
   agentChanging,
   showAgentControl,
   modelControlInSendAccessory,
@@ -532,9 +539,12 @@ const AgentComposerRoot = ({
         actionsRef={actionsRef}
         chatSendMessage={sendMessage}
         chatStop={stop}
+        onDraftCleared={onDraftCleared}
         onCreateEmptySession={onCreateEmptySession}
         onAgentChange={onAgentChange}
         onDraftModelSelect={onDraftModelSelect}
+        leadingControl={leadingControl}
+        additionalToolLaunchers={additionalToolLaunchers}
         agentChanging={agentChanging}
         showAgentControl={showAgentControl}
         modelControlInSendAccessory={modelControlInSendAccessory}
@@ -556,6 +566,7 @@ const AgentComposerRoot = ({
         forceNarrowLayout={forceNarrowLayout}
         deferQuickPanel={deferQuickPanel}
         resolvedWorkspaceWarning={resolvedWorkspaceWarning}
+        placeholder={placeholder}
       />
     </ComposerToolRuntimeProvider>
   )
@@ -590,6 +601,8 @@ interface InnerProps {
   actionsRef: React.MutableRefObject<ProviderActionHandlers>
   chatSendMessage: Props['sendMessage']
   onDraftCleared?: Props['onDraftCleared']
+  leadingControl?: Props['leadingControl']
+  additionalToolLaunchers?: Props['additionalToolLaunchers']
   chatStop: Props['stop']
   onCreateEmptySession?: Props['onCreateEmptySession']
   onAgentChange?: Props['onAgentChange']
@@ -615,6 +628,7 @@ interface InnerProps {
   forceNarrowLayout?: boolean
   deferQuickPanel?: boolean
   resolvedWorkspaceWarning: string | null
+  placeholder?: Props['placeholder']
 }
 
 function AgentComposerContextUsage({ model, sessionId }: { model?: Model; sessionId: string }) {
@@ -690,9 +704,12 @@ const AgentComposerInner = ({
   actionsRef,
   chatSendMessage,
   chatStop,
+  onDraftCleared,
   onCreateEmptySession,
   onAgentChange,
   onDraftModelSelect,
+  leadingControl,
+  additionalToolLaunchers,
   agentChanging,
   showAgentControl,
   modelControlInSendAccessory,
@@ -710,6 +727,7 @@ const AgentComposerInner = ({
   onEditQueuedFollowup,
   steerWhileBusy,
   providerQuotaExhausted,
+  placeholder,
   renderControls,
   forceNarrowLayout = false,
   deferQuickPanel = false,
@@ -725,6 +743,10 @@ const AgentComposerInner = ({
   const { setFiles, setIsExpanded, setSelectedKnowledgeBases, toolsRegistry } = useComposerToolDispatch()
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherActions()
   const toolLaunchersVersion = useComposerToolLauncherVersion()
+  useEffect(
+    () => toolsRegistry.registerLaunchers('agent-additional-tools', additionalToolLaunchers ?? []),
+    [additionalToolLaunchers, toolsRegistry]
+  )
   const [enableSpellCheck] = usePreference('app.spell_check.enabled')
   const [fontSize] = usePreference('chat.message.font_size')
   const [renderInputMessageAsMarkdown] = usePreference('chat.message.render_as_markdown')
@@ -1623,7 +1645,7 @@ const AgentComposerInner = ({
   const steerKeyLabel = getComposerShortcutLabel(resolvedSteerShortcut)
 
   const placeholderText = !isStreaming
-    ? t('agent.input.placeholder')
+    ? (placeholder ?? t('agent.input.placeholder'))
     : steerWhileBusy
       ? t('agent.input.placeholder_steering')
       : t('agent.input.placeholder_streaming', { sendKey: sendKeyLabel, steerKey: steerKeyLabel })
@@ -1824,6 +1846,7 @@ const AgentComposerInner = ({
     // ArrowDown would restore the already-sent draft and ArrowUp would resume
     // from a stale index.
     resetHistoryIndex()
+    onDraftCleared?.()
     inputHistoryToolsRef.current = null
   }, [
     agentId,
@@ -1831,6 +1854,7 @@ const AgentComposerInner = ({
     ordinaryDraftPersistenceEnabled,
     knowledgeBaseIdsRef,
     resetHistoryIndex,
+    onDraftCleared,
     setFiles,
     setText,
     workspaceKey
@@ -2296,6 +2320,7 @@ const AgentComposerInner = ({
     selectWorkspaceLabel: t('agent.session.workspace_selector.placeholder'),
     agentChanging,
     showAgentControl,
+    leadingControl,
     showModelControl: !modelControlInSendAccessory,
     toolShortcutsBeforeContextControls,
     agentTriggerMode: canChangeAgent ? 'selector' : 'edit',

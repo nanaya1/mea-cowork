@@ -184,6 +184,20 @@ describe('mcpStatusTool', () => {
     expect(onToggleBinding).toHaveBeenCalledWith('active', true)
   })
 
+  it('shows runtime and authorization status together for engineer task connectors', () => {
+    const items = buildMcpStatusItems({
+      availableMcpIds: ['active'],
+      selectedMcpIds: ['active'],
+      mcpServers: [server({ id: 'active', name: '装配工艺智能生成', isActive: true, isTrusted: false })],
+      mcpStatuses: { active: status('connected') },
+      canEditBindings: true,
+      scope: TopicType.Session,
+      t
+    })
+
+    expect(items[0].description).toBe('已连接 · 待授权')
+  })
+
   it('updates chat bindings or the task selection independently', async () => {
     const updateAssistant = vi.fn().mockResolvedValue({})
     const updateSelectedMcps = vi.fn().mockResolvedValue({})

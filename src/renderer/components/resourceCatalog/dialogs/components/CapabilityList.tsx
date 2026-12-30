@@ -22,6 +22,7 @@ export type CapabilityItem = {
   description?: string | null
   icon?: ReactNode
   badge?: string
+  meta?: ReactNode
   /** Always on and not switchable (builtin skills). */
   locked?: boolean
   /** `false` when the item cannot be switched on (a globally inactive server); it can still be switched off. */
@@ -80,6 +81,11 @@ export function CapabilityRow({
         {item.description ? (
           <div className="truncate text-muted-foreground text-xs" title={item.description}>
             {item.description}
+          </div>
+        ) : null}
+        {item.meta ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground text-[11px]">
+            {item.meta}
           </div>
         ) : null}
       </div>
@@ -170,23 +176,25 @@ export function CapabilityList({
             onChange={(event) => setQuery(event.target.value)}
           />
         </InputGroup>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" size="sm" className="h-8 shrink-0" disabled={disabled}>
-              <Plus size={13} />
-              {addLabel}
-              <ChevronDown size={13} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44" portalContainer={portalContainer}>
-            {addActions.map((action) => (
-              <DropdownMenuItem key={action.id} onSelect={action.onSelect}>
-                {action.icon}
-                {action.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {addActions.length ? (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" size="sm" className="h-8 shrink-0" disabled={disabled}>
+                <Plus size={13} />
+                {addLabel}
+                <ChevronDown size={13} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44" portalContainer={portalContainer}>
+              {addActions.map((action) => (
+                <DropdownMenuItem key={action.id} onSelect={action.onSelect}>
+                  {action.icon}
+                  {action.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
       </div>
 
       <div className="flex items-center justify-between gap-3 border border-transparent px-2.5">

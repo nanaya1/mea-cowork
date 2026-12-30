@@ -21,6 +21,7 @@ import { LOCAL_AGENT_PRESETS } from '@shared/ai/localAgent'
 import { isDataApiNotFoundError } from '@shared/data/api/errors'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import { AGENTS_MAX_LIMIT } from '@shared/data/api/schemas/agents'
+import type { ConcreteApiPaths } from '@shared/data/api/types'
 import type { UniqueModelId } from '@shared/data/types/model'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 
@@ -133,7 +134,12 @@ export const useUpdateAgent = () => {
   const { t } = useTranslation()
   const invalidate = useInvalidateCache()
   const { trigger: updateTrigger } = useMutation('PATCH', '/agents/:agentId', {
-    refresh: ({ args }) => ['/agents', `/agents/${args?.params?.agentId}`]
+    refresh: ({ args }) => {
+      const agentPath = `/agents/${args?.params?.agentId}`
+      return (
+        args?.body?.skillUpdates !== undefined ? ['/agents', agentPath, '/skills'] : ['/agents', agentPath]
+      ) as ConcreteApiPaths[]
+    }
   })
 
   const updateAgent: UpdateAgentFunction = useCallback(

@@ -10,6 +10,7 @@ import {
 } from '@main/ai/agents/builtin/BuiltinAgentProvisioner'
 import { PromptBuilder } from '@main/ai/agents/prompt/promptContext'
 import { isEditablePromptSection } from '@shared/ai/agentPromptSections'
+import { isEngineerAgentConfiguration } from '@shared/ai/personalMemory'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 
 import { buildPiAgentPrompt } from './piPrompt'
@@ -21,7 +22,7 @@ type PiSdk = Awaited<ReturnType<typeof loadPiSdk>>
 const CHILD_DESKTOP_SECTION_KEYS = new Set(['project_context', 'cwd'])
 
 interface DurablePromptOptions {
-  agent: Pick<AgentEntity, 'name' | 'instructions' | 'configuration' | 'modelName' | 'type'>
+  agent: { id?: string } & Pick<AgentEntity, 'name' | 'instructions' | 'configuration' | 'modelName' | 'type'>
   cwd: string
   agentDataPath: string
   effectiveLanguage: string | null
@@ -71,7 +72,11 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
     {
       key: 'agent_identity',
       async render() {
-        const { text, resources } = await builder.buildMemoriesContext(agentDataPath)
+        const { text, resources } = await builder.buildMemoriesContext(
+          agentDataPath,
+          agent.id,
+          isEngineerAgentConfiguration(agent.configuration)
+        )
         return { text, source: { kind: 'memory-files', resources } }
       }
     },

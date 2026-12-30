@@ -1,5 +1,18 @@
 import * as z from 'zod'
 
+import {
+  EngineerDetailSchema,
+  EngineerListResponseSchema,
+  EngineerRecruitResultSchema,
+  EngineerVersionCheckResponseSchema,
+  type EngineerDetail,
+  type EngineerListQuery,
+  type EngineerListResponse,
+  type EngineerRecruitResult,
+  type EngineerVersionCheckResponse,
+  type EngineerVersionIdentity
+} from '@shared/data/types/officialEngineer'
+
 import type { requirePersonalResourceSession } from './personalAccountRuntime'
 
 const identifier = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
@@ -38,6 +51,8 @@ type ResourceSession = ReturnType<typeof requirePersonalResourceSession>
 type ResourcePath = Parameters<ResourceSession['request']>[0]
 export type PersonalSkill = z.infer<typeof skill>
 export type PersonalConnector = z.infer<typeof connector>
+
+const engineerPage = EngineerListResponseSchema
 
 const isActive = (item: z.infer<typeof resource>) => item.enabled === 1 && item.status === 'active'
 
@@ -175,5 +190,46 @@ export class PersonalResourceClient {
 
   async reportSkill(id: number, eventId: string, event: 'install' | 'exec', version: string, contentHash: string) {
     await this.json('/api/v1/client/skill/lifecycle/report', { id, eventId, event, version, contentHash })
+  }
+
+  async listEngineers(query: EngineerListQuery = {}): Promise<EngineerListResponse> {
+    const params = new URLSearchParams()
+    if (query.keyword?.trim()) params.set('keyword', query.keyword.trim())
+    if (query.sort) params.set('sort', query.sort)
+    if (query.page) params.set('page', String(query.page))
+    if (query.pageSize) params.set('pageSize', String(query.pageSize))
+    const suffix = params.toString()
+    return engineerPage.parse(await this.json(`/api/v1/client/engineer/page${suffix ? '?' + suffix : ''}`))
+  }
+
+  async getEngineer(id: number, signal?: AbortSignal): Promise<EngineerDetail> {
+    return EngineerDetailSchema.parse(
+      await this.json(`/api/v1/client/engineer/detail?id=${encodeURIComponent(String(id))}`, undefined, signal)
+    )
+  }
+
+  async recruitEngineer(command: {
+    id: number
+    version: string
+    contentHash?: string
+  }): Promise<EngineerRecruitResult> {
+    return EngineerRecruitResultSchema.parse(await this.json('/api/v1/client/engineer/recruit', command))
+  }
+
+  async checkEngineerVersions(versions: EngineerVersionIdentity[]): Promise<EngineerVersionCheckResponse> {
+    return EngineerVersionCheckResponseSchema.parse(
+      await this.json('/api/v1/client/engineer/version/check', { versions })
+    )
+  }
+
+  async updateEngineer(command: {
+    id: number
+    version: string
+    contentHash: string
+    targetVersion: string
+    targetContentHash: string
+    purpose?: 'update' | 'repair'
+  }): Promise<EngineerRecruitResult> {
+    return EngineerRecruitResultSchema.parse(await this.json('/api/v1/client/engineer/version/update', command))
   }
 }

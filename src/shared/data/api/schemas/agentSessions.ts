@@ -31,6 +31,8 @@ export const SessionNameEntitySchema = z.string().max(255)
 export const AgentSessionEntitySchema = z.strictObject({
   id: z.string(),
   agentId: z.string().nullable(),
+  /** Immutable official engineer snapshot used by this session, when applicable. */
+  officialSnapshotId: z.string().nullable().optional(),
   selectedMcpIds: z.array(z.string()).optional(),
   /** Per-session model override; null/missing follows the parent agent's model. */
   model: UniqueModelIdSchema.nullable().optional(),
@@ -56,6 +58,7 @@ export type AgentSessionEntity = z.infer<typeof AgentSessionEntitySchema>
 // Create requires a real `agentId` — orphans only happen via cascade, never on insert.
 export const CreateAgentSessionSchema = z.strictObject({
   agentId: z.string().min(1),
+  officialSnapshotId: z.string().min(1).nullable().optional(),
   name: SessionNameEntitySchema,
   description: z.string().optional(),
   model: UniqueModelIdSchema.nullable().optional(),
@@ -69,6 +72,7 @@ export const UpdateAgentSessionSchema = z.strictObject({
   isNameManuallyEdited: z.boolean().optional(),
   description: z.string().optional(),
   agentId: z.string().min(1).optional(),
+  officialSnapshotId: z.string().min(1).nullable().optional(),
   model: UniqueModelIdSchema.nullable().optional()
 })
 

@@ -4,10 +4,10 @@ import * as z from 'zod'
 import McpCatalog from '@renderer/pages/settings/McpSettings/McpCatalog'
 import SkillsConnectorsPage from '@renderer/pages/workspace/SkillsConnectorsPage'
 
-// MEA: 智能/助手编辑弹窗等场景需要直接落到「技能」或「连接器」二级 tab，
-// 通过 tab search 参数定位；无参数时保持原默认（技能 tab）。
+// MEA: 智能/助手编辑弹窗等场景需要直接落到「技能」「连接器」或「工程师」页签，
+// 通过 tab search 参数定位；无参数时默认打开「工程师」tab。
 export const skillsConnectorsSearchSchema = z.object({
-  tab: z.enum(['skill', 'connector']).optional(),
+  tab: z.enum(['skill', 'connector', 'engineer']).optional(),
   connectorView: z.enum(['builtin', 'marketplace', 'providers', 'installed']).optional(),
   serverId: z.string().optional(),
   protocolInstallRequestId: z.uuid().optional(),

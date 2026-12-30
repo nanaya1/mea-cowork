@@ -17,10 +17,8 @@ type CapabilityStepProps = {
  * are stored as `skillIds`; the wizard stays mounted while installing, so form
  * data is preserved while the shared `/skills` cache updates.
  *
- * Builtin skills are shown pre-checked and locked (not part of `skillIds`)
- * since the server always enables them for new agents regardless of what's
- * submitted here — this keeps the picker truthful about what will exist after
- * creation instead of showing a togglable state that submit would ignore.
+ * Runtime builtins are injected by the runtime and hidden from this picker.
+ * Other builtins are ordinary optional skills and are persisted when selected.
  */
 export function CapabilityStep({ form, portalContainer }: CapabilityStepProps) {
   const { t } = useTranslation()

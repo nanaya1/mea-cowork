@@ -82,6 +82,10 @@ vi.mock('@renderer/services/mainWindowNavigation', () => ({
   openRoute: openRouteMock
 }))
 
+vi.mock('./EngineerCatalogPage', () => ({
+  default: () => <div>engineer catalog</div>
+}))
+
 vi.mock('@renderer/hooks/resourceCatalog', () => ({
   useResourceCatalogController: (
     _type: string,
@@ -108,9 +112,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) =>
       ({
-        'workspace.skillsConnectors.title': 'Skills & Connectors',
+        'workspace.skillsConnectors.title': 'Skills & Extensions',
         'settings.skills.title': 'Skills',
         'workspace.resources.connectors': 'Connectors',
+        'workspace.resources.engineers': 'Engineers',
         'workspace.resources.connectorsDescription': 'Manage existing connectors.',
         'workspace.skill_catalog.my_installed': 'My installed',
         'title.marketplace': 'Marketplace'
@@ -131,7 +136,7 @@ afterEach(() => {
 
 describe('SkillsConnectorsPage', () => {
   it('opens a new task with the builtin skill-creator preselected', () => {
-    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
+    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} initialTab="skill" />)
 
     resourceControllerOptions.onCreateSkillWithAgent?.({ id: 'builtin-skill-creator' })
 
@@ -142,20 +147,24 @@ describe('SkillsConnectorsPage', () => {
   })
 
   it('keeps SkillHub and search available to signed-out users', async () => {
-    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
+    render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} initialTab="skill" />)
 
     await userEvent.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     expect(screen.getByText('SkillHub search: 周报')).toBeVisible()
     expect(screen.queryByRole('tab', { name: 'Marketplace' })).not.toBeInTheDocument()
   })
 
-  it('defaults to Marketplace and keeps installed skills in the third tab with primary navigation available', async () => {
+  it('defaults to Engineers and keeps installed skills in the third tab with primary navigation available', async () => {
     const user = userEvent.setup()
     personalSession.signedIn = true
     skillsCatalogMock.available = false
     render(<SkillsConnectorsPage connectorView={<div>connector catalog</div>} />)
 
+    expect(screen.getByRole('tab', { name: 'Engineers', selected: true })).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'Skills' }))
+
     expect(screen.getAllByRole('tab')).toEqual([
+      screen.getByRole('tab', { name: 'Engineers' }),
       screen.getByRole('tab', { name: 'Skills' }),
       screen.getByRole('tab', { name: 'Connectors' }),
       screen.getByRole('tab', { name: 'Marketplace', selected: true }),
@@ -180,5 +189,8 @@ describe('SkillsConnectorsPage', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Connectors' }))
     expect(screen.getByText('connector catalog')).toBeVisible()
+
+    await user.click(screen.getByRole('tab', { name: 'Engineers' }))
+    expect(screen.getByText('engineer catalog')).toBeVisible()
   })
 })

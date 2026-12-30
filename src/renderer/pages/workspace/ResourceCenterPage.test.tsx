@@ -19,7 +19,8 @@ vi.mock('react-i18next', () => ({
       ({
         'workspace.resources.title': 'Resource Center',
         'common.assistant_other': 'Assistants',
-        'common.agent_other': 'Agents'
+        'common.agent_other': 'Agents',
+        'workspace.resources.engineers': 'Engineers'
       })[key] ?? key
   })
 }))
@@ -37,6 +38,7 @@ describe('ResourceCenterPage', () => {
     render(<ResourceCenterPage />)
 
     expect(screen.getByRole('heading', { name: 'Resource Center' })).toBeVisible()
+    expect(screen.queryByRole('tab', { name: 'Engineers' })).not.toBeInTheDocument()
     expect(screen.getByText('assistant catalog')).toBeVisible()
     expect(resourceCatalogViewMock).toHaveBeenCalledWith(
       expect.objectContaining({ resourceType: 'assistant', showManagementActions: false })

@@ -4,6 +4,7 @@ import { cacheService } from '@data/CacheService'
 
 import type { ComposerSerializedToken } from '../../tokens'
 import {
+  appendConversationDraft,
   getAgentDraftCacheKey,
   getAgentDraftTokens,
   getCachedSkillTokens,
@@ -194,6 +195,31 @@ describe('agentDraftCache', () => {
 
   it('keeps the skill subset available for live tool state restoration', () => {
     expect(getCachedSkillTokens([skillToken, knowledgeToken])).toEqual([skillToken])
+  })
+
+  it('prepends a handed-off question while preserving the existing draft', () => {
+    const draft = {
+      text: 'existing draft',
+      tokens: [{ ...folderToken, index: 0, textOffset: 0 }],
+      files: [file],
+      knowledgeBaseIds: ['kb-1'],
+      ...scope,
+      shouldValidateSkills: false
+    }
+
+    expect(
+      appendConversationDraft(draft, {
+        text: 'guided question',
+        tokens: [],
+        files: [],
+        knowledgeBaseIds: [],
+        prepend: true
+      })
+    ).toEqual({
+      ...draft,
+      text: 'guided question\nexisting draft',
+      tokens: [{ ...folderToken, index: 0, textOffset: 'guided question\n'.length }]
+    })
   })
 
   it('persists pending workspace skill validation until a later restore can retry it', () => {

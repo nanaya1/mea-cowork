@@ -108,6 +108,88 @@ describe('SkillCatalogPicker', () => {
     expect(onSelectedIdsChange).toHaveBeenCalledWith(['enabled-skill'])
   })
 
+  it('hides runtime builtins from Agent selection', () => {
+    const runtimeBuiltin = {
+      id: 'runtime-builtin',
+      name: 'Runtime Builtin',
+      folderName: 'meacowork-tool-guide',
+      source: 'builtin',
+      isGlobalEnabled: true
+    } as InstalledSkill
+
+    render(
+      <SkillCatalogPicker
+        mode="edit"
+        skills={[runtimeBuiltin]}
+        loading={false}
+        selectedIds={[]}
+        onSelectedIdsChange={() => {}}
+        emptyLabel="No skills"
+        portalContainer={null}
+      />
+    )
+
+    expect(screen.queryByText('Runtime Builtin')).not.toBeInTheDocument()
+  })
+
+  it('uses the friendly display name in the picker', () => {
+    const skill = {
+      id: 'friendly-skill',
+      name: 'technical-skill-name',
+      displayName: '友好技能名称',
+      displayNameEn: 'Friendly Skill Name',
+      folderName: 'friendly-skill',
+      source: 'local',
+      isGlobalEnabled: true
+    } as InstalledSkill
+
+    render(
+      <SkillCatalogPicker
+        mode="edit"
+        skills={[skill]}
+        loading={false}
+        selectedIds={[]}
+        onSelectedIdsChange={() => {}}
+        emptyLabel="No skills"
+        portalContainer={null}
+      />
+    )
+
+    expect(screen.getByRole('switch', { name: '友好技能名称' })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'technical-skill-name' })).not.toBeInTheDocument()
+  })
+
+  it('allows a regular builtin to be explicitly selected', async () => {
+    const user = userEvent.setup()
+    const onSelectedIdsChange = vi.fn()
+    const builtinSkill = {
+      id: 'builtin',
+      name: 'Builtin Skill',
+      folderName: 'builtin-skill',
+      source: 'builtin',
+      isGlobalEnabled: true,
+      isEnabled: false
+    } as InstalledSkill
+
+    render(
+      <SkillCatalogPicker
+        mode="edit"
+        skills={[builtinSkill]}
+        loading={false}
+        selectedIds={[]}
+        onSelectedIdsChange={onSelectedIdsChange}
+        emptyLabel="No skills"
+        portalContainer={null}
+      />
+    )
+
+    const toggle = screen.getByRole('switch', { name: 'Builtin Skill' })
+    expect(toggle).not.toBeChecked()
+    expect(toggle).toBeEnabled()
+    await user.click(toggle)
+    expect(onSelectedIdsChange).toHaveBeenCalledWith(['builtin'])
+  })
+
   it('allows a saved builtin opt-out to be restored with the keyboard', async () => {
     const user = userEvent.setup()
     const builtinSkill = {
@@ -145,7 +227,9 @@ describe('SkillCatalogPicker', () => {
     await user.keyboard(' ')
 
     expect(toggle).toBeChecked()
-    expect(toggle).toBeDisabled()
+    expect(toggle).toBeEnabled()
+    await user.keyboard(' ')
+    expect(toggle).not.toBeChecked()
   })
 
   it('preserves selected globally disabled skills when toggling all visible skills', async () => {

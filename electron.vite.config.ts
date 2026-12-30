@@ -477,6 +477,12 @@ const allConfigs: UserConfig = {
         '@test-mocks': resolve('tests/__mocks__')
       }
     },
+    // Keep the development renderer on the IPv4 loopback interface. On some
+    // macOS environments Vite resolves `localhost` to `::1`, where binding can
+    // fail with EPERM and leave Electron without a page to load.
+    server: {
+      host: '127.0.0.1'
+    },
     optimizeDeps: {
       exclude: ['pyodide'],
       include: ['@plantuml/mcp-js/engine.js', 'pdfjs-dist/build/pdf.worker.mjs', '@pierre/diffs/worker/worker.js'],

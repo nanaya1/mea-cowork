@@ -26,7 +26,13 @@ const { importSkillDialogState, installedSkillsState, marketplaceDialogState, sy
       skills: [
         { id: 'skill-a', name: 'Alpha Skill', source: 'local', isGlobalEnabled: true },
         { id: 'skill-b', name: 'Beta Skill', source: 'local', isGlobalEnabled: true },
-        { id: 'skill-builtin', name: 'Builtin Skill', source: 'builtin', isGlobalEnabled: true }
+        {
+          id: 'skill-builtin',
+          name: 'Builtin Skill',
+          folderName: 'builtin-skill',
+          source: 'builtin',
+          isGlobalEnabled: true
+        }
       ] as InstalledSkill[]
     },
     systemSkillDialogState: {
@@ -108,7 +114,13 @@ describe('CapabilityStep', () => {
     installedSkillsState.skills = [
       { id: 'skill-a', name: 'Alpha Skill', source: 'local', isGlobalEnabled: true },
       { id: 'skill-b', name: 'Beta Skill', source: 'local', isGlobalEnabled: true },
-      { id: 'skill-builtin', name: 'Builtin Skill', source: 'builtin', isGlobalEnabled: true }
+      {
+        id: 'skill-builtin',
+        name: 'Builtin Skill',
+        folderName: 'builtin-skill',
+        source: 'builtin',
+        isGlobalEnabled: true
+      }
     ] as InstalledSkill[]
     importSkillDialogState.current = null
     marketplaceDialogState.current = null
@@ -129,23 +141,36 @@ describe('CapabilityStep', () => {
     expect(screen.getByTestId('skill-ids')).toHaveTextContent('skill-b')
   })
 
-  it('shows builtin skills pre-checked and locked, and never adds them to skillIds', async () => {
+  it('leaves regular builtin skills optional and persists an explicit selection', async () => {
     const user = userEvent.setup()
     render(<CapabilityStepHarness />)
 
     const builtinCheckbox = screen.getByRole('switch', { name: 'Builtin Skill' })
-    expect(builtinCheckbox).toBeChecked()
-    expect(builtinCheckbox).toBeDisabled()
+    expect(builtinCheckbox).not.toBeChecked()
+    expect(builtinCheckbox).toBeEnabled()
 
     await user.click(builtinCheckbox)
     expect(builtinCheckbox).toBeChecked()
-    expect(screen.getByTestId('skill-ids').textContent).toBe('')
-
-    await user.click(screen.getByRole('switch', { name: 'Alpha Skill' }))
-    expect(screen.getByTestId('skill-ids').textContent).toBe('skill-a')
+    expect(screen.getByTestId('skill-ids').textContent).toBe('skill-builtin')
   })
 
-  it('selects and clears every configurable skill without adding builtin skills to skillIds', async () => {
+  it('hides runtime builtins from the creation picker', () => {
+    installedSkillsState.skills = [
+      {
+        id: 'runtime-builtin',
+        name: 'Runtime Builtin',
+        folderName: 'meacowork-tool-guide',
+        source: 'builtin',
+        isGlobalEnabled: true
+      }
+    ] as InstalledSkill[]
+
+    render(<CapabilityStepHarness />)
+
+    expect(screen.queryByText('Runtime Builtin')).not.toBeInTheDocument()
+  })
+
+  it('selects and clears every configurable skill', async () => {
     const user = userEvent.setup()
     render(<CapabilityStepHarness />)
 
@@ -157,7 +182,7 @@ describe('CapabilityStep', () => {
     const builtinSkill = screen.getByRole('switch', { name: 'Builtin Skill' })
 
     await user.click(selectAllSwitch)
-    expect(screen.getByTestId('skill-ids')).toHaveTextContent('skill-a,skill-b')
+    expect(screen.getByTestId('skill-ids')).toHaveTextContent('skill-a,skill-b,skill-builtin')
     expect(alphaSkill).toBeChecked()
     expect(betaSkill).toBeChecked()
     expect(builtinSkill).toBeChecked()
@@ -166,7 +191,7 @@ describe('CapabilityStep', () => {
     expect(screen.getByTestId('skill-ids').textContent).toBe('')
     expect(alphaSkill).not.toBeChecked()
     expect(betaSkill).not.toBeChecked()
-    expect(builtinSkill).toBeChecked()
+    expect(builtinSkill).not.toBeChecked()
   })
 
   it('enables an imported system skill for the new agent selection', async () => {

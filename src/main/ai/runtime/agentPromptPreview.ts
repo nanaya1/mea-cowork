@@ -20,6 +20,7 @@ import type {
   AgentSystemPromptDraft,
   AgentSystemPromptPreview
 } from '@shared/ipc/schemas/agent'
+import { isRuntimeBuiltinSkill } from '@shared/utils/skill'
 
 import { buildClaudeAgentPrompt } from './claudeCode'
 import { buildDurablePrompt } from './piDurable/durablePrompt'
@@ -126,11 +127,10 @@ export async function previewAgentSystemPrompt(draft: AgentSystemPromptDraft): P
     skillService.listLocalSkillPaths(cwd),
     loadPiSdk()
   ])
-  // A new Agent starts with every builtin skill enabled; the create form lists only the user's picks.
   const enabledSkills = skills.filter(
     (skill) =>
       skill.isGlobalEnabled &&
-      (selectedSkillIds.has(skill.id) || (!stored && skill.source === 'builtin')) &&
+      (selectedSkillIds.has(skill.id) || isRuntimeBuiltinSkill(skill)) &&
       isAutomationSkillAvailable(skill, access)
   )
   const prompt = await buildDurablePrompt(pi, {

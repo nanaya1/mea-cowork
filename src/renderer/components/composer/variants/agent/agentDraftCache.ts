@@ -174,15 +174,42 @@ export function appendConversationDraft(
   handoff: ConversationDraft
 ): RestoredAgentComposerDraftCache {
   const separator = draft.text && handoff.text ? '\n' : ''
-  const textOffset = draft.text.length + separator.length
   // Tokens the policy keeps in their own composer stay behind as plain text.
-  const tokens = handoff.tokens.filter((token) => isComposerClipboardTokenKind(token.kind))
+  const handoffTokens = handoff.tokens.filter((token) => isComposerClipboardTokenKind(token.kind))
+  if (handoff.prepend) {
+    const prefixLength = handoff.text.length + separator.length
+    return {
+      ...draft,
+      text: handoff.text + separator + draft.text,
+      tokens: [
+        ...handoffTokens.map((token, index) => ({
+          ...token,
+          index,
+          textOffset: token.textOffset
+        })),
+        ...draft.tokens.map((token, index) => ({
+          ...token,
+          index: index + handoffTokens.length,
+          textOffset: token.textOffset + prefixLength
+        }))
+      ],
+      files: [
+        ...handoff.files.map(({ bytes, mimeType, ...file }) =>
+          bytes ? { ...file, blob: new Blob([new Uint8Array(bytes)], { type: mimeType }) } : file
+        ),
+        ...draft.files
+      ],
+      knowledgeBaseIds: [...new Set([...handoff.knowledgeBaseIds, ...draft.knowledgeBaseIds])]
+    }
+  }
+
+  const textOffset = draft.text.length + separator.length
   return {
     ...draft,
     text: draft.text + separator + handoff.text,
     tokens: [
       ...draft.tokens,
-      ...tokens.map((token) => ({
+      ...handoffTokens.map((token) => ({
         ...token,
         index: token.index + draft.tokens.length,
         textOffset: token.textOffset + textOffset

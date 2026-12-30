@@ -152,9 +152,9 @@ export const renderAgentHomeControls: AgentComposerControlsRenderer = (props) =>
               })
             : null}
           <div className={COMPOSER_TOOLBAR_CLASS}>
-            {props.leadingControl}
             {quickPanelShortcuts}
             <ComposerToolMenuControls inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
+            {props.leadingControl}
           </div>
         </>
       )

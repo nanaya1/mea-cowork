@@ -14,3 +14,4 @@ export {
 } from './SkillCatalogView'
 export { SkillHubCatalogView } from './SkillHubCatalogView'
 export { SkillSourceBadge } from './SkillSourceBadge'
+export { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'

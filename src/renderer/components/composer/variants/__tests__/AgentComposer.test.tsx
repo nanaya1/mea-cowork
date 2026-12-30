@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as ui from '@cherrystudio/ui'
 import { Button } from '@cherrystudio/ui/components/primitives/button'
+import { ControlRow } from '@cherrystudio/ui/components/primitives/control-row'
 import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui/components/primitives/popover'
 import { RadioGroup, RadioGroupItem } from '@cherrystudio/ui/components/primitives/radio-group'
 import { Slider } from '@cherrystudio/ui/components/primitives/slider'
@@ -681,10 +682,7 @@ vi.mock('@renderer/components/resourceCatalog/selectors', () => ({
         select agent 2
       </button>
     </div>
-  )
-}))
-
-vi.mock('@renderer/components/resourceCatalog/WorkspaceSelector', () => ({
+  ),
   WorkspaceSelector: ({ onChange, trigger }: any) => (
     <div>
       {trigger}
@@ -1288,6 +1286,7 @@ describe('AgentComposer', () => {
     const user = userEvent.setup()
     const realControls = [
       vi.spyOn(ui, 'Button').mockImplementation(Button),
+      vi.spyOn(ui, 'ControlRow').mockImplementation(ControlRow),
       vi.spyOn(ui, 'Popover').mockImplementation(Popover),
       vi.spyOn(ui, 'PopoverContent').mockImplementation(PopoverContent),
       vi.spyOn(ui, 'PopoverTrigger').mockImplementation(PopoverTrigger),

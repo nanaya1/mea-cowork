@@ -363,7 +363,7 @@ describe('TabRouter', () => {
     )
   })
 
-  it('quietly covers the outgoing page while an external retarget is unresolved', async () => {
+  it('keeps the outgoing page visible while an external retarget is unresolved', async () => {
     const { rerender } = render(
       <TabRouter tab={tab('route-tab', '/app/mini-app/claude')} isActive onUrlChange={() => {}} />
     )
@@ -376,11 +376,10 @@ describe('TabRouter', () => {
 
     rerender(<TabRouter tab={tab('route-tab', '/app/agents')} isActive onUrlChange={() => {}} />)
 
-    expect(screen.getByTestId('tab-route-transition-cover')).toHaveClass('bg-card')
+    expect(screen.queryByTestId('tab-route-transition-cover')).not.toBeInTheDocument()
     expect(screen.queryByText('Loading destination')).not.toBeInTheDocument()
 
     await act(async () => resolve())
-    await waitFor(() => expect(screen.queryByTestId('tab-route-transition-cover')).not.toBeInTheDocument())
     expect(screen.getByTestId('router-provider')).toHaveAttribute('data-router-url', '/app/agents')
   })
 })

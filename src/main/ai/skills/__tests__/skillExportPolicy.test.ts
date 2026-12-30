@@ -34,4 +34,14 @@ describe('skill export policy', () => {
     expect(exportable.filter((name) => (RUNTIME_ONLY_BUILTIN_SKILLS as readonly string[]).includes(name))).toEqual([])
     expect(folders.sort()).toEqual([...exportable, ...RUNTIME_ONLY_BUILTIN_SKILLS].sort())
   })
+
+  it('keeps official Engineer Skills inside the application runtime', () => {
+    expect(
+      isSkillExternallyExportable({
+        source: 'local',
+        folderName: 'cowork-official-skill',
+        sourceUrl: 'cowork-engineer:skill:42'
+      })
+    ).toBe(false)
+  })
 })

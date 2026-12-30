@@ -1,5 +1,5 @@
 import { arrayMove } from '@dnd-kit/helpers'
-import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
+import { AlarmClockCheck, BookOpen, Brain, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,10 @@ import AppLogo from '@renderer/assets/images/logo.png'
 import Sessions from '@renderer/components/chat/resourceList/Sessions'
 import { Topics } from '@renderer/components/chat/resourceList/Topics'
 import type { AddNewTopicPayload } from '@renderer/components/composer/variants/shared/composerProviderActions'
+import {
+  openPersonalMemoryDialog,
+  PersonalMemoryDialogEventHost
+} from '@renderer/components/workspace/PersonalMemoryDialogEventHost'
 import { useAgents } from '@renderer/hooks/agent/useAgent'
 import { useAgentSessionsSource, useAssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
 import { useTabs } from '@renderer/hooks/tab'
@@ -555,10 +559,17 @@ export default function Sidebar({
       isActive: () => pathname.startsWith('/app/resources'),
       onOpen: () => navigateRouteTab('/app/resources', t('workspace.resources.title'))
     }
+    const personalMemoryEntry: ResolvedSidebarEntry = {
+      key: 'workspace:personal-memory',
+      label: t('workspace.resources.personalMemory', { defaultValue: '个人记忆' }),
+      renderIcon: (size: number) => <Brain size={size} />,
+      isActive: () => false,
+      onOpen: () => openPersonalMemoryDialog()
+    }
     const byKey = new Map(entries.map((entry) => [entry.key, entry]))
     const pickApp = (id: SidebarAppId) => byKey.get(`app:${id}`) ?? null
 
-    return [resourcesEntry, pickApp('translate'), pickApp('paintings')].filter(
+    return [resourcesEntry, personalMemoryEntry, pickApp('translate'), pickApp('paintings')].filter(
       (entry): entry is ResolvedSidebarEntry => entry !== null
     )
   }, [entries, navigateRouteTab, pathname, t])
@@ -659,7 +670,7 @@ export default function Sidebar({
             align="start"
             side="top"
             sideOffset={8}
-            className="w-56 rounded-md p-0">
+            className="w-56 p-0">
             <UserAccountPanel displayName={sidebarDisplayName} onRequestClose={closeUserMenu}>
               <SidebarAccountMenu close={closeUserMenu} />
             </UserAccountPanel>
@@ -671,6 +682,7 @@ export default function Sidebar({
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
         </Suspense>
       ) : null}
+      <PersonalMemoryDialogEventHost />
     </div>
   )
 }

@@ -45,6 +45,30 @@ export type AgentFilePaneTreePosition = 'left' | 'right'
 
 export type AgentDetailsSectionConfig = { id: string; visible: boolean }
 
+export const PERSONAL_MEMORY_KINDS = ['preference', 'method', 'term', 'prohibition'] as const
+export type PersonalMemoryKind = (typeof PERSONAL_MEMORY_KINDS)[number]
+
+export type PersonalMemoryRecord = {
+  id: string
+  engineerId: string | null
+  kind: PersonalMemoryKind
+  text: string
+  enabled: boolean
+  source: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type PersonalMemoryEngineerScope = {
+  useGlobal: boolean
+  items: PersonalMemoryRecord[]
+}
+
+export type PersonalMemoryStore = {
+  global: PersonalMemoryRecord[]
+  engineers: Record<string, PersonalMemoryEngineerScope>
+}
+
 export type OnboardingProviderSetupStatus = 'pending' | 'completed' | 'skipped'
 
 export type RetryFallbackModelId = UniqueModelId

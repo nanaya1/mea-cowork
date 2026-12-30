@@ -360,7 +360,7 @@ vi.mock('react-i18next', () => ({
       if (key === 'knowledge.title') return 'Knowledge Base'
       if (key === 'workspace.newTask.title') return 'New task'
       if (key === 'workspace.resources.title') return 'Resource Center'
-      if (key === 'workspace.skillsConnectors.title') return 'Skills & Connectors'
+      if (key === 'workspace.skillsConnectors.title') return 'Skills & Extensions'
       if (key === 'workspace.localUser') return 'Local user'
       if (key === 'workspace.favorites') return 'Favorites'
       if (key === 'history.records.shortTitle') return 'History'
@@ -489,7 +489,7 @@ describe('app Sidebar', () => {
     expect(getSidebarProps().navigationEntries?.map((entry) => entry.label)).toEqual([
       'New task',
       'workspace.toolbox.title',
-      'Skills & Connectors',
+      'Skills & Extensions',
       'Scheduled Tasks',
       'Knowledge Base'
     ])
@@ -515,6 +515,7 @@ describe('app Sidebar', () => {
     expect(moreMenu?.label).toBe('More')
     expect(moreMenu?.entries.map((entry) => entry.key)).toEqual([
       'workspace:resources',
+      'workspace:personal-memory',
       'app:translate',
       'app:paintings'
     ])

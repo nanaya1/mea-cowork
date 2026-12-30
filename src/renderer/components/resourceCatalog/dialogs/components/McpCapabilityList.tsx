@@ -18,6 +18,7 @@ import type { McpServer } from '@shared/data/types/mcpServer'
 import { isBrowserMcpServer } from '@shared/utils/mcp'
 
 import { CapabilityIconTile, type CapabilityItem, CapabilityList } from './CapabilityList'
+import { getMcpAuthorizationLabel, getMcpRuntimeStatusLabel, type McpRuntimeStatusState } from './mcpCapabilityMetadata'
 
 const serverIcon = (
   <CapabilityIconTile>
@@ -35,7 +36,8 @@ export function McpCapabilityList({
   onFeaturedInstall,
   emptyLabel,
   portalContainer,
-  disabled = false
+  disabled = false,
+  showDetails = false
 }: {
   selectedIds: readonly string[]
   onSelectedIdsChange: (ids: string[]) => void
@@ -43,6 +45,7 @@ export function McpCapabilityList({
   emptyLabel: ReactNode
   portalContainer: HTMLElement | null
   disabled?: boolean
+  showDetails?: boolean
 }) {
   const { t } = useTranslation()
   const catalog = useBuiltinMcpCatalog()
@@ -75,8 +78,10 @@ export function McpCapabilityList({
     }
   }
 
-  const items: CapabilityItem[] = [
-    ...servers.map((server) => ({
+  const serverItems = servers.map((server): CapabilityItem => {
+    const status = statuses[server.id]
+    const runtimeState: McpRuntimeStatusState = status?.state ?? (server.isActive ? 'unknown' : 'disabled')
+    return {
       id: server.id,
       name: server.name,
       description: server.description,
@@ -84,22 +89,29 @@ export function McpCapabilityList({
       pickable: server.isActive,
       badge: !server.isActive
         ? t('library.config.tools.inactive_badge')
-        : statuses[server.id]?.state === 'error'
+        : status?.state === 'error'
           ? t('settings.mcp.runtimeStatus.unavailable')
-          : undefined
-    })),
-    ...catalog.featured.map((preset) => ({
-      id: toFeaturedMcpId(preset.name),
-      name: preset.name,
-      description: t(getBuiltInMcpServerDescriptionLabelKey(preset.name)),
-      icon: serverIcon,
-      badge: t('library.config.tools.featured_badge'),
-      pending: catalog.adding.has(preset.name),
-      onToggle: (enabled: boolean) => {
-        if (enabled) void install(preset)
-      }
-    }))
-  ]
+          : undefined,
+      meta: showDetails ? (
+        <>
+          <span>{getMcpRuntimeStatusLabel(server, runtimeState)}</span>
+          <span>{getMcpAuthorizationLabel(server, runtimeState, status?.authorizing)}</span>
+        </>
+      ) : undefined
+    }
+  })
+  const featuredItems: CapabilityItem[] = catalog.featured.map((preset) => ({
+    id: toFeaturedMcpId(preset.name),
+    name: preset.name,
+    description: t(getBuiltInMcpServerDescriptionLabelKey(preset.name)),
+    icon: serverIcon,
+    badge: t('library.config.tools.featured_badge'),
+    pending: catalog.adding.has(preset.name),
+    onToggle: (enabled: boolean) => {
+      if (enabled) void install(preset)
+    }
+  }))
+  const items: CapabilityItem[] = [...serverItems, ...featuredItems]
 
   const createServers = async (dtos: CreateMcpServerDto[]): Promise<McpServer[]> => {
     const created: McpServer[] = []

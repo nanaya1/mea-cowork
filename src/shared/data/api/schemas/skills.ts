@@ -28,6 +28,8 @@ export const InstalledSkillSchema = z.strictObject({
   isGlobalEnabled: z.boolean(),
   /** Effective per-agent state. False when no agentId is requested. */
   isEnabled: z.boolean(),
+  /** Whether an explicit agent_skill binding exists for the requested agent. */
+  isBound: z.boolean().optional(),
   /** Whether the skill is projected into ~/.agents/skills for external agents. */
   mirrorEnabled: z.boolean(),
   createdAt: z.string(),
@@ -65,6 +67,7 @@ export function getSkillDescription(
  */
 export const ListSkillsQuerySchema = z.strictObject({
   agentId: z.string().min(1).optional(),
+  includeDisabled: z.boolean().optional(),
   search: z.string().trim().min(1).optional()
 })
 export type ListSkillsQueryParams = z.input<typeof ListSkillsQuerySchema>

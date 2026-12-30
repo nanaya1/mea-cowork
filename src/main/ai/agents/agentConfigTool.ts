@@ -52,6 +52,7 @@ import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import { toAvatarEmoji } from '@shared/utils/emoji'
 import { isBrowserMcpServer } from '@shared/utils/mcp'
 import { isNonChatModel } from '@shared/utils/model'
+import { isRuntimeBuiltinSkill } from '@shared/utils/skill'
 
 import {
   CreateAgentToolInputSchema,
@@ -149,7 +150,7 @@ function resolvePermissionMode(mode: AgentPermissionMode, agentType: AgentType):
 function listSkillCatalog(): CatalogItem[] {
   return agentGlobalSkillService
     .listAll()
-    .filter((skill) => skill.source !== 'builtin' && skill.isGlobalEnabled)
+    .filter((skill) => skill.isGlobalEnabled && !isRuntimeBuiltinSkill(skill))
     .map(({ id, name }) => ({ id, name }))
 }
 
@@ -205,13 +206,7 @@ function applySettingsInput(
   if (input.skillIds !== undefined) {
     requireCapability(caps.skills, 'skillIds', agentType)
     assertKnownIds('skill', input.skillIds, listSkillCatalog())
-    const builtinSkillIds = new Set(
-      agentGlobalSkillService
-        .listAll()
-        .filter((skill) => skill.source === 'builtin')
-        .map((skill) => skill.id)
-    )
-    patch.skillIds = unique([...base.skillIds.filter((id) => builtinSkillIds.has(id)), ...input.skillIds])
+    patch.skillIds = unique(input.skillIds)
   }
   if (input.knowledgeBaseIds !== undefined) {
     requireCapability(caps.knowledgeBases, 'knowledgeBaseIds', agentType)
@@ -713,7 +708,7 @@ function planAgentUpdate(agentId: string, input: SettingsInput, { self }: { self
   }
   const skillIds = agentGlobalSkillService
     .list({ agentId })
-    .filter((skill) => skill.isEnabled)
+    .filter((skill) => skill.isEnabled && !isRuntimeBuiltinSkill(skill))
     .map((skill) => skill.id)
   const loaded = buildInitialAgentFormState(agent, skillIds)
   // An uploaded image is the avatar the user sees; the stored emoji is only its fallback.

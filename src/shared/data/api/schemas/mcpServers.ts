@@ -39,6 +39,7 @@ const MCP_SERVER_MUTABLE_FIELDS = {
   disabledTools: true,
   disabledAutoApproveTools: true,
   skillPermissions: true,
+  // Safety is server-owned. It is returned by /mcp-servers and populated by presets or MCP tool inspection.
   shouldConfig: true,
   sortOrder: true,
   isActive: true,

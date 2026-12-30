@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as CherryStudioUi from '@cherrystudio/ui'
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import { McpCapabilityList } from '../McpCapabilityList'
 
@@ -65,7 +66,7 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = () => {}
 })
 
-const FETCH = '@cherry/fetch'
+const FETCH = BuiltinMcpServerNames.fetch
 const ENABLE_ALL = 'library.config.agent.section.tools.skills_enable_all'
 
 function Harness() {

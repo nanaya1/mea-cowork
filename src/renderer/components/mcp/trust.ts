@@ -33,7 +33,9 @@ export const getCommandPreview = (server: Pick<McpServer, 'command' | 'args'>): 
 }
 
 /**
- * Ensures a server is trusted before proceeding (pure logic, no UI)
+ * Ensures a server is trusted before proceeding (pure logic, no UI).
+ * Protocol-installed servers and Engineer-managed servers both require an
+ * explicit trust decision before they can be activated.
  * @param currentServer - The server to verify trust for
  * @param requestConfirm - Callback to request user confirmation
  * @param updateServer - Callback to update server state
@@ -44,7 +46,8 @@ export async function ensureServerTrusted(
   requestConfirm: (server: McpServer) => Promise<boolean>,
   updateServer: (body: UpdateMcpServerDto) => void
 ): Promise<McpServer | null> {
-  const isProtocolInstall = currentServer.installSource === 'protocol'
+  const requiresTrustConfirmation =
+    currentServer.installSource === 'protocol' || currentServer.tags?.includes('engineer') === true
 
   logger.silly('ensureServerTrusted', {
     serverId: currentServer.id,
@@ -53,7 +56,7 @@ export async function ensureServerTrusted(
   })
 
   // Early return if no trust verification needed
-  if (!isProtocolInstall || currentServer.isTrusted) {
+  if (!requiresTrustConfirmation || currentServer.isTrusted) {
     return currentServer
   }
 
@@ -64,11 +67,7 @@ export async function ensureServerTrusted(
       baseUrl: currentServer.baseUrl
     })
 
-    const trustFields = {
-      installSource: 'protocol' as const,
-      isTrusted: true,
-      trustedAt: Date.now()
-    }
+    const trustFields = { isTrusted: true, trustedAt: Date.now() }
     updateServer(trustFields)
 
     return { ...currentServer, ...trustFields }
@@ -82,11 +81,7 @@ export async function ensureServerTrusted(
   }
 
   // Update server with trust information
-  const trustFields = {
-    installSource: 'protocol' as const,
-    isTrusted: true,
-    trustedAt: Date.now()
-  }
+  const trustFields = { isTrusted: true, trustedAt: Date.now() }
   updateServer(trustFields)
 
   return { ...currentServer, ...trustFields }

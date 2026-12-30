@@ -197,13 +197,6 @@ const TabRouteSlot = ({
                 <RouterProvider router={router} />
               </DialogPortalContainerProvider>
             </PortalContainerProvider>
-            {isResolving && (
-              <div
-                data-testid="tab-route-transition-cover"
-                className="absolute inset-0 z-50 bg-card"
-                aria-hidden="true"
-              />
-            )}
           </div>
         </TabIdProvider>
       </Activity>

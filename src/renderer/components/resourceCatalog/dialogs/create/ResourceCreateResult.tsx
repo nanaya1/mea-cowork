@@ -15,6 +15,7 @@ import { useInstalledSkills } from '@renderer/hooks/useSkills'
 import { permissionModeCards } from '@renderer/utils/agent'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
 import { isQrLoginChannel } from '@shared/data/api/schemas/agentChannels'
+import { getSkillDisplayName } from '@shared/data/api/schemas/skills'
 
 import { getAgentBuiltinTools } from '../components/builtinTools'
 import type { ResourceCreateWizardFormValues, ResourceCreateWizardKind, ResourceCreateWizardValues } from './types'
@@ -282,7 +283,7 @@ export function ResourceCreateResultView({
   onStart?: () => void
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { values, generated } = created
   const isAgent = kind === 'agent'
   const { model } = useModelById(values.modelId)
@@ -290,9 +291,14 @@ export function ResourceCreateResultView({
   const { bases } = useKnowledgeBases()
   const { mcpServers } = useMcpServers()
 
-  const namesOf = (items: readonly { id: string; name: string }[], ids: readonly string[], empty: string) => {
+  const namesOf = <T extends { id: string; name: string }>(
+    items: readonly T[],
+    ids: readonly string[],
+    empty: string,
+    getName: (item: T) => string = (item) => item.name
+  ) => {
     const selected = new Set(ids)
-    const names = items.filter((item) => selected.has(item.id)).map((item) => item.name)
+    const names = items.filter((item) => selected.has(item.id)).map(getName)
     // Intl.ListFormat adds "and"/"和" before the last item, which reads wrong for a name list.
     return names.length > 0 ? names.join(t('library.config.dialogs.create.result.list_separator')) : empty
   }
@@ -308,11 +314,9 @@ export function ResourceCreateResultView({
   const builtinTools = getAgentBuiltinTools(values.agentType, values.knowledgeBaseIds.length > 0)
   const disabledTools = new Set(values.disabledTools)
   const settings = values.agentSettings
-  // Builtin skills are always enabled for a new Agent, whatever was picked.
-  const skillIds = [
-    ...skills.filter((skill) => skill.source === 'builtin').map((skill) => skill.id),
-    ...values.skillIds
-  ]
+  // Runtime-only builtins are injected by the runtime. The summary shows only
+  // skills explicitly selected in the create form.
+  const skillIds = values.skillIds
 
   return (
     <>
@@ -343,7 +347,9 @@ export function ResourceCreateResultView({
           </SummaryRow>
           {isAgent ? (
             <SummaryRow label={t('library.config.agent.section.tools.tab.skills')}>
-              {namesOf(skills, skillIds, notAdded)}
+              {namesOf(skills, skillIds, notAdded, (skill) =>
+                getSkillDisplayName(skill, i18n.resolvedLanguage ?? i18n.language)
+              )}
             </SummaryRow>
           ) : null}
           <SummaryRow label={t('library.config.agent.section.tools.tab.mcp')}>

@@ -33,8 +33,8 @@ import {
   mergeAgentLoopbackProxyBypass
 } from '@main/services/proxy/agentProxyEnvironment'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
-import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 import { EDITABLE_PROMPT_SECTIONS } from '@shared/ai/agentPromptSections'
+import { scopeAgentMcps } from '@shared/ai/sessionMcp'
 import type { AgentEntity, AgentPermissionMode } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
 import type { McpServer } from '@shared/data/types/mcpServer'
@@ -129,6 +129,7 @@ interface ConnectionMaterializationFacts {
   mcp: unknown[]
   skills: string[]
   skillRoots: string[]
+  skillFingerprints?: Array<{ id: string; folderName: string; version: string | null; contentHash: string }>
   notificationContext: AgentNotificationContext
   compactionPercent?: number
   contextWindow: number | null
@@ -427,7 +428,7 @@ async function deriveConnectionConfigFromSnapshot(
     }
   }
   const notificationContext = materialized?.notificationContext ?? resolveAgentNotificationContext(session.id, agent.id)
-  const { skills, skillRoots } =
+  const { skills, skillRoots, skillFingerprints } =
     materialized ?? (await buildClaudeSkillScope(agent, cwd, notificationContext.sourceChannel !== null))
   const proxyEnvironmentFingerprint =
     materialized?.proxyEnvironmentFingerprint ?? (await deriveAgentProxyEnvironmentFingerprint(agent, routeFacts))
@@ -467,6 +468,7 @@ async function deriveConnectionConfigFromSnapshot(
     bootstrapCompleted: agent.configuration?.bootstrap_completed ?? null,
     skills: [...skills].sort(),
     skillRoots: [...skillRoots].sort(),
+    skillFingerprints: [...(skillFingerprints ?? [])],
     envVars: Object.entries(agent.configuration?.env_vars ?? {})
       .filter(([key]) => !isAgentProxyEnvironmentKey(key))
       .sort(([a], [b]) => a.localeCompare(b)),
@@ -548,6 +550,8 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
 ): Promise<ClaudeCodeAgentSessionQueryRequest | undefined> {
   const session = agentSessionService.getById(sessionId, { includeTaskReuse: true })
   if (!session?.agentId) return undefined
+  const cwd = session.workspace?.path
+  if (!cwd) return undefined
 
   const storedAgent = scopeAgentMcps(agentService.getAgent(session.agentId), session.selectedMcpIds)
   if (!storedAgent) return undefined
@@ -628,6 +632,7 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
     route,
     { reasoningEffort, serviceTier, fastMode }
   )
+  const skillScope = await buildClaudeSkillScope(agent, cwd, linkedChannelSnapshot !== null)
   // Capture the baseline from the exact route, MCP rows, agent snapshot, and skill list that
   // materialized this request. This runs after route materialization so a first-use gateway key is
   // already persisted and the connect-time fingerprint matches later pure reconciles.
@@ -642,6 +647,7 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
       route: toConnectionRouteFacts(route),
       mcp: deriveMcpDefinitionFacts(agent.mcps, mcpServerSnapshots),
       skills: settings.skills ?? [],
+      skillFingerprints: skillScope.skillFingerprints,
       // Agent data is the first additional directory; the remaining entries are the skill scope.
       skillRoots: settings.additionalDirectories?.slice(1) ?? [],
       notificationContext,

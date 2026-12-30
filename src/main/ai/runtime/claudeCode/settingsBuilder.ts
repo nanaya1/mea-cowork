@@ -460,7 +460,11 @@ export async function buildClaudeSkillScope(
   agent: Pick<AgentEntity, 'id' | 'configuration' | 'disabledTools'>,
   cwd: string,
   channelLinked: boolean
-): Promise<{ skills: string[]; skillRoots: string[] }> {
+): Promise<{
+  skills: string[]
+  skillRoots: string[]
+  skillFingerprints: Array<{ id: string; folderName: string; version: string | null; contentHash: string }>
+}> {
   const builtinRole = agent.configuration?.builtin_role as string | undefined
   const bundledNames = builtinRole ? (loadBuiltinAgentDefinition(builtinRole)?.skills ?? []) : []
   let names = bundledNames.map((skill) => `${BUILTIN_AGENT_PLUGIN_NAME}:${skill}`)
@@ -475,7 +479,9 @@ export async function buildClaudeSkillScope(
       browserEnabled: application.get('PreferenceService').get('app.browser.agent_control.enabled'),
       computerUseEnabled: application.get('PreferenceService').get('app.computer_use.agent_control.enabled')
     })
-    managedSkills = await filterUsablePersonalSkills(installedSkills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access)))
+    managedSkills = await filterUsablePersonalSkills(
+      installedSkills.filter((skill) => skill.isEnabled && isAutomationSkillAvailable(skill, access))
+    )
     names = [...managedSkills.map((skill) => skill.folderName), ...workspaceNames, ...bundledNames]
   }
 
@@ -507,7 +513,16 @@ export async function buildClaudeSkillScope(
     ({ folderName, source }) => source !== 'builtin' && allowedNames.has(folderName)
   )
   const skillRoots = await resolveWritableSkillRoots(writableSkills)
-  return { skills, skillRoots }
+  const skillFingerprints = managedSkills
+    .filter((skill) => allowedNames.has(skill.folderName))
+    .map((skill) => ({
+      id: skill.id,
+      folderName: skill.folderName,
+      version: skill.version ?? null,
+      contentHash: skill.contentHash
+    }))
+    .sort((a, b) => a.folderName.localeCompare(b.folderName) || String(a.id).localeCompare(String(b.id)))
+  return { skills, skillRoots, skillFingerprints }
 }
 
 async function resolveWritableSkillRoots(skills: readonly InstalledSkill[]): Promise<string[]> {
@@ -904,8 +919,10 @@ async function buildToolPermissions(
 
   const hooks = buildClaudeCodeHooks({
     sessionId: session.id,
+    agentId: agent.id,
     cwd,
     agentDataPath,
+    configuration: agent.configuration,
     skillRoots,
     builtinRole,
     mountedServers,

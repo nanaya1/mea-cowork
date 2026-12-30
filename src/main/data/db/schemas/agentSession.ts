@@ -7,6 +7,7 @@ import { createUpdateDeleteTimestamps, orderKeyColumns, orderKeyIndex, uuidPrima
 import { agentTable } from './agent'
 import { agentWorkspaceTable } from './agentWorkspace'
 import { jobScheduleTable } from './job'
+import { agentOfficialSnapshotTable } from './officialEngineer'
 import { userModelTable } from './userModel'
 
 export const agentSessionTable = sqliteTable(
@@ -18,6 +19,10 @@ export const agentSessionTable = sqliteTable(
       .notNull()
       .default('conversation'),
     agentId: text().references(() => agentTable.id, { onDelete: 'set null' }),
+    /** Immutable official engineer snapshot used by this session, when applicable. */
+    officialSnapshotId: text('official_snapshot_id').references(() => agentOfficialSnapshotTable.id, {
+      onDelete: 'set null'
+    }),
     /** Per-session model override; null follows the parent agent's model. */
     model: text().references(() => userModelTable.id, { onDelete: 'set null' }),
     selectedMcpIds: text({ mode: 'json' }).$type<string[]>(),

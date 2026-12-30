@@ -1,4 +1,5 @@
 import { Check, Download, FileText, LoaderCircle, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +37,9 @@ interface SkillCatalogDetailProps extends CatalogDetailProps {
   installing: boolean
   disabled?: boolean
   status?: string
+  updateAvailableOverride?: boolean
   onInstall?: () => void
+  children?: ReactNode
 }
 
 export function SkillCatalogDetailDialog({
@@ -53,10 +56,13 @@ export function SkillCatalogDetailDialog({
   installing,
   disabled,
   status,
+  updateAvailableOverride,
   onInstall,
+  children,
   onClose
 }: SkillCatalogDetailProps) {
-  const updateAvailable = installed && !!onInstall && !!version && hasSkillUpdate(installedVersion, version)
+  const updateAvailable =
+    installed && !!onInstall && !!version && (updateAvailableOverride ?? hasSkillUpdate(installedVersion, version))
   const { t } = useTranslation()
   const [original, setOriginal] = useState(false)
   const actionClass = 'mt-2 h-8 min-w-24 gap-2 rounded-lg'
@@ -107,6 +113,7 @@ export function SkillCatalogDetailDialog({
           </Button>
         )
       }>
+      {children}
       {loading && <p role="status">{t('common.loading')}</p>}
       {onRetry && (
         <Button variant="outline" onClick={onRetry}>

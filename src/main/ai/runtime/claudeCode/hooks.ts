@@ -25,6 +25,7 @@ import { evaluateToolGuards, runsInSandbox } from '@main/ai/toolApproval/toolGua
 import { MOVE_TO_TRASH_TOOL_NAME } from '@main/ai/tools/moveToTrash'
 import { SAVE_ATTACHMENT_TOOL_NAME } from '@main/ai/tools/saveAttachment'
 import { rtkRewrite } from '@main/utils/rtk'
+import { isEngineerAgentConfiguration } from '@shared/ai/personalMemory'
 
 import { BASH_NO_PROGRESS_HARD_THRESHOLD, BASH_NO_PROGRESS_THRESHOLD, BASH_RUN_BREAK_TOOLS } from './bashNoProgress'
 import { CLAUDE_TOOL_GUARD_RULES } from './guardRules'
@@ -60,8 +61,10 @@ export function surfaceExitPlanModeInput(
 
 export interface ClaudeCodeHookContext {
   sessionId: string
+  agentId?: string
   cwd: string
   agentDataPath: string
+  configuration?: unknown
   skillRoots?: readonly string[]
   /** Static per-session agent facts consumed by the guard table's `appliesTo` scoping. */
   builtinRole: string | undefined
@@ -75,7 +78,7 @@ export interface ClaudeCodeHookContext {
 }
 
 export function buildClaudeCodeHooks(ctx: ClaudeCodeHookContext): ClaudeCodeSettings['hooks'] {
-  const { sessionId, cwd, agentDataPath } = ctx
+  const { sessionId, cwd, agentDataPath, agentId } = ctx
 
   // The single policy hook: evaluates the guard table with a fire-time context snapshot. Runs as a
   // PreToolUse hook (not in canUseTool) because hooks fire under every permission mode, while the
@@ -281,7 +284,7 @@ export function buildClaudeCodeHooks(ctx: ClaudeCodeHookContext): ClaudeCodeSett
   }
 
   return {
-    ...createClaudeCodeIdentityHooks(agentDataPath),
+    ...createClaudeCodeIdentityHooks(agentDataPath, agentId, isEngineerAgentConfiguration(ctx.configuration)),
     PreToolUse: [{ hooks: [toolGuardHook, skillDependencyAdvisoryHook, rtkRewriteHook] }],
     PostToolUse: [{ hooks: [postToolTimingHook, bashOutcomeHook, sandboxEscapeGuidanceHook] }],
     PostToolUseFailure: [{ hooks: [postToolTimingHook, bashOutcomeHook, sandboxEscapeGuidanceHook] }],

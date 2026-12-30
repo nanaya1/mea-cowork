@@ -25,15 +25,22 @@ export interface CatalogAvatarProps {
   name: string
   colorKey: string
   iconUrl?: string | null
+  className?: string
 }
 
-export function CatalogAvatar({ name, colorKey, iconUrl, detail }: CatalogAvatarProps & { detail?: boolean }) {
+export function CatalogAvatar({
+  name,
+  colorKey,
+  iconUrl,
+  detail,
+  className
+}: CatalogAvatarProps & { detail?: boolean }) {
   const [failedUrl, setFailedUrl] = useState<string>()
   const image = iconUrl && iconUrl !== failedUrl ? iconUrl : null
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center overflow-hidden font-medium leading-none ${detail ? 'size-16 rounded-[14px] text-[34px]' : 'size-8 rounded-lg text-base'}`}
+      className={`grid shrink-0 place-items-center overflow-hidden font-medium leading-none ${detail ? 'size-16 rounded-[14px] text-[34px]' : 'size-8 rounded-lg text-base'} ${className ?? ''}`}
       style={image && !detail ? undefined : getCatalogAvatarStyle(colorKey)}>
       {image ? (
         <img
@@ -56,7 +63,7 @@ export function CatalogAvatar({ name, colorKey, iconUrl, detail }: CatalogAvatar
 //   'grid grid-cols-1 gap-4 @[620px]/catalog:grid-cols-2 @[960px]/catalog:grid-cols-3 @[1320px]/catalog:grid-cols-4'
 // export const catalogGridClass =
 //   'grid grid-cols-1 gap-4 @[560px]/catalog:grid-cols-2 @[840px]/catalog:grid-cols-3 @[1120px]/catalog:grid-cols-4'
-// [enterprise] 技能·连接器页卡片网格的唯一事实源（单一静态类常量，Tailwind 扫描器要求完整字符串，
+// [enterprise] 技能·扩展页卡片网格的唯一事实源（单一静态类常量，Tailwind 扫描器要求完整字符串，
 // 不可改为模板拼接）。引用方：OrgSkillCatalogView / SkillHubCatalogView / SkillCatalogView /
 // McpServersList(catalog 变体)。断点为容器查询（@container/catalog），与上方常量配套使用。
 // MEA: 2026-12-15 经用户确认，对齐 WorkBuddy 专家面板观感：改用 auto-fill 连续自适应，

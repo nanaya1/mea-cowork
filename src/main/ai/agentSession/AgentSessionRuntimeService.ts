@@ -33,6 +33,7 @@ import {
   Phase,
   ServicePhase
 } from '@main/core/lifecycle'
+import { engineerPreflightService, formatEngineerPreflightFailure } from '@main/enterprise/EngineerPreflightService'
 import { t } from '@main/i18n'
 import { topicNamingService } from '@main/services/TopicNamingService'
 import { getFullChromeWindowInfos } from '@main/utils/fullChromeWindows'
@@ -1701,6 +1702,7 @@ export class AgentSessionRuntimeService extends BaseService {
     }
     if (input.interactionWindowId) entry.interactionWindowId = input.interactionWindowId
 
+    let runtimeGatePassed = false
     const start = async (controller: NonNullable<AgentSessionRun['controller']>) => {
       try {
         this.clearIdleTimer(entry)
@@ -1722,6 +1724,14 @@ export class AgentSessionRuntimeService extends BaseService {
         }
 
         controller.enqueue({ type: 'start' })
+        const session = agentSessionService.getById(entry.sessionId)
+        const engineerPreflight = await engineerPreflightService.checkWithRuntime(
+          entry.agentId,
+          input.interactionWindowId ?? entry.interactionWindowId,
+          session.selectedMcpIds
+        )
+        if (!engineerPreflight.canRun) throw new Error(formatEngineerPreflightFailure(engineerPreflight))
+        runtimeGatePassed = true
         // A queued/autonomous handoff owns any chunks that arrived before this controller. The
         // state transition atomically transfers that buffer to this exact turn before admission.
         this.applyRuntimeStateEvent(entry, { type: 'flush-transition', turn })
@@ -1730,6 +1740,15 @@ export class AgentSessionRuntimeService extends BaseService {
         if (!connected || !this.isCurrentEntry(entry) || !this.isTurnLive(entry, turn)) return
         await this.admitTurn(entry, turn)
       } catch (error) {
+        if (!runtimeGatePassed) {
+          this.clearIdleTimer(entry)
+          this.applyRuntimeStateEvent(entry, {
+            type: 'reply-delivery-failed',
+            turn,
+            error: serializeError(error)
+          })
+          this.refreshIdleTimer(entry)
+        }
         controller.error(error)
       }
     }
