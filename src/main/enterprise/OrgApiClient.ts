@@ -50,7 +50,7 @@ export const ORG_SERVER_BASE_URL = resolveOrgServerBaseUrl()
 export const OFFICIAL_LOGIN_CONFIGURED = Boolean(import.meta.env.MAIN_VITE_OFFICIAL_LOGIN_URL?.trim())
 // MEA:enterprise-java-auth 认证不再回退官网或 OAuth。
 export const ORG_AUTH_MODE: OrgAuthMode =
-  (import.meta.env.MAIN_VITE_ORG_AUTH_MODE?.trim() as OrgAuthMode | undefined) ?? 'management-oauth'
+  (import.meta.env.MAIN_VITE_ORG_AUTH_MODE?.trim() as OrgAuthMode | undefined) ?? 'management-java'
 /* export const ORG_AUTH_MODE: OrgAuthMode = OFFICIAL_LOGIN_CONFIGURED
   ? ORG_SERVER_BASE_URL
     ? 'management-exchange'

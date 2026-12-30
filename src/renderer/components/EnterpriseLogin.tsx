@@ -9,17 +9,6 @@ export function EnterpriseLogin({ expired = false }: { expired?: boolean }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const oauth = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      await ipcApi.request('enterprise.login.start')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '企业 OAuth 登录失败')
-    } finally {
-      setBusy(false)
-    }
-  }
   const passwordLogin = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
