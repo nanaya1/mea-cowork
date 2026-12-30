@@ -15,6 +15,12 @@ export const entries: SettingsSearchEntry[] = [
   //   aliases: ['update', '更新']
   // },
   {
+    anchorId: 'mea-website',
+    titleKey: 'settings.about.meaWebsite.title',
+    groupKey: 'settings.about.label',
+    aliases: ['官网', '雪浪工匠官网', 'website', 'xuelangyun']
+  },
+  {
     anchorId: 'debug-tools',
     titleKey: 'settings.about.debug.title',
     groupKey: 'settings.about.label'
