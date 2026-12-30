@@ -252,6 +252,13 @@
       "when": 1797483103225,
       "tag": "0035_woozy_tusk",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798590265000,
+      "tag": "0036_remote_knowledge_upgrade_repair",
+      "breakpoints": true
     }
   ],
   "version": "7"
