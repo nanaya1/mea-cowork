@@ -178,7 +178,14 @@ function buildVirtualGroups<T extends ResourceListItemBase>(
   }
 
   if (view.sections.length > 0) {
-    const showSectionHeaders = view.sections.length > 1
+    const showSectionHeaders =
+      view.sections.length > 1 ||
+      view.sections.some(
+        (section) =>
+          Boolean(section.section.label) &&
+          section.groups.length > 0 &&
+          section.groups.every((group) => !group.group.label)
+      )
 
     for (const section of view.sections) {
       if (showSectionHeaders) {

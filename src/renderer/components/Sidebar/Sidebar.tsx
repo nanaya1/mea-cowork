@@ -267,17 +267,18 @@ export function Sidebar({
                 const collapsed = collapsedSections[section.id] ?? false
                 return (
                   <section key={section.id} aria-label={section.label}>
-                    <button
-                      type="button"
-                      aria-expanded={!collapsed}
-                      onClick={() =>
-                        section.collapsible &&
-                        setCollapsedSections((current) => ({ ...current, [section.id]: !collapsed }))
-                      }
-                      className="flex h-7 w-full items-center gap-1 px-3 font-medium text-[12px] text-muted-foreground [-webkit-app-region:no-drag]">
-                      <span>{section.label}</span>
-                      <ChevronDown size={12} className={cn('transition-transform', collapsed && '-rotate-90')} />
-                    </button>
+                    {section.collapsible !== false && (
+                      <button
+                        type="button"
+                        aria-expanded={!collapsed}
+                        onClick={() =>
+                          setCollapsedSections((current) => ({ ...current, [section.id]: !collapsed }))
+                        }
+                        className="flex h-7 w-full items-center gap-1 px-3 font-medium text-[12px] text-muted-foreground [-webkit-app-region:no-drag]">
+                        <span>{section.label}</span>
+                        <ChevronDown size={12} className={cn('transition-transform', collapsed && '-rotate-90')} />
+                      </button>
+                    )}
                     {!collapsed && section.content}
                     {!collapsed && !section.content && section.entries && (
                       <SidebarEntryList

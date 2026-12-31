@@ -478,7 +478,7 @@ describe('app Sidebar', () => {
     expect(mocks.closeTabs).toHaveBeenCalledWith(['tool'])
   })
 
-  it('supplies main navigation and both history groups without clearing favorites', () => {
+  it('supplies main navigation and the task history list without clearing favorites', () => {
     mocks.sidebarWidth = 180
     mocks.sidebarFavorites = [appFavorite('translate'), appFavorite('assistants')]
     mocks.topics = [{ id: 'topic-1', name: 'Release planning' }]
@@ -494,9 +494,9 @@ describe('app Sidebar', () => {
       'Knowledge Base'
     ])
     expect(getSidebarProps().navigationEntries?.every((entry) => entry.presentation === undefined)).toBe(true)
-    expect(getSidebarProps().sections?.map((section) => section.label)).toEqual(['Conversations', 'Tasks'])
+    expect(getSidebarProps().sections?.map((section) => section.label)).toEqual(['Tasks'])
     expect(getSidebarProps().sections?.[0]?.content).toBeDefined()
-    expect(getSidebarProps().sections?.[1]?.content).toBeDefined()
+    expect(getSidebarProps().sections?.[0]?.collapsible).toBe(false)
     expect(mocks.setSidebarFavorites).not.toHaveBeenCalled()
   })
 
@@ -541,41 +541,12 @@ describe('app Sidebar', () => {
     expect(mocks.openSettingsTab).not.toHaveBeenCalled()
   })
 
-  it('reuses or creates a conversation from the conversations + action', async () => {
-    const user = userEvent.setup()
-    mocks.useAssistantTopicsSource.reuseOrCreateTopic.mockResolvedValue({
-      topic: { id: 'topic-new', name: '' },
-      created: true
-    })
-
-    render(<Sidebar />)
-
-    const conversationContent = getSidebarProps().sections?.find((section) => section.id === 'conversations')?.content
-    render(conversationContent)
-    expect(screen.getByTestId('conversation-topic-list')).toHaveAttribute('data-on-new-topic', 'true')
-
-    await user.click(screen.getByRole('button', { name: 'new-conversation' }))
-
-    expect(mocks.useAssistantTopicsSource.reuseOrCreateTopic).toHaveBeenCalledWith(null)
-    expect(mocks.openAssistantConversationTab).toHaveBeenCalledWith('topic-new', 'chat.conversation.new')
-    expect(mocks.updateTab).not.toHaveBeenCalledWith('chat', expect.objectContaining({ url: '/app/new-task' }))
-  })
-
-  it('opens conversation and task history entries at their exact routes', async () => {
+  it('opens task history entries at their exact routes', async () => {
     const user = userEvent.setup()
     mocks.topics = [{ id: 'topic-1', name: 'Release planning' }]
     mocks.sessions = [{ id: 'session-1', name: 'Audit dependencies' }]
 
     render(<Sidebar />)
-
-    const conversationContent = getSidebarProps().sections?.find((section) => section.id === 'conversations')?.content
-    render(conversationContent)
-    const conversationList = screen.getByTestId('conversation-topic-list')
-    expect(conversationList).toHaveAttribute('data-show-header', 'false')
-    expect(conversationList).toHaveClass('bg-transparent')
-    expect(conversationList.parentElement).toHaveClass('[-webkit-app-region:no-drag]')
-    await user.click(screen.getByRole('button', { name: 'Release planning' }))
-    expect(mocks.openAssistantConversationTab).toHaveBeenLastCalledWith('topic-1', 'Release planning')
 
     const taskContent = getSidebarProps().sections?.find((section) => section.id === 'agent-tasks')?.content
     render(taskContent)

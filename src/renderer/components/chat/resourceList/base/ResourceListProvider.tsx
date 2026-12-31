@@ -243,7 +243,15 @@ function buildResourceListSections<T extends ResourceListItemBase>({
     if (rightOrder === undefined) return 1
     return leftOrder - rightOrder
   })
-  const showSectionHeaders = sectionEntries.length > 1
+  // Keep a section header when its only group has no label. This is needed for
+  // system-task sessions, whose group label is intentionally empty because the
+  // section name provides the visible context.
+  const showSectionHeaders =
+    sectionEntries.length > 1 ||
+    sectionEntries.some(
+      ({ section, groupSeeds: seededGroups }) =>
+        Boolean(section.label) && seededGroups.length > 0 && seededGroups.every((group) => !group.label)
+    )
 
   return sectionEntries.map(({ section, items, groupSeeds }) => {
     const collapsed = showSectionHeaders && Boolean(section.label) && collapsedIdSet.has(section.id)
