@@ -1,6 +1,6 @@
 import { BookOpen, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 
 import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
 import { useComposerToolLauncherController } from '@renderer/components/composer/ComposerToolRuntime'
@@ -37,7 +37,6 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const [search, setSearch] = useState('')
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
   const submenuLeaveTimerRef = useRef<number | null>(null)
-  const portalRef = useRef<HTMLDivElement>(null)
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
   const launchers = getLaunchers()
   const itemsByKind = useMemo(() => {
@@ -52,12 +51,8 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const triggerRef = useRef<HTMLButtonElement>(null)
   const visibleRows = rows.filter((row) => row.kind !== 'engineer' || engineerLauncherId)
   const menuWidth = 184
-  const openBelow = Boolean(anchorRect && anchorRect.top < 210)
   const submenuSide =
     anchorRect && anchorRect.left + menuWidth + 278 + 8 <= window.innerWidth ? 'right' : 'left'
-  const menuLeft = anchorRect
-    ? Math.min(Math.max(anchorRect.left, 8), window.innerWidth - menuWidth - 8)
-    : 0
 
   // Only kick off lazy data loading once per menu opening. `getLaunchers()` may
   // return a new array after every store update, so including it in this effect's
@@ -70,19 +65,6 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (triggerRef.current?.contains(target) || portalRef.current?.contains(target)) return
-      setOpen(false)
-      setActiveKind(null)
-    }
-    document.addEventListener('pointerdown', handleOutsidePointerDown)
-    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
-  }, [open])
-
   const openPanel = (kind: NewTaskAddMenuKind) => {
     unifiedPanelControl?.open({ launcherId: kind === 'engineer' ? engineerLauncherId : panelLauncherIds[kind], searchText: '' })
     inputAdapter?.focus()
@@ -91,43 +73,38 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   }
 
   const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
-  const portalStyle = openBelow
-    ? { left: menuLeft, top: (anchorRect?.bottom ?? 0) + 6 }
-    : { left: menuLeft, bottom: window.innerHeight - (anchorRect?.top ?? 0) + 6 }
-
   useEffect(() => () => {
     if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
   }, [])
 
   return (
-    <div
-      className="relative shrink-0"
+    <Popover open={open} onOpenChange={(nextOpen) => {
+      setOpen(nextOpen)
+      if (!nextOpen) setActiveKind(null)
+    }}>
+      <div
+        className="relative shrink-0"
       onPointerLeave={() => {
         if (!open) setActiveKind(null)
       }}>
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label="添加工程师、技能、连接器或附件"
-        aria-expanded={open}
-        className="flex size-[30px] items-center justify-center rounded-[10px] text-[#49636c] transition-colors hover:bg-[#f0f4f5] hover:text-[#087668]"
-        onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => {
-          setAnchorRect(triggerRef.current?.getBoundingClientRect() ?? null)
-          setOpen((value) => !value)
-          setActiveKind(null)
-        }}>
-        <Plus size={19} />
-      </button>
+        <PopoverTrigger asChild>
+          <button
+            ref={triggerRef}
+            type="button"
+            aria-label="添加工程师、技能、连接器或附件"
+            aria-expanded={open}
+            className="flex size-[30px] items-center justify-center rounded-[10px] text-[#49636c] transition-colors hover:bg-[#f0f4f5] hover:text-[#087668]"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={() => {
+              setAnchorRect(triggerRef.current?.getBoundingClientRect() ?? null)
+              setActiveKind(null)
+            }}>
+            <Plus size={19} />
+          </button>
+        </PopoverTrigger>
 
-      {open && anchorRect
-        ? createPortal(
-            <div
-              ref={portalRef}
-              onPointerDown={(event) => event.stopPropagation()}
-              className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
-              style={portalStyle}>
-          <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-[7px] shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
+        <PopoverContent side="top" align="start" sideOffset={6} surface="bare" className="overflow-visible p-0">
+          <div className="w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-[7px] shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
             <button
               type="button"
               className="flex h-[39px] w-full items-center gap-[9px] rounded-[9px] px-[11px] text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
@@ -219,10 +196,8 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               </div>
             ))}
           </div>
-            </div>,
-            document.body
-          )
-        : null}
-    </div>
+        </PopoverContent>
+      </div>
+    </Popover>
   )
 }
