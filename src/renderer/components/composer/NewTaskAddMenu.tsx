@@ -58,12 +58,16 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     ? Math.min(Math.max(anchorRect.left, 8), window.innerWidth - menuWidth - 8)
     : 0
 
+  // Only kick off lazy data loading once per menu opening. `getLaunchers()` may
+  // return a new array after every store update, so including it in this effect's
+  // dependency list can repeatedly call `prepare()` while the list is still empty.
   useEffect(() => {
     if (!open) return
-    if (itemsByKind.skill.length === 0) launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
-    if (itemsByKind.connector.length === 0) launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
-    if (itemsByKind.knowledge.length === 0) launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
-  }, [itemsByKind.connector.length, itemsByKind.knowledge.length, itemsByKind.skill.length, launchers, open])
+    launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
+    launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
+    launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const openPanel = (kind: NewTaskAddMenuKind) => {
     unifiedPanelControl?.open({ launcherId: kind === 'engineer' ? engineerLauncherId : panelLauncherIds[kind], searchText: '' })
