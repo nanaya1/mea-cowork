@@ -5,7 +5,7 @@ import useSWRInfinite from 'swr/infinite'
 import type * as z from 'zod'
 
 import { Button, ScrollArea } from '@cherrystudio/ui'
-import { rememberSkillHubDescription } from '@renderer/hooks/useSkillHubDescriptions'
+import { rememberSkillHubDescription, rememberSkillHubIcon } from '@renderer/hooks/useSkillHubDescriptions'
 import { useInstalledSkills, useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
@@ -86,6 +86,7 @@ export function SkillHubCatalogView({ search }: { search: string }) {
     try {
       const { exportConflicts } = await ipcApi.request('skill.skillhub.install', { id, version })
       rememberSkillHubDescription(item)
+      rememberSkillHubIcon(item)
       const title = hasSkillHubUpdate(installedSkill(id)?.sourceUrl, id, version)
         ? t('settings.skills.remote.updated')
         : t('settings.skills.installSuccess', { name })

@@ -16,6 +16,7 @@ import {
 } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { ResourceDeleteConfirmDialog } from '@renderer/components/resourceCatalog/dialogs/delete'
+import { useSkillHubIcons } from '@renderer/hooks/useSkillHubDescriptions'
 import type { useResourceCatalogController } from '@renderer/hooks/resourceCatalog'
 import { ipcApi } from '@renderer/ipc'
 import type { ResourceItem } from '@renderer/types/resourceCatalog'
@@ -158,6 +159,7 @@ export function SkillCatalogView({
   const [sourceFilter, setSourceFilter] = useState<SkillSourceFilter>('all')
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({})
   const resources = gridProps.resources.filter((resource): resource is SkillResource => resource.type === 'skill')
+  const skillHubIcons = useSkillHubIcons(resources.map((resource) => resource.raw))
   const iconSkillIds = useMemo(
     () =>
       gridProps.resources
@@ -292,7 +294,7 @@ export function SkillCatalogView({
                   <SkillCard
                     key={resource.id}
                     resource={resource}
-                    iconUrl={iconUrls[resource.id]}
+                    iconUrl={iconUrls[resource.id] ?? skillHubIcons[resource.id]}
                     onOpen={() => setSelected(resource)}
                     onDelete={() => gridProps.onDelete(resource)}
                   />

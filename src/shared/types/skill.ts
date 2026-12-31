@@ -225,6 +225,7 @@ export interface LocalSkill {
   /** English description; preferred over description when the app locale is English. */
   descriptionEn?: string
   filename: string
+  iconUrl?: string
 }
 
 export interface SystemSkillPlacement {

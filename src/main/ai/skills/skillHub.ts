@@ -80,22 +80,7 @@ export async function listSkillHub(query: Record<string, string | number>) {
   url.searchParams.set('pageSize', '48')
   for (const [key, value] of Object.entries(query)) if (value) url.searchParams.set(key, String(value))
   const page = skillHubPage.parse(await readJson(await request(url)))
-  const iconDirectory = new URL('../skill-icons/', url)
-  const publicIconPath = '/api/v1/public/skill-icons/'
-  for (const item of page.records) {
-    const icon = item.iconUrl ? URL.parse(item.iconUrl, url) : null
-    // SkillHub can return a public icon path without the reverse proxy prefix.
-    if (icon?.pathname.startsWith(publicIconPath)) {
-      icon.pathname = iconDirectory.pathname + icon.pathname.slice(publicIconPath.length)
-    }
-    item.iconUrl =
-      icon &&
-      icon.origin === iconDirectory.origin &&
-      icon.pathname.startsWith(iconDirectory.pathname) &&
-      /^[a-f0-9]{32}$/.test(icon.pathname.slice(iconDirectory.pathname.length))
-        ? icon.href
-        : undefined
-  }
+  for (const item of page.records) item.iconUrl = normalizeSkillHubIconUrl(item.iconUrl, url)
   return page
 }
 
@@ -104,7 +89,24 @@ export async function getSkillHubDetail(id: string) {
   if (!url) throw new Error('SkillHub is not configured')
   const item = skillHubItem.parse(await readJson(await request(url)))
   if (item.id !== id) throw new Error('Unexpected SkillHub skill')
+  item.iconUrl = normalizeSkillHubIconUrl(item.iconUrl, url)
   return item
+}
+
+function normalizeSkillHubIconUrl(value: string | undefined, url: URL): string | undefined {
+  const iconDirectory = new URL('../skill-icons/', url)
+  const publicIconPath = '/api/v1/public/skill-icons/'
+  const icon = value ? URL.parse(value, url) : null
+  // SkillHub can return a public icon path without the reverse proxy prefix.
+  if (icon?.pathname.startsWith(publicIconPath)) {
+    icon.pathname = iconDirectory.pathname + icon.pathname.slice(publicIconPath.length)
+  }
+  return icon &&
+    icon.origin === iconDirectory.origin &&
+    icon.pathname.startsWith(iconDirectory.pathname) &&
+    /^[a-f0-9]{32}$/.test(icon.pathname.slice(iconDirectory.pathname.length))
+    ? icon.href
+    : undefined
 }
 
 export async function withSkillHubPackages<T>(

@@ -4,7 +4,7 @@ import useSWR, { useSWRConfig } from 'swr'
 
 import { useDataChange, useInvalidateCache, useQuery } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
-import { useSkillHubDescriptions } from '@renderer/hooks/useSkillHubDescriptions'
+import { useSkillHubDescriptions, useSkillHubIcons } from '@renderer/hooks/useSkillHubDescriptions'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { searchSkills } from '@renderer/utils/skillSearch'
@@ -155,7 +155,8 @@ export function useInstalledSkills(agentId?: string, options: { enabled?: boolea
 function buildAvailableSkills(
   globalSkills: readonly InstalledSkill[],
   localSkills: readonly LocalSkill[],
-  locale?: string | null
+  locale?: string | null,
+  skillHubIcons: Readonly<Record<string, string>> = {}
 ) {
   const isEn = locale?.toLowerCase().startsWith('en') ?? false
   const seen = new Set<string>()
@@ -167,7 +168,8 @@ function buildAvailableSkills(
     available.push({
       name: getSkillDisplayName(skill, locale),
       description: getSkillDescription(skill, locale) ?? undefined,
-      filename: skill.folderName
+      filename: skill.folderName,
+      iconUrl: skillHubIcons[skill.id]
     })
   }
 
@@ -189,6 +191,7 @@ export function useAvailableSkills(agentId?: string, workdir?: string, options: 
   const { i18n } = useTranslation()
   const locale = i18n.resolvedLanguage ?? i18n.language
   const installed = useInstalledSkills(agentId, { enabled })
+  const skillHubIcons = useSkillHubIcons(installed.skills)
   const [localSkills, setLocalSkills] = useState<LocalSkill[]>([])
   const [localLoading, setLocalLoading] = useState(false)
   const [localError, setLocalError] = useState<string | null>(null)
@@ -255,8 +258,8 @@ export function useAvailableSkills(agentId?: string, workdir?: string, options: 
   }, [refreshInstalledSkills, refreshLocalSkills])
 
   const skills = useMemo(
-    () => buildAvailableSkills(installed.skills, localSkills, locale),
-    [installed.skills, localSkills, locale]
+    () => buildAvailableSkills(installed.skills, localSkills, locale, skillHubIcons),
+    [installed.skills, localSkills, locale, skillHubIcons]
   )
   const isInitialLocalLoad = enabled && Boolean(workdir) && loadedLocalSkillsWorkdir !== workdir
 
