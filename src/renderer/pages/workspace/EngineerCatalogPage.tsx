@@ -1066,29 +1066,6 @@ export default function EngineerCatalogPage() {
     }
   }
 
-  const repairEngineer = async () => {
-    if (!selectedProfile || busyId !== null) return
-    const profile = selectedProfile
-    setBusyId(profile.officialId)
-    try {
-      await catalog.update({
-        id: profile.officialId,
-        version: profile.currentVersion,
-        contentHash: profile.currentContentHash,
-        targetVersion: profile.currentVersion,
-        targetContentHash: profile.currentContentHash,
-        purpose: 'repair'
-      })
-      await refetchAgents()
-      await refreshSelectedPreflight(profile.agentId)
-      toast.success('工程师资源已修复')
-    } catch (cause) {
-      toast.error(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setBusyId(null)
-    }
-  }
-
   const confirmConnectorAction = async () => {
     if (!connectorAction) return
     const { kind, server } = connectorAction
@@ -1489,7 +1466,6 @@ export default function EngineerCatalogPage() {
           if (selectedProfile) void handleToggle(selectedProfile.agentId, enabled)
         }}
         onUpdate={() => void handleDetailAction()}
-        onRepair={selectedRecruited ? () => void repairEngineer() : undefined}
         onUpdateSkill={selectedRecruited ? (skill) => void handleSkillUpdate(skill) : undefined}
         onGuideAction={(question) => {
           if (detail) void handleGuideAction(detail, question)

@@ -206,7 +206,6 @@ type EngineerDetailDialogProps = {
   onUse?: () => void
   onToggle?: (enabled: boolean) => void
   onUpdate?: () => void
-  onRepair?: () => void
   onUpdateSkill?: (skill: EngineerSkill) => void
   onGuideAction?: (question: string) => void
   onOpenConnectorSettings?: (localResourceId?: string) => void
@@ -247,7 +246,6 @@ export function EngineerDetailDialog({
   onUse,
   onToggle,
   onUpdate,
-  onRepair,
   onUpdateSkill,
   onGuideAction,
   onOpenConnectorSettings,
@@ -554,11 +552,6 @@ export function EngineerDetailDialog({
               {!loading && detail ? (
                 <DialogFooter className="min-h-[60px] flex-row flex-wrap items-center justify-between gap-[9px] border-border-subtle border-t px-[23px] py-[15px]">
                   <div className="flex items-center gap-1">
-                    {recruited && onRepair ? (
-                      <Button variant="outline" size="sm" disabled={busy} onClick={onRepair}>
-                        修复资源
-                      </Button>
-                    ) : null}
                     {recruited && onManageMemory ? (
                       <Button variant="ghost" size="sm" onClick={onManageMemory}>
                         <Brain className="size-4" />
