@@ -34,8 +34,9 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const [activeKind, setActiveKind] = useState<NewTaskAddMenuKind | null>(null)
   const [search, setSearch] = useState('')
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
+  const submenuLeaveTimerRef = useRef<number | null>(null)
   const preparedRef = useRef(false)
-  const { getLaunchers } = useComposerToolLauncherController()
+  const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
   const launchers = getLaunchers()
   const itemsByKind = useMemo(() => {
     const find = (id: string) => launchers.find((launcher) => launcher.id === id)
@@ -83,6 +84,10 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
 
   const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
 
+  useEffect(() => () => {
+    if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
+  }, [])
+
   return (
     <div
       className="relative shrink-0"
@@ -115,7 +120,12 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               type="button"
               className="flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
               onClick={() => {
-                unifiedPanelControl?.open({ launcherId: ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id })
+                const attachmentLauncher = launchers.find((launcher) => launcher.id === ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id)
+                if (attachmentLauncher) {
+                  dispatchLauncher(attachmentLauncher, { source: 'popover', inputAdapter })
+                } else {
+                  unifiedPanelControl?.open({ launcherId: ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id })
+                }
                 inputAdapter?.focus()
                 setOpen(false)
               }}>
@@ -142,7 +152,14 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                 </button>
 
                 {activeKind === kind ? (
-                  <div className={cn(
+                  <div
+                    onMouseEnter={() => {
+                      if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
+                    }}
+                    onMouseLeave={() => {
+                      submenuLeaveTimerRef.current = window.setTimeout(() => setActiveKind(null), 120)
+                    }}
+                    className={cn(
                     'absolute bottom-[-1px] flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] flex-col gap-2 overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
                     submenuSide === 'right' ? 'left-[calc(100%+4px)]' : 'right-[calc(100%+4px)]'
                   )}>
