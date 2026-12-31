@@ -63,7 +63,7 @@ export function useOrgAccountSession(enabled = true) {
   }, [enabled, reload])
 
   const runAction = useCallback(
-    async (action: OrgSessionAction) => {
+    async (action: OrgSessionAction, withConfirmation = false) => {
       const requestId = ++requestRef.current
       setPendingAction(action)
       try {
@@ -71,7 +71,17 @@ export function useOrgAccountSession(enabled = true) {
           // 登录返回 authorizationUrl；状态由主进程在回调完成后广播
           await ipcApi.request('enterprise.login.start')
         } else {
-          const result = await ipcApi.request('enterprise.session.logout')
+          const result = withConfirmation
+            ? await ipcApi.request('enterprise.session.logout_with_confirmation', {
+                logoutLabel: t('settings.provider.org_service.logout'),
+                cancelLabel: t('common.cancel')
+              })
+            : await ipcApi.request('enterprise.session.logout')
+          if (result.state === 'cancelled') return
+          if (result.state === 'stop-failed') {
+            toast.error(t('settings.provider.org_service.logout_stop_failed'))
+            return
+          }
           if (result.state !== 'switching') applyStatus(await ipcApi.request('enterprise.status.get'))
           if (result.revocationWarning) toast.warning(result.revocationWarning)
         }
@@ -97,7 +107,10 @@ export function useOrgAccountSession(enabled = true) {
     loadState,
     reload,
     login: useCallback(() => runAction('login'), [runAction]),
-    logout: useCallback(() => runAction('logout'), [runAction]),
+    logout: useCallback(
+      (options?: { withConfirmation: boolean }) => runAction('logout', options?.withConfirmation),
+      [runAction]
+    ),
     // [enterprise] C3
     orgUnavailable,
     isLoggingIn: pendingAction === 'login',

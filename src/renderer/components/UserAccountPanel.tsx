@@ -14,10 +14,12 @@ import { HelpMenu } from './layout/HelpMenu'
 
 export function UserAccountPanel({
   displayName,
+  onOpenAccountDetails,
   onRequestClose,
   children
 }: {
   displayName?: string
+  onOpenAccountDetails?: () => void
   onRequestClose?: () => void
   children?: ReactNode
 }) {
@@ -29,7 +31,8 @@ export function UserAccountPanel({
 
   const handleOpenAccountDetails = () => {
     onRequestClose?.()
-    openSettingsTab('/settings/profile')
+    if (onOpenAccountDetails) onOpenAccountDetails()
+    else openSettingsTab('/settings/profile')
   }
 
   const handleOpenSettings = () => {

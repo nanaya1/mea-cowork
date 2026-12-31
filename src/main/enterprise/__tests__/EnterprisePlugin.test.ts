@@ -1,3 +1,5 @@
+import { MockApplicationUtils } from '@test-mocks/main/application'
+import { dialog } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OrgVerificationStatus } from '../OrgAuthManager'
@@ -129,6 +131,7 @@ vi.mock('../OrgKnowledgeService', () => ({
 import { application } from '@application'
 import { BaseService } from '@main/core/lifecycle'
 import { WindowType } from '@main/core/window/types'
+import { enterpriseHandlers } from '@main/ipc/handlers/enterprise'
 
 import {
   getProfileLaunchContext,
@@ -171,6 +174,127 @@ function runningWork() {
     }
   }
 }
+
+describe('Enterprise sidebar logout confirmation', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    MockApplicationUtils.resetServices()
+    BaseService.resetInstances()
+  })
+
+  function setup(generating: boolean, uploading: boolean) {
+    const plugin = new EnterprisePlugin()
+    const status = { phase: 'signed-in', generation: 1 }
+    const holdStreams = { dispose: vi.fn() }
+    const holdUploads = { dispose: vi.fn() }
+    const streams = {
+      pause: vi.fn(() => holdStreams),
+      listActiveWork: vi.fn(() => (generating ? [{ id: 'generation' }] : [])),
+      cancelActiveWork: vi.fn(async () => {})
+    }
+    const uploads = {
+      pauseNewUploads: vi.fn(() => holdUploads),
+      hasActiveUploads: vi.fn(() => uploading),
+      cancelActiveUploads: vi.fn(async () => {})
+    }
+    const logout = vi.fn(async () => ({ state: 'switching', revocationWarning: null }))
+    Object.assign(plugin.auth, { getStatus: () => status, logout })
+    const parent = { isDestroyed: () => false }
+    const services: Record<string, unknown> = {
+      EnterprisePlugin: plugin,
+      AiStreamManager: streams,
+      FileIntakeService: uploads,
+      PreferenceService: { get: () => 'zh-CN' },
+      WindowManager: { getWindow: () => parent }
+    }
+    for (const [name, service] of Object.entries(services)) MockApplicationUtils.setService(name, service)
+    const prompt = Promise.withResolvers<Electron.MessageBoxReturnValue>()
+    const showMessageBox = vi.spyOn(dialog, 'showMessageBox').mockImplementation(() => prompt.promise)
+    const requestLogout = () =>
+      enterpriseHandlers['enterprise.session.logout_with_confirmation'](
+        { logoutLabel: 'Sign out', cancelLabel: 'Cancel' },
+        { senderId: 'main-window' }
+      )
+    return { requestLogout, status, prompt, showMessageBox, logout, parent, streams, uploads, holdStreams, holdUploads }
+  }
+
+  it.each([
+    [false, false, '退出 雪浪工匠 登录？'],
+    [true, false, '退出登录将停止当前生成。'],
+    [false, true, '退出登录将中止当前上传。'],
+    [true, true, '退出登录将停止当前生成并中止上传。']
+  ] as const)('shows the native prompt for generation=%s and upload=%s', async (generating, uploading, message) => {
+    const h = setup(generating, uploading)
+    const result = h.requestLogout()
+
+    expect(h.showMessageBox).toHaveBeenCalledExactlyOnceWith(h.parent, {
+      type: 'question',
+      title: 'Sign out',
+      message,
+      buttons: ['Cancel', generating || uploading ? '停止并退出登录' : 'Sign out'],
+      defaultId: 0,
+      cancelId: 0
+    })
+    expect(h.streams.pause).toHaveBeenCalledBefore(h.showMessageBox)
+    expect(h.uploads.pauseNewUploads).toHaveBeenCalledBefore(h.showMessageBox)
+    expect(h.logout).not.toHaveBeenCalled()
+    expect(h.streams.cancelActiveWork).not.toHaveBeenCalled()
+    expect(h.uploads.cancelActiveUploads).not.toHaveBeenCalled()
+
+    h.prompt.resolve({ response: 0, checkboxChecked: false })
+    await expect(result).resolves.toEqual({ state: 'cancelled', revocationWarning: null })
+    expect(h.holdStreams.dispose).toHaveBeenCalledOnce()
+    expect(h.holdUploads.dispose).toHaveBeenCalledOnce()
+    expect(h.logout).not.toHaveBeenCalled()
+    expect(h.streams.cancelActiveWork).not.toHaveBeenCalled()
+    expect(h.uploads.cancelActiveUploads).not.toHaveBeenCalled()
+  })
+
+  it('waits for confirmed work to stop before logging out once', async () => {
+    const h = setup(true, true)
+    const uploadStopped = Promise.withResolvers<void>()
+    h.uploads.cancelActiveUploads.mockReturnValueOnce(uploadStopped.promise)
+    const result = h.requestLogout()
+
+    await expect(h.requestLogout()).resolves.toMatchObject({ state: 'cancelled' })
+    h.prompt.resolve({ response: 1, checkboxChecked: false })
+    await h.prompt.promise
+    expect(h.showMessageBox).toHaveBeenCalledOnce()
+    expect(h.streams.cancelActiveWork).toHaveBeenCalledOnce()
+    expect(h.uploads.cancelActiveUploads).toHaveBeenCalledOnce()
+    expect(h.logout).not.toHaveBeenCalled()
+    expect(h.holdUploads.dispose).not.toHaveBeenCalled()
+
+    uploadStopped.resolve()
+    await expect(result).resolves.toEqual({ state: 'switching', revocationWarning: null })
+    expect(h.logout).toHaveBeenCalledOnce()
+    expect(h.holdUploads.dispose).toHaveBeenCalledOnce()
+    expect(h.holdStreams.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('discards approval after the account generation changes', async () => {
+    const h = setup(true, true)
+    const result = h.requestLogout()
+    h.status.generation += 1
+    h.prompt.resolve({ response: 1, checkboxChecked: false })
+
+    await expect(result).resolves.toMatchObject({ state: 'cancelled' })
+    expect(h.logout).not.toHaveBeenCalled()
+    expect(h.streams.cancelActiveWork).not.toHaveBeenCalled()
+    expect(h.uploads.cancelActiveUploads).not.toHaveBeenCalled()
+  })
+
+  it('keeps the account signed in when work cannot be stopped', async () => {
+    const h = setup(false, true)
+    h.uploads.cancelActiveUploads.mockRejectedValueOnce(new Error('Unable to stop upload'))
+    const result = h.requestLogout()
+    h.prompt.resolve({ response: 1, checkboxChecked: false })
+
+    await expect(result).resolves.toMatchObject({ state: 'stop-failed' })
+    expect(h.logout).not.toHaveBeenCalled()
+    expect(h.holdUploads.dispose).toHaveBeenCalledOnce()
+  })
+})
 
 describe('EnterprisePlugin account verification lifecycle', () => {
   let plugin: EnterprisePlugin

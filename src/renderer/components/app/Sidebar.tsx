@@ -1,9 +1,10 @@
 import { arrayMove } from '@dnd-kit/sortable'
-import { CalendarClock, Plus, Puzzle, Shapes, Wrench } from 'lucide-react'
-import type { Ref } from 'react'
+import { CalendarClock, LogIn, LogOut, Plus, Puzzle, Shapes, Wrench } from 'lucide-react'
+import type { ReactElement, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Button, Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 import { usePersistCache } from '@data/hooks/useCache'
 import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
@@ -38,7 +39,9 @@ import {
 import { cn } from '@renderer/utils/style'
 import { APP_NAME } from '@shared/utils/constants'
 
+import { ClientUpdateButton } from '../ClientUpdateButton'
 import { GlobalSearchButton, SidebarCollapseButton, SidebarShellActions } from '../layout/ShellTabBarActions'
+import { NotificationCenterButton } from '../NotificationCenter'
 import type { ResolvedSidebarEntry } from '../Sidebar'
 import {
   getSidebarDisplayWidth,
@@ -48,6 +51,7 @@ import {
   type SidebarUser,
   type SidebarVisibleLayout
 } from '../Sidebar'
+import { UserAccountPanel } from '../UserAccountPanel'
 import UserPopup from '../UserPopup'
 import { resolveSidebarEntry, type SidebarVariantContext } from './sidebarVariants'
 
@@ -75,7 +79,6 @@ export default function Sidebar({
 }) {
   const { t } = useTranslation()
   const [userName] = usePreference('app.user.name')
-  const [avatarPreference] = usePreference('app.user.avatar')
   const {
     favorites,
     appFavorites,
@@ -140,27 +143,50 @@ export default function Sidebar({
 
   // User avatar
   const avatar = useAvatar()
-  const { status: orgStatus } = useOrgAccountSession()
-  const signedInDisplayName = orgStatus?.phase === 'signed-in' ? orgStatus.displayName?.trim() : undefined
+  const { status: orgStatus, logout, isLoggingOut } = useOrgAccountSession()
+  const signedIn = orgStatus?.phase === 'signed-in'
+  const signedInDisplayName = signedIn ? orgStatus.displayName?.trim() : undefined
   const sidebarDisplayName =
     signedInDisplayName || userName || t('chat.user', { defaultValue: t('export.user', { defaultValue: 'User' }) })
+  const layout = getSidebarLayout(activeSidebarWidth)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const closeUserMenu = useCallback(() => setUserMenuOpen(false), [])
+
+  useEffect(() => {
+    if (!userMenuOpen) return
+    window.addEventListener('blur', closeUserMenu)
+    return () => window.removeEventListener('blur', closeUserMenu)
+  }, [closeUserMenu, userMenuOpen])
+
+  const openAccountDetails = () => {
+    closeUserMenu()
+    void UserPopup.show()
+  }
+
+  const requestLogout = () => {
+    closeUserMenu()
+    void logout({ withConfirmation: true })
+  }
+
+  const renderUserTrigger = (trigger: ReactElement) => <PopoverTrigger asChild>{trigger}</PopoverTrigger>
   const sidebarUser = useMemo<SidebarUser>(
     () => ({
       name: sidebarDisplayName,
       description: signedInDisplayName ? undefined : t('workspace.localUser'),
-      avatar:
-        signedInDisplayName && !avatarPreference ? signedInDisplayName.slice(0, 1).toUpperCase() : avatar || undefined,
-      onClick: () => UserPopup.show(),
-      settingsLabel: t('settings.title'),
-      onSettingsClick: () => openSettingsTab()
+      avatar: avatar || undefined,
+      action: (
+        <>
+          {layout === 'full' && <ClientUpdateButton placement="top" />}
+          <NotificationCenterButton />
+        </>
+      )
     }),
-    [avatar, avatarPreference, sidebarDisplayName, signedInDisplayName, t]
+    [avatar, layout, sidebarDisplayName, signedInDisplayName, t]
   )
   const sidebarLogo = useMemo(() => <img src={AppLogo} alt="" className="h-full w-full object-cover" />, [])
 
   // Floating sidebar (hover reveal when hidden)
   const [hoverVisible, setHoverVisible] = useState(false)
-  const layout = getSidebarLayout(activeSidebarWidth)
 
   // Menu items
   const pathname = activeTab?.url || '/'
@@ -537,6 +563,7 @@ export default function Sidebar({
     title: APP_NAME,
     logo: sidebarLogo,
     user: sidebarUser,
+    renderUserTrigger,
     actions: (footerLayout: SidebarVisibleLayout, onOverlayOpenChange?: (open: boolean) => void) => (
       <SidebarShellActions
         layout={footerLayout}
@@ -575,25 +602,61 @@ export default function Sidebar({
           )}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
-        <UISidebar
-          width={activeSidebarWidth}
-          setWidth={setSidebarWidth}
-          showHeader={isMac && !showBrandInTitleBar}
-          onHoverChange={setHoverVisible}
-          onResizePreview={setPreviewSidebarWidth}
-          {...sidebarProps}
-        />
-      </div>
-      {hoverVisible && layout === 'hidden' && (
-        <UISidebar
-          width={activeSidebarWidth}
-          setWidth={setSidebarWidth}
-          isFloating
-          onDismiss={() => setHoverVisible(false)}
-          {...sidebarProps}
-        />
-      )}
+      <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
+        <div className="min-h-0 flex-1">
+          <UISidebar
+            width={activeSidebarWidth}
+            setWidth={setSidebarWidth}
+            showHeader={isMac && !showBrandInTitleBar}
+            onHoverChange={setHoverVisible}
+            onResizePreview={setPreviewSidebarWidth}
+            {...sidebarProps}
+          />
+        </div>
+        {(hoverVisible || userMenuOpen) && layout === 'hidden' && (
+          <UISidebar
+            width={activeSidebarWidth}
+            setWidth={setSidebarWidth}
+            isFloating
+            onDismiss={() => setHoverVisible(false)}
+            {...sidebarProps}
+          />
+        )}
+        {userMenuOpen && (
+          <PopoverContent
+            aria-label={t('sidebar.account_menu')}
+            align="start"
+            side="top"
+            sideOffset={8}
+            className="w-56 rounded-md p-0">
+            <UserAccountPanel
+              displayName={sidebarDisplayName}
+              onOpenAccountDetails={openAccountDetails}
+              onRequestClose={closeUserMenu}>
+              {(signedIn || orgStatus?.phase === 'signed-out' || isLoggingOut) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  loading={isLoggingOut}
+                  className="h-8 min-h-8 w-full justify-start gap-2 rounded-md bg-transparent px-2 py-0 text-[13px] text-foreground leading-5"
+                  onClick={signedIn ? requestLogout : openAccountDetails}>
+                  {signedIn || isLoggingOut ? (
+                    <LogOut className="!text-muted-foreground size-4" aria-hidden />
+                  ) : (
+                    <LogIn className="!text-muted-foreground size-4" aria-hidden />
+                  )}
+                  <span className="min-w-0 flex-1 text-left">
+                    {signedIn || isLoggingOut
+                      ? t('settings.provider.org_service.logout')
+                      : t('settings.provider.org_service.login')}
+                  </span>
+                </Button>
+              )}
+            </UserAccountPanel>
+          </PopoverContent>
+        )}
+      </Popover>
       {feedbackDialogMounted ? (
         <Suspense fallback={null}>
           <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />

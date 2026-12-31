@@ -62,6 +62,22 @@ describe('enterprise Java session', () => {
     expect(result.current.status).toEqual(signedIn)
   })
 
+  it('keeps the current account when native logout confirmation is cancelled', async () => {
+    mocks.request.mockResolvedValueOnce(signedIn)
+    const { result } = renderHook(() => useOrgAccountSession())
+    await waitFor(() => expect(result.current.status).toEqual(signedIn))
+    mocks.request.mockClear().mockResolvedValueOnce({ state: 'cancelled', revocationWarning: null })
+
+    await act(() => result.current.logout({ withConfirmation: true }))
+
+    expect(result.current.status).toEqual(signedIn)
+    expect(result.current.isLoggingOut).toBe(false)
+    expect(mocks.request).toHaveBeenCalledExactlyOnceWith('enterprise.session.logout_with_confirmation', {
+      logoutLabel: expect.any(String),
+      cancelLabel: expect.any(String)
+    })
+  })
+
   it('discards a late resource availability result after switching identity', async () => {
     const previous = deferred<{ unavailable: boolean }>()
     mocks.request.mockResolvedValueOnce(signedOut).mockReturnValueOnce(previous.promise)

@@ -728,9 +728,13 @@ customizations:
     title: Preserve MEA sidebar and top-navigation behavior
     owner: renderer
     behavior: Treat meacowork as the sole product baseline for left sidebar and top navigation; keep detail-page sidebar rules, MEA session/topic resource-list placement, and clear the conversation highlight when switching to a task.
+    # 企业版侧栏账号区沿用 2.2.3 的弹出菜单、通知入口和更新入口。主进程按生成和上传状态显示原生退出确认框，确认后进入企业注销流程。
     touchpoints:
       - src/renderer/components/app/Sidebar.tsx
       - src/renderer/components/Sidebar/Sidebar.tsx
+      - src/renderer/components/UserAccountPanel.tsx
+      - src/main/enterprise/EnterprisePlugin.ts
+      - src/main/ipc/handlers/enterprise.ts
       - src/renderer/utils/detailPage.ts
       - src/renderer/pages/home/HomePage.tsx
       - src/renderer/pages/home/Tabs/components/Topics.tsx

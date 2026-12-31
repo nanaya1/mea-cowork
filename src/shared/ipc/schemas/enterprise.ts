@@ -163,6 +163,13 @@ export const enterpriseRequestSchemas = {
       revocationWarning: z.string().nullable()
     })
   }),
+  'enterprise.session.logout_with_confirmation': defineRoute({
+    input: z.strictObject({ logoutLabel: z.string().min(1), cancelLabel: z.string().min(1) }),
+    output: z.strictObject({
+      state: z.enum(['switching', 'signed-out', 'cancelled', 'stop-failed']),
+      revocationWarning: z.string().nullable()
+    })
+  }),
   'enterprise.skills.list': defineRoute({
     // force: UI 手动刷新时穿透主进程目录 TTL 缓存；默认空对象兼容旧窗口的无参调用
     input: z.strictObject({ force: z.boolean().optional() }).default({}),

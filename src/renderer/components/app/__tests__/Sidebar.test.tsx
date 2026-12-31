@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -69,6 +69,7 @@ const mocks = vi.hoisted(() => ({
   setSidebarFavorites: vi.fn(() => Promise.resolve()),
   reorderMiniAppsByStatus: vi.fn(() => Promise.resolve()),
   showUserPopup: vi.fn(),
+  logout: vi.fn(async () => {}),
   showSearchPopup: vi.fn(),
   sidebarWidth: 50,
   tabs: [] as FakeTab[],
@@ -93,6 +94,8 @@ const mocks = vi.hoisted(() => ({
     role: null
   } as EnterpriseStatus
 }))
+
+vi.unmock('@cherrystudio/ui')
 
 vi.mock('@data/hooks/useCache', () => ({
   usePersistCache: () => {
@@ -146,11 +149,11 @@ vi.mock('@renderer/hooks/useAssistant', () => ({
 }))
 
 vi.mock('@renderer/hooks/useAvatar', () => ({
-  default: () => undefined
+  default: () => 'local-avatar.svg'
 }))
 
 vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
-  useOrgAccountSession: () => ({ status: mocks.orgStatus })
+  useOrgAccountSession: () => ({ status: mocks.orgStatus, logout: mocks.logout, isLoggingOut: false })
 }))
 
 vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: mocks.toolbox }))
@@ -327,7 +330,7 @@ vi.mock('../../Sidebar', async (importOriginal) => {
     MiniAppIcon: () => null,
     Sidebar: (props: SidebarProps) => {
       mocks.sidebarProps.push(props)
-      return null
+      return props.user ? props.renderUserTrigger?.(<button type="button">{props.user.name}</button>) : null
     }
   }
 })
@@ -607,8 +610,42 @@ describe('app Sidebar', () => {
     expect(getSidebarProps().user).toMatchObject({
       name: displayName?.trim() || 'JD',
       description: displayName?.trim() ? undefined : 'Local user',
-      avatar: displayName?.trim()[0] || undefined
+      avatar: 'local-avatar.svg'
     })
+  })
+
+  it('opens the sidebar account menu and keeps enterprise profile and logout actions available', async () => {
+    mocks.orgStatus = { ...mocks.orgStatus, phase: 'signed-in', authMode: 'management-java', displayName: '企业用户' }
+    const user = userEvent.setup()
+    render(<Sidebar />)
+
+    const trigger = screen.getByRole('button', { name: '企业用户' })
+    await user.click(trigger)
+    const menu = within(screen.getByLabelText('sidebar.account_menu'))
+    expect(menu.getByRole('button', { name: 'settings.appearance.title' })).toBeVisible()
+    expect(menu.getByRole('button', { name: 'help.title' })).toBeVisible()
+    expect(menu.getByRole('button', { name: /common.settings/ })).toBeVisible()
+    expect(menu.getByRole('button', { name: 'settings.provider.org_service.logout' })).toBeVisible()
+    expect(mocks.showUserPopup).not.toHaveBeenCalled()
+    expect(mocks.logout).not.toHaveBeenCalled()
+
+    await user.click(menu.getByRole('button', { name: 'settings.general.user_name.label' }))
+    expect(mocks.showUserPopup).toHaveBeenCalledOnce()
+    expect(screen.queryByLabelText('sidebar.account_menu')).not.toBeInTheDocument()
+  })
+
+  it('requests native confirmation before signing out from the account menu', async () => {
+    mocks.orgStatus = { ...mocks.orgStatus, phase: 'signed-in', authMode: 'management-java', displayName: '企业用户' }
+    const user = userEvent.setup()
+    render(<Sidebar />)
+
+    await user.click(screen.getByRole('button', { name: '企业用户' }))
+    const logoutLabel = 'settings.provider.org_service.logout'
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'sidebar.account_menu' })).getByRole('button', { name: logoutLabel })
+    )
+    expect(mocks.logout).toHaveBeenCalledExactlyOnceWith({ withConfirmation: true })
+    expect(screen.queryByRole('dialog', { name: 'sidebar.account_menu' })).not.toBeInTheDocument()
   })
 
   it('puts the brand beside the macOS title bar actions only in fullscreen', () => {

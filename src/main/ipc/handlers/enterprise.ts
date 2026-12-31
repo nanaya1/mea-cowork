@@ -37,6 +37,10 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   },
   'enterprise.login.start': async () => application.get('EnterprisePlugin').auth.startLogin(),
   'enterprise.session.logout': async () => application.get('EnterprisePlugin').auth.logout(),
+  'enterprise.session.logout_with_confirmation': async (labels, { senderId }) => {
+    const parent = senderId ? application.get('WindowManager').getWindow(senderId) : undefined
+    return application.get('EnterprisePlugin').logoutWithConfirmation(labels, parent)
+  },
   // [enterprise] installedSlugs：随目录返回已装状态（对话框据此标记「已安装」）
   // force：UI 手动刷新穿透目录 TTL 缓存
   'enterprise.skills.list': async ({ force }) => {

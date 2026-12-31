@@ -1,12 +1,13 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-// import { dialog } from 'electron'
+import type { BrowserWindow, MessageBoxOptions } from 'electron'
+import { dialog } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { BaseService, DependsOn, type Disposable, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import {
   closeProfileBootstrapWindows,
   confirmProfileClaim,
@@ -27,6 +28,7 @@ import {
   profileBusinessAccessGate,
   validateExistingProfilePath
 } from '@main/core/profiles'
+import { t } from '@main/i18n'
 
 // eslint-disable-next-line barrel/closed
 import { showProfileRecoveryChoice } from '../core/profiles/ProfileSwitchCoordinator'
@@ -56,6 +58,7 @@ export class EnterprisePlugin extends BaseService {
   readonly knowledge: OrgKnowledgeService
   private readonly modelConfigSync = new CoworkModelConfigSync()
   private modelConfigSyncTask: Promise<boolean> | null = null
+  private logoutConfirmationPending = false
 
   constructor() {
     super()
@@ -203,6 +206,62 @@ export class EnterprisePlugin extends BaseService {
     for (const outcome of outcomes) {
       if (outcome.status === 'rejected')
         logger.warn('Could not cancel revoked account work', { error: String(outcome.reason) })
+    }
+  }
+
+  async logoutWithConfirmation(labels: { logoutLabel: string; cancelLabel: string }, parent?: BrowserWindow) {
+    const cancelled = { state: 'cancelled', revocationWarning: null } as const
+    const { phase, generation } = this.auth.getStatus()
+    if (this.logoutConfirmationPending || phase !== 'signed-in' || parent?.isDestroyed()) return cancelled
+
+    const streams = application.get('AiStreamManager')
+    const uploads = application.get('FileIntakeService')
+    const isCurrentSession = () => {
+      const current = this.auth.getStatus()
+      return current.phase === 'signed-in' && current.generation === generation && !application.isQuitting
+    }
+    this.logoutConfirmationPending = true
+    let streamHold: Disposable | undefined
+    let uploadHold: Disposable | undefined
+    try {
+      streamHold = streams.pause('profile-switch')
+      uploadHold = uploads.pauseNewUploads()
+      const generating = streams.listActiveWork().length > 0
+      const uploading = uploads.hasActiveUploads()
+      let messageKey = 'dialog.personal_profile.confirm_signout'
+      if (generating && uploading) messageKey = 'dialog.personal_profile.confirm_signout_work'
+      else if (generating) messageKey = 'dialog.personal_profile.confirm_signout_generation'
+      else if (uploading) messageKey = 'dialog.personal_profile.confirm_signout_upload'
+
+      const options: MessageBoxOptions = {
+        type: 'question',
+        title: labels.logoutLabel,
+        message: t(messageKey),
+        buttons: [
+          labels.cancelLabel,
+          generating || uploading ? t('dialog.personal_profile.stop_and_signout') : labels.logoutLabel
+        ],
+        defaultId: 0,
+        cancelId: 0
+      }
+      const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options))
+      if (response !== 1 || parent?.isDestroyed() || !isCurrentSession()) return cancelled
+
+      const results = await Promise.allSettled([
+        generating ? streams.cancelActiveWork('profile-switch') : undefined,
+        uploading ? uploads.cancelActiveUploads() : undefined
+      ])
+      const failure = results.find((result) => result.status === 'rejected')
+      if (failure) {
+        logger.warn('Could not stop the current work for sign-out', { error: failure.reason })
+        return { state: 'stop-failed', revocationWarning: null } as const
+      }
+      if (!isCurrentSession()) return cancelled
+      return await this.auth.logout()
+    } finally {
+      uploadHold?.dispose()
+      streamHold?.dispose()
+      this.logoutConfirmationPending = false
     }
   }
 
