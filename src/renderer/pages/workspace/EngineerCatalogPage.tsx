@@ -172,9 +172,12 @@ function getLocalEngineerVersion(agent: AgentEntity): string {
 }
 
 function bumpLocalEngineerVersion(version: string): string {
-  const parts = version.split('.').map((value) => Number.parseInt(value, 10))
-  if (parts.length === 3 && parts.every(Number.isFinite)) return `${parts[0]}.${parts[1]}.${parts[2] + 1}`
-  return '1.0.1'
+  // 12-31 产品决策：本地工程师暂不展示版本，编辑保存时不再递增修订号，原样保留当前值。
+  // 恢复递增时取消下方注释即可。
+  return version
+  // const parts = version.split('.').map((value) => Number.parseInt(value, 10))
+  // if (parts.length === 3 && parts.every(Number.isFinite)) return `${parts[0]}.${parts[1]}.${parts[2] + 1}`
+  // return '1.0.1'
 }
 
 function EngineerMarketBanner() {
@@ -1256,7 +1259,9 @@ export default function EngineerCatalogPage() {
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
               <h3 className="min-w-0 truncate font-semibold text-[15px] leading-5">{agent.name}</h3>
+              {/* 12-31 产品决策：本地工程师暂不展示版本
               <span className="shrink-0 text-muted-foreground text-xs">v{getLocalEngineerVersion(agent)}</span>
+              */}
               {!isEnabled ? (
                 <Badge variant="secondary" className="px-1.5 py-px text-[11px]">
                   {t('workspace.resources.engineerClosed')}
@@ -1329,10 +1334,7 @@ export default function EngineerCatalogPage() {
 
         <TabsContent value="market" className="flex min-h-0 flex-1 flex-col">
           {catalog.error && catalog.items.length === 0 ? (
-            <EngineerCatalogErrorState
-              kind={catalog.errorKind}
-              onRetry={() => void catalog.refreshMarket()}
-            />
+            <EngineerCatalogErrorState kind={catalog.errorKind} onRetry={() => void catalog.refreshMarket()} />
           ) : catalog.items.length === 0 ? (
             <EmptyState title={t('workspace.resources.engineerNoResults')} className="flex-1" />
           ) : (
@@ -1464,8 +1466,11 @@ export default function EngineerCatalogPage() {
                   <div className="min-w-0 flex-1">
                     <DialogTitle className="break-words text-lg">{selectedLocalAgent.name}</DialogTitle>
                     <p className="mt-1 text-muted-foreground text-xs">
-                      {t('workspace.resources.engineerOnlyLocal')} · 当前 v{getLocalEngineerVersion(selectedLocalAgent)}{' '}
-                      · {t('workspace.resources.engineerUpdatedAt', { date: formatDate(selectedLocalAgent.updatedAt) })}
+                      {/* 12-31 产品决策：本地工程师暂不展示版本，原「 · 当前 v{...}」段注释保留备查 */}
+                      {t('workspace.resources.engineerOnlyLocal')}
+                      {/* · 当前 v{getLocalEngineerVersion(selectedLocalAgent)}{' '} */}
+                      {' · '}
+                      {t('workspace.resources.engineerUpdatedAt', { date: formatDate(selectedLocalAgent.updatedAt) })}
                     </p>
                   </div>
                   <button

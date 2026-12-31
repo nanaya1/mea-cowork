@@ -6,6 +6,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { QuickPanelProvider } from '@renderer/components/QuickPanel'
+import type * as UseCacheModule from '@renderer/data/hooks/useCache'
 
 type SkillFixture = {
   id: string
@@ -263,9 +264,20 @@ vi.mock('@renderer/components/composer/variants/AgentComposer', async () => {
   }
 })
 
-vi.mock('@renderer/data/hooks/useCache', () => ({
-  usePersistCache: () => [mocks.lastUsedAssistantId, mocks.setLastUsedAssistantId]
-}))
+// 原整体替换 mock 保留备查：EngineerRecruitDialogs 开始使用 useSharedCacheValue 后，
+// 整体替换会漏掉新导出导致整页 50 例级联失败；改为 importOriginal 只覆盖 usePersistCache。
+// vi.mock('@renderer/data/hooks/useCache', () => ({
+//   usePersistCache: () => [mocks.lastUsedAssistantId, mocks.setLastUsedAssistantId]
+// }))
+vi.mock('@renderer/data/hooks/useCache', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseCacheModule>()
+  return {
+    ...actual,
+    usePersistCache: () => [mocks.lastUsedAssistantId, mocks.setLastUsedAssistantId],
+    // 测试环境无 cacheService 共享快照，视为「无缓存的工具列表」
+    useSharedCacheValue: () => undefined
+  }
+})
 
 vi.mock('@renderer/data/hooks/usePreference', () => ({
   usePreference: (key: string) => [mocks.preferenceValues[key] ?? null, vi.fn()]
