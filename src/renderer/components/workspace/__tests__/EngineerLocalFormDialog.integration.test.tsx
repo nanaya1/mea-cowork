@@ -2,7 +2,7 @@
  * 本地工程师创建/编辑弹窗 —— 真实 UI 集成测试（P0）
  *
  * 与同目录 `EngineerLocalFormDialog.test.ts`（纯函数单测）互补：本文件使用真实
- * `@cherrystudio/ui`（Radix Tabs/Dialog、真实 react-hook-form），只 mock 数据 hooks，
+ * `@cherrystudio/ui`（Radix Tabs/Dialog、真实 react-hook-form），使用数据 hooks 和 IPC 替身，
  * 以真实 DOM 交互验证 F1 创建表单 / F2 创建保存 / F7 引导问题 / F8 模板润色的 P0 路径。
  *
  * 对应用例：LE-F1-01/02/03/04/07、LE-F2-01/02/03/04、LE-F7-01/02/03、LE-F8-01/02/03
@@ -350,17 +350,25 @@ describe('EngineerLocalFormDialog · F8 模板与润色（真实 UI）', () => {
     })
   })
 
-  it('LE-F8-03 提示词润色：无提示词时按钮禁用；润色后生成结构化提示词并截断到 1500 字', async () => {
+  it('LE-F8-03 提示词润色：无输入时禁止发送，模型结果回填并截断到 1500 字', async () => {
     const { onSubmit } = await renderDialog()
+    switchToPromptTab()
+    expect(screen.getByRole('button', { name: '提示词润色' })).toBeDisabled()
+    clickTab('基本信息')
     fillBasicInfo('我的质量工程师', '负责质量分析')
     switchToPromptTab()
+
+    // 在预加载 IPC 边界返回超长模型结果，验证表单回填时执行长度限制。
+    const modelOutput = `【角色身份】质量工程师\n${'逐项核对质量指标。'.repeat(200)}`
+    vi.mocked(window.api.ipcApi.request).mockResolvedValueOnce({ ok: true, data: { text: modelOutput } })
     const polishButton = screen.getByRole('button', { name: '提示词润色' })
     expect(polishButton).toBeEnabled()
-    fireEvent.click(polishButton)
-    const prompt = getPromptInput()
-    expect((prompt as HTMLTextAreaElement).value).toContain('【角色身份】')
-    expect((prompt as HTMLTextAreaElement).value).toContain('质量工程师')
-    expect((prompt as HTMLTextAreaElement).value.length).toBeLessThanOrEqual(1500)
+    await act(async () => fireEvent.click(polishButton))
+    expect(window.api.ipcApi.request).toHaveBeenCalledWith(
+      'ai.text.generate',
+      expect.objectContaining({ uniqueModelId: 'test-model-id', prompt: '负责质量分析' })
+    )
+    expect(getPromptInput()).toHaveValue(modelOutput.slice(0, 1500))
     expect(onSubmit).not.toHaveBeenCalled()
   })
 })

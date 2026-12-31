@@ -59,7 +59,7 @@ function getResourceDescription(target: EngineerResourceDetailTarget, detail: De
 function getResourceVersion(target: EngineerResourceDetailTarget, detail: DetailRecord | null): string {
   // The engineer snapshot is the source of truth for the version shown here.
   // A detail endpoint may have a newer catalog version than the engineer uses.
-  if (target.source === 'official') return target.resource.version
+  if (target.source === 'official') return target.resource.version ?? '—'
   const value = asString(getDetailValue(detail, 'version'))
   if (value) return value
   if (target.kind === 'skill') return target.resource.version || '—'
@@ -446,7 +446,7 @@ export function EngineerResourceDetailDialog({
         result.push([t('workspace.resources.engineerResourceSource'), target.resource.source])
     } else {
       const transport =
-        target.source === 'local' ? getLocalConnectorType(target.resource) : target.resource.transportType
+        target.source === 'local' ? getLocalConnectorType(target.resource) : (target.resource.transportType ?? '—')
       result.push([t('workspace.resources.engineerResourceType'), transport])
       const baseUrl =
         asString(getDetailValue(detail, 'baseUrl')) ||

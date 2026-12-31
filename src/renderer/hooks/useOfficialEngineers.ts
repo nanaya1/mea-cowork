@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { ipcApi } from '@renderer/ipc'
-import { IpcError } from '@shared/ipc/errors/IpcError'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import type {
   EngineerCard,
@@ -11,6 +10,7 @@ import type {
   EngineerPreflightResult,
   EngineerRecruitResult
 } from '@shared/data/types/officialEngineer'
+import { IpcError } from '@shared/ipc/errors/IpcError'
 
 export function useOfficialEngineers(query: EngineerListQuery = {}) {
   const [items, setItems] = useState<EngineerCard[]>([])
@@ -125,6 +125,7 @@ export function useOfficialEngineers(query: EngineerListQuery = {}) {
       contentHash: string
       targetVersion: string
       targetContentHash: string
+      purpose?: 'update' | 'repair'
     }): Promise<EngineerRecruitResult> => {
       const result = await ipcApi.request('enterprise.engineers.update', command)
       await refresh()

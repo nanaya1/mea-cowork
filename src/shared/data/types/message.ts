@@ -485,6 +485,21 @@ export const MessageSnapshotSchema = z.strictObject({
   name: z.string(),
   emoji: z.string().optional(),
   model: ModelSnapshotSchema.optional(),
+  engineer: z
+    .strictObject({
+      officialId: z.number().int().positive(),
+      version: z.string(),
+      contentHash: z.string(),
+      skills: z.array(
+        z.strictObject({
+          id: z.number().int().positive(),
+          version: z.string().nullable(),
+          contentHash: z.string()
+        })
+      ),
+      connectorIds: z.array(z.number().int().positive())
+    })
+    .optional(),
   nativeModel: z.object({ runtime: z.string(), id: z.string().optional(), name: z.string().optional() }).optional()
 })
 export type MessageSnapshot = z.infer<typeof MessageSnapshotSchema>

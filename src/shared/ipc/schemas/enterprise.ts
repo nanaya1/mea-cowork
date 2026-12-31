@@ -287,6 +287,10 @@ export const enterpriseRequestSchemas = {
     input: z.strictObject({ id: z.number().int().positive() }),
     output: EngineerDetailSchema
   }),
+  'enterprise.engineers.icon': defineRoute({
+    input: z.strictObject({ fileCode: z.string().regex(/^[a-f0-9]{32}$/i) }),
+    output: z.string().nullable()
+  }),
   'enterprise.engineers.recruit': defineRoute({
     input: z.strictObject({ id: z.number().int().positive(), version: z.string(), contentHash: z.string().optional() }),
     output: EngineerRecruitResultSchema

@@ -40,6 +40,8 @@ import type {
   EngineerSkill
 } from '@shared/data/types/officialEngineer'
 
+import { EngineerAvatar } from './EngineerAvatar'
+
 export type EngineerRecruitMode = 'connect' | 'later'
 
 export type EngineerConnectionQueueReason = 'recruit' | 'update'
@@ -96,6 +98,7 @@ export type EngineerRecruitConnectorPreparation = {
 export type EngineerConnectorPreparationAction = 'connect' | 'authorize'
 
 export type EngineerRecruitDialogProps = {
+  onRecheck?: () => void
   open: boolean
   detail: EngineerDetail | null
   question?: string
@@ -203,6 +206,7 @@ type EngineerDetailDialogProps = {
   onUse?: () => void
   onToggle?: (enabled: boolean) => void
   onUpdate?: () => void
+  onRepair?: () => void
   onUpdateSkill?: (skill: EngineerSkill) => void
   onGuideAction?: (question: string) => void
   onOpenConnectorSettings?: (localResourceId?: string) => void
@@ -243,6 +247,7 @@ export function EngineerDetailDialog({
   onUse,
   onToggle,
   onUpdate,
+  onRepair,
   onUpdateSkill,
   onGuideAction,
   onOpenConnectorSettings,
@@ -286,7 +291,8 @@ export function EngineerDetailDialog({
               ) : detail ? (
                 <div className="min-h-0 space-y-5 overflow-y-auto px-6 py-5">
                   <div className="flex items-start gap-[13px] pb-[9px]">
-                    <CatalogAvatar
+                    <EngineerAvatar
+                      fileCode={detail.iconFileCode}
                       name={detail.name}
                       colorKey={detail.avatarKey ?? String(detail.id)}
                       className="size-[52px] rounded-[15px] text-[30px]"
@@ -477,7 +483,10 @@ export function EngineerDetailDialog({
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-medium text-[14px]">{skill.displayName || skill.name}</p>
                               <p className="mt-0.5 truncate text-muted-foreground text-xs">
-                                {skill.categories?.[0]?.name || '技能'} · 锁定 v{skill.version}（隔离缓存）
+                                {skill.categories?.[0]?.name || '技能'} ·{' '}
+                                {skillCache?.[skill.id]?.localVersion
+                                  ? `本机 v${skillCache[skill.id]?.localVersion}`
+                                  : '缺失时下载'}
                               </p>
                             </div>
                             <EngineerAssetStatus
@@ -545,6 +554,11 @@ export function EngineerDetailDialog({
               {!loading && detail ? (
                 <DialogFooter className="min-h-[60px] flex-row flex-wrap items-center justify-between gap-[9px] border-border-subtle border-t px-[23px] py-[15px]">
                   <div className="flex items-center gap-1">
+                    {recruited && onRepair ? (
+                      <Button variant="outline" size="sm" disabled={busy} onClick={onRepair}>
+                        修复资源
+                      </Button>
+                    ) : null}
                     {recruited && onManageMemory ? (
                       <Button variant="ghost" size="sm" onClick={onManageMemory}>
                         <Brain className="size-4" />
@@ -665,7 +679,8 @@ function EngineerUpdateDialog({
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-5">
           <div className="flex items-center gap-3">
-            <CatalogAvatar
+            <EngineerAvatar
+              fileCode={detail.iconFileCode}
               name={detail.name}
               colorKey={detail.avatarKey ?? String(detail.id)}
               className="size-[52px] rounded-[15px] text-[30px]"
@@ -712,9 +727,8 @@ function EngineerUpdateDialog({
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{skill.displayName || skill.name}</p>
                       <p className="mt-0.5 text-muted-foreground text-xs">
-                        {t('workspace.resources.engineerUpdateCacheHint', {
-                          defaultValue: '更新后同步到本地隔离缓存 v{{version}}',
-                          version: skill.version
+                        {t('workspace.resources.engineerReuseInstalledSkill', {
+                          defaultValue: '本机已有则复用，缺少时下载'
                         })}
                       </p>
                     </div>
@@ -732,7 +746,7 @@ function EngineerUpdateDialog({
                     <div key={`${connector.id}:${connector.version}`} className="flex items-center gap-2">
                       <LinkIcon className="size-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate">{connector.displayName || connector.name}</span>
-                      <span className="shrink-0 text-muted-foreground text-xs">v{connector.version}</span>
+                      <span className="shrink-0 text-muted-foreground text-xs">当前连接配置</span>
                     </div>
                   ))}
                 </div>
@@ -826,6 +840,7 @@ export function EngineerRecruitDialog({
   connectorStatuses,
   onOpenChange,
   onConfirm,
+  onRecheck,
   onConnectorAction
 }: EngineerRecruitDialogProps) {
   const { t } = useTranslation()
@@ -836,7 +851,8 @@ export function EngineerRecruitDialog({
           <>
             <DialogHeader className="shrink-0 border-border-subtle border-b px-6 py-4">
               <div className="flex items-start gap-3">
-                <CatalogAvatar
+                <EngineerAvatar
+                  fileCode={detail.iconFileCode}
                   name={detail.name}
                   colorKey={String(detail.id)}
                   className="size-12 rounded-2xl text-2xl"
@@ -855,6 +871,23 @@ export function EngineerRecruitDialog({
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
               <div className="space-y-4">
                 <p className="whitespace-pre-wrap text-sm leading-6">{detail.description}</p>
+                {detail.canRecruit === false ? (
+                  <div role="alert" className="rounded-lg border border-warning-foreground/25 px-3 py-2 text-sm">
+                    <p className="font-medium text-warning-foreground">工程师暂时无法招募</p>
+                    {detail.blockedBy?.length ? (
+                      <ul className="mt-1 list-disc space-y-1 pl-4">
+                        {detail.blockedBy.map((item) => (
+                          <li key={`${item.kind}:${item.id}`}>{item.message ?? '部分依赖不可用，请联系企业管理员'}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {onRecheck ? (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={onRecheck}>
+                        重新检查
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <Stat count={detail.guideQuestions.length} label={t('workspace.resources.engineerGuideQuestions')} />
                   <Stat count={detail.skills.length} label={t('workspace.resources.engineerSkills')} />
@@ -882,10 +915,7 @@ export function EngineerRecruitDialog({
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium">{skill.displayName || skill.name}</p>
                                 <p className="mt-0.5 text-muted-foreground text-xs">
-                                  {t('workspace.resources.engineerRecruitLockedVersion', {
-                                    defaultValue: '锁定版本 v{{version}}',
-                                    version: skill.version
-                                  })}
+                                  {preparation?.localVersion ? '复用已安装技能' : '首次使用时按当前详情下载'}
                                   {preparation?.localVersion
                                     ? ` · ${t('workspace.resources.engineerRecruitLocalVersion', {
                                         defaultValue: '本地 v{{version}}',
@@ -975,10 +1005,17 @@ export function EngineerRecruitDialog({
               <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button variant="outline" loading={busy} disabled={busy} onClick={() => onConfirm('later')}>
+              <Button
+                variant="outline"
+                loading={busy}
+                disabled={busy || detail.canRecruit === false}
+                onClick={() => onConfirm('later')}>
                 {t('workspace.resources.engineerRecruitLater', { defaultValue: '仅招募，稍后连接' })}
               </Button>
-              <Button loading={busy} disabled={busy} onClick={() => onConfirm('connect')}>
+              <Button
+                loading={busy}
+                disabled={busy || detail.canRecruit === false}
+                onClick={() => onConfirm('connect')}>
                 {t('workspace.resources.engineerRecruitAndConnect', { defaultValue: '确认招募并去连接' })}
               </Button>
             </DialogFooter>

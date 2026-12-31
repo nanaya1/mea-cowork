@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { and, eq } from 'drizzle-orm'
 
 import { application } from '@application'
@@ -15,7 +18,12 @@ import type {
   EngineerSnapshot
 } from '@shared/data/types/officialEngineer'
 
+import { syncEngineerMcp } from './engineerMcpConnection'
+import { clearEngineerMcpPolicy, setEngineerMcpBindings } from './engineerMcpPolicy'
 import { engineerStateStore } from './EngineerStateStore'
+import { isOfficialEngineerMockEnabled } from './OfficialEngineerMock'
+import { requirePersonalResourceSession } from './personalAccountRuntime'
+import { PersonalResourceClient } from './PersonalResourceClient'
 
 /**
  * Checks an official Engineer's locked snapshot immediately before execution.
@@ -23,6 +31,53 @@ import { engineerStateStore } from './EngineerStateStore'
  * profile lookup. The check is deliberately fail-closed for official resources.
  */
 export class EngineerPreflightService {
+  /** 捕获本轮已经通过复核的工程师版本和实际装载资源，供消息历史追溯 */
+  captureResources(agentId: string, snapshotId: string | null, selectedMcpIds?: readonly string[]) {
+    const profile = engineerStateStore.getProfileByAgentId(agentId)
+    if (!snapshotId || !profile || profile.currentSnapshotId !== snapshotId) return undefined
+    const snapshot = engineerStateStore.getSnapshot(snapshotId)
+    if (!snapshot) return undefined
+    const selected = engineerStateStore.getRuntimeSkills(agentId)
+    const bindings = selected.length ? selected : engineerStateStore.getSkillBindings(agentId, snapshotId)
+    const runtimeConnectors = application
+      .get('DbService')
+      .getDb()
+      .select()
+      .from(agentOfficialConnectorBindingTable)
+      .where(
+        and(
+          eq(agentOfficialConnectorBindingTable.agentId, agentId),
+          eq(agentOfficialConnectorBindingTable.snapshotId, snapshotId)
+        )
+      )
+      .all()
+    return {
+      officialId: profile.officialId,
+      version: profile.currentVersion,
+      contentHash: profile.currentContentHash,
+      skills: bindings
+        .filter((item) => item.isEnabled)
+        .flatMap((item) => {
+          const installed = agentGlobalSkillService.getById(item.skillId)
+          return installed
+            ? [
+                {
+                  id: item.officialSkillId,
+                  version: installed.version ?? null,
+                  contentHash: installed.contentHash
+                }
+              ]
+            : []
+        }),
+      connectorIds: runtimeConnectors
+        .filter(
+          (binding) =>
+            binding.isEnabled && (selectedMcpIds === undefined || selectedMcpIds.includes(binding.mcpServerId))
+        )
+        .map((binding) => binding.officialConnectorId)
+    }
+  }
+
   check(agentId: string, selectedMcpIds?: readonly string[]): EngineerPreflightResult {
     const checkedAt = Date.now()
     const profile = engineerStateStore.getProfileByAgentId(agentId)
@@ -161,6 +216,7 @@ export class EngineerPreflightService {
     windowId?: string,
     selectedMcpIds?: readonly string[]
   ): Promise<EngineerPreflightResult> {
+    setEngineerMcpBindings(agentId, [])
     const staticResult = this.check(agentId, selectedMcpIds)
     if (!staticResult.canRun) return staticResult
 
@@ -211,10 +267,97 @@ export class EngineerPreflightService {
       .all()
     const bindingByOfficialId = new Map(bindings.map((binding) => [binding.officialConnectorId, binding]))
     const blockedBy = [...staticResult.blockedBy]
+    const session = isOfficialEngineerMockEnabled() ? undefined : this.verifySession(blockedBy, profile.officialId)
+    const client = session ? new PersonalResourceClient(session) : undefined
+    let runtimeConnectors = snapshot.connectors
+    const readyConnectorIds: string[] = []
 
-    for (const connector of snapshot.connectors.filter((item) => item.status === 'active' && item.enabled === 1)) {
+    // 本机安装状态不能代表服务端的企业和分组授权，每轮使用之前重新核对
+    if (session && client) {
+      try {
+        const result = await client.checkEngineerVersions([
+          {
+            id: profile.officialId,
+            version: profile.currentVersion,
+            contentHash: profile.currentContentHash
+          }
+        ])
+        session.assertCurrent()
+        const live = result.items.find(
+          (item) =>
+            item.id === profile.officialId &&
+            item.version === profile.currentVersion &&
+            item.contentHash === profile.currentContentHash
+        )
+        if (!live) throw new Error('缺少工程师版本检查结果')
+        if (!live.canRun) blockedBy.push(...live.blockedBy)
+        if (!live.canRun && !live.blockedBy.length) throw new Error('工程师当前不可执行')
+        if (live.canRun) runtimeConnectors = live.connectors ?? []
+        if (
+          live.canRun &&
+          (runtimeConnectors.length !== snapshot.connectors.length ||
+            !runtimeConnectors.every((connector) => bindingByOfficialId.has(connector.id)))
+        ) {
+          throw new Error('工程师连接器检查结果不完整')
+        }
+      } catch {
+        blockedBy.push({
+          kind: 'engineer',
+          id: profile.officialId,
+          reason: 'verification_unavailable',
+          message: '暂时无法核实工程师权限，请检查登录和网络后重试'
+        })
+      }
+    }
+    if (blockedBy.length) {
+      for (const binding of bindings) clearEngineerMcpPolicy(binding.mcpServerId)
+      return { ...staticResult, canRun: false, blockedBy, checkedAt: Date.now() }
+    }
+
+    // 有安装记录仍可能缺少包内文件，运行前提示修复已领取版本。
+    if (session && snapshot.skills.length) {
+      const runtimeSkills = engineerStateStore.getRuntimeSkills(agentId)
+      const skills = runtimeSkills.length
+        ? runtimeSkills
+        : engineerStateStore.getSkillBindings(agentId, profile.currentSnapshotId)
+      for (const binding of skills.filter((item) => item.isEnabled)) {
+        const installed = agentGlobalSkillService.getById(binding.skillId)
+        if (
+          installed &&
+          !existsSync(join(application.getPath('feature.agents.skills'), installed.folderName, 'SKILL.md'))
+        ) {
+          blockedBy.push({
+            kind: 'skill',
+            id: binding.officialSkillId,
+            reason: 'not_installed',
+            message: `技能 ${installed.displayName || installed.name} 的本机文件缺失，请修复工程师`
+          })
+        }
+      }
+    }
+
+    if (blockedBy.length) return { ...staticResult, canRun: false, blockedBy, checkedAt: Date.now() }
+
+    for (const connector of runtimeConnectors.filter((item) => item.status === 'active' && item.enabled === 1)) {
       const binding = bindingByOfficialId.get(connector.id)
-      const server = binding ? mcpServerService.getByIdSafe(binding.mcpServerId) : null
+      let server = binding ? mcpServerService.getByIdSafe(binding.mcpServerId) : null
+      if (server && binding && session && client) {
+        try {
+          const synced = await syncEngineerMcp(client, session, connector, profile.officialId, server.id)
+          if (synced.server.id !== server.id) throw new Error('本地连接器绑定已失效')
+          server = synced.server
+        } catch {
+          clearEngineerMcpPolicy(server.id)
+          blockedBy.push({
+            kind: 'mcp',
+            id: connector.id,
+            localResourceId: server.id,
+            reason: 'runtime_unavailable',
+            message: '无法同步工程师连接器，请检查权限和连接状态'
+          })
+          continue
+        }
+      }
       if (!binding || !binding.isEnabled || !server || !server.isActive || server.isTrusted !== true) {
         const message = !server
           ? `连接器 ${connector.displayName || connector.name} 尚未安装，请先完成连接`
@@ -239,7 +382,30 @@ export class EngineerPreflightService {
       }
 
       try {
-        await application.get('McpCatalogService').refreshTools(server.id, windowId)
+        const catalog = application.get('McpCatalogService')
+        await catalog.refreshTools(server.id, windowId)
+        if (session) {
+          const approvedNames = new Set(
+            connector.tools
+              .filter((tool) => tool.safetyLevel === 'read_only' || tool.safetyLevel === 'local_artifact')
+              .map((tool) => tool.name)
+          )
+          if (
+            !catalog
+              .listTools(server.id, { includeDisabled: false, audience: 'model' })
+              .some((tool) => approvedNames.has(tool.name))
+          ) {
+            blockedBy.push({
+              kind: 'mcp',
+              id: connector.id,
+              localResourceId: server.id,
+              reason: 'runtime_unavailable',
+              message: `连接器 ${connector.displayName || connector.name} 没有可用的已批准工具，请联系管理员`
+            })
+            continue
+          }
+          readyConnectorIds.push(server.id)
+        }
       } catch {
         blockedBy.push({
           kind: 'mcp',
@@ -253,11 +419,26 @@ export class EngineerPreflightService {
       }
     }
 
+    if (!blockedBy.length) setEngineerMcpBindings(agentId, readyConnectorIds)
     return {
       ...staticResult,
       canRun: blockedBy.length === 0,
       blockedBy,
       checkedAt: Date.now()
+    }
+  }
+
+  private verifySession(blockedBy: EngineerBlockedItem[], officialId: number) {
+    try {
+      return requirePersonalResourceSession()
+    } catch {
+      blockedBy.push({
+        kind: 'engineer',
+        id: officialId,
+        reason: 'verification_unavailable',
+        message: '请登录雪浪工匠后重试工程师任务'
+      })
+      return undefined
     }
   }
 

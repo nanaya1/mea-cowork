@@ -137,7 +137,11 @@ export async function createExternalMcpConnection({
     serverUrlHash: oauthServerUrlHash(server.baseUrl || '')
   })
   const { reference, baseUrl } = server
-  if (reference?.startsWith('cowork-resource:mcp:') && baseUrl) {
+  if (
+    reference &&
+    baseUrl &&
+    (reference.startsWith('cowork-resource:mcp:') || reference.startsWith('cowork-engineer:mcp:resource:'))
+  ) {
     authProvider.resolveAuthorizationUrl = async (url, signal, discoveredEndpoint) => {
       const { withManagedMcpTicket } = await import('@main/enterprise/personalResourceCatalog')
       return withManagedMcpTicket(reference, baseUrl, url, signal, discoveredEndpoint)
@@ -430,7 +434,8 @@ export async function createExternalMcpConnection({
     } catch (error) {
       if (
         isUrlTransport(transport) &&
-        ((initialAuthorization.callback && UnauthorizedError.isInstance(error)) || error instanceof McpAuthorizationCompleted)
+        ((initialAuthorization.callback && UnauthorizedError.isInstance(error)) ||
+          error instanceof McpAuthorizationCompleted)
       ) {
         try {
           if (error instanceof McpAuthorizationCompleted) authProvider.reloadCredentials()

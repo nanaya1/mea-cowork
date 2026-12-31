@@ -31,6 +31,7 @@ import { createBuiltinMcpEndpoint, resolveBuiltinExternalMcpServer } from '@main
 import { TraceMethod, withSpanFunc } from '@main/ai/observability'
 import { BaseService, DependsOn, Emitter, type Event, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { WindowType } from '@main/core/window/types'
+import { isEngineerMcpToolAllowed } from '@main/enterprise/engineerMcpPolicy'
 import { t } from '@main/i18n'
 import { clampImageForModel } from '@main/utils/image'
 import { isMcpToolDisabledBySource } from '@shared/ai/tools/mcpSourcePolicy'
@@ -67,6 +68,7 @@ type CallToolArgs = {
   name: string
   args: unknown
   audience?: McpToolAudience
+  isToolAllowed?: (name: string) => boolean
   onAppResult?: (reference: McpAppReference) => void
   callId?: string
   /** Caller-isolation key (for example, topicId). */
@@ -658,7 +660,7 @@ export class McpRuntimeService extends BaseService {
       const tools = await connection.listTools(cacheMode)
       if (this.connections.get(this.getServerKey(server)) !== connection)
         throw new DOMException('MCP connection replaced', 'AbortError')
-      return tools
+      return tools.filter((tool) => isEngineerMcpToolAllowed(server, tool.name))
     })
   }
 
@@ -785,6 +787,7 @@ export class McpRuntimeService extends BaseService {
     name,
     args,
     audience,
+    isToolAllowed,
     onAppResult,
     callId,
     scope,
@@ -817,7 +820,12 @@ export class McpRuntimeService extends BaseService {
           }
         }
 
-        if (isMcpToolDisabledBySource(this.getLatestSourcePolicy(server), { name })) {
+        const currentServer = this.getLatestSourcePolicy(server)
+        if (
+          isToolAllowed?.(name) === false ||
+          !isEngineerMcpToolAllowed(currentServer, name) ||
+          isMcpToolDisabledBySource(currentServer, { name })
+        ) {
           throw new McpConfigurationError(`MCP tool is disabled: ${name}`)
         }
 
@@ -834,6 +842,9 @@ export class McpRuntimeService extends BaseService {
           }
           if (onAppResult) appResourceUri = getMcpAppResourceUri(definition)
           effectiveSignal.throwIfAborted()
+        }
+        if (isToolAllowed?.(name) === false || !isEngineerMcpToolAllowed(this.getLatestSourcePolicy(server), name)) {
+          throw new McpConfigurationError(`MCP tool is disabled: ${name}`)
         }
         const policy = resolveMcpRequestOptions(server)
         const response = await connection.callTool(name, normalizedArgs, {

@@ -53,6 +53,7 @@ import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useDefaultModel } from '@renderer/hooks/useModel'
 import { useInstalledSkills, useReconcileSkillsOnOpen } from '@renderer/hooks/useSkills'
 import i18n from '@renderer/i18n/resolver'
+import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { blobToDataUrl } from '@renderer/utils/image'
 import { AGENT_RUNTIME_CAPABILITIES } from '@shared/ai/agentRuntimeCapabilities'
@@ -505,15 +506,26 @@ function EngineerLivePreview({
 
 function EngineerPromptStep({
   form,
+  modelId,
   onGuideQuestionsChange
 }: {
   form: UseFormReturn<EngineerLocalFormState>
+  modelId?: UniqueModelId
   onGuideQuestionsChange: (questions: string[]) => void
 }) {
   const { t } = useTranslation()
   const name = useWatch({ control: form.control, name: 'name' })
   const description = useWatch({ control: form.control, name: 'description' })
   const prompt = useWatch({ control: form.control, name: 'prompt' })
+  const [polishing, setPolishing] = useState(false)
+  const [polishError, setPolishError] = useState('')
+  const polishGeneration = useRef(0)
+  useEffect(
+    () => () => {
+      polishGeneration.current++
+    },
+    []
+  )
   const selectedTemplate = ENGINEER_PROMPT_TEMPLATES.find((template) => template.prompt === prompt)
 
   const applyTemplate = (template: (typeof ENGINEER_PROMPT_TEMPLATES)[number]) => {
@@ -531,15 +543,29 @@ function EngineerPromptStep({
     onGuideQuestionsChange([...template.guides])
   }
 
-  const polishPrompt = () => {
-    const role = (name.trim() || '工业工程助手').replace(/^我的/u, '')
-    const focus = prompt.trim() || description.trim() || '处理日常工程资料分析、异常核对与方案整理'
-    const polished =
-      `【角色身份】\n你是资深${role}，熟悉制造业现场工艺流程、工程规范与数据追溯口径。\n\n【核心职责】\n${focus}${focus.endsWith('。') ? '' : '。'}\n\n【分析与输出规范】\n1. 优先以结构化表格和要点列表输出结论，数值与单位保持一致（如 mm、MPa、件）。\n2. 涉及原始表格、图纸或工单数据时，逐项标明数据行号、图号或来源依据。\n\n【边界约束】\n严格依据用户提供的材料与合规工具结果作答，不臆测未测数据或根因；信息缺失或存在冲突时，明确标出「待人工复核项」。`.slice(
-        0,
-        1500
-      )
-    form.setValue('prompt', polished, { shouldDirty: true })
+  const polishPrompt = async () => {
+    if (!modelId || polishing) return
+    const token = ++polishGeneration.current
+    setPolishing(true)
+    setPolishError('')
+    try {
+      const result = await ipcApi.request('ai.text.generate', {
+        uniqueModelId: modelId,
+        utilityTask: true,
+        reasoningEffort: 'none',
+        system: '润色用户给出的工程师角色提示词，保留原职责与约束，只输出提示词正文，最多1500字。',
+        prompt: prompt.trim() || description.trim()
+      })
+      if (token === polishGeneration.current && form.getValues('prompt') === prompt) {
+        const output = result.text.trim().slice(0, 1500)
+        if (!output) throw new Error('模型未返回提示词')
+        form.setValue('prompt', output, { shouldDirty: true })
+      }
+    } catch {
+      if (token === polishGeneration.current) setPolishError('提示词润色失败，请检查默认模型后重试')
+    } finally {
+      if (token === polishGeneration.current) setPolishing(false)
+    }
   }
 
   return (
@@ -598,7 +624,8 @@ function EngineerPromptStep({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!prompt.trim() && !description.trim()}
+            disabled={!modelId || polishing || (!prompt.trim() && !description.trim())}
+            loading={polishing}
             onClick={polishPrompt}
             className="h-8 gap-1.5 rounded-full px-3 text-xs">
             <Sparkles className="size-3.5" />
@@ -606,6 +633,11 @@ function EngineerPromptStep({
             {t('workspace.resources.engineerLocalPolish', { defaultValue: '提示词润色' })}
           </Button>
         </div>
+        {polishError ? (
+          <p role="alert" className="text-destructive text-xs">
+            {polishError}
+          </p>
+        ) : null}
         <Textarea.Input
           id="engineer-local-prompt"
           value={prompt}
@@ -1378,7 +1410,11 @@ export function EngineerLocalFormDialog({
                   />
                 </TabsContent>
                 <TabsContent value="prompt" className="mt-0 min-h-[360px]">
-                  <EngineerPromptStep form={form} onGuideQuestionsChange={setGuideQuestions} />
+                  <EngineerPromptStep
+                    form={form}
+                    modelId={defaultModel?.id}
+                    onGuideQuestionsChange={setGuideQuestions}
+                  />
                 </TabsContent>
                 <TabsContent value="guide" className="mt-0">
                   <GuideQuestionFields
