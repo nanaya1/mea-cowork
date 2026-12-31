@@ -115,7 +115,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
           <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
             <button
               type="button"
-              className="flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
+              className="flex h-[39px] w-full items-center gap-[9px] rounded-[9px] px-[11px] text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
               onClick={() => {
                 const attachmentLauncher = launchers.find((launcher) => launcher.id === ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id)
                 if (attachmentLauncher) {
@@ -129,14 +129,14 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               <FileUp size={17} />
               <span>添加文件</span>
             </button>
-            <div className="my-1.5 h-px bg-[#edf1f2]" />
+            <div className="mx-0.5 mb-1.5 mt-2 h-px bg-[#edf1f2]" />
             {visibleRows.map(({ kind, label, icon: Icon }) => (
               <div key={kind} className="relative" onMouseEnter={() => setActiveKind(kind)}>
                 <button
                   type="button"
                   aria-expanded={activeKind === kind}
                   className={cn(
-                    'flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]',
+                    'flex h-[39px] w-full items-center gap-[9px] rounded-[9px] px-[11px] text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]',
                     activeKind === kind && 'bg-[#f0f4f4]'
                   )}
                   onFocus={() => setActiveKind(kind)}
@@ -157,10 +157,10 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                       submenuLeaveTimerRef.current = window.setTimeout(() => setActiveKind(null), 120)
                     }}
                     className={cn(
-                    'absolute bottom-[-1px] flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] flex-col gap-2 overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
+                    'absolute bottom-[-1px] flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] flex-col gap-[7px] overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-[7px] shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
                     submenuSide === 'right' ? 'left-[calc(100%+4px)]' : 'right-[calc(100%+4px)]'
                   )}>
-                    <label className="flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-[#f7f9f9] px-2.5 text-[#6b7d82]">
+                    <label className="flex h-[35px] shrink-0 items-center gap-2 rounded-[9px] bg-[#f5f7f7] px-2.5 text-[#6b7d82]">
                       <Search size={16} />
                       <input
                         autoFocus
@@ -181,9 +181,9 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                           <button
                             key={item.id}
                             type="button"
-                            className="flex min-h-10 w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
+                            className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#26373b] hover:bg-[#edf6f3]"
                             onClick={() => handleRowClick(kind)}>
-                            <span className="flex size-5 shrink-0 items-center justify-center">{item.icon ?? <Icon size={16} />}</span>
+                            <span className="flex size-[23px] shrink-0 items-center justify-center">{item.icon ?? <Icon size={16} />}</span>
                             <span className="min-w-0 truncate">{item.label}</span>
                           </button>
                         ))}
@@ -194,7 +194,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                     <div className="mt-auto border-t border-[#edf1f2] pt-1.5">
                       <button
                         type="button"
-                        className="flex h-9 w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-xs text-[#087668] hover:bg-[#eef7f5]"
+                        className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#34484d] hover:bg-[#edf6f3]"
                         onClick={() => handleRowClick(kind)}>
                         <span>{kind === 'skill' ? '浏览技能市场' : '浏览连接器市场'}</span>
                       </button>
