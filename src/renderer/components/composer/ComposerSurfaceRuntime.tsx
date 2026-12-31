@@ -2559,10 +2559,13 @@ export default function ComposerSurfaceRuntime({
         }
 
         const queryAnchor = inputAdapter?.getCursorOffset?.() ?? textRef.current.length
-        const triggerInfo = {
+      const triggerInfo = {
           type: 'button',
           position: queryAnchor,
-          anchorRect: options?.anchor ? { top: options.anchor.getBoundingClientRect().top } : undefined
+        anchorRect: options?.anchor
+          ? options.anchor.getBoundingClientRect()
+          : undefined,
+        anchorPlacement: options?.anchorPlacement
         } as const
         const didOpenLauncherSubmenu = options?.launcherId
           ? openUnifiedComposerLauncherSubmenu({

@@ -6,7 +6,9 @@ export type QuickPanelTriggerInfo = {
   position?: number
   originalText?: string
   /** Optional DOM anchor used by composer button panels for vertical placement. */
-  anchorRect?: Pick<DOMRect, 'top'>
+  anchorRect?: Pick<DOMRect, 'top' | 'bottom'>
+  /** Button panels normally open above the composer. Some bottom controls open below their button. */
+  anchorPlacement?: 'above' | 'below'
 }
 
 export interface QuickPanelInsertTextOptions {
