@@ -1731,6 +1731,21 @@ export class AgentSessionRuntimeService extends BaseService {
           session.selectedMcpIds
         )
         if (!engineerPreflight.canRun) throw new Error(formatEngineerPreflightFailure(engineerPreflight))
+        const engineerResources = engineerPreflightService.captureResources(
+          entry.agentId,
+          engineerPreflight.snapshotId,
+          session.selectedMcpIds
+        )
+        if (engineerPreflight.officialId !== null && !engineerResources) throw new Error('工程师版本已变化，请重新发送')
+        if (engineerResources) {
+          turn.messageSnapshot = {
+            ...(turn.messageSnapshot ?? {
+              id: entry.agentId,
+              name: agentService.getAgent(entry.agentId)?.name ?? '工程师'
+            }),
+            engineer: engineerResources
+          }
+        }
         runtimeGatePassed = true
         // A queued/autonomous handoff owns any chunks that arrived before this controller. The
         // state transition atomically transfers that buffer to this exact turn before admission.
@@ -5114,6 +5129,7 @@ export class AgentSessionRuntimeService extends BaseService {
         assistantMessageId,
         modelId: getProviderModelId(modelId),
         localTurnUsage: () => currentTurn.localTurnUsage,
+        messageSnapshot: () => currentTurn.messageSnapshot,
         runtimeResumeToken: () => entry.lastResumeToken,
         contextId: () => currentTurn.projection?.contextId ?? this.currentConnection(entry)?.contextId,
         forkAnchor: () => currentTurn.forkAnchor,
@@ -5511,6 +5527,7 @@ export class AgentSessionRuntimeService extends BaseService {
         assistantMessageId: turn.runId,
         modelId: getProviderModelId(turn.modelId),
         localTurnUsage: () => turn.localTurnUsage,
+        messageSnapshot: () => turn.messageSnapshot,
         runtimeResumeToken: () => entry.lastResumeToken,
         contextId: () => turn.projection?.contextId ?? this.currentConnection(entry)?.contextId,
         forkAnchor: () => turn.forkAnchor,

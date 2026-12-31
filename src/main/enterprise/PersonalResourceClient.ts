@@ -45,7 +45,7 @@ const connector = resource.extend({
   baseUrl: z.string().nullish(),
   configJson: z.string().nullish()
 })
-const envelope = z.object({ code: z.number().int(), data: z.unknown() })
+const envelope = z.object({ code: z.number().int(), data: z.unknown(), msg: z.string().nullish() })
 const skillPage = z.object({ items: z.array(skill), total: z.number().int().nonnegative() })
 
 type ResourceSession = ReturnType<typeof requirePersonalResourceSession>
@@ -125,7 +125,8 @@ function unpack(value: unknown): unknown {
   const result = envelope.safeParse(value)
   if (!result.success) throw new PersonalResourceError('雪浪工匠资源响应格式无效', 'protocol')
   if (result.data.code !== 200) {
-    throw new PersonalResourceError(`雪浪工匠资源请求失败（${result.data.code}）`, 'protocol')
+    // 保留业务错误文案，同时让 IPC 按协议错误处理。
+    throw new PersonalResourceError(result.data.msg || `雪浪工匠资源请求失败（${result.data.code}）`, 'protocol')
   }
   return result.data.data
 }
@@ -153,9 +154,12 @@ export class PersonalResourceClient {
       return result
     } catch (error) {
       if (error instanceof PersonalResourceError) throw error
-      if (timeout.aborted) throw new PersonalResourceError('雪浪工匠请求超时，请稍后重试', 'network', undefined, true, { cause: error })
+      if (timeout.aborted)
+        throw new PersonalResourceError('雪浪工匠请求超时，请稍后重试', 'network', undefined, true, { cause: error })
       if (error instanceof Error && error.name === 'AbortError') throw error
-      throw new PersonalResourceError('无法连接雪浪工匠，请检查网络后重试', 'network', undefined, true, { cause: error })
+      throw new PersonalResourceError('无法连接雪浪工匠，请检查网络后重试', 'network', undefined, true, {
+        cause: error
+      })
     }
   }
 

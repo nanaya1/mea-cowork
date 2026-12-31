@@ -14,7 +14,11 @@ import {
   agentOfficialSnapshotTable
 } from '@data/db/schemas/officialEngineer'
 import { agentService } from '@data/services/AgentService'
+import { managedMcpReference } from '@main/enterprise/engineerMcpConnection'
+import { isApprovedEngineerSessionTool } from '@main/enterprise/engineerMcpPolicy'
 import { EngineerPreflightService } from '@main/enterprise/EngineerPreflightService'
+import * as engineerMock from '@main/enterprise/OfficialEngineerMock'
+import * as accountRuntime from '@main/enterprise/personalAccountRuntime'
 
 describe('EngineerPreflightService', () => {
   const dbh = setupTestDatabase()
@@ -158,11 +162,15 @@ describe('EngineerPreflightService', () => {
   })
 
   it('probes active trusted connectors through the MCP runtime before allowing execution', async () => {
+    const reference = managedMcpReference('preflight-service', 78)
     dbh.db
       .insert(mcpServerTable)
       .values({
         id: 'preflight-runtime-mcp',
         name: '运行态连接器',
+        baseUrl: 'https://mcp.test/sse',
+        type: 'sse',
+        reference,
         isActive: true,
         isTrusted: true
       })
@@ -208,10 +216,43 @@ describe('EngineerPreflightService', () => {
       .where(eq(agentOfficialSnapshotTable.id, snapshotId))
       .run()
 
+    const connector = {
+      id: 78,
+      slug: 'runtime-mcp',
+      name: '运行态连接器',
+      status: 'active',
+      enabled: 1,
+      transportType: 'sse',
+      tools: [{ name: 'read_report', safetyLevel: 'read_only' }]
+    }
+    const live = {
+      id: 3001,
+      version: '1.0.0',
+      contentHash: 'c'.repeat(64),
+      marketStatus: 'unavailable',
+      updateAvailable: false,
+      canRun: true,
+      blockedBy: [],
+      connectors: [connector]
+    }
+    let baseUrl = 'https://mcp.test/sse'
+    const request = vi.fn(async (path: string) =>
+      Response.json({
+        code: 200,
+        data: path.endsWith('/version/check') ? { items: [live] } : { ...connector, baseUrl }
+      })
+    )
+    vi.spyOn(accountRuntime, 'requirePersonalResourceSession').mockReturnValue({
+      serverInstanceId: 'preflight-service',
+      userId: '2',
+      assertCurrent: vi.fn(),
+      request
+    })
     const refreshTools = vi.fn().mockResolvedValue(undefined)
+    const listTools = vi.fn().mockReturnValue([{ name: 'read_report' }, { name: 'new_tool' }])
     const get = application.getContainer().get.bind(application.getContainer())
     vi.spyOn(application, 'get').mockImplementation(((name: string) => {
-      if (name === 'McpCatalogService') return { refreshTools }
+      if (name === 'McpCatalogService') return { refreshTools, listTools }
       return get(name as Parameters<typeof get>[0])
     }) as typeof application.get)
 
@@ -219,9 +260,34 @@ describe('EngineerPreflightService', () => {
 
     expect(refreshTools).toHaveBeenCalledWith('preflight-runtime-mcp', 'window-1')
     expect(result).toMatchObject({ canRun: true, blockedBy: [] })
+    expect(request).toHaveBeenCalledWith('/api/v1/client/engineer/version/check', expect.any(AbortSignal), {
+      versions: [{ id: 3001, version: '1.0.0', contentHash: 'c'.repeat(64) }]
+    })
+    const allowed = (name: string) =>
+      isApprovedEngineerSessionTool('engineer-preflight-agent', 'preflight-runtime-mcp', name)
+    expect(allowed('read_report')).toBe(true)
+    expect(allowed('new_tool')).toBe(false)
+    expect(isApprovedEngineerSessionTool('other-agent', 'preflight-runtime-mcp', 'read_report')).toBe(false)
+
+    listTools.mockReturnValue([{ name: 'new_tool' }])
+    await expect(service.checkWithRuntime('engineer-preflight-agent')).resolves.toMatchObject({
+      canRun: false,
+      blockedBy: [expect.objectContaining({ reason: 'runtime_unavailable' })]
+    })
+    expect(allowed('read_report')).toBe(false)
+
+    baseUrl = 'https://other-mcp.test/sse'
+    await expect(service.checkWithRuntime('engineer-preflight-agent')).resolves.toMatchObject({
+      canRun: false,
+      blockedBy: [expect.objectContaining({ reason: 'inactive' })]
+    })
+    expect(dbh.db.select().from(mcpServerTable).all()).toMatchObject([
+      { id: 'preflight-runtime-mcp', reference, baseUrl, isActive: false, isTrusted: false }
+    ])
   })
 
   it('blocks execution when an active trusted connector cannot refresh its tools', async () => {
+    vi.spyOn(engineerMock, 'isOfficialEngineerMockEnabled').mockReturnValue(true)
     dbh.db
       .insert(mcpServerTable)
       .values({
@@ -292,6 +358,42 @@ describe('EngineerPreflightService', () => {
         })
       ])
     )
+  })
+
+  it('blocks a revoked Skill grant and a failed verification before any official execution', async () => {
+    const request = vi.fn().mockResolvedValue(
+      Response.json({
+        code: 200,
+        data: {
+          items: [
+            {
+              id: 3001,
+              version: '1.0.0',
+              contentHash: 'c'.repeat(64),
+              marketStatus: 'published',
+              updateAvailable: false,
+              canRun: false,
+              blockedBy: [{ kind: 'skill', id: 88, reason: 'forbidden' }]
+            }
+          ]
+        }
+      })
+    )
+    vi.spyOn(accountRuntime, 'requirePersonalResourceSession').mockReturnValue({
+      serverInstanceId: 'preflight-service',
+      userId: '2',
+      assertCurrent: vi.fn(),
+      request
+    })
+    await expect(service.checkWithRuntime('engineer-preflight-agent')).resolves.toMatchObject({
+      canRun: false,
+      blockedBy: [{ kind: 'skill', id: 88, reason: 'forbidden' }]
+    })
+    request.mockRejectedValueOnce(new Error('offline'))
+    await expect(service.checkWithRuntime('engineer-preflight-agent')).resolves.toMatchObject({
+      canRun: false,
+      blockedBy: [expect.objectContaining({ reason: 'verification_unavailable' })]
+    })
   })
 
   it('uses the mutable latest Skill resolution while keeping the snapshot version unchanged', () => {

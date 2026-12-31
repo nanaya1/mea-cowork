@@ -9,6 +9,7 @@ import { MAX_SKILL_SIZE } from '@main/ai/skills/skillArchive'
 import { UpdateMcpServerSchema } from '@shared/data/api/schemas/mcpServers'
 import { toolboxCode } from '@shared/ipc/schemas/enterprise'
 
+import { engineerMcpReference } from './engineerMcpConnection'
 import { orgStateStore } from './OrgStateStore'
 import { requirePersonalResourceSession } from './personalAccountRuntime'
 import { type PersonalConnector, PersonalResourceClient, personalConnectorType } from './PersonalResourceClient'
@@ -16,6 +17,7 @@ import { issueMcpToolboxTicket, parseToolboxUrl, ToolboxAccessError } from './To
 
 const logger = loggerService.withContext('PersonalResourceCatalog')
 const mcpSourcePattern = /^cowork-resource:mcp:[a-f0-9]{64}:([1-9][0-9]*)$/
+const engineerMcpSourcePattern = /^cowork-engineer:mcp:resource:[a-f0-9]{64}:([1-9][0-9]*)$/
 const installRequests = new Map<string, Promise<void>>()
 const connectorConfig = UpdateMcpServerSchema.pick({
   args: true,
@@ -65,10 +67,10 @@ async function withIcons<T, R>(items: T[], load: (item: T) => Promise<R>): Promi
 export async function listPersonalSkills() {
   const { client, key, assertCurrent } = sessionClient()
   const items = await client.listSkills()
-  const installed = new Set(agentGlobalSkillService.listAll().map((item) => item.sourceUrl))
+  const installed = new Map(agentGlobalSkillService.listAll().map((item) => [item.sourceUrl, item]))
   const skills = await withIcons(items, async (item) => ({
     resourceId: String(item.id),
-    installedVersion: orgStateStore.get(key('skill', item.id))?.version,
+    installedVersion: installed.get(key('skill', item.id))?.version ?? undefined,
     slug: item.slug,
     name: item.displayName?.trim() || item.name || item.slug,
     description: item.description ?? '',
@@ -149,7 +151,7 @@ export async function reportPersonalSkillExecution(id: string) {
 }
 
 export async function listPersonalConnectors() {
-  const { client, key, assertCurrent } = sessionClient()
+  const { client, key, session, assertCurrent } = sessionClient()
   const items = await client.listConnectors()
   const installed = new Set(mcpServerService.list({}).items.map((item) => item.reference))
   const supported = items.flatMap((item) => {
@@ -157,18 +159,24 @@ export async function listPersonalConnectors() {
     return type ? [{ item, type }] : []
   })
   // 列表只返回展示字段，完整连接参数留在主进程。
-  const connectors = await withIcons(supported, async ({ item, type }) => ({
-    resourceId: String(item.id),
-    slug: item.slug,
-    name: item.displayName?.trim() || item.name || item.slug,
-    description: item.description ?? '',
-    type,
-    baseUrl: '',
-    config: {},
-    iconUrl: await client.readIcon(item.iconFileCode),
-    sourceReference: key('mcp', item.id),
-    installed: installed.has(key('mcp', item.id))
-  }))
+  const connectors = await withIcons(supported, async ({ item, type }) => {
+    const currentSource = key('mcp', item.id)
+    const previousSource = engineerMcpReference(session.serverInstanceId, item.id)
+    const sourceReference =
+      !installed.has(currentSource) && installed.has(previousSource) ? previousSource : currentSource
+    return {
+      resourceId: String(item.id),
+      slug: item.slug,
+      name: item.displayName?.trim() || item.name || item.slug,
+      description: item.description ?? '',
+      type,
+      baseUrl: '',
+      config: {},
+      iconUrl: await client.readIcon(item.iconFileCode),
+      sourceReference,
+      installed: installed.has(sourceReference)
+    }
+  })
   assertCurrent()
   return { connectors }
 }
@@ -198,13 +206,14 @@ function normalizeConnector(item: PersonalConnector) {
 }
 
 export async function installPersonalConnector(id: string) {
-  const { client, key, assertCurrent } = sessionClient()
+  const { client, key, session, assertCurrent } = sessionClient()
   const item = await client.getConnector(id)
   const target = normalizeConnector(item)
   assertCurrent()
   const source = key('mcp', item.id)
   const localServers = mcpServerService.list({}).items
-  if (localServers.some((server) => server.reference === source)) return
+  const previousSource = engineerMcpReference(session.serverInstanceId, item.id)
+  if (localServers.some((server) => server.reference === source || server.reference === previousSource)) return
   const displayName = item.displayName?.trim() || item.name || item.slug
   const name = localServers.some((server) => server.name === displayName)
     ? displayName + ' (雪浪工匠 ' + item.id + ')'
@@ -224,14 +233,16 @@ export async function installPersonalConnector(id: string) {
 }
 
 async function readManagedConnector(source: string, signal?: AbortSignal) {
-  const id = mcpSourcePattern.exec(source)?.[1]
+  const id = mcpSourcePattern.exec(source)?.[1] ?? engineerMcpSourcePattern.exec(source)?.[1]
   const { client, key, session } = sessionClient()
-  if (!id || source !== key('mcp', id)) throw new Error('雪浪工匠连接器不属于当前账号服务')
+  if (!id || (source !== key('mcp', id) && source !== engineerMcpReference(session.serverInstanceId, Number(id)))) {
+    throw new Error('雪浪工匠连接器不属于当前账号服务')
+  }
   return { item: await client.getConnector(id, signal), session }
 }
 
 export async function assertPersonalConnectorAccess(source: string | undefined, signal?: AbortSignal) {
-  if (!source?.startsWith('cowork-resource:mcp:')) return
+  if (!source || !(mcpSourcePattern.test(source) || engineerMcpSourcePattern.test(source))) return
   await readManagedConnector(source, signal)
 }
 

@@ -16,9 +16,15 @@ export const EngineerSkillSchema = z.strictObject({
   iconFileCode: z.string().nullish(),
   status: EngineerResourceStatusSchema,
   enabled: z.union([z.literal(0), z.literal(1)]),
-  version: z.string().min(1).max(30),
-  contentHash: z.string().regex(/^[a-f0-9]{64}$/i),
-  packageFileCode: z.string().regex(/^[a-f0-9]{32}$/i),
+  version: z.string().min(1).max(30).optional(),
+  contentHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/i)
+    .optional(),
+  packageFileCode: z
+    .string()
+    .regex(/^[a-f0-9]{32}$/i)
+    .optional(),
   author: z.string().nullish(),
   updateTime: z.string().nullish(),
   downloadCount: z.number().int().nonnegative().nullish(),
@@ -30,7 +36,8 @@ export const EngineerSkillSchema = z.strictObject({
 })
 
 export const EngineerToolSchema = z.strictObject({
-  name: z.string().min(1)
+  name: z.string().min(1),
+  safetyLevel: z.enum(['read_only', 'local_artifact']).optional()
 })
 
 export const EngineerConnectorSchema = z.strictObject({
@@ -42,8 +49,8 @@ export const EngineerConnectorSchema = z.strictObject({
   iconFileCode: z.string().nullish(),
   status: EngineerResourceStatusSchema,
   enabled: z.union([z.literal(0), z.literal(1)]),
-  version: z.string().min(1).max(30),
-  transportType: z.string().min(1),
+  version: z.string().min(1).max(30).optional(),
+  transportType: z.string().min(1).optional(),
   baseUrl: z.string().nullish(),
   configJson: z.string().nullish(),
   tools: z.array(EngineerToolSchema).default([]),
@@ -71,11 +78,22 @@ export const EngineerCardSchema = z.strictObject({
   tags: z.array(EngineerFacetSchema).nullish()
 })
 
+export const EngineerBlockedItemSchema = z.strictObject({
+  kind: z.enum(['engineer', 'skill', 'mcp']),
+  id: z.union([z.number().int().positive(), z.string().min(1)]),
+  localResourceId: z.string().min(1).nullish(),
+  version: z.string().nullish(),
+  reason: z.string(),
+  message: z.string().nullish()
+})
+
 export const EngineerDetailSchema = EngineerCardSchema.extend({
   guideQuestions: z.array(z.string()).default([]),
   changeNote: z.string().nullish(),
   skills: z.array(EngineerSkillSchema).default([]),
-  connectors: z.array(EngineerConnectorSchema).default([])
+  connectors: z.array(EngineerConnectorSchema).default([]),
+  canRecruit: z.boolean().optional(),
+  blockedBy: z.array(EngineerBlockedItemSchema).optional()
 })
 
 export const EngineerSnapshotSchema = EngineerDetailSchema.extend({
@@ -95,16 +113,6 @@ export const EngineerRecruitResultSchema = z.strictObject({
   counted: z.boolean().nullish()
 })
 
-export const EngineerBlockedItemSchema = z.strictObject({
-  kind: z.enum(['engineer', 'skill', 'mcp']),
-  id: z.union([z.number().int().positive(), z.string().min(1)]),
-  /** Local resource ID when the blocked item is backed by an installed resource. */
-  localResourceId: z.string().min(1).nullish(),
-  version: z.string().nullish(),
-  reason: z.string(),
-  message: z.string().nullish()
-})
-
 export const EngineerVersionCheckResultSchema = z.strictObject({
   id: z.number().int().positive(),
   version: z.string(),
@@ -114,6 +122,7 @@ export const EngineerVersionCheckResultSchema = z.strictObject({
   updateAvailable: z.boolean(),
   canRun: z.boolean(),
   blockedBy: z.array(EngineerBlockedItemSchema).default([]),
+  connectors: z.array(EngineerConnectorSchema).optional(),
   recruitCount: z.number().int().nonnegative().nullish()
 })
 

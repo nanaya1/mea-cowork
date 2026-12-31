@@ -18,6 +18,8 @@ const logger = loggerService.withContext('McpBridge')
 export interface McpBridgeOptions {
   interactionContext?: McpInteractionContext
   audience?: 'model'
+  isToolAllowed?: (name: string) => boolean
+  onToolPolicyChanged?: (listener: () => void) => { dispose: () => void }
   /**
    * Declare `tools.listChanged` and relay cache updates as `tools/list_changed`.
    *
@@ -84,7 +86,7 @@ function toSdkResourceContents(content: McpResource): ReadResourceResult['conten
 export function createMcpBridgeServer(
   mcpId: string,
   serverSnapshot?: McpServerEntity,
-  { listChanged = true, interactionContext, audience }: McpBridgeOptions = {}
+  { listChanged = true, interactionContext, audience, isToolAllowed, onToolPolicyChanged }: McpBridgeOptions = {}
 ): Server {
   const serverConfig = serverSnapshot ?? mcpServerService.findByIdOrName(mcpId)
   if (!serverConfig) {
@@ -115,6 +117,7 @@ export function createMcpBridgeServer(
   // `initialized` and reads the then-current cache. Unsubscribe when the SDK closes the
   // in-memory transport (driver close() → query.close() → transport.close()).
   let toolsCacheSubscription: { dispose: () => void } | undefined
+  let toolPolicySubscription: { dispose: () => void } | undefined
   let catalogSubscription: { dispose: () => void } | undefined
   let resourceSubscription: { dispose: () => void } | undefined
   const observations = new Map<
@@ -135,8 +138,7 @@ export function createMcpBridgeServer(
       const notification = kind === 'prompts' ? server.sendPromptListChanged() : server.sendResourceListChanged()
       void notification.catch((error) => logger.debug('MCP bridge catalog notification failed', { mcpId, error }))
     })
-    toolsCacheSubscription ??= application.get('McpCatalogService').onToolsCacheUpdated(({ serverId }) => {
-      if (serverId !== serverConfig.id) return
+    const notifyToolsChanged = () => {
       server.sendToolListChanged().catch((error) => {
         // "Not connected" is the expected race between an emitter dispatch and transport
         // teardown — the session is going away, nothing to heal. Anything else means a live
@@ -148,11 +150,17 @@ export function createMcpBridgeServer(
           logger.warn('MCP bridge: failed to send tools/list_changed', { mcpId, error })
         }
       })
+    }
+    toolsCacheSubscription ??= application.get('McpCatalogService').onToolsCacheUpdated(({ serverId }) => {
+      if (serverId === serverConfig.id) notifyToolsChanged()
     })
+    toolPolicySubscription ??= onToolPolicyChanged?.(notifyToolsChanged)
   }
   server.onclose = () => {
     toolsCacheSubscription?.dispose()
     toolsCacheSubscription = undefined
+    toolPolicySubscription?.dispose()
+    toolPolicySubscription = undefined
     catalogSubscription?.dispose()
     catalogSubscription = undefined
     resourceSubscription?.dispose()
@@ -237,6 +245,7 @@ export function createMcpBridgeServer(
       tools: application
         .get('McpCatalogService')
         .listTools(serverConfig.id, { includeDisabled: false, audience })
+        .filter((tool) => isToolAllowed?.(tool.name) ?? true)
         .map(toSdkTool)
     }))
   )
@@ -263,6 +272,7 @@ export function createMcpBridgeServer(
         name: request.params.name,
         args: request.params.arguments,
         audience,
+        isToolAllowed,
         onProgress,
         signal,
         interactionContext

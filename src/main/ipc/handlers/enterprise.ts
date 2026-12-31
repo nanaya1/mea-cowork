@@ -41,8 +41,8 @@ import {
 import { PersonalResourceClient, PersonalResourceError } from '@main/enterprise/PersonalResourceClient'
 import { openToolboxItem, readToolboxCover, refreshToolbox } from '@main/enterprise/toolboxCatalog'
 import { t } from '@main/i18n'
-import { IpcError } from '@shared/ipc/errors/IpcError'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
+import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { enterpriseRequestSchemas } from '@shared/ipc/schemas/enterprise'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -127,9 +127,9 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
         iconFileCode: item.iconFileCode,
         status: item.status,
         enabled: item.enabled,
-        version: item.version,
-        contentHash: item.contentHash,
-        packageFileCode: item.packageFileCode,
+        version: item.version!,
+        contentHash: item.contentHash!,
+        packageFileCode: item.packageFileCode!,
         author: item.author,
         updateTime: item.updateTime,
         downloadCount: item.downloadCount,
@@ -185,7 +185,7 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
         status: item.status,
         enabled: item.enabled,
         version: item.version,
-        transportType: item.transportType,
+        transportType: item.transportType ?? 'sse',
         baseUrl: item.baseUrl,
         configJson: item.configJson
       }
@@ -201,7 +201,12 @@ export const enterpriseHandlers: IpcHandlersFor<typeof enterpriseRequestSchemas>
   },
   'enterprise.engineers.list': async (query) => personalResourceRequest(() => officialAgentService.list(query)),
   'enterprise.engineers.detail': async ({ id }) => personalResourceRequest(() => officialAgentService.detail(id)),
-  'enterprise.engineers.recruit': async (command) => personalResourceRequest(() => officialAgentService.recruit(command)),
+  'enterprise.engineers.icon': async ({ fileCode }) =>
+    isOfficialEngineerMockEnabled()
+      ? null
+      : personalResourceRequest(() => new PersonalResourceClient(requirePersonalResourceSession()).readIcon(fileCode)),
+  'enterprise.engineers.recruit': async (command) =>
+    personalResourceRequest(() => officialAgentService.recruit(command)),
   'enterprise.engineers.mine': async () => personalResourceRequest(() => officialAgentService.listMine()),
   'enterprise.engineers.toggle': async ({ agentId, isEnabled }) => officialAgentService.setEnabled(agentId, isEnabled),
   'enterprise.engineers.remove': async ({ agentId }) => {

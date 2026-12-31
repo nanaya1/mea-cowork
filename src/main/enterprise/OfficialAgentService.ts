@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import * as path from 'node:path'
+
+import { omit } from 'es-toolkit'
 
 import { application } from '@application'
 import { notifyDataApiDataChange } from '@data/dataApiDataChange'
@@ -27,6 +29,7 @@ import {
   type EngineerVersionIdentity
 } from '@shared/data/types/officialEngineer'
 
+import { syncEngineerMcp } from './engineerMcpConnection'
 import { engineerStateStore } from './EngineerStateStore'
 import {
   isOfficialEngineerMockEnabled,
@@ -77,7 +80,7 @@ function officialSkillFolderName(skillId: number): string {
 }
 
 function normalizeConnector(item: EngineerDetail['connectors'][number]) {
-  const type = personalConnectorType(item.transportType)
+  const type = personalConnectorType(item.transportType ?? '')
   if (!type) throw new Error(`工程师连接器 ${displayName(item)} 的传输类型暂不支持`)
   let config: unknown
   try {
@@ -106,15 +109,25 @@ async function installSkill(
   client: PersonalResourceClient,
   session: ReturnType<typeof requirePersonalResourceSession>,
   skill: EngineerDetail['skills'][number],
-  replacing?: Awaited<ReturnType<typeof skillService.installCoworkSkill>>
+  replacing?: Awaited<ReturnType<typeof skillService.installCoworkSkill>>,
+  expectedVersion?: string
 ) {
-  const { bytes } = await client.readFile(skill.packageFileCode, MAX_SKILL_SIZE)
+  // 工程师快照只绑定资源ID，包和摘要必须取自同一次技能详情
+  let descriptor = await client.getSkill(String(skill.id))
+  if (expectedVersion && descriptor.version !== expectedVersion) throw new Error('技能版本已变化，请刷新后重试')
+  let bytes: Awaited<ReturnType<PersonalResourceClient['readFile']>>['bytes']
+  try {
+    bytes = (await client.readFile(descriptor.packageFileCode, MAX_SKILL_SIZE)).bytes
+  } catch (error) {
+    session.assertCurrent()
+    const refreshed = await client.getSkill(String(skill.id))
+    if (refreshed.packageFileCode === descriptor.packageFileCode || expectedVersion) throw error
+    descriptor = refreshed
+    bytes = (await client.readFile(descriptor.packageFileCode, MAX_SKILL_SIZE)).bytes
+  }
   const hash = createHash('sha256').update(bytes).digest('hex')
-  if (hash !== skill.contentHash.toLowerCase()) throw new Error(`Skill ${displayName(skill)} 摘要校验失败`)
-  // The official Skill id is the stable identity. Version and content hash are
-  // intentionally excluded so a Skill release updates the same local row and
-  // every existing Agent join starts using it on the next run.
-  const sourceKey = officialSkillSourceKey(skill.id)
+  if (hash !== descriptor.contentHash.toLowerCase()) throw new Error(`Skill ${displayName(skill)} 摘要校验失败`)
+  const sourceKey = replacing?.sourceUrl ?? personalSkillSourceKey(session.serverInstanceId, skill.id)
   const installed = await skillService.installCoworkSkill(
     bytes,
     sourceKey,
@@ -125,10 +138,43 @@ async function installSkill(
       descriptionEn: ''
     },
     session.assertCurrent,
-    skill.version,
+    descriptor.version,
     replacing
   )
   return installed
+}
+
+function personalSkillSourceKey(serverInstanceId: string, id: number) {
+  const scope = createHash('sha256').update(serverInstanceId).digest('hex')
+  return `cowork-resource:skill:${scope}:${id}`
+}
+
+const pendingSkills = new Map<string, Promise<Awaited<ReturnType<typeof installSkill>>>>()
+
+async function ensureSkill(
+  client: PersonalResourceClient,
+  session: ReturnType<typeof requirePersonalResourceSession>,
+  skill: EngineerDetail['skills'][number]
+) {
+  const source = personalSkillSourceKey(session.serverInstanceId, skill.id)
+  const original =
+    agentGlobalSkillService.getBySourceUrl(source) ??
+    agentGlobalSkillService.getBySourceUrl(officialSkillSourceKey(skill.id))
+  if (
+    original &&
+    existsSync(path.join(application.getPath('feature.agents.skills'), original.folderName, 'SKILL.md'))
+  ) {
+    return original
+  }
+  const key = `${session.userId}:${source}`
+  let installation = pendingSkills.get(key)
+  if (!installation) {
+    installation = installSkill(client, session, skill, original ?? undefined).finally(() => pendingSkills.delete(key))
+    pendingSkills.set(key, installation)
+  }
+  const result = await installation
+  session.assertCurrent()
+  return result
 }
 
 function findExistingConnector(reference: string) {
@@ -191,7 +237,7 @@ function seedMockConnector(
       })
     : mcpServerService.create({
         name: displayName(connector),
-        type: personalConnectorType(connector.transportType) ?? 'sse',
+        type: personalConnectorType(connector.transportType ?? '') ?? 'sse',
         description: connector.description ?? '',
         baseUrl: connector.baseUrl ?? undefined,
         headers: {},
@@ -300,8 +346,18 @@ export class OfficialAgentService {
         mockEngineerDetail(id, Boolean(profile && !profile.removed && profile.updateAvailable))
       )
     }
-    const { client } = buildClient()
-    return EngineerDetailSchema.parse(await client.getEngineer(id))
+    const { client, session } = buildClient()
+    try {
+      return await client.getEngineer(id)
+    } catch (error) {
+      session.assertCurrent()
+      const profile = engineerStateStore.getProfile(id)
+      const snapshot =
+        profile && !profile.removed ? engineerStateStore.getSnapshot(profile.currentSnapshotId) : undefined
+      if (!snapshot) throw error
+      const display = omit(snapshot, ['instructions', 'schemaVersion'])
+      return EngineerDetailSchema.parse({ ...display, canRecruit: false })
+    }
   }
 
   private async applyRemoteSnapshot(
@@ -327,11 +383,6 @@ export class OfficialAgentService {
         }))
       : []
     const previousRuntimeSkills = existingAgent ? engineerStateStore.getRuntimeSkills(existingAgent.id) : []
-    const previousSnapshotBindings =
-      existingAgent && current ? engineerStateStore.getSkillBindings(existingAgent.id, current.currentSnapshotId) : []
-    const previousRuntimeByOfficialId = new Map(
-      [...previousSnapshotBindings, ...previousRuntimeSkills].map((item) => [item.officialSkillId, item])
-    )
     const installedSkills: Array<Awaited<ReturnType<typeof installSkill>>> = []
     const createdConnectorIds: string[] = []
     let createdAgentId: string | undefined
@@ -343,19 +394,17 @@ export class OfficialAgentService {
         throw new Error('工程师技能资源不可用')
       }
       for (const skill of activeSkills) {
-        const previous = previousRuntimeByOfficialId.get(skill.id)
-        const replacing =
-          agentGlobalSkillService.getBySourceUrl(officialSkillSourceKey(skill.id)) ??
-          agentGlobalSkillService.getByFolderName(officialSkillFolderName(skill.id)) ??
-          (previous ? (agentGlobalSkillService.getById(previous.skillId) ?? undefined) : undefined)
-        installedSkills.push(await installSkill(client!, session!, skill, replacing))
+        installedSkills.push(await ensureSkill(client!, session!, skill))
       }
       const activeConnectors = snapshot.connectors.filter(
         (connector) => connector.status === 'active' && connector.enabled === 1
       )
       const connectorResults: Array<ReturnType<typeof installConnector>> = []
       for (const connector of activeConnectors) {
-        const result = installConnector(snapshot.id, connector)
+        const result =
+          client && session
+            ? await syncEngineerMcp(client, session, connector, snapshot.id)
+            : installConnector(snapshot.id, connector)
         if (result.created) createdConnectorIds.push(result.server.id)
         connectorResults.push(result)
       }
@@ -382,14 +431,14 @@ export class OfficialAgentService {
           activeSkills.map((skill, index) => ({
             officialSkillId: skill.id,
             skillId: installedSkills[index].id,
-            version: skill.version,
-            contentHash: skill.contentHash,
+            version: installedSkills[index].version ?? '',
+            contentHash: installedSkills[index].contentHash,
             isEnabled: true
           })),
           activeConnectors.map((connector, index) => ({
             officialConnectorId: connector.id,
             mcpServerId: connectors[index].id,
-            version: connector.version,
+            version: connector.version ?? '',
             isEnabled: true
           }))
         )
@@ -398,8 +447,8 @@ export class OfficialAgentService {
           activeSkills.map((skill, index) => ({
             officialSkillId: skill.id,
             skillId: installedSkills[index].id,
-            version: skill.version,
-            contentHash: skill.contentHash,
+            version: installedSkills[index].version ?? '',
+            contentHash: installedSkills[index].contentHash,
             isEnabled: true
           }))
         )
@@ -433,14 +482,14 @@ export class OfficialAgentService {
         activeSkills.map((skill, index) => ({
           officialSkillId: skill.id,
           skillId: installedSkills[index].id,
-          version: skill.version,
-          contentHash: skill.contentHash,
+          version: installedSkills[index].version ?? '',
+          contentHash: installedSkills[index].contentHash,
           isEnabled: true
         })),
         activeConnectors.map((connector, index) => ({
           officialConnectorId: connector.id,
           mcpServerId: connectors[index].id,
-          version: connector.version,
+          version: connector.version ?? '',
           isEnabled: true
         }))
       )
@@ -449,8 +498,8 @@ export class OfficialAgentService {
         activeSkills.map((skill, index) => ({
           officialSkillId: skill.id,
           skillId: installedSkills[index].id,
-          version: skill.version,
-          contentHash: skill.contentHash,
+          version: installedSkills[index].version ?? '',
+          contentHash: installedSkills[index].contentHash,
           isEnabled: true
         }))
       )
@@ -613,13 +662,6 @@ export class OfficialAgentService {
         skill.enabled === 1 &&
         (officialSkillId === undefined || skill.id === officialSkillId)
     )
-    if (
-      officialSkillId !== undefined &&
-      expectedVersion &&
-      activeSkills.some((skill) => skill.version !== expectedVersion)
-    ) {
-      throw new Error('技能版本已变化，请刷新后重试')
-    }
     if (!client || !session) return
 
     const priorRuntime = engineerStateStore.getRuntimeSkills(agentId)
@@ -631,18 +673,11 @@ export class OfficialAgentService {
       const installedByBinding = previous ? agentGlobalSkillService.getById(previous.skillId) : null
       const stableFolderName = officialSkillFolderName(skill.id)
       const installed =
+        agentGlobalSkillService.getBySourceUrl(personalSkillSourceKey(session.serverInstanceId, skill.id)) ??
         agentGlobalSkillService.getBySourceUrl(officialSkillSourceKey(skill.id)) ??
         agentGlobalSkillService.getByFolderName(stableFolderName) ??
         installedByBinding
-      if (
-        installed &&
-        installed.version === skill.version &&
-        installed.contentHash.toLowerCase() === skill.contentHash.toLowerCase()
-      ) {
-        installedSkills.push(installed)
-        continue
-      }
-      installedSkills.push(await installSkill(client, session, skill, installed ?? undefined))
+      installedSkills.push(await installSkill(client, session, skill, installed ?? undefined, expectedVersion))
     }
 
     const currentJoins = agentGlobalSkillService.listJoinByAgent(agentId)
@@ -675,8 +710,8 @@ export class OfficialAgentService {
       ...activeSkills.map((skill, index) => ({
         officialSkillId: skill.id,
         skillId: installedSkills[index].id,
-        version: skill.version,
-        contentHash: skill.contentHash,
+        version: installedSkills[index].version ?? '',
+        contentHash: installedSkills[index].contentHash,
         isEnabled: enabledRuntimeSkillIds.has(installedSkills[index].id)
       }))
     ]

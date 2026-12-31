@@ -37,6 +37,7 @@ import {
   getMcpConnectorStatusLabel,
   type McpRuntimeStatusState
 } from '@renderer/components/resourceCatalog/dialogs/components/mcpCapabilityMetadata'
+import { EngineerAvatar } from '@renderer/components/workspace/EngineerAvatar'
 import {
   EngineerLocalFormDialog,
   type EngineerLocalFormInitialValues,
@@ -93,6 +94,27 @@ const updateBadgeClassName =
 const updateButtonClassName = 'h-7 px-1.5 text-warning-foreground hover:bg-warning-subtle hover:text-warning-foreground'
 const engineerCardClassName = `${catalogCardClass} p-5`
 const logger = loggerService.withContext('EngineerCatalogPage')
+
+function matchesEngineerConnector(
+  reference: string | null | undefined,
+  engineerId: number,
+  connector: EngineerDetail['connectors'][number]
+) {
+  return Boolean(
+    reference &&
+    (((reference.startsWith('cowork-engineer:mcp:resource:') || reference.startsWith('cowork-resource:mcp:')) &&
+      reference.endsWith(':' + connector.id)) ||
+      reference === `cowork-engineer:mcp:${engineerId}:${connector.slug}:${connector.version}`)
+  )
+}
+
+function matchesEngineerSkill(source: string | null | undefined, id: number) {
+  return Boolean(
+    source &&
+    (source === `cowork-engineer:skill:${id}` ||
+      (source.startsWith('cowork-resource:skill:') && source.endsWith(':' + id)))
+  )
+}
 
 function formatDate(value?: string | null): string {
   return value?.slice(0, 10) || '—'
@@ -278,7 +300,9 @@ export default function EngineerCatalogPage() {
   const headerTarget = use(CatalogHeaderContext)
   const [keyword, setKeyword] = useState('')
   const [sort, setSort] = useState<'default' | 'latest' | 'hot'>('default')
-  const query = useMemo(() => ({ keyword: keyword.trim() || undefined, sort, page: 1, pageSize: 50 }), [keyword, sort])
+  const [page, setPage] = useState(1)
+  const pageSize = 50
+  const query = useMemo(() => ({ keyword: keyword.trim() || undefined, sort, page, pageSize }), [keyword, sort, page])
   const catalog = useOfficialEngineers(query)
   const preflightEngineer = catalog.preflight
   const [selected, setSelected] = useState<EngineerCard | null>(null)
@@ -365,8 +389,9 @@ export default function EngineerCatalogPage() {
     if (!detail) return {}
     return Object.fromEntries(
       detail.connectors.map((connector) => {
-        const reference = `cowork-engineer:mcp:${detail.id}:${connector.slug}:${connector.version}`
-        const server = mcpServers.find((candidate) => candidate.reference === reference)
+        const server = mcpServers.find((candidate) =>
+          matchesEngineerConnector(candidate.reference, detail.id, connector)
+        )
         return [connector.id, server ? { server, runtimeStatus: mcpRuntimeStatuses[server.id] } : {}]
       })
     )
@@ -375,23 +400,17 @@ export default function EngineerCatalogPage() {
     () =>
       Object.fromEntries(
         (detail?.skills ?? []).map((skill) => {
-          const local = installedSkills.find(
-            (candidate) =>
-              candidate.sourceUrl === `cowork-engineer:skill:${skill.id}` ||
-              (selected &&
-                candidate.sourceUrl?.startsWith(`cowork-engineer:${selected.id}:`) &&
-                candidate.name === skill.name)
-          )
+          const local = installedSkills.find((candidate) => matchesEngineerSkill(candidate.sourceUrl, skill.id))
           return [
             skill.id,
             {
               localVersion: local?.version ?? undefined,
-              outdated: Boolean(local && (local.version !== skill.version || local.contentHash !== skill.contentHash))
+              outdated: false
             }
           ]
         })
       ),
-    [detail, installedSkills, selected]
+    [detail, installedSkills]
   )
   const localFormInitialValues = useMemo<EngineerLocalFormInitialValues | undefined>(() => {
     if (!localFormAgent) return undefined
@@ -424,7 +443,7 @@ export default function EngineerCatalogPage() {
     if (!target) return {}
     return Object.fromEntries(
       target.skills.map((skill) => {
-        const local = installedSkills.find((candidate) => candidate.sourceUrl === `cowork-engineer:skill:${skill.id}`)
+        const local = installedSkills.find((candidate) => matchesEngineerSkill(candidate.sourceUrl, skill.id))
         if (skill.status !== 'active') {
           return [
             skill.id,
@@ -435,19 +454,9 @@ export default function EngineerCatalogPage() {
           ]
         }
         if (!local) return [skill.id, { status: 'missing' }]
-        if (local.version === skill.version && local.contentHash === skill.contentHash) {
-          return [
-            skill.id,
-            { status: local.isGlobalEnabled ? 'cached' : 'disabled', localVersion: local.version ?? undefined }
-          ]
-        }
         return [
           skill.id,
-          {
-            status: 'outdated',
-            localVersion: local.version ?? undefined,
-            detail: t('workspace.resources.engineerSkillCacheOutdated')
-          }
+          { status: local.isGlobalEnabled ? 'cached' : 'disabled', localVersion: local.version ?? undefined }
         ]
       })
     )
@@ -458,8 +467,9 @@ export default function EngineerCatalogPage() {
     if (!target) return {}
     return Object.fromEntries(
       target.connectors.map((connector) => {
-        const reference = `cowork-engineer:mcp:${target.id}:${connector.slug}:${connector.version}`
-        const server = mcpServers.find((candidate) => candidate.reference === reference)
+        const server = mcpServers.find((candidate) =>
+          matchesEngineerConnector(candidate.reference, target.id, connector)
+        )
         if (connector.status !== 'active') {
           return [
             connector.id,
@@ -511,7 +521,10 @@ export default function EngineerCatalogPage() {
     <>
       <CatalogHeaderSearch
         value={keyword}
-        onValueChange={setKeyword}
+        onValueChange={(value) => {
+          setKeyword(value)
+          setPage(1)
+        }}
         placeholder={t('workspace.resources.engineerSearch')}
         aria-label={t('workspace.resources.engineerSearch')}
       />
@@ -727,15 +740,12 @@ export default function EngineerCatalogPage() {
     reason: EngineerConnectionQueue['reason'] = 'recruit'
   ) => {
     const installed = await refetchMcpServers()
-    const connectorReferences = new Set(
-      detail.connectors
-        .filter((connector) => connector.status === 'active' && connector.enabled === 1)
-        .map((connector) => `cowork-engineer:mcp:${detail.id}:${connector.slug}:${connector.version}`)
+    const activeConnectors = detail.connectors.filter(
+      (connector) => connector.status === 'active' && connector.enabled === 1
     )
     const servers = (installed?.items ?? []).filter(
       (candidate: McpServer) =>
-        candidate.reference &&
-        connectorReferences.has(candidate.reference) &&
+        activeConnectors.some((connector) => matchesEngineerConnector(candidate.reference, detail.id, connector)) &&
         (!candidate.isActive || candidate.isTrusted !== true)
     )
     if (servers.length > 0) {
@@ -853,6 +863,7 @@ export default function EngineerCatalogPage() {
   const confirmRecruit = async (goToConnect: boolean) => {
     if (!recruitTarget) return
     const { detail, question } = recruitTarget
+    if (detail.canRecruit === false) return
     setBusyId(detail.id)
     try {
       await catalog.recruit(detail)
@@ -870,6 +881,11 @@ export default function EngineerCatalogPage() {
       }
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : String(cause))
+      // 确认期间权限可能变化，刷新清单以显示当前缺失项
+      await catalog.detail(detail.id).then(
+        (latest) => setRecruitTarget({ detail: latest, question }),
+        () => undefined
+      )
     } finally {
       setBusyId(null)
     }
@@ -1050,6 +1066,29 @@ export default function EngineerCatalogPage() {
     }
   }
 
+  const repairEngineer = async () => {
+    if (!selectedProfile || busyId !== null) return
+    const profile = selectedProfile
+    setBusyId(profile.officialId)
+    try {
+      await catalog.update({
+        id: profile.officialId,
+        version: profile.currentVersion,
+        contentHash: profile.currentContentHash,
+        targetVersion: profile.currentVersion,
+        targetContentHash: profile.currentContentHash,
+        purpose: 'repair'
+      })
+      await refetchAgents()
+      await refreshSelectedPreflight(profile.agentId)
+      toast.success('工程师资源已修复')
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   const confirmConnectorAction = async () => {
     if (!connectorAction) return
     const { kind, server } = connectorAction
@@ -1105,7 +1144,12 @@ export default function EngineerCatalogPage() {
           onClick={() => void openDetail(item)}
         />
         <div className="flex min-w-0 items-start gap-3">
-          <CatalogAvatar name={item.name} colorKey={String(item.id)} className="size-11 rounded-xl text-lg" />
+          <EngineerAvatar
+            name={item.name}
+            colorKey={String(item.id)}
+            fileCode={item.iconFileCode}
+            className="size-11 rounded-xl text-lg"
+          />
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <h3 className="min-w-0 truncate font-semibold text-[15px] leading-5">{item.name}</h3>
@@ -1319,7 +1363,10 @@ export default function EngineerCatalogPage() {
             {view === 'market' ? (
               <SegmentedControl
                 value={sort}
-                onValueChange={setSort}
+                onValueChange={(value) => {
+                  setSort(value)
+                  setPage(1)
+                }}
                 size="sm"
                 aria-label={t('workspace.resources.engineerSortLabel')}
                 options={[
@@ -1353,6 +1400,27 @@ export default function EngineerCatalogPage() {
                 </div>
               </div>
             </>
+          )}
+          {(page > 1 || catalog.total > pageSize) && (
+            <div className="flex shrink-0 items-center justify-center gap-3 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 1 || catalog.loading}
+                onClick={() => setPage(page - 1)}>
+                {t('common.previous')}
+              </Button>
+              <span className="text-muted-foreground text-sm tabular-nums">
+                {page} / {Math.max(page, Math.ceil(catalog.total / pageSize))}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page * pageSize >= catalog.total || catalog.loading}
+                onClick={() => setPage(page + 1)}>
+                {t('common.next')}
+              </Button>
+            </div>
           )}
         </TabsContent>
 
@@ -1421,6 +1489,7 @@ export default function EngineerCatalogPage() {
           if (selectedProfile) void handleToggle(selectedProfile.agentId, enabled)
         }}
         onUpdate={() => void handleDetailAction()}
+        onRepair={selectedRecruited ? () => void repairEngineer() : undefined}
         onUpdateSkill={selectedRecruited ? (skill) => void handleSkillUpdate(skill) : undefined}
         onGuideAction={(question) => {
           if (detail) void handleGuideAction(detail, question)
@@ -1766,6 +1835,14 @@ export default function EngineerCatalogPage() {
         skillStatuses={recruitSkillStatuses}
         connectorStatuses={recruitConnectorStatuses}
         busy={Boolean(recruitTarget && busyId === recruitTarget.detail.id)}
+        onRecheck={() => {
+          if (!recruitTarget) return
+          const target = recruitTarget
+          void catalog.detail(target.detail.id).then(
+            (latest) => setRecruitTarget((current) => (current === target ? { ...target, detail: latest } : current)),
+            (cause) => toast.error(cause instanceof Error ? cause.message : String(cause))
+          )
+        }}
         onOpenChange={(open) => !open && !busyId && setRecruitTarget(null)}
         onConfirm={(mode: EngineerRecruitMode) => void confirmRecruit(mode === 'connect')}
         onConnectorAction={(_connector, _action, preparation) => {

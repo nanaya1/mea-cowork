@@ -19,6 +19,8 @@ import { createMcpManagerServer } from '@main/ai/mcp/servers/mcpManager'
 import { createSkillsServer } from '@main/ai/mcp/servers/skills'
 import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
+import { isApprovedEngineerSessionTool, onEngineerMcpPolicyChanged } from '@main/enterprise/engineerMcpPolicy'
+import { engineerStateStore } from '@main/enterprise/EngineerStateStore'
 import { buildAgentSessionTopicId } from '@shared/ai/agentSessionTopic'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
 import type { AgentSessionEntity } from '@shared/data/api/schemas/agentSessions'
@@ -77,6 +79,7 @@ export function buildAgentMcpServers(
     roots: [{ uri: pathToFileURL(session.workspace.path).toString(), name: session.workspace.name }]
   }
   const servers: Record<string, AgentMcpServer> = {}
+  const officialEngineer = engineerStateStore.getProfileByAgentId(agent.id)
   const channelLinked =
     linkedChannelSnapshot === undefined ? notificationContext.sourceChannel !== null : linkedChannelSnapshot !== null
   const { hostTools, resourceCreateEnabled, selfConfigEnabled, genUiEnabled } = resolveAgentMcpToolExposure(agent, {
@@ -102,7 +105,17 @@ export function buildAgentMcpServers(
         id: legacyServer.id,
         name: mcpId,
         connect: serveAgentMcpServer(() =>
-          createMcpBridgeServer(mcpId, legacyServer, { interactionContext, audience: 'model' })
+          createMcpBridgeServer(mcpId, legacyServer, {
+            interactionContext,
+            audience: 'model',
+            // 与资源目录共用连接器和个人授权，工具范围只限制官方工程师会话。
+            isToolAllowed: officialEngineer
+              ? (name) => isApprovedEngineerSessionTool(agent.id, legacyServer.id, name)
+              : undefined,
+            onToolPolicyChanged: officialEngineer
+              ? (listener) => onEngineerMcpPolicyChanged(agent.id, listener)
+              : undefined
+          })
         )
       }
     } catch (error) {
