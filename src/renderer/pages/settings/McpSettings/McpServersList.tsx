@@ -341,12 +341,12 @@ const McpServersList: FC<McpServersListProps> = ({
   return (
     <div
       className={cn(
-        'flex w-full min-w-0 flex-1 flex-col overflow-hidden px-6 pb-6',
-        isCatalog ? 'h-full' : 'h-[calc(100vh-var(--navbar-height))] gap-2 pt-3'
+        'flex w-full min-w-0 flex-1 flex-col overflow-hidden pb-6',
+        isCatalog ? 'h-full' : 'h-[calc(100vh-var(--navbar-height))] gap-2 px-6 pt-3'
       )}>
       <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col', isCatalog ? 'max-w-none' : 'max-w-3xl')}>
         {isCatalog ? (
-          <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-3">
+          <div className="mb-4 flex w-full shrink-0 flex-wrap items-center justify-between gap-3 px-6">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               {showTitle ? (
                 <div className="flex items-baseline gap-2">
@@ -359,7 +359,7 @@ const McpServersList: FC<McpServersListProps> = ({
             <EnvironmentDependencies mini />
           </div>
         ) : (
-          <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-3">
+          <div className="mb-3 flex w-full shrink-0 flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               {showTitle ? <SettingTitle className="m-0">{t('settings.mcp.allServers')}</SettingTitle> : null}
               <div className="flex shrink-0 items-center gap-1">
@@ -419,7 +419,7 @@ const McpServersList: FC<McpServersListProps> = ({
             <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
               <ScrollArea
                 viewportProps={{ ref: scrollRef }}
-                className={cn('min-h-0 flex-1', isCatalog && '@container/catalog')}>
+                className={cn('min-h-0 flex-1', isCatalog && '@container/catalog px-6')}>
                 {filteredMcpServers.length > 0 ? (
                   <Sortable
                     className={cn(

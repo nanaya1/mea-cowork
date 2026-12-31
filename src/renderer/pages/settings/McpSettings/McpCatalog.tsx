@@ -89,9 +89,7 @@ export default function McpCatalog({
             )}
           </TabsList>
           <TabsContent value="builtin" className="min-h-0">
-            <ScrollArea className="@container/mcp-discover h-full px-6 py-5">
-              <BuiltinMcpServerList variant="catalog" />
-            </ScrollArea>
+            <BuiltinMcpServerList variant="catalog" />
           </TabsContent>
           {showPublicCatalog && (
             <>

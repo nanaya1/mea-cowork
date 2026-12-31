@@ -5,7 +5,7 @@
  */
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -82,6 +82,41 @@ describe('OrgSkillCatalogView', () => {
     expect(screen.getByRole('heading', { name: '技能A' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '技能B' })).toBeVisible()
     expect(screen.getAllByRole('button', { name: 'library.org_skill.install' }).length).toBe(2)
+  })
+
+  it('opens the selected shared skill details without installing it and uses a fallback when its icon fails', async () => {
+    const user = userEvent.setup()
+    const install = vi.fn()
+    const selected = {
+      ...orgSkill('b', '技能A'),
+      description: 'Second catalog entry',
+      iconUrl: 'https://example.test/b.png'
+    }
+    mocks.useOrgSkills.mockReturnValue({
+      skills: [orgSkill('a', '技能A'), selected],
+      loading: false,
+      error: null,
+      install,
+      installing: new Set(),
+      refetch: vi.fn(),
+      disabledSlugs: [],
+      installedSlugs: new Set<string>(),
+      remove: vi.fn()
+    })
+    render(<OrgSkillCatalogView />)
+
+    const card = screen.getAllByRole('article')[1]
+    const image = card.querySelector('img')!
+    expect(image).toHaveAttribute('src', selected.iconUrl)
+    expect(image.parentElement?.style.backgroundColor).toBe('')
+    fireEvent.error(image)
+    expect(within(card).getByText('技')).toBeVisible()
+
+    await user.click(screen.getAllByRole('button', { name: '技能A' })[1])
+    const detail = screen.getByRole('dialog')
+    expect(within(detail).getByRole('heading', { name: '技能A' })).toBeVisible()
+    expect(within(detail).getByText('Second catalog entry')).toBeVisible()
+    expect(install).not.toHaveBeenCalled()
   })
 
   it('marks installed skills with a disabled installed button', () => {

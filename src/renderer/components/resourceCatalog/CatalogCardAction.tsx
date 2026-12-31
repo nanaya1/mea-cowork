@@ -1,8 +1,36 @@
-import { Check, LoaderCircle, MessageSquareMore, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, Download, LoaderCircle, MessageSquareMore, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, Tooltip } from '@cherrystudio/ui'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
+
+export function CatalogDownloadButton({
+  label,
+  onClick,
+  busy,
+  disabled,
+  children
+}: {
+  label: string
+  onClick: () => void
+  busy?: boolean
+  disabled?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="size-7 text-muted-foreground"
+      aria-label={label}
+      disabled={busy || disabled}
+      onClick={onClick}>
+      {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : (children ?? <Download className="size-3.5" />)}
+    </Button>
+  )
+}
 
 export function CatalogTryButton({ target, busy = false }: { target: CatalogTarget; busy?: boolean }) {
   const { t } = useTranslation()

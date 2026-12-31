@@ -2,13 +2,13 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CatalogHeaderContext } from '@renderer/components/resourceCatalog/CatalogHeaderControls'
 import { toast } from '@renderer/services/toast'
 import type { ProtocolMcpInstallRequest, ProtocolMcpServerInstall } from '@shared/data/types/mcpProtocolInstall'
 import type { McpServer } from '@shared/data/types/mcpServer'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import McpCatalog from '../McpCatalog'
+import { McpServerAddMenu } from '../McpServerAddMenu'
 import McpServersList from '../McpServersList'
 
 const mocks = vi.hoisted(() => ({
@@ -30,13 +30,16 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
   }
 })
 
-vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
-  usePersonalAccountDetails: () => ({ data: { username: 'test' } })
+vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
+  useOrgAccountSession: () => ({ status: { authMode: 'management-java', phase: 'signed-in' } })
 }))
 vi.mock('@renderer/hooks/useOrgConnectors', () => ({
   useOrgConnectors: () => ({
-    connectors: [{ slug: 'weather', name: 'Weather', description: 'Daily forecast', config: {} }],
-    installing: new Set()
+    connectors: [
+      { resourceKey: 'weather', slug: 'weather', name: 'Weather', description: 'Daily forecast', config: {} }
+    ],
+    installing: new Set(),
+    installedKeys: new Set()
   })
 }))
 vi.mock('@renderer/pages/marketplace/MarketplaceMcpProvider', () => ({ default: () => null }))
@@ -363,45 +366,34 @@ describe('MCP JSON export', () => {
     Object.assign(window.api.file, { save: vi.fn() })
   })
 
-  it('keeps JSON import in the header and searches featured and installed connectors independently', async () => {
+  it('keeps JSON import in the header and applies the workspace search to shared and installed connectors', async () => {
     const user = userEvent.setup()
     mocks.servers = [
       { id: 'user', name: 'Calendar', type: 'stdio', command: 'node', isActive: false },
       { id: 'featured', name: 'Managed', type: 'sse', reference: 'cowork-resource:mcp:source:42', isActive: true }
     ]
-    render(<div role="banner" />)
-    const target = screen.getByRole('banner')
-    const header = within(target)
-    render(
-      <CatalogHeaderContext value={target}>
-        <McpCatalog />
-      </CatalogHeaderContext>
+    const catalog = (search: string) => (
+      <>
+        <header>
+          <McpServerAddMenu isCatalog label="Add Connector" />
+        </header>
+        <McpCatalog search={search} />
+      </>
     )
-    const search = header.getByRole('textbox', { name: 'Search MCP servers' })
-    const openImport = async () => {
-      await user.click(header.getByRole('button', { name: 'Add Connector' }))
-      const dialog = screen.getByRole('dialog', { name: 'Add Connector' })
-      expect(within(dialog).getByRole('textbox', { name: 'json' })).toBeVisible()
-      await user.keyboard('{Escape}')
-      await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    }
-    await user.type(search, 'Calendar')
+    const view = render(catalog('Calendar'))
+    await user.click(screen.getByRole('tab', { name: 'settings.mcp.publicConnectors' }))
     expect(screen.queryByText('Weather')).not.toBeInTheDocument()
-    expect(screen.getByText('No results')).toBeVisible()
-    await user.click(header.getByRole('button', { name: 'common.clear' }))
-    await user.type(search, 'forecast')
+    view.rerender(catalog('forecast'))
     expect(screen.getByText('Weather')).toBeVisible()
-    await openImport()
-    await user.click(screen.getByRole('tab', { name: 'workspace.resources.myConnectors' }))
-    expect(screen.queryByText('Managed')).not.toBeInTheDocument()
-    expect(search).toHaveValue('')
-    await user.type(search, 'unmatched')
+    await user.click(screen.getByRole('tab', { name: 'settings.mcp.myServers' }))
     expect(await screen.findByText('No results')).toBeVisible()
-    await user.click(header.getByRole('button', { name: 'common.clear' }))
-    await waitFor(() => expect(screen.queryByText('No results')).not.toBeInTheDocument())
-    await openImport()
-    await user.click(screen.getByRole('tab', { name: 'title.marketplace' }))
-    expect(search).toHaveValue('forecast')
+    view.rerender(catalog('Calendar'))
+    expect(await screen.findByText('Calendar')).toBeVisible()
+    expect(screen.queryByText('Managed')).not.toBeInTheDocument()
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Add Connector' }))
+    await user.click(screen.getByText('settings.mcp.addServer.importFrom.json'))
+    expect(within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'json' })).toBeVisible()
   })
 
   it.each(['雪浪工匠', 'MEA Cowork'])('finds installed built-ins by provider %s', async (query) => {

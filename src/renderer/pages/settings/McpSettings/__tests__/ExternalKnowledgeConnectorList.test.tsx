@@ -28,6 +28,19 @@ afterEach(() => {
 })
 
 describe('外部知识库卡片', () => {
+  it('打开详情只读取已加载的目录信息', async () => {
+    const request = vi.spyOn(ipcApi, 'request').mockResolvedValue({ connectors: [item] })
+    render(<ExternalKnowledgeConnectorList visit={1} />)
+
+    await userEvent.click(await screen.findByRole('button', { name: item.name }))
+
+    const detail = screen.getByRole('dialog')
+    expect(detail).toHaveTextContent(item.name)
+    expect(detail).toHaveTextContent(item.description ?? '')
+    expect(detail).toHaveTextContent(item.kind)
+    expect(request.mock.calls.map(([route]) => route)).toEqual(['enterprise.knowledge_connectors.list'])
+  })
+
   it('从顶部搜索词筛选已加载的实例，输入变化不重新请求', async () => {
     const request = vi.spyOn(ipcApi, 'request').mockResolvedValue({ connectors: [item] })
     const { rerender } = render(<ExternalKnowledgeConnectorList visit={1} search="不存在" />)

@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react'
 
+import { cn } from '@renderer/utils/style'
+
 const palette = [
   { backgroundColor: '#e2e7ff', color: '#4564ff' },
   { backgroundColor: '#daf1e3', color: '#16a34a' },
@@ -33,7 +35,10 @@ export function CatalogAvatar({ name, colorKey, iconUrl, detail }: CatalogAvatar
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center overflow-hidden font-medium leading-none ${detail ? 'size-16 rounded-[14px] text-[34px]' : 'size-8 rounded-lg text-base'}`}
+      className={cn(
+        'grid shrink-0 place-items-center overflow-hidden font-medium leading-none',
+        detail ? 'size-16 rounded-[14px] text-[34px]' : 'size-8 rounded-lg text-base'
+      )}
       style={image && !detail ? undefined : getCatalogAvatarStyle(colorKey)}>
       {image ? (
         <img
@@ -68,6 +73,9 @@ export const CATALOG_GRID_BREAKPOINTS = { two: 560, three: 840, four: 1120 } as 
 export const catalogGridClass = 'grid gap-4 grid-cols-[repeat(auto-fill,minmax(288px,1fr))]'
 export const catalogCardClass =
   'group relative min-w-0 rounded-2xl border border-border bg-card p-4 transition-shadow duration-150 hover:shadow-[0_4px_14px_rgb(15_23_42/0.09)] dark:hover:shadow-lg'
+export const catalogPreviewCardClass =
+  'group relative flex min-w-0 flex-col rounded-lg border bg-background p-4 transition-colors duration-150 focus-within:border-border-strong hover:border-border-strong hover:bg-accent/30'
+export const catalogPreviewGridClass = 'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
 const descriptionClass = 'mt-3 line-clamp-2 min-h-11 text-[13px] text-muted-foreground leading-[22px]'
 
 interface CatalogCardContentProps {
@@ -78,14 +86,23 @@ interface CatalogCardContentProps {
   status?: ReactNode
 }
 
-export function CatalogCardContent({ avatar, description, metadata, actions, status }: CatalogCardContentProps) {
+export function CatalogCardContent({
+  avatar,
+  description,
+  metadata,
+  actions,
+  status,
+  discovery
+}: CatalogCardContentProps & { discovery?: boolean }) {
   return (
     <>
       <div className="flex min-w-0 items-center gap-2.5">
         <CatalogAvatar {...avatar} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h3 className="truncate font-semibold text-[15px] leading-5" title={avatar.name}>
+            <h3
+              className={cn('truncate font-semibold leading-5', discovery ? 'text-sm' : 'text-[15px]')}
+              title={avatar.name}>
               {avatar.name}
             </h3>
             {status}
@@ -94,7 +111,30 @@ export function CatalogCardContent({ avatar, description, metadata, actions, sta
         </div>
         {actions}
       </div>
-      <p className={descriptionClass}>{description}</p>
+      <p
+        className={discovery ? 'mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5' : descriptionClass}>
+        {description}
+      </p>
     </>
+  )
+}
+
+export function CatalogPreviewCard({ onOpen, actions, ...content }: CatalogCardContentProps & { onOpen: () => void }) {
+  return (
+    <article className={catalogPreviewCardClass}>
+      <button
+        type="button"
+        aria-label={content.avatar.name}
+        onClick={onOpen}
+        className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
+      />
+      <CatalogCardContent
+        {...content}
+        discovery
+        actions={
+          <div className="pointer-events-none relative z-10 shrink-0 [&_button]:pointer-events-auto">{actions}</div>
+        }
+      />
+    </article>
   )
 }

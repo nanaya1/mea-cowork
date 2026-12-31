@@ -1,17 +1,25 @@
-// [enterprise] 疑似废弃视图（2026-12-15 排查）：当前分支无任何运行时 import（/settings/mcp/builtin
-// 路由已重定向到 /app/skills-connectors 连接器 tab）。按注释保留规则暂不删除；
-// 确认废弃后可清理。其网格断点（560/840/1120 @container/mcp-discover）已由
-// resourceCatalog/CatalogCard.tsx 的 catalogGridClass 作为唯一事实源接管。
-import { Check, Download, LoaderCircle, Plug } from 'lucide-react'
+import { Check, Plug } from 'lucide-react'
 import type { FC, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Badge, Button, Popover, PopoverContent, PopoverTrigger, Tabs, TabsList, TabsTrigger } from '@cherrystudio/ui'
+import {
+  Badge,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  ScrollArea,
+  Tabs,
+  TabsList,
+  TabsTrigger
+} from '@cherrystudio/ui'
 import CollapsibleSearchBar from '@renderer/components/CollapsibleSearchBar'
+import { CatalogPreviewCard } from '@renderer/components/resourceCatalog/CatalogCard'
+import { CatalogDownloadButton } from '@renderer/components/resourceCatalog/CatalogCardAction'
+import { CatalogDetailDialog } from '@renderer/components/resourceCatalog/CatalogDetailDialog'
 import { SettingTitle } from '@renderer/components/SettingsPrimitives'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
-import { getBuiltInMcpServerDescriptionLabelKey } from '@renderer/i18n/label'
+import { getBuiltInMcpServerDescriptionLabelKey, getMcpTypeLabelKey } from '@renderer/i18n/label'
 import { toast } from '@renderer/services/toast'
 import { cn } from '@renderer/utils/style'
 import { PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
@@ -30,6 +38,8 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
   const [searchText, setSearchText] = useState('')
   const [filter, setFilter] = useState<'installed' | 'uninstalled'>('uninstalled')
   const [installingServer, setInstallingServer] = useState<string | null>(null)
+  const [selectedName, setSelectedName] = useState<string | null>(null)
+  const selected = PRESET_MCP_SERVERS.find((server) => server.name === selectedName)
 
   const filteredServers = useMemo(() => {
     const keyword = searchText.trim().toLowerCase()
@@ -52,10 +62,103 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
   }, [filter, mcpServers, searchText, t])
 
   const isCatalog = variant === 'catalog'
+  const cards = filteredServers.map((server) => {
+    const isInstalled = mcpServers.some((existing) => existing.name === server.name)
+    const description = t(getBuiltInMcpServerDescriptionLabelKey(server.name))
+    const actions = isInstalled ? (
+      <div
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-lg px-2 text-muted-foreground text-xs',
+          isCatalog ? 'h-7' : 'h-7 min-w-21.5 justify-center'
+        )}>
+        <Check size={13} className="text-success" />
+        {t('settings.skills.installed')}
+      </div>
+    ) : (
+      <CatalogDownloadButton
+        busy={installingServer === server.name}
+        label={installingServer === server.name ? t('library.org_skill.installing') : t('settings.skills.install')}
+        onClick={async () => {
+          if (installingServer) return
+          setInstallingServer(server.name)
+          try {
+            await addMcpServer(toCreateMcpServerDto(server))
+            toast.success(t('settings.mcp.addSuccess'))
+          } catch {
+            toast.error(t('settings.mcp.addError'))
+          } finally {
+            setInstallingServer(null)
+          }
+        }}
+      />
+    )
+
+    if (isCatalog) {
+      return (
+        <CatalogPreviewCard
+          key={server.name}
+          avatar={{ name: server.name, colorKey: server.name, iconUrl: server.logoUrl }}
+          description={description}
+          actions={actions}
+          onOpen={() => setSelectedName(server.name)}
+        />
+      )
+    }
+
+    return (
+      <div
+        key={server.name}
+        className={cn(
+          'group relative min-w-0 rounded-lg border border-border-subtle bg-card transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          'flex min-h-16 items-center gap-3 px-3.5 py-2',
+          isInstalled && 'bg-muted/25'
+        )}>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+              <Plug className="size-4 text-muted-foreground" />
+            </div>
+            <h3 className="min-w-0 truncate font-semibold text-base leading-5">{server.name}</h3>
+            {/* 「需配置」徽章：原版外层 <a> 跳转 docs.cherry-ai.com（Cherry 厂商云），已去链接保留纯徽章。恢复跳转时参考 dfdfaf1d82^。 */}
+            {server?.shouldConfig && (
+              <Badge
+                variant="outline"
+                className="h-5 shrink-0 rounded-md border-error-border bg-error-subtle px-1.5 text-[11px] text-error-subtle-foreground leading-none">
+                {t('settings.mcp.requiresConfig')}
+              </Badge>
+            )}
+          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <div className="mt-1 line-clamp-2 cursor-pointer text-muted-foreground text-sm leading-5 transition-colors hover:text-foreground">
+                {description}
+              </div>
+            </PopoverTrigger>
+            <PopoverContent align="start" side="top" className="w-auto max-w-100">
+              <div className="mb-2 font-semibold text-foreground text-sm">{server.name}</div>
+              <div className="wrap-break-word whitespace-pre-wrap text-[14px] text-foreground leading-normal">
+                {description}
+                {server.reference && (
+                  <a href={server.reference} className="wrap-break-word mt-2 inline-block text-link hover:underline">
+                    {server.reference}
+                  </a>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="ml-3 flex min-w-21.5 shrink-0 items-center justify-end gap-1 self-center">{actions}</div>
+      </div>
+    )
+  })
 
   return (
-    <div className="mb-5">
-      <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
+    <div className={isCatalog ? 'flex h-full min-h-0 flex-col pt-5' : 'mb-5'}>
+      <div
+        className={cn(
+          'mb-3 flex w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-3',
+          isCatalog && 'px-6'
+        )}>
         {isCatalog ? (
           <>
             {toolbarStart}
@@ -87,111 +190,40 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
         )}
       </div>
 
-      <div
-        className={cn(
-          isCatalog
-            ? 'grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3'
-            : 'flex flex-col gap-2'
-        )}>
-        {filteredServers.map((server) => {
-          const isInstalled = mcpServers.some((existingServer) => existingServer.name === server.name)
-
-          return (
-            <div
-              key={server.name}
-              className={cn(
-                'group relative min-w-0 rounded-lg border border-border-subtle bg-card transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                isCatalog ? 'flex min-h-28 flex-col p-3.5' : 'flex min-h-16 items-center gap-3 px-3.5 py-2',
-                isInstalled && 'bg-muted/25'
-              )}>
-              <div className="min-w-0 flex-1">
-                <div className={cn('flex min-w-0 items-center gap-2.5', isCatalog && 'pr-16')}>
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-                    <Plug className="size-4 text-muted-foreground" />
-                  </div>
-                  <h3 className="min-w-0 truncate font-semibold text-base leading-5">{server.name}</h3>
-                  {/* 「需配置」徽章：原版外层 <a> 跳转 docs.cherry-ai.com（Cherry 厂商云），已去链接保留纯徽章。恢复跳转时参考 dfdfaf1d82^。 */}
-                  {server?.shouldConfig && (
-                    <Badge
-                      variant="outline"
-                      className="h-5 shrink-0 rounded-md border-error-border bg-error-subtle px-1.5 text-[11px] text-error-subtle-foreground leading-none">
-                      {t('settings.mcp.requiresConfig')}
-                    </Badge>
-                  )}
-                </div>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <div
-                      className={cn(
-                        'line-clamp-2 cursor-pointer text-muted-foreground text-sm leading-5 transition-colors hover:text-foreground',
-                        isCatalog ? 'mt-3' : 'mt-1'
-                      )}>
-                      {t(getBuiltInMcpServerDescriptionLabelKey(server.name))}
-                    </div>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" side="top" className="w-auto max-w-100">
-                    <div className="mb-2 font-semibold text-foreground text-sm">{server.name}</div>
-                    <div className="wrap-break-word whitespace-pre-wrap text-[14px] text-foreground leading-normal">
-                      {t(getBuiltInMcpServerDescriptionLabelKey(server.name))}
-                      {server.reference && (
-                        <a
-                          href={server.reference}
-                          className="wrap-break-word mt-2 inline-block text-link hover:underline">
-                          {server.reference}
-                        </a>
-                      )}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div
-                className={cn(
-                  'flex shrink-0 items-center justify-end gap-1',
-                  isCatalog ? 'absolute top-3.5 right-3' : 'ml-3 min-w-21.5 self-center'
-                )}>
-                {isInstalled ? (
-                  <div
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-2 text-muted-foreground text-xs',
-                      isCatalog ? 'h-7' : 'h-7 min-w-21.5 justify-center'
-                    )}>
-                    <Check size={13} className="text-success" />
-                    {t('settings.skills.installed')}
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={installingServer === server.name}
-                    aria-label={
-                      installingServer === server.name ? t('settings.skills.installed') : t('settings.skills.install')
-                    }
-                    className="size-7 rounded-md text-muted-foreground shadow-none hover:bg-muted hover:text-foreground hover:shadow-none"
-                    onClick={async () => {
-                      if (installingServer) return
-                      setInstallingServer(server.name)
-                      try {
-                        await addMcpServer(toCreateMcpServerDto(server))
-                        toast.success(t('settings.mcp.addSuccess'))
-                      } catch {
-                        toast.error(t('settings.mcp.addError'))
-                      } finally {
-                        setInstallingServer(null)
-                      }
-                    }}>
-                    {installingServer === server.name ? (
-                      <LoaderCircle size={14} className="animate-spin" />
-                    ) : (
-                      <Download size={14} />
-                    )}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      {isCatalog ? (
+        <ScrollArea className="@container/mcp-discover flex-1 px-6" contentProps={{ className: 'pb-5' }}>
+          <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
+            {cards}
+          </div>
+        </ScrollArea>
+      ) : (
+        <div className="flex flex-col gap-2">{cards}</div>
+      )}
+      {selected && (
+        <CatalogDetailDialog
+          name={selected.name}
+          avatar={{ name: selected.name, colorKey: selected.name, iconUrl: selected.logoUrl }}
+          description={t(getBuiltInMcpServerDescriptionLabelKey(selected.name))}
+          fields={[
+            [t('settings.mcp.type'), selected.type ? t(getMcpTypeLabelKey(selected.type)) : undefined],
+            [
+              t('settings.mcp.connector.status'),
+              t(
+                mcpServers.some(({ name }) => name === selected.name)
+                  ? 'settings.skills.installed'
+                  : 'settings.mcp.notInstalled'
+              )
+            ]
+          ]}
+          actions={null}
+          onClose={() => setSelectedName(null)}>
+          {selected.reference && (
+            <a href={selected.reference} className="wrap-break-word text-link hover:underline">
+              {selected.reference}
+            </a>
+          )}
+        </CatalogDetailDialog>
+      )}
     </div>
   )
 }

@@ -19,6 +19,9 @@ import { useInvalidateSkills } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
 import type { SkillCatalogItem } from '@shared/data/api/schemas/skillCatalog'
 
+import { CatalogPreviewCard, catalogPreviewGridClass } from '../CatalogCard'
+import { CatalogDownloadButton } from '../CatalogCardAction'
+
 interface RecommendedSkillCatalogViewProps {
   search: string
   onViewInstalled: () => void
@@ -191,109 +194,80 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
   }
 
   return (
-    <ScrollArea className="h-full">
-      <div className="mx-auto w-full px-6 pt-3 pb-4">
-        <div className="mb-4 flex gap-1 overflow-x-auto">
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col pt-3 pb-4">
+      <div className="mx-6 mb-4 flex shrink-0 gap-1 overflow-x-auto">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIndustry('all')}
+          className={industry === 'all' ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'}>
+          {t('workspace.skill_catalog.all')}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIndustry('universal')}
+          aria-pressed={industry === 'universal'}
+          className={
+            industry === 'universal' ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'
+          }>
+          {t('workspace.skill_catalog.universal')}
+        </Button>
+        {data?.industries.map((item) => (
           <Button
+            key={item.code}
             variant="ghost"
             size="sm"
-            onClick={() => setIndustry('all')}
-            className={industry === 'all' ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'}>
-            {t('workspace.skill_catalog.all')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIndustry('universal')}
-            aria-pressed={industry === 'universal'}
+            onClick={() => setIndustry(item.code)}
             className={
-              industry === 'universal' ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'
+              industry === item.code ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'
             }>
-            {t('workspace.skill_catalog.universal')}
+            {item.name}
           </Button>
-          {data?.industries.map((item) => (
-            <Button
-              key={item.code}
-              variant="ghost"
-              size="sm"
-              onClick={() => setIndustry(item.code)}
-              className={
-                industry === item.code ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'
-              }>
-              {item.name}
-            </Button>
-          ))}
-        </div>
+        ))}
+      </div>
 
+      <ScrollArea className="flex-1 px-6">
         {skills.length === 0 ? (
           <div className="py-24 text-center text-muted-foreground text-sm">{t('workspace.skill_catalog.empty')}</div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {skills.map((skill, index) => {
+          <div className={catalogPreviewGridClass}>
+            {skills.map((skill) => {
               const busy = installing === skill.id
               const installed = skill.installState === 'installed'
               const nameConflict = skill.installState === 'name-conflict'
               return (
-                <article
+                <CatalogPreviewCard
                   key={skill.id}
-                  className="group relative flex min-w-0 flex-col rounded-lg border bg-background p-4 transition-colors duration-150 focus-within:border-border-strong hover:border-border-strong hover:bg-accent/30">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSkill(skill)}
-                    aria-label={skill.name}
-                    className="absolute inset-0 rounded-lg outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={installed || busy}
-                    onClick={() => void handleInstall(skill)}
-                    aria-label={
-                      installed
-                        ? t('workspace.skill_catalog.installed')
-                        : nameConflict
-                          ? t('workspace.skill_catalog.name_conflict')
-                          : t('workspace.skill_catalog.install', { name: skill.name })
-                    }
-                    className="absolute top-3 right-3 z-10 grid size-7 place-items-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground disabled:cursor-default">
-                    {busy ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
-                    ) : installed ? (
-                      <Check className="size-3.5 text-success" />
-                    ) : nameConflict ? (
-                      <TriangleAlert className="size-3.5 text-warning" />
-                    ) : (
-                      <Download className="size-3.5" />
-                    )}
-                  </button>
-                  <div className="flex min-w-0 items-center gap-2.5 pr-8">
-                    {skill.logoUrl ? (
-                      <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border bg-white">
-                        <img src={skill.logoUrl} alt="" className="size-full object-cover" />
-                      </span>
-                    ) : (
-                      <span
-                        className="grid size-9 shrink-0 place-items-center rounded-full font-semibold text-sm"
-                        style={{
-                          backgroundColor: ['#eaf6ed', '#eaf1fa', '#fff2df', '#f3edf8', '#edf3f4'][index % 5],
-                          color: ['#39734b', '#496c94', '#936324', '#76578b', '#526a70'][index % 5]
-                        }}>
-                        {Array.from(skill.name)[0]}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h2 className="truncate font-semibold text-sm">{skill.name}</h2>
-                      <SkillDimensionTags items={skill.professionalDimensions} />
-                    </div>
-                  </div>
-                  <p className="mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5">
-                    {skill.description}
-                  </p>
-                </article>
+                  avatar={{ name: skill.name, colorKey: skill.id, iconUrl: skill.logoUrl }}
+                  description={skill.description}
+                  metadata={<SkillDimensionTags items={skill.professionalDimensions} />}
+                  onOpen={() => setSelectedSkill(skill)}
+                  actions={
+                    <CatalogDownloadButton
+                      busy={busy}
+                      disabled={installed}
+                      onClick={() => void handleInstall(skill)}
+                      label={
+                        installed
+                          ? t('workspace.skill_catalog.installed')
+                          : nameConflict
+                            ? t('workspace.skill_catalog.name_conflict')
+                            : t('workspace.skill_catalog.install', { name: skill.name })
+                      }>
+                      {installed ? (
+                        <Check className="size-3.5 text-success" />
+                      ) : nameConflict ? (
+                        <TriangleAlert className="size-3.5 text-warning" />
+                      ) : null}
+                    </CatalogDownloadButton>
+                  }
+                />
               )
             })}
           </div>
         )}
-      </div>
+      </ScrollArea>
 
       <Dialog open={selectedSkill !== null} onOpenChange={(open) => !open && setSelectedSkill(null)}>
         <DialogContent size="xl" className="gap-0 overflow-hidden p-0">
@@ -377,6 +351,6 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
         cancelText={t('workspace.skill_catalog.name_conflict_cancel')}
         onConfirm={onViewInstalled}
       />
-    </ScrollArea>
+    </div>
   )
 }

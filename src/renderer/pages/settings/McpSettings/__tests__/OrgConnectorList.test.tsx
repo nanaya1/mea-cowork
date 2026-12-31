@@ -68,5 +68,20 @@ describe('OrgConnectorList', () => {
 
     await waitFor(() => expect(mocks.install).toHaveBeenCalledWith(`java-resource:${'a'.repeat(32)}:mcp:1`))
     expect(mocks.refetchMcpServers).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens catalog details without installing or exposing connection configuration', async () => {
+    const user = userEvent.setup()
+    render(<OrgConnectorList />)
+
+    await user.click(screen.getByRole('button', { name: 'Weather' }))
+
+    const detail = screen.getByRole('dialog')
+    expect(detail).toHaveTextContent('Weather')
+    expect(detail).toHaveTextContent('Weather connector')
+    expect(detail).toHaveTextContent('settings.mcp.types.sse')
+    expect(detail).not.toHaveTextContent('https://enterprise.example/sse')
+    expect(mocks.install).not.toHaveBeenCalled()
   })
 })

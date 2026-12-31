@@ -1489,11 +1489,21 @@ customizations:
   - id: catalog-card-avatar
     title: Show skill and connector card icons on a transparent background
     owner: renderer
-    behavior: Show image icons in skill and connector lists without an added background. Use a colored initial when an icon is absent or fails to load.
+    behavior: Use the Discover card layout in My Skills. Use the 2.2.3 rounded-square icon shape in skill and connector cards, with transparent image backgrounds and colored initials for absent or failed images. Share the download button style across skill and connector cards. Keep skill categories and built-in connector search and installation filters outside the card scroll area. Open details from shared skill and discovery connector cards while retaining separate install and enable controls.
     touchpoints:
       - src/renderer/components/resourceCatalog/CatalogCard.tsx
+      - src/renderer/components/resourceCatalog/CatalogCardAction.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/OrgSkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/RecommendedSkillCatalogView.tsx
+      - src/renderer/pages/settings/McpSettings/BuiltinMcpServerList.tsx
+      - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
+      - src/renderer/pages/settings/McpSettings/ExternalKnowledgeConnectorList.tsx
     tests:
       - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
+      - src/renderer/components/resourceCatalog/catalog/__tests__/OrgSkillCatalogView.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/OrgConnectorList.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/ExternalKnowledgeConnectorList.test.tsx
 
   - id: skillhub-catalog
     title: Browse and install SkillHub skills in Cowork

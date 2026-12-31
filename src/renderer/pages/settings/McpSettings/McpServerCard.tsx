@@ -12,7 +12,7 @@ import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import DeleteIcon from '@renderer/components/icons/DeleteIcon'
 import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import ContentPopup from '@renderer/components/popups/ContentPopup'
-import { CatalogCardContent, catalogCardClass } from '@renderer/components/resourceCatalog/CatalogCard'
+import { CatalogCardContent, catalogPreviewCardClass } from '@renderer/components/resourceCatalog/CatalogCard'
 import { useMcpRuntimeStatus } from '@renderer/hooks/useMcpRuntimeStatus'
 import { useMcpServerMutations } from '@renderer/hooks/useMcpServer'
 import { getMcpTypeLabelKey } from '@renderer/i18n/label'
@@ -229,6 +229,7 @@ const McpServerCard: FC<McpServerCardProps> = ({ server, onEdit, variant = 'sett
           aria-label={server.name}
           data-slot="mcp-server-row">
           <CatalogCardContent
+            discovery
             avatar={{ name: server.name, colorKey: server.name, iconUrl: server.logoUrl }}
             description={server.description || t('settings.mcp.noDescriptionAvailable')}
             status={<ActiveDot $state={server.isActive ? runtimeStatus.state : 'disabled'} />}
@@ -336,7 +337,7 @@ const CardContainer = ({
   <div
     className={cn(
       variant === 'catalog'
-        ? `${catalogCardClass} h-full w-full cursor-pointer focus-visible:outline-ring`
+        ? `${catalogPreviewCardClass} h-full w-full cursor-pointer focus-visible:outline-ring`
         : 'flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 border-b border-border-subtle px-0 py-1.5 text-sm transition-colors',
       className
     )}
