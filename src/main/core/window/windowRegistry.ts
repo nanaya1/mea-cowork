@@ -1,6 +1,6 @@
 import { isDev, isLinux, isMac, isWin } from '@main/core/platform'
 import { type WindowOptions, WindowType, type WindowTypeMetadata } from '@main/core/window/types'
-import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/utils/window'
+import { MAIN_WINDOW_TITLE_BAR_HEIGHT, MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH } from '@shared/utils/window'
 
 // Matches the renderer's sub-window title bar (TITLE_BAR_HEIGHT_PX = 37.5px), rounded down to whole DIPs.
 const SUB_WINDOW_TITLE_BAR_HEIGHT = 37
@@ -78,7 +78,7 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
         },
         win: {
           titleBarStyle: 'hidden',
-          titleBarOverlay: { height: 44 }
+          titleBarOverlay: { height: MAIN_WINDOW_TITLE_BAR_HEIGHT }
         }
         // linux: WCO vs system frame honors `app.use_system_title_bar`, icon is nativeImage
         //        → both injected via args.options

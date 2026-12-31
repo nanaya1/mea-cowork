@@ -20,7 +20,7 @@ import { SINGLE_TAB_MODE } from '@renderer/utils/tabMode'
 import { DefaultRendererPersistCache } from '@shared/data/cache/cacheSchemas'
 import { isSettingsPath } from '@shared/data/types/settingsPath'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
-import { MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window'
+import { MAIN_WINDOW_TITLE_BAR_HEIGHT, MIN_WINDOW_HEIGHT, SECOND_MIN_WINDOW_WIDTH } from '@shared/utils/window'
 
 import Sidebar, { SidebarTitleBarIdentity } from '../app/Sidebar'
 import { createRecentRouteEntryFromTab, recordGlobalSearchRecentEntry } from '../GlobalSearch/globalSearchGroups'
@@ -40,6 +40,8 @@ const isCompactMinWidthRoute = (url?: string): boolean =>
 // Toolbox products open as transient mini apps whose appId carries this prefix
 // (see ToolboxPage's openSmartMiniApp call); the remainder names the product.
 const TOOLBOX_APP_ID_PREFIX = 'toolbox-'
+const SIDEBAR_TITLE_BAR_HEIGHT = 40
+const sidebarTopInset = `max(0px, ${SIDEBAR_TITLE_BAR_HEIGHT}px - max(${MAIN_WINDOW_TITLE_BAR_HEIGHT}px, env(titlebar-area-height, 0px)))`
 
 export const AppShell = () => (
   <NotificationCenterProvider>
@@ -302,7 +304,7 @@ const AppShellContent = () => {
             <div
               data-testid="collapsed-sidebar-title-bar-actions"
               className={cn(
-                'z-30 flex h-11 shrink-0 items-center gap-1 [-webkit-app-region:no-drag]',
+                'z-30 flex shrink-0 items-center gap-1 self-stretch [-webkit-app-region:no-drag]',
                 isMac && !isFullscreen ? 'ml-[env(titlebar-area-x)]' : 'ml-2'
               )}>
               <SidebarExpandButton onClick={() => setSidebarWidth(DefaultRendererPersistCache['ui.sidebar.width'])} />
@@ -311,10 +313,10 @@ const AppShellContent = () => {
           ) : !isMac ? (
             <div
               data-testid="sidebar-title-bar-actions"
-              style={{ width: 'var(--sidebar-width)' }}
+              style={{ width: 'var(--sidebar-width)', height: SIDEBAR_TITLE_BAR_HEIGHT }}
               className={cn(
-                'flex h-11 shrink-0 items-center [-webkit-app-region:no-drag]',
-                getSidebarLayout(sidebarWidth) === 'full' ? 'justify-between px-2' : 'justify-center'
+                'relative z-30 flex shrink-0 items-center self-start [-webkit-app-region:no-drag]',
+                getSidebarLayout(sidebarWidth) === 'full' ? 'justify-between px-2 pt-1' : 'justify-center'
               )}>
               {getSidebarLayout(sidebarWidth) === 'full' && <SidebarTitleBarIdentity />}
               <SidebarCollapseButton onClick={() => setSidebarWidth(0)} />
@@ -345,10 +347,10 @@ const AppShellContent = () => {
   )
 
   const contentArea = (
-    <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col py-2', hideSidebar ? 'px-2' : 'pr-2')}>
+    <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col pb-1', hideSidebar || isSidebarHidden ? 'px-1' : 'pr-1')}>
       <main
         data-ui="app.content"
-        className="relative min-h-0 flex-1 overflow-hidden rounded-[12px] border-[0.5px] border-border bg-background">
+        className="relative min-h-0 flex-1 overflow-hidden rounded-md border-[0.5px] border-border bg-background">
         {/* Route Tabs: Only render non-dormant tabs */}
         {tabs
           .filter((t) => t.type === 'route' && !t.isDormant)
@@ -394,7 +396,11 @@ const AppShellContent = () => {
                     <Sidebar isFullscreen={isFullscreen} />
                   </div>
                 ) : (
-                  <Sidebar isFullscreen={isFullscreen} />
+                  <div
+                    className="flex min-h-0 shrink-0 flex-col [&>#app-sidebar]:flex-1"
+                    style={{ paddingTop: sidebarTopInset }}>
+                    <Sidebar isFullscreen={isFullscreen} />
+                  </div>
                 ))}
               {contentArea}
             </div>

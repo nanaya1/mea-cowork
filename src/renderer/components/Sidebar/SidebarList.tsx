@@ -150,7 +150,7 @@ function FullList({ entries, active, onReorder, onContextMenuOpenChange }: ListP
                   onMouseDown={preventMiddleClickAutoscroll}
                   onAuxClick={createAuxClickHandler(entry, guardClick)}
                   className={cn(
-                    'rounded-lg',
+                    'rounded-md',
                     entry.presentation === 'primary' &&
                       'bg-foreground font-medium text-background hover:bg-foreground/90 hover:text-background data-[active=true]:bg-foreground data-[active=true]:text-background',
                     entry.presentation === 'history' &&

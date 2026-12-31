@@ -19,8 +19,9 @@ import type { Tab } from '@renderer/hooks/tab'
 import { useLeadingWindowControlsOverlay } from '@renderer/hooks/useLeadingWindowControlsOverlay'
 import useMacTransparentWindow from '@renderer/hooks/useMacTransparentWindow'
 import { MINI_APP_ROUTE_PREFIX } from '@renderer/utils/miniAppKeepAlive'
-import { isMac, isWin } from '@renderer/utils/platform'
+import { isMac } from '@renderer/utils/platform'
 import { cn } from '@renderer/utils/style'
+import { MAIN_WINDOW_TITLE_BAR_HEIGHT } from '@shared/utils/window'
 
 import { WindowControls } from '../WindowControls'
 import { ShellTabBarActions } from './ShellTabBarActions'
@@ -925,7 +926,8 @@ export const AppShellTabBar = ({
         ref={tabBarRef}
         data-ui="app.tab-bar"
         style={{
-          minHeight: isWin ? 'env(titlebar-area-height, 0px)' : undefined,
+          height: isMac ? undefined : MAIN_WINDOW_TITLE_BAR_HEIGHT,
+          minHeight: isMac ? undefined : 'env(titlebar-area-height, 0px)',
           paddingLeft:
             (isMac || hasLeadingWindowControls) && !isFullscreen
               ? isFocusedTab && !focusedTabBreadcrumb
@@ -934,7 +936,8 @@ export const AppShellTabBar = ({
               : undefined
         }}
         className={cn(
-          'shell-navigation relative flex h-11 w-full shrink-0 select-none items-center gap-2 [-webkit-app-region:drag]',
+          'shell-navigation relative flex w-full shrink-0 select-none items-center gap-2 [-webkit-app-region:drag]',
+          isMac && 'h-11',
           isMacTransparentWindow ? 'bg-transparent' : 'bg-sidebar',
           'pl-0'
         )}>
