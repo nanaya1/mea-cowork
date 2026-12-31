@@ -1,0 +1,199 @@
+import { ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+
+import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
+import { useComposerToolLauncherController } from '@renderer/components/composer/ComposerToolRuntime'
+import { ATTACHMENT_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools/toolbarManifests'
+import type { QuickPanelInputAdapter } from '@renderer/components/QuickPanel'
+import { cn } from '@renderer/utils/style'
+
+export type NewTaskAddMenuKind = 'engineer' | 'skill' | 'connector'
+
+export interface NewTaskAddMenuProps {
+  inputAdapter?: QuickPanelInputAdapter
+  unifiedPanelControl?: ComposerUnifiedPanelControl
+  engineerLauncherId?: string
+}
+
+const rows: Array<{ kind: NewTaskAddMenuKind; label: string; icon: typeof Wrench }> = [
+  { kind: 'engineer', label: '工程师', icon: Wrench },
+  { kind: 'skill', label: '技能', icon: Hammer },
+  { kind: 'connector', label: '连接器', icon: Plug }
+]
+
+const panelLauncherIds: Record<NewTaskAddMenuKind, string> = {
+  engineer: 'engineers',
+  skill: 'agent-skills',
+  connector: 'mcp-status'
+}
+
+/** 新建任务页专用的添加菜单，保持通用 QuickPanel 的行为与样式不变。 */
+export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLauncherId }: NewTaskAddMenuProps) {
+  const [open, setOpen] = useState(false)
+  const [activeKind, setActiveKind] = useState<NewTaskAddMenuKind | null>(null)
+  const [search, setSearch] = useState('')
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
+  const preparedRef = useRef(false)
+  const { getLaunchers } = useComposerToolLauncherController()
+  const launchers = getLaunchers()
+  const itemsByKind = useMemo(() => {
+    const find = (id: string) => launchers.find((launcher) => launcher.id === id)
+    return {
+      engineer: find(engineerLauncherId ?? '')?.submenu ?? [],
+      skill: find('agent-skills')?.rootSearchItems ?? [],
+      connector: find('mcp-status')?.rootSearchItems ?? []
+    }
+  }, [engineerLauncherId, launchers])
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const visibleRows = rows.filter((row) => row.kind !== 'engineer' || engineerLauncherId)
+  const menuWidth = 184
+  const submenuWidth = 278
+  const menuEstimatedHeight = 190
+  const viewportPadding = 8
+  const openBelow = Boolean(anchorRect && anchorRect.top < menuEstimatedHeight + viewportPadding)
+  const submenuSide =
+    anchorRect && anchorRect.left + menuWidth + submenuWidth + viewportPadding > window.innerWidth ? 'left' : 'right'
+  const menuLeft = anchorRect
+    ? Math.min(anchorRect.left, Math.max(viewportPadding, window.innerWidth - menuWidth - viewportPadding))
+    : 0
+  const menuTop = anchorRect
+    ? openBelow
+      ? Math.min(anchorRect.bottom + 6, window.innerHeight - viewportPadding - menuEstimatedHeight)
+      : Math.max(viewportPadding, anchorRect.top - menuEstimatedHeight - 6)
+    : 0
+
+  useEffect(() => {
+    if (!open) {
+      preparedRef.current = false
+      return
+    }
+    if (preparedRef.current) return
+    preparedRef.current = true
+    if (itemsByKind.skill.length === 0) launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
+    if (itemsByKind.connector.length === 0) launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
+  }, [itemsByKind.connector.length, itemsByKind.skill.length, launchers, open])
+
+  const openPanel = (kind: NewTaskAddMenuKind) => {
+    unifiedPanelControl?.open({ launcherId: kind === 'engineer' ? engineerLauncherId : panelLauncherIds[kind], searchText: '' })
+    inputAdapter?.focus()
+    setOpen(false)
+    setActiveKind(null)
+  }
+
+  const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
+
+  return (
+    <div
+      className="relative shrink-0"
+      onPointerLeave={() => {
+        if (!open) setActiveKind(null)
+      }}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label="添加工程师、技能、连接器或附件"
+        aria-expanded={open}
+        className="flex size-[30px] items-center justify-center rounded-[10px] text-[#49636c] transition-colors hover:bg-[#f0f4f5] hover:text-[#087668]"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => {
+          setAnchorRect(triggerRef.current?.getBoundingClientRect() ?? null)
+          setOpen((value) => !value)
+          setActiveKind(null)
+        }}>
+        <Plus size={19} />
+      </button>
+
+      {open && anchorRect
+        ? createPortal(
+            <div
+              onPointerDown={(event) => event.stopPropagation()}
+              className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
+              style={{ left: menuLeft, top: menuTop }}>
+          <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-y-auto rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
+            <button
+              type="button"
+              className="flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
+              onClick={() => {
+                unifiedPanelControl?.open({ launcherId: ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id })
+                inputAdapter?.focus()
+                setOpen(false)
+              }}>
+              <FileUp size={17} />
+              <span>添加文件</span>
+            </button>
+            <div className="my-1.5 h-px bg-[#edf1f2]" />
+            {visibleRows.map(({ kind, label, icon: Icon }) => (
+              <div key={kind} className="relative" onMouseEnter={() => setActiveKind(kind)}>
+                <button
+                  type="button"
+                  aria-expanded={activeKind === kind}
+                  className={cn(
+                    'flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]',
+                    activeKind === kind && 'bg-[#f0f4f4]'
+                  )}
+                  onFocus={() => setActiveKind(kind)}
+                  onClick={() => handleRowClick(kind)}>
+                  <Icon size={17} />
+                  <span>{label}</span>
+                  <span className="ml-auto">
+                    <ChevronRight size={14} />
+                  </span>
+                </button>
+
+                {activeKind === kind ? (
+                  <div className={cn(
+                    'absolute bottom-[-1px] flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] flex-col gap-2 overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
+                    submenuSide === 'right' ? 'left-[calc(100%+4px)]' : 'right-[calc(100%+4px)]'
+                  )}>
+                    <label className="flex h-9 shrink-0 items-center gap-2 rounded-[9px] bg-[#f7f9f9] px-2.5 text-[#6b7d82]">
+                      <Search size={16} />
+                      <input
+                        autoFocus
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder={`搜索${label}`}
+                        aria-label={`搜索${label}`}
+                        className="min-w-0 flex-1 bg-transparent text-sm text-[#26373b] outline-none placeholder:text-[#9aa9ad]"
+                      />
+                    </label>
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      {itemsByKind[kind]
+                        .filter((item) => {
+                          const text = typeof item.label === 'string' ? item.label : ''
+                          return !search || text.toLowerCase().includes(search.toLowerCase())
+                        })
+                        .map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className="flex min-h-10 w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
+                            onClick={() => handleRowClick(kind)}>
+                            <span className="flex size-5 shrink-0 items-center justify-center">{item.icon ?? <Icon size={16} />}</span>
+                            <span className="min-w-0 truncate">{item.label}</span>
+                          </button>
+                        ))}
+                      {itemsByKind[kind].length === 0 ? (
+                        <div className="px-2.5 py-4 text-center text-xs text-[#8a9a9e]">暂无可用{label}</div>
+                      ) : null}
+                    </div>
+                    <div className="mt-auto border-t border-[#edf1f2] pt-1.5">
+                      <button
+                        type="button"
+                        className="flex h-9 w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-xs text-[#087668] hover:bg-[#eef7f5]"
+                        onClick={() => handleRowClick(kind)}>
+                        <span>{kind === 'skill' ? '浏览技能市场' : '浏览连接器市场'}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+            </div>,
+            document.body
+          )
+        : null}
+    </div>
+  )
+}

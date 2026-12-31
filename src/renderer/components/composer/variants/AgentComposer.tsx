@@ -1328,6 +1328,11 @@ const AgentComposerInner = ({
       searchAliases: [skillLabel],
       panelSymbol: AGENT_SKILLS_LAUNCHER_ID,
       rootSearchItems: skillItems.map((item) => ({ ...item, suffix: skillLabel })),
+      prepare: () => {
+        void refreshAvailableSkills().catch((error) => {
+          logger.warn('Failed to refresh available skills before opening the skills menu', { error })
+        })
+      },
       action: ({ inputAdapter, parentPanel, queryAnchor, quickPanel, triggerInfo }) => {
         void refreshAvailableSkills().catch((error) => {
           logger.warn('Failed to refresh available skills when opening the skills panel', { error })

@@ -290,6 +290,8 @@ export function createMcpStatusLauncher(
     order: 50,
     label: 'MCP',
     active,
+    rootSearchItems: items,
+    prepare: onOpen,
     // The panel stays reachable even when MCP is disabled — it surfaces the disabled state alongside
     // the "Configure MCP servers" footer, which is exactly the moment the user needs to open config.
     description:
@@ -317,6 +319,9 @@ export const McpStatusComposerRuntime = ({ context }: { context: McpStatusToolCo
   const [dataRequested, setDataRequested] = useState(false)
   const mode =
     scope === TopicType.Chat ? (assistant ? (assistant.settings?.mcpMode ?? DEFAULT_MCP_MODE) : 'disabled') : undefined
+  useEffect(() => {
+    if (scope === TopicType.Session) setDataRequested(true)
+  }, [scope])
   const dataEnabled = dataRequested && (scope === TopicType.Session || mode !== 'disabled')
   const { mcpServers, isLoading: isMcpServersLoading } = useMcpServers(undefined, { enabled: dataEnabled })
   const mcpStatuses = useMcpRuntimeStatusMap(mcpServers)

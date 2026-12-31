@@ -27,6 +27,7 @@ import { agentSkillToComposerToken } from '@renderer/components/composer/variant
 import { ChatPlacementComposer } from '@renderer/components/composer/variants/ChatComposer'
 import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import { QuickPanelProvider, useQuickPanel } from '@renderer/components/QuickPanel'
+import { NewTaskAddMenu } from '@renderer/components/composer/NewTaskAddMenu'
 import { CatalogAvatar } from '@renderer/components/resourceCatalog/CatalogCard'
 import { EngineerHomeModule, type HomeEngineer } from '@renderer/components/workspace/EngineerHomeModule'
 import {
@@ -1349,7 +1350,7 @@ export default function NewTaskPage() {
               <TabsContent value="chat" className="mt-4 data-[state=inactive]:hidden">
                 <QuickPanelProvider>
                   <NewTaskQuickPanelFill>
-                    <div className="-mx-6">
+                    <div className="-mx-6 [&_[data-composer-tool-menu]]:hidden [&_[data-composer-left-controls]]:overflow-visible [&_[data-composer-toolbar]]:overflow-visible">
                       <ChatPlacementComposer
                         placement="home"
                         scopeKey={chatDraftScopeKey}
@@ -1362,6 +1363,7 @@ export default function NewTaskPage() {
                         modelControlInSendAccessory
                         hideBelowControls
                         onDraftAssistantChange={handleChatAssistantChange}
+                        leadingControl={<NewTaskAddMenu />}
                         onSend={handleChatSend}
                         onDraftCleared={() => handleDraftCleared('chat')}
                       />
@@ -1372,7 +1374,7 @@ export default function NewTaskPage() {
               <TabsContent value="agent" className="@container/home min-w-0 data-[state=inactive]:hidden">
                 <QuickPanelProvider>
                   <NewTaskQuickPanelFill>
-                    <div className="-mx-6">
+                    <div className="-mx-6 [&_[data-composer-tool-menu]]:hidden [&_[data-composer-left-controls]]:overflow-visible [&_[data-composer-toolbar]]:overflow-visible">
                       <AgentHomeComposer
                         agentId={agentId ?? ''}
                         sessionId={temporaryAgentSessionId}
@@ -1391,7 +1393,12 @@ export default function NewTaskPage() {
                         sendMessage={handleAgentSend}
                         stop={async () => undefined}
                         onAgentChange={handleAgentChange}
-                        leadingControl={engineerSelectionControl}
+                        leadingControl={
+                          <>
+                            <NewTaskAddMenu engineerLauncherId="engineers" />
+                            {engineerSelectionControl}
+                          </>
+                        }
                         additionalToolLaunchers={engineerToolLaunchers}
                         onDraftModelSelect={handleDraftModelSelect}
                         agentChanging={agentLoading}

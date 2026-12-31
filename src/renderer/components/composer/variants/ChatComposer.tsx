@@ -208,6 +208,7 @@ export interface ChatComposerProps {
   onNewTopic?: (payload?: AddNewTopicPayload) => void | Promise<void>
   onCreateEmptyTopic?: (payload?: AddNewTopicPayload) => void | Promise<void>
   previewInputFile?: ComposerInputFilePreviewAction
+  leadingControl?: React.ReactNode
 }
 
 interface SavedComposerDraft {
@@ -310,6 +311,7 @@ const ChatComposerRoot = ({
   onNewTopic,
   onCreateEmptyTopic,
   previewInputFile,
+  leadingControl,
   renderControls,
   forceNarrowLayout = false,
   deferQuickPanel = false
@@ -376,6 +378,7 @@ const ChatComposerRoot = ({
             onNewTopic={onNewTopic}
             onCreateEmptyTopic={onCreateEmptyTopic}
             previewInputFile={previewInputFile}
+            leadingControl={leadingControl}
             renderControls={renderControls}
             forceNarrowLayout={forceNarrowLayout}
             deferQuickPanel={deferQuickPanel}
@@ -424,6 +427,7 @@ const ChatComposerInner = ({
   onNewTopic,
   onCreateEmptyTopic,
   previewInputFile,
+  leadingControl,
   renderControls,
   forceNarrowLayout = false,
   deferQuickPanel = false
@@ -2051,6 +2055,7 @@ const ChatComposerInner = ({
   if (isMultiSelectMode) return null
 
   const controlProps: ChatComposerControlProps = {
+    leadingControl,
     assistantId: selectedAssistantId,
     assistantName,
     // MEA:resource-icons 停用助手头像传递。
