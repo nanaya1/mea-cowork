@@ -110,7 +110,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               onPointerDown={(event) => event.stopPropagation()}
               className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
               style={{ left: menuLeft, top: menuTop }}>
-          <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-y-auto rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
+          <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
             <button
               type="button"
               className="flex h-[39px] w-full items-center gap-2 rounded-[9px] px-2.5 text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
