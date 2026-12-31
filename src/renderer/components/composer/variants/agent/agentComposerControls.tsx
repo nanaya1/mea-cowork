@@ -2,6 +2,7 @@ import React, { useCallback } from 'react'
 
 import { ConversationTopBarPortal } from '@renderer/components/chat/shell/ConversationTopBarPortal'
 import type ComposerSurface from '@renderer/components/composer/ComposerSurface'
+import { ComposerPanelSymbol } from '@renderer/components/composer/quickPanel'
 
 import {
   COMPOSER_TOOLBAR_CLASS,
@@ -18,6 +19,7 @@ type AgentComposerControlProps = Omit<
   topBarPortalAvailable: boolean
   topBarPortalIconOnly: boolean
   toolShortcutsBeforeContextControls?: boolean
+  hideSkillsAndMcpToolbar?: boolean
   leadingControl?: React.ReactNode
   renderQuickPanelShortcuts?: (args: {
     inputAdapter?: AgentComposerInputAdapter
@@ -140,7 +142,11 @@ export const renderAgentHomeControls: AgentComposerControlsRenderer = (props) =>
       const quickPanelShortcuts = props.renderQuickPanelShortcuts?.({
         inputAdapter,
         unifiedPanelControl,
-        hiddenPinnedIds: props.toolShortcutsBeforeContextControls ? ['permission-mode'] : undefined
+        hiddenPinnedIds: props.hideSkillsAndMcpToolbar
+            ? ['permission-mode', 'skills', 'agent-skills', ComposerPanelSymbol.McpStatus]
+            : props.toolShortcutsBeforeContextControls
+              ? ['permission-mode']
+              : undefined
       })
 
       return (

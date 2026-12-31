@@ -253,6 +253,7 @@ type Props = {
   showAgentControl?: boolean
   modelControlInSendAccessory?: boolean
   toolShortcutsBeforeContextControls?: boolean
+  hideSkillsAndMcpToolbar?: boolean
   canChangeAgent?: boolean
   workspaceId?: string | null
   onWorkspaceChange?: (workspaceId: string | null) => void | Promise<void>
@@ -297,6 +298,7 @@ const AgentComposerRoot = ({
   showAgentControl,
   modelControlInSendAccessory,
   toolShortcutsBeforeContextControls,
+  hideSkillsAndMcpToolbar,
   canChangeAgent = false,
   workspaceId,
   onWorkspaceChange,
@@ -549,6 +551,7 @@ const AgentComposerRoot = ({
         showAgentControl={showAgentControl}
         modelControlInSendAccessory={modelControlInSendAccessory}
         toolShortcutsBeforeContextControls={toolShortcutsBeforeContextControls}
+        hideSkillsAndMcpToolbar={hideSkillsAndMcpToolbar}
         canChangeAgent={canChangeAgent}
         onWorkspaceChange={onWorkspaceChange}
         workspaceChanging={workspaceChanging}
@@ -611,6 +614,7 @@ interface InnerProps {
   showAgentControl?: boolean
   modelControlInSendAccessory?: boolean
   toolShortcutsBeforeContextControls?: boolean
+  hideSkillsAndMcpToolbar?: boolean
   canChangeAgent: boolean
   onWorkspaceChange?: Props['onWorkspaceChange']
   workspaceChanging?: boolean
@@ -714,6 +718,7 @@ const AgentComposerInner = ({
   showAgentControl,
   modelControlInSendAccessory,
   toolShortcutsBeforeContextControls,
+  hideSkillsAndMcpToolbar,
   canChangeAgent,
   onWorkspaceChange,
   workspaceChanging,
@@ -2328,6 +2333,7 @@ const AgentComposerInner = ({
     leadingControl,
     showModelControl: !modelControlInSendAccessory,
     toolShortcutsBeforeContextControls,
+    hideSkillsAndMcpToolbar,
     agentTriggerMode: canChangeAgent ? 'selector' : 'edit',
     shouldAutoSelectCreatedAgent: true,
     topBarPortalAvailable,

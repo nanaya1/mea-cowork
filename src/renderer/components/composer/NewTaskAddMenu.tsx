@@ -1,4 +1,4 @@
-import { ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
+import { BookOpen, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -8,7 +8,7 @@ import { ATTACHMENT_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools
 import type { QuickPanelInputAdapter } from '@renderer/components/QuickPanel'
 import { cn } from '@renderer/utils/style'
 
-export type NewTaskAddMenuKind = 'engineer' | 'skill' | 'connector'
+export type NewTaskAddMenuKind = 'engineer' | 'skill' | 'connector' | 'knowledge'
 
 export interface NewTaskAddMenuProps {
   inputAdapter?: QuickPanelInputAdapter
@@ -19,13 +19,15 @@ export interface NewTaskAddMenuProps {
 const rows: Array<{ kind: NewTaskAddMenuKind; label: string; icon: typeof Wrench }> = [
   { kind: 'engineer', label: '工程师', icon: Wrench },
   { kind: 'skill', label: '技能', icon: Hammer },
-  { kind: 'connector', label: '连接器', icon: Plug }
+  { kind: 'connector', label: '连接器', icon: Plug },
+  { kind: 'knowledge', label: '知识库', icon: BookOpen }
 ]
 
 const panelLauncherIds: Record<NewTaskAddMenuKind, string> = {
   engineer: 'engineers',
   skill: 'agent-skills',
-  connector: 'mcp-status'
+  connector: 'mcp-status',
+  knowledge: 'knowledge-base'
 }
 
 /** 新建任务页专用的添加菜单，保持通用 QuickPanel 的行为与样式不变。 */
@@ -43,25 +45,18 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     return {
       engineer: find(engineerLauncherId ?? '')?.submenu ?? [],
       skill: find('agent-skills')?.rootSearchItems ?? [],
-      connector: find('mcp-status')?.rootSearchItems ?? []
+      connector: find('mcp-status')?.rootSearchItems ?? [],
+      knowledge: find('knowledge-base')?.rootSearchItems ?? []
     }
   }, [engineerLauncherId, launchers])
   const triggerRef = useRef<HTMLButtonElement>(null)
   const visibleRows = rows.filter((row) => row.kind !== 'engineer' || engineerLauncherId)
   const menuWidth = 184
-  const submenuWidth = 278
-  const menuEstimatedHeight = 190
-  const viewportPadding = 8
-  const openBelow = Boolean(anchorRect && anchorRect.top < menuEstimatedHeight + viewportPadding)
+  const openBelow = Boolean(anchorRect && anchorRect.top < 210)
   const submenuSide =
-    anchorRect && anchorRect.left + menuWidth + submenuWidth + viewportPadding > window.innerWidth ? 'left' : 'right'
+    anchorRect && anchorRect.left + menuWidth + 278 + 8 <= window.innerWidth ? 'right' : 'left'
   const menuLeft = anchorRect
-    ? Math.min(anchorRect.left, Math.max(viewportPadding, window.innerWidth - menuWidth - viewportPadding))
-    : 0
-  const menuTop = anchorRect
-    ? openBelow
-      ? Math.min(anchorRect.bottom + 6, window.innerHeight - viewportPadding - menuEstimatedHeight)
-      : Math.max(viewportPadding, anchorRect.top - menuEstimatedHeight - 6)
+    ? Math.min(Math.max(anchorRect.left, 8), window.innerWidth - menuWidth - 8)
     : 0
 
   useEffect(() => {
@@ -73,7 +68,8 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     preparedRef.current = true
     if (itemsByKind.skill.length === 0) launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
     if (itemsByKind.connector.length === 0) launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
-  }, [itemsByKind.connector.length, itemsByKind.skill.length, launchers, open])
+    if (itemsByKind.knowledge.length === 0) launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
+  }, [itemsByKind.connector.length, itemsByKind.knowledge.length, itemsByKind.skill.length, launchers, open])
 
   const openPanel = (kind: NewTaskAddMenuKind) => {
     unifiedPanelControl?.open({ launcherId: kind === 'engineer' ? engineerLauncherId : panelLauncherIds[kind], searchText: '' })
@@ -114,7 +110,11 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
             <div
               onPointerDown={(event) => event.stopPropagation()}
               className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
-              style={{ left: menuLeft, top: menuTop }}>
+              style={{
+                left: menuLeft,
+                top: openBelow ? (anchorRect?.bottom ?? 0) + 6 : (anchorRect?.top ?? 0) - 6,
+                transform: openBelow ? undefined : 'translateY(-100%)'
+              }}>
           <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
             <button
               type="button"

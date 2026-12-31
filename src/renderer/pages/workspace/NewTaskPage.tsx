@@ -1407,6 +1407,7 @@ export default function NewTaskPage() {
                         // MEA:new-task-composer-layout 模型靠近发送按钮，权限置于工作区之前。
                         modelControlInSendAccessory
                         toolShortcutsBeforeContextControls
+                        hideSkillsAndMcpToolbar
                         workspaceId={agentWorkspaceId}
                         onWorkspaceChange={handleWorkspaceChange}
                         isStreaming={false}
@@ -1450,7 +1451,6 @@ export default function NewTaskPage() {
                     <EngineerHomeModule
                       mode={homeEngineerMode}
                       engineers={homeEngineers}
-                      className="mt-[27px]"
                       loading={engineerCatalog.loading && engineerCatalog.items.length === 0}
                       busyKey={homeEngineerBusyKey}
                       onActivate={(engineer) => void activateHomeEngineer(engineer)}

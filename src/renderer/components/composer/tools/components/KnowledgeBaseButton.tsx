@@ -243,6 +243,7 @@ const useKnowledgeBaseToolController = ({
           showInActiveControls: false,
           disabled: isDisabled,
           rootSearchItems: knowledgeBaseRootSearchItems,
+          prepare: () => setDataRequested(true),
           // action opens the '#' knowledge-base panel, whose symbol differs from the launcher id.
           panelSymbol: ComposerPanelSymbol.KnowledgeBase,
           action: openKnowledgeBasePanel
