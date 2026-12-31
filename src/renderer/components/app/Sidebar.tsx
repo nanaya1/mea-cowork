@@ -1,5 +1,5 @@
 import { arrayMove } from '@dnd-kit/helpers'
-import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Shapes, Wrench } from 'lucide-react'
+import { AlarmClockCheck, BookOpen, MessageCirclePlus, Puzzle, Wrench } from 'lucide-react'
 import type { ReactElement, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -490,24 +490,17 @@ export default function Sidebar({
     [favorites, t, variantContext]
   )
 
-  // "More" panel entries: Resource Center plus the pinned built-in apps that route
-  // to their own pages (translate / paintings). Entity favorites
+  // "More" panel entries: the pinned built-in apps that route to their own pages
+  // (translate / paintings). Entity favorites
   // (agents / assistants) and mini apps stay in the icon-rail favorites list.
   const moreMenuEntries = useMemo(() => {
-    const resourcesEntry: ResolvedSidebarEntry = {
-      key: 'workspace:resources',
-      label: t('workspace.resources.title'),
-      renderIcon: (size: number) => <Shapes size={size} />,
-      isActive: () => pathname.startsWith('/app/resources'),
-      onOpen: () => navigateRouteTab('/app/resources', t('workspace.resources.title'))
-    }
     const byKey = new Map(entries.map((entry) => [entry.key, entry]))
     const pickApp = (id: SidebarAppId) => byKey.get(`app:${id}`) ?? null
 
-    return [resourcesEntry, pickApp('translate'), pickApp('paintings')].filter(
+    return [pickApp('translate'), pickApp('paintings')].filter(
       (entry): entry is ResolvedSidebarEntry => entry !== null
     )
-  }, [entries, navigateRouteTab, pathname, t])
+  }, [entries])
 
   // A single drag reorders the whole mixed list. arrayMove yields the new entry
   // order; map each entry back to its favorite by key and persist. The sidebar owns

@@ -500,7 +500,7 @@ describe('app Sidebar', () => {
     expect(mocks.setSidebarFavorites).not.toHaveBeenCalled()
   })
 
-  it('aggregates Resource Center and translate/paintings entries in the More menu', () => {
+  it('aggregates translate/paintings entries in the More menu', () => {
     mocks.sidebarFavorites = [
       appFavorite('agents'),
       appFavorite('translate'),
@@ -513,18 +513,7 @@ describe('app Sidebar', () => {
 
     const moreMenu = getSidebarProps().moreMenu
     expect(moreMenu?.label).toBe('More')
-    expect(moreMenu?.entries.map((entry) => entry.key)).toEqual([
-      'workspace:resources',
-      'app:translate',
-      'app:paintings'
-    ])
-    act(() => moreMenu?.entries[0].onOpen())
-    expect(mocks.updateTab).toHaveBeenCalledWith('chat', {
-      url: '/app/resources',
-      title: 'Resource Center',
-      icon: undefined,
-      metadata: undefined
-    })
+    expect(moreMenu?.entries.map((entry) => entry.key)).toEqual(['app:translate', 'app:paintings'])
   })
 
   it('opens scheduled tasks in the active workspace tab', () => {
