@@ -2476,6 +2476,7 @@ describe('ChatComposer', () => {
     const draft = { text: 'draft message', tokens: [fileToken, quoteToken] }
     const pendingSend = createDeferred<boolean>()
     const onSend = vi.fn().mockReturnValue(pendingSend.promise)
+    const onDraftCleared = vi.fn()
     mocks.files = [file]
     vi.mocked(cacheService.get).mockReturnValue({
       text: draft.text,
@@ -2484,7 +2485,7 @@ describe('ChatComposer', () => {
       knowledgeBaseIds: []
     })
 
-    render(<ChatComposer topic={topic} onSend={onSend} />)
+    render(<ChatComposer topic={topic} onSend={onSend} onDraftCleared={onDraftCleared} />)
 
     await waitFor(() => {
       expect(mocks.surfaceProps?.text).toBe('draft message')
@@ -2521,6 +2522,7 @@ describe('ChatComposer', () => {
     expect(mocks.files).toEqual([file])
     expect(mocks.surfaceProps?.draftTokens).toEqual([fileToken, quoteToken])
     expect(mocks.surfaceProps?.editable).toBe(true)
+    expect(onDraftCleared).not.toHaveBeenCalled()
     expect(MockUseCacheUtils.getPersistCacheValue('ui.composer.input_history')).toEqual([])
     expect(toast.errorFromException).not.toHaveBeenCalled()
   })
@@ -3472,7 +3474,9 @@ describe('ChatComposer', () => {
     const onDraftCleared = vi.fn(expectEmptyDraft)
 
     mocks.getDraft.mockImplementation(({ text }) => ({ text, tokens: [] }))
-    const view = render(<ChatComposer topic={topic} onSend={onSend} onDraftCleared={onDraftCleared} />)
+    const view = render(
+      <ChatPlacementComposer placement="home" topic={topic} onSend={onSend} onDraftCleared={onDraftCleared} />
+    )
 
     act(() => {
       mocks.surfaceProps?.onTextChange('hello')
@@ -5823,8 +5827,9 @@ describe('ChatComposer', () => {
 
     const deferredSend = createDeferred<boolean>()
     const onSend = vi.fn(() => deferredSend.promise)
+    const onDraftCleared = vi.fn()
     const topicTwo = { ...topic, id: 'topic-2' }
-    const view = render(<ChatComposer topic={topic} onSend={onSend} />)
+    const view = render(<ChatComposer topic={topic} onSend={onSend} onDraftCleared={onDraftCleared} />)
 
     act(() => mocks.surfaceProps?.onTextChange('topic 1 pending send'))
     await waitFor(() => expect(mocks.surfaceProps?.text).toBe('topic 1 pending send'))
@@ -5837,7 +5842,7 @@ describe('ChatComposer', () => {
     expect(mocks.surfaceProps?.editable).toBe(false)
 
     // Switch in place to topic-2 while topic-1's send is still in flight.
-    view.rerender(<ChatComposer topic={topicTwo} onSend={onSend} />)
+    view.rerender(<ChatComposer topic={topicTwo} onSend={onSend} onDraftCleared={onDraftCleared} />)
     expect(mocks.surfaceProps?.text).toBe('topic 2 draft')
     expect(mocks.surfaceProps?.editable).toBe(true)
 
@@ -5847,6 +5852,7 @@ describe('ChatComposer', () => {
     })
 
     expect(mocks.surfaceProps?.text).toBe('topic 2 draft')
+    expect(onDraftCleared).not.toHaveBeenCalled()
     expect(drafts.get('chat.composer_draft.topic-1')).toMatchObject({
       text: '',
       tokens: [],

@@ -127,6 +127,7 @@ import { useComposerFileCapabilities } from './shared/useComposerFileCapabilitie
 import { useComposerKnowledgeBaseScope } from './shared/useComposerKnowledgeBaseScope'
 import { useComposerPrefill } from './shared/useComposerPrefill'
 import { useComposerToolbarPinnedTools } from './shared/useComposerToolbarPinnedTools'
+import { useDraftClearedCallback } from './shared/useDraftClearedCallback'
 import { useEntityReferenceMentionSource } from './shared/useEntityReferenceMentionSource'
 import { useScreenshotChat } from './shared/useScreenshotChat'
 
@@ -299,6 +300,7 @@ const ChatComposerRoot = ({
   externalContextControls,
   onConversationControlsChange,
   onSend,
+  onDraftCleared,
   chatTarget,
   sendDisabled,
   showAssistantControl,
@@ -366,6 +368,7 @@ const ChatComposerRoot = ({
             draftCacheScopeKey={draftCacheScopeKey}
             actionsRef={actionsRef}
             onSend={onSend}
+            onDraftCleared={onDraftCleared}
             chatTarget={chatTarget}
             sendDisabled={sendDisabled}
             showAssistantControl={showAssistantControl}
@@ -415,6 +418,7 @@ const ChatComposerInner = ({
   draftCacheScopeKey,
   actionsRef,
   onSend,
+  onDraftCleared,
   chatTarget,
   sendDisabled = false,
   showAssistantControl,
@@ -988,9 +992,7 @@ const ChatComposerInner = ({
   }, [draftCacheScopeKey, isPending])
 
   const loading = isPending || isSending || awaitingApproval
-  const showProviderQuotaNotice =
-    providerQuotaExhausted &&
-    !loading && !legacyModelBlocked
+  const showProviderQuotaNotice = providerQuotaExhausted && !loading && !legacyModelBlocked
   const clearContextDisabled =
     loading ||
     Boolean(editingMessageForCurrentTopic) ||
@@ -1893,6 +1895,7 @@ const ChatComposerInner = ({
     [commitEditedMessage]
   )
 
+  const notifyDraftCleared = useDraftClearedCallback(onDraftCleared)
   const handleSendDraft = useCallback(
     async (draft: ComposerSerializedDraft) => {
       const sendScopeKey = draftCacheScopeKey
@@ -1974,6 +1977,7 @@ const ChatComposerInner = ({
             isSameComposerSerializedDraft(actionsRef.current.getDraft(), draft)
           if (ownsSubmittedDraft) {
             clearCurrentDraft()
+            notifyDraftCleared()
           }
           if (ownsSubmittedDraft || !isActiveQueueScope(sendScopeKey)) {
             clearPersistedDraftRevision(sendScopeKey, draft)
@@ -2003,6 +2007,7 @@ const ChatComposerInner = ({
       missingSelectedModelMessage,
       hasEffectiveSubmittedModels,
       legacyModelBlocked,
+      notifyDraftCleared,
       runtimeModelPending,
       selectedModelForMissingAssistantDefault,
       sendDisabled,
@@ -2235,7 +2240,11 @@ const ChatComposerInner = ({
                 {followupsDock}
               </>
             ) : (
-              <>{showProviderQuotaNotice && <ProviderQuotaNotice />}{followupsDock}{codexSignInNotice}</>
+              <>
+                {showProviderQuotaNotice && <ProviderQuotaNotice />}
+                {followupsDock}
+                {codexSignInNotice}
+              </>
             )
           }
           supportedExts={supportedExts}
