@@ -10,6 +10,7 @@ import { defineTool, type ToolRenderContext, TopicType } from '@renderer/compone
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
 import { getMcpConnectorStatusLabel } from '@renderer/components/resourceCatalog/dialogs/components/mcpCapabilityMetadata'
+import { BuiltinMcpIcon } from '@renderer/components/mcp/BuiltinMcpIcon'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { useAssistantMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useMcpRuntimeStatusMap } from '@renderer/hooks/useMcpRuntimeStatus'
@@ -100,7 +101,13 @@ function createMcpStatusItem(
     label: server.name,
     description,
     filterText: [server.name, server.description, description].filter(Boolean).join(' '),
-    icon: <McpLogo aria-hidden />
+    icon:
+      server.installSource === 'builtin' && !server.logoUrl ? (
+        <BuiltinMcpIcon name={server.name as Parameters<typeof BuiltinMcpIcon>[0]['name']} />
+      ) : (
+        <McpLogo aria-hidden />
+      ),
+    resourceAvatar: server.logoUrl ? { name: server.name, colorKey: server.id, iconUrl: server.logoUrl } : undefined
   }
 }
 

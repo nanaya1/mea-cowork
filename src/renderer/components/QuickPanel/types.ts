@@ -149,6 +149,8 @@ export type QuickPanelListItem = {
   /** Extra searchable aliases that are not rendered in the panel. */
   searchAliases?: readonly string[]
   icon: React.ReactNode | string
+  /** Optional resource avatar used by resource-aware launcher surfaces. */
+  resourceAvatar?: { name: string; colorKey: string; iconUrl?: string | null }
   suffix?: React.ReactNode | string
   isSelected?: boolean
   isMenu?: boolean

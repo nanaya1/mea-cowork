@@ -2,10 +2,12 @@ import { BookOpen, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } fr
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 
-import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
 import { useComposerToolLauncherController } from '@renderer/components/composer/ComposerToolRuntime'
+import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
 import { ATTACHMENT_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools/toolbarManifests'
 import type { QuickPanelInputAdapter } from '@renderer/components/QuickPanel'
+import { CatalogAvatar } from '@renderer/components/resourceCatalog/CatalogCard'
+import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { cn } from '@renderer/utils/style'
 
 export type NewTaskAddMenuKind = 'engineer' | 'skill' | 'connector' | 'knowledge'
@@ -73,6 +75,29 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   }
 
   const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
+  const browse = (kind: NewTaskAddMenuKind) => {
+    setOpen(false)
+    setActiveKind(null)
+    if (kind === 'knowledge') {
+      openRoute('/app/knowledge')
+      return
+    }
+    openRoute('/app/skills-connectors', { tab: kind })
+  }
+  const browseLabel: Record<NewTaskAddMenuKind, string> = {
+    engineer: '浏览工程师市场',
+    skill: '浏览技能市场',
+    connector: '浏览连接器市场',
+    knowledge: '浏览知识库'
+  }
+  const handleRowEnter = (kind: NewTaskAddMenuKind) => {
+    if (submenuLeaveTimerRef.current) {
+      window.clearTimeout(submenuLeaveTimerRef.current)
+      submenuLeaveTimerRef.current = null
+    }
+    setActiveKind(kind)
+  }
+
   useEffect(() => () => {
     if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
   }, [])
@@ -123,7 +148,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
             </button>
             <div className="mx-0.5 mb-1.5 mt-2 h-px bg-[#edf1f2]" />
             {visibleRows.map(({ kind, label, icon: Icon }) => (
-              <div key={kind} className="relative" onMouseEnter={() => setActiveKind(kind)}>
+              <div key={kind} className="relative" onMouseEnter={() => handleRowEnter(kind)}>
                 <button
                   type="button"
                   aria-expanded={activeKind === kind}
@@ -131,7 +156,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                     'flex h-[39px] w-full items-center gap-[9px] rounded-[9px] px-[11px] text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]',
                     activeKind === kind && 'bg-[#f0f4f4]'
                   )}
-                  onFocus={() => setActiveKind(kind)}
+                  onFocus={() => handleRowEnter(kind)}
                   onClick={() => handleRowClick(kind)}>
                   <Icon size={17} />
                   <span>{label}</span>
@@ -149,9 +174,9 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                       submenuLeaveTimerRef.current = window.setTimeout(() => setActiveKind(null), 120)
                     }}
                     className={cn(
-                    'absolute bottom-[-1px] flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] flex-col gap-[7px] overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-[7px] shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
-                    submenuSide === 'right' ? 'left-[calc(100%+4px)]' : 'right-[calc(100%+4px)]'
-                  )}>
+                      'absolute top-1/2 flex h-[min(294px,calc(100vh-16px))] max-h-[calc(100vh-16px)] w-[278px] -translate-y-1/2 flex-col gap-[7px] overflow-hidden rounded-[15px] border border-[#e0e6e7] bg-white p-[7px] shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]',
+                      submenuSide === 'right' ? 'left-[calc(100%+4px)]' : 'right-[calc(100%+4px)]'
+                    )}>
                     <label className="flex h-[35px] shrink-0 items-center gap-2 rounded-[9px] bg-[#f5f7f7] px-2.5 text-[#6b7d82]">
                       <Search size={16} />
                       <input
@@ -175,7 +200,13 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                             type="button"
                             className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#26373b] hover:bg-[#edf6f3]"
                             onClick={() => handleRowClick(kind)}>
-                            <span className="flex size-[23px] shrink-0 items-center justify-center">{item.icon ?? <Icon size={16} />}</span>
+                            <span className="flex size-[23px] shrink-0 items-center justify-center overflow-hidden [&>span]:!size-[23px] [&>span]:!rounded-[6px] [&>span]:!text-[13.5px] [&_svg]:!size-3.5">
+                              {item.resourceAvatar ? (
+                                <CatalogAvatar {...item.resourceAvatar} />
+                              ) : (
+                                (item.icon ?? <Icon size={16} />)
+                              )}
+                            </span>
                             <span className="min-w-0 truncate">{item.label}</span>
                           </button>
                         ))}
@@ -187,8 +218,8 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                       <button
                         type="button"
                         className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#34484d] hover:bg-[#edf6f3]"
-                        onClick={() => handleRowClick(kind)}>
-                        <span>{kind === 'skill' ? '浏览技能市场' : '浏览连接器市场'}</span>
+                        onClick={() => browse(kind)}>
+                        <span>{browseLabel[kind]}</span>
                       </button>
                     </div>
                   </div>

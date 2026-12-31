@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useRightPanelPresentationMaximized } from '@renderer/components/chat/panes/Shell'
 import type { ComposerContextValue } from '@renderer/components/composer/ComposerContext'
 import ConversationComposerSlot from '@renderer/components/composer/ConversationComposerSlot'
+import { NewTaskAddMenu } from '@renderer/components/composer/NewTaskAddMenu'
 import AgentComposer, {
   type AgentComposerLaunchOptions,
   MissingAgentHomeComposer
@@ -46,6 +47,7 @@ interface AgentComposerSlotProps {
   resendEditedMessage: AgentChatRuntimeState['sendMessage']
   steerWhileBusy?: boolean
   providerQuotaExhausted?: boolean
+  hideSkillsToolbar?: boolean
 }
 
 function AgentComposerSlot({
@@ -72,7 +74,8 @@ function AgentComposerSlot({
   cancelEditing,
   resendEditedMessage,
   steerWhileBusy,
-  providerQuotaExhausted
+  providerQuotaExhausted,
+  hideSkillsToolbar
 }: AgentComposerSlotProps) {
   const binary = useClaudeCodeBinary(activeAgent?.type === 'claude-code')
   const compactWhenSingleLine = useRightPanelPresentationMaximized()
@@ -179,6 +182,9 @@ function AgentComposerSlot({
         messages={isEditing ? undefined : messages}
         sendDisabled={binary.blocked || sendDisabled || (isEditing && !isQueuedEdit && (isStreaming || editBusy))}
         onCreateEmptySession={isEditing ? undefined : onCreateEmptySession}
+        leadingControl={({ inputAdapter, unifiedPanelControl }) => (
+          <NewTaskAddMenu inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
+        )}
         compactWhenSingleLine={compactWhenSingleLine}
         previewInputFile={
           rightPaneActions?.canPreviewInputFileInRightPane ? rightPaneActions.previewInputFileInRightPane : undefined
@@ -187,6 +193,7 @@ function AgentComposerSlot({
         onEditQueuedFollowup={editing ? undefined : startQueuedEdit}
         steerWhileBusy={steerWhileBusy}
         providerQuotaExhausted={!isEditing && providerQuotaExhausted}
+        hideSkillsToolbar={!isEditing && hideSkillsToolbar}
       />
     ) : (
       <MissingAgentHomeComposer onAgentChange={onAgentChange} agentChanging={agentChanging} />

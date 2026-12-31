@@ -399,6 +399,7 @@ export default function ScheduledTasksPage() {
           onLocateMessageHandled={clearLocate}
           showResourceListControls={false}
           conversationToolbar={toolbar}
+          hideSkillsToolbar
           centerSurface={!conversation.session ? { content: storedResult } : null}
         />
       ) : (

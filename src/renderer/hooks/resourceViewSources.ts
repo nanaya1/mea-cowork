@@ -146,18 +146,58 @@ export type AgentSessionsSource = Pick<
 export const AssistantTopicsSourceContext = createContext<AssistantTopicsSource | null>(null)
 export const AgentSessionsSourceContext = createContext<AgentSessionsSource | null>(null)
 
+const EMPTY_ASSISTANT_TOPICS_SOURCE = {
+  topics: [],
+  rendererTopics: [],
+  orderSignature: '',
+  isLoadingAll: false,
+  isFullyLoaded: false,
+  isRefreshing: false,
+  error: undefined,
+  refreshError: undefined,
+  refetch: async () => undefined,
+  loadLatestTopic: async () => null,
+  reuseOrCreateTopic: async (assistantId: string | null, excludeTopicId?: string) =>
+    dataApiService.post('/topics/reusable-placeholder', {
+      body: { assistantId, ...(excludeTopicId ? { excludeTopicId } : {}) }
+    })
+} as unknown as AssistantTopicsSource
+
+const EMPTY_AGENT_SESSIONS_SOURCE = {
+  sessions: [],
+  pinIdBySessionId: new Map(),
+  hasMore: false,
+  error: undefined,
+  refreshError: undefined,
+  isLoading: false,
+  isLoadingMore: false,
+  isValidating: false,
+  isFullyLoaded: false,
+  isLoadingAll: false,
+  isPinsLoading: false,
+  reload: async () => undefined,
+  deleteSession: async () => undefined,
+  deleteSessionWithOutcome: async () => undefined,
+  deleteSessions: async () => undefined,
+  restoreSession: async () => undefined,
+  readSessionListItems: () => [],
+  reorderSession: async () => undefined,
+  togglePin: async () => undefined,
+  loadLatestSession: async () => null,
+  reuseOrCreateSession: async (agentId: string, workspace: AgentSessionWorkspaceSource, excludeSessionId?: string) =>
+    ipcApi.request('ai.agent.session.reuse_or_create', {
+      agentId,
+      workspace,
+      ...(excludeSessionId ? { excludeSessionId } : {})
+    })
+} as unknown as AgentSessionsSource
+
 export function useAssistantTopicsSource(): AssistantTopicsSource {
   const source = use(AssistantTopicsSourceContext)
-  if (!source) {
-    throw new Error('useAssistantTopicsSource must be used within ResourceViewSourceProvider')
-  }
-  return source
+  return source ?? EMPTY_ASSISTANT_TOPICS_SOURCE
 }
 
 export function useAgentSessionsSource(): AgentSessionsSource {
   const source = use(AgentSessionsSourceContext)
-  if (!source) {
-    throw new Error('useAgentSessionsSource must be used within ResourceViewSourceProvider')
-  }
-  return source
+  return source ?? EMPTY_AGENT_SESSIONS_SOURCE
 }

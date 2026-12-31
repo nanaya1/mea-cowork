@@ -136,6 +136,7 @@ import {
   renderAgentInputControls,
   renderAgentToolbarControls
 } from './agent/agentComposerControls'
+import type { AgentComposerLeadingControl } from './agent/agentComposerControls'
 import { AgentModelControl, type AgentConversationWorkspace } from './agent/AgentConversationControls'
 import {
   type AgentComposerDraftCache,
@@ -194,6 +195,7 @@ const createSkillQuickPanelItems = (
     label: skill.name,
     description: skill.description ?? undefined,
     icon: <Hammer size={16} />,
+    resourceAvatar: { name: skill.name, colorKey: skill.filename, iconUrl: skill.iconUrl },
     filterText: [skill.name, skill.description].filter(Boolean).join(' '),
     searchAliases: [options.skillLabel],
     action: ({ inputAdapter }) => {
@@ -243,7 +245,7 @@ type Props = {
   externalContextControls?: boolean
   sendMessage: (message?: { text: string }, options?: AgentComposerSendOptions) => Promise<boolean | void>
   onDraftCleared?: () => void
-  leadingControl?: React.ReactNode
+  leadingControl?: AgentComposerLeadingControl
   additionalToolLaunchers?: ComposerToolLauncher[]
   stop: () => Promise<void>
   onCreateEmptySession?: () => void | Promise<unknown>
@@ -254,6 +256,7 @@ type Props = {
   modelControlInSendAccessory?: boolean
   toolShortcutsBeforeContextControls?: boolean
   hideSkillsAndMcpToolbar?: boolean
+  hideSkillsToolbar?: boolean
   canChangeAgent?: boolean
   workspaceId?: string | null
   onWorkspaceChange?: (workspaceId: string | null) => void | Promise<void>
@@ -299,6 +302,7 @@ const AgentComposerRoot = ({
   modelControlInSendAccessory,
   toolShortcutsBeforeContextControls,
   hideSkillsAndMcpToolbar,
+  hideSkillsToolbar,
   canChangeAgent = false,
   workspaceId,
   onWorkspaceChange,
@@ -552,6 +556,7 @@ const AgentComposerRoot = ({
         modelControlInSendAccessory={modelControlInSendAccessory}
         toolShortcutsBeforeContextControls={toolShortcutsBeforeContextControls}
         hideSkillsAndMcpToolbar={hideSkillsAndMcpToolbar}
+        hideSkillsToolbar={hideSkillsToolbar}
         canChangeAgent={canChangeAgent}
         onWorkspaceChange={onWorkspaceChange}
         workspaceChanging={workspaceChanging}
@@ -615,6 +620,7 @@ interface InnerProps {
   modelControlInSendAccessory?: boolean
   toolShortcutsBeforeContextControls?: boolean
   hideSkillsAndMcpToolbar?: boolean
+  hideSkillsToolbar?: boolean
   canChangeAgent: boolean
   onWorkspaceChange?: Props['onWorkspaceChange']
   workspaceChanging?: boolean
@@ -719,6 +725,7 @@ const AgentComposerInner = ({
   modelControlInSendAccessory,
   toolShortcutsBeforeContextControls,
   hideSkillsAndMcpToolbar,
+  hideSkillsToolbar,
   canChangeAgent,
   onWorkspaceChange,
   workspaceChanging,
@@ -919,12 +926,7 @@ const AgentComposerInner = ({
   const knowledgeBasePanelVisible = Boolean(
     layerActive && quickPanel?.isVisible && quickPanel.symbol === ComposerPanelSymbol.KnowledgeBase
   )
-  const skillsDataEnabled =
-    supportsCherrySkills &&
-    (selectedSkills.length > 0 ||
-      getCachedSkillTokens(draftTokens).length > 0 ||
-      rootPanelVisible ||
-      skillsPanelVisible)
+  const skillsDataEnabled = supportsCherrySkills
   const knowledgeBasesDataEnabled =
     supportsKnowledgeBases &&
     (selectedKnowledgeBases.length > 0 ||
@@ -2288,7 +2290,7 @@ const AgentComposerInner = ({
         hiddenIds={[
           ...(showsPermissionModeToolbar ? [] : ['permission-mode']),
           ...(supportsKnowledgeBases ? [] : ['knowledge-base']),
-          ...(supportsCherrySkills ? [] : ['skills']),
+          ...(supportsCherrySkills && !hideSkillsToolbar ? [] : ['skills']),
           ...(supportsCherryMcp ? [] : [ComposerPanelSymbol.McpStatus])
         ]}
         customizeOpen={customizeToolbarOpen}
@@ -2314,6 +2316,7 @@ const AgentComposerInner = ({
       showsPermissionModeToolbar,
       supportsCherryMcp,
       supportsCherrySkills,
+      hideSkillsToolbar,
       supportsKnowledgeBases,
       toolbarCustomTools
     ]
@@ -2334,6 +2337,7 @@ const AgentComposerInner = ({
     showModelControl: !modelControlInSendAccessory,
     toolShortcutsBeforeContextControls,
     hideSkillsAndMcpToolbar,
+    hideSkillsToolbar,
     agentTriggerMode: canChangeAgent ? 'selector' : 'edit',
     shouldAutoSelectCreatedAgent: true,
     topBarPortalAvailable,

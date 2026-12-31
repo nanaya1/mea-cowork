@@ -20,7 +20,8 @@ type AgentComposerControlProps = Omit<
   topBarPortalIconOnly: boolean
   toolShortcutsBeforeContextControls?: boolean
   hideSkillsAndMcpToolbar?: boolean
-  leadingControl?: React.ReactNode
+  hideSkillsToolbar?: boolean
+  leadingControl?: AgentComposerLeadingControl
   renderQuickPanelShortcuts?: (args: {
     inputAdapter?: AgentComposerInputAdapter
     unifiedPanelControl?: AgentComposerUnifiedPanelControl
@@ -39,6 +40,18 @@ export type AgentComposerControlsRenderer = (props: AgentComposerControlProps) =
 
 export type AgentComposerInputAdapter = Parameters<NonNullable<ComposerSurfaceProps['renderLeftControls']>>[0]
 export type AgentComposerUnifiedPanelControl = Parameters<NonNullable<ComposerSurfaceProps['renderLeftControls']>>[1]
+export type AgentComposerLeadingControl =
+  | React.ReactNode
+  | ((args: {
+      inputAdapter?: AgentComposerInputAdapter
+      unifiedPanelControl?: AgentComposerUnifiedPanelControl
+    }) => React.ReactNode)
+
+const renderLeadingControl = (
+  leadingControl: AgentComposerLeadingControl | undefined,
+  inputAdapter?: AgentComposerInputAdapter,
+  unifiedPanelControl?: AgentComposerUnifiedPanelControl
+) => (typeof leadingControl === 'function' ? leadingControl({ inputAdapter, unifiedPanelControl }) : leadingControl)
 
 const restoreAgentComposerInputFocus = (inputAdapter: AgentComposerInputAdapter) => {
   window.requestAnimationFrame(() => inputAdapter?.focus())
@@ -82,11 +95,12 @@ export const renderAgentToolbarControls: AgentComposerControlsRenderer = (props)
           inputAdapter={inputAdapter}
           leading={
             <>
-              {props.leadingControl}
+              {renderLeadingControl(props.leadingControl, inputAdapter, unifiedPanelControl)}
               {quickPanelShortcuts}
             </>
           }
           unifiedPanelControl={unifiedPanelControl}
+          showToolMenu={!props.leadingControl}
           renderContextControls={({ side, iconOnly }) =>
             renderAgentComposerContextControls(props, inputAdapter, { side, iconOnly })
           }
@@ -114,7 +128,7 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
         inputAdapter={inputAdapter}
         leading={
           <>
-            {props.leadingControl}
+            {renderLeadingControl(props.leadingControl, inputAdapter, unifiedPanelControl)}
             {/* MEA:new-task-composer-layout 任务会话的权限按钮展示当前模式名称（MEA:permission-mode-label） */}
             {props.renderQuickPanelShortcuts?.({
               inputAdapter,
@@ -124,6 +138,7 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
           </>
         }
         unifiedPanelControl={unifiedPanelControl}
+        showToolMenu={!props.leadingControl}
         renderContextControls={() => null}
       />
     ),
@@ -144,6 +159,8 @@ export const renderAgentHomeControls: AgentComposerControlsRenderer = (props) =>
         unifiedPanelControl,
         hiddenPinnedIds: props.hideSkillsAndMcpToolbar
             ? ['permission-mode', 'skills', 'agent-skills', ComposerPanelSymbol.McpStatus]
+            : props.hideSkillsToolbar
+              ? ['skills', 'agent-skills']
             : props.toolShortcutsBeforeContextControls
               ? ['permission-mode']
               : undefined
@@ -159,8 +176,12 @@ export const renderAgentHomeControls: AgentComposerControlsRenderer = (props) =>
             : null}
           <div className={COMPOSER_TOOLBAR_CLASS}>
             {quickPanelShortcuts}
-            <ComposerToolMenuControls inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
-            {props.leadingControl}
+            <ComposerToolMenuControls
+              inputAdapter={inputAdapter}
+              unifiedPanelControl={unifiedPanelControl}
+              showToolMenu={!props.leadingControl}
+            />
+            {renderLeadingControl(props.leadingControl, inputAdapter, unifiedPanelControl)}
           </div>
         </>
       )

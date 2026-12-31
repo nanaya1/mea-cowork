@@ -762,7 +762,7 @@ export const DefaultPreferences: PreferenceSchemas = {
     // 'agent.icon_type': 'emoji',
     'agent.icon_type': 'none',
     'agent.input.suggestions.enabled': true,
-    'agent.input.toolbar.pinned_tools': ['composer:new-session', 'skills', 'permission-mode'],
+    'agent.input.toolbar.pinned_tools': ['composer:new-session', 'skills', 'permission-mode', 'mcp-status'],
     'agent.language': null,
     'agent.personal_memory.store': { engineers: {} },
     'agent.session.display_mode': 'workdir',

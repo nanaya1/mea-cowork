@@ -144,6 +144,7 @@ interface AgentChatProps {
   onSessionPaneOpenChange?: (open: boolean) => void
   sessionPaneUserOpenIntentSeq?: number
   composerLaunchOptions?: AgentComposerLaunchOptions
+  hideSkillsToolbar?: boolean
 }
 
 interface AgentChatLayoutProps {
@@ -211,7 +212,8 @@ const AgentChat = ({
   sessionPaneOpen,
   onSessionPaneOpenChange,
   sessionPaneUserOpenIntentSeq,
-  composerLaunchOptions
+  composerLaunchOptions,
+  hideSkillsToolbar
 }: AgentChatProps) => {
   const { t } = useTranslation()
   const [messageStyle] = usePreference('chat.message.style')
@@ -554,6 +556,7 @@ const AgentChat = ({
         onOpenCitationsPanel={handleOpenCitationsPanel}
         onCreateEmptySession={sessionAgentId && onCreateEmptySession ? handleCreateEmptySession : undefined}
         composerLaunchOptions={composerLaunchOptions}
+        hideSkillsToolbar={hideSkillsToolbar}
         openDiagnosticReport={canReviewDiagnosticReport ? openDiagnosticReport : undefined}
       />
     )
@@ -656,6 +659,7 @@ interface AgentChatSessionCenterProps {
   onOpenCitationsPanel: (payload: { citations: Citation[] }) => void
   onCreateEmptySession?: () => void | Promise<unknown>
   composerLaunchOptions?: AgentComposerLaunchOptions
+  hideSkillsToolbar?: boolean
   openDiagnosticReport?: (description?: string) => void
 }
 
@@ -677,6 +681,7 @@ const AgentChatSessionCenter = ({
   onOpenCitationsPanel,
   onCreateEmptySession,
   composerLaunchOptions,
+  hideSkillsToolbar,
   openDiagnosticReport
 }: AgentChatSessionCenterProps) => {
   const composer = (
@@ -702,6 +707,7 @@ const AgentChatSessionCenter = ({
         onCreateEmptySession={onCreateEmptySession}
         composerContext={runtime.composerContext}
         composerLaunchOptions={composerLaunchOptions}
+        hideSkillsToolbar={hideSkillsToolbar}
         editing={runtime.editing}
         cancelEditing={runtime.cancelEditing}
         resendEditedMessage={runtime.resendEditedMessage}
