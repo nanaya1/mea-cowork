@@ -62,7 +62,7 @@ interface ShortcutCandidate {
   resolved: boolean
   /** Model-independent actions bypass the shared model-required guard. */
   availableWithoutModel?: boolean
-  select: () => void
+  select: (anchor?: HTMLElement) => void
 }
 
 interface ComposerToolbarShortcutsProps {
@@ -220,10 +220,11 @@ export const ComposerToolbarShortcuts = ({
         resolved: true,
         availableWithoutModel: manifest?.availableWithoutModel,
         select: opensPanel
-          ? () =>
+          ? (anchor) =>
               unifiedPanelControl?.open({
                 launcherId: launcher.id,
-                searchText: typeof label === 'string' ? label : undefined
+                searchText: typeof label === 'string' ? label : undefined,
+                anchor
               })
           : () => dispatchLauncher(launcher, { source: 'popover', inputAdapter })
       }
@@ -410,7 +411,9 @@ export const ComposerToolbarShortcuts = ({
                   }
                   disabled={!blockedByMissingModel && shortcut.disabled}
                   data-active={shortcut.active || undefined}
-                  onClick={blockedByMissingModel ? showModelRequiredToast : shortcut.select}>
+                  onClick={
+                    blockedByMissingModel ? showModelRequiredToast : (event) => shortcut.select(event.currentTarget)
+                  }>
                   <span data-slot="composer-toolbar-icon" className={TOOLBAR_ICON_CLASS}>
                     {shortcut.icon}
                   </span>

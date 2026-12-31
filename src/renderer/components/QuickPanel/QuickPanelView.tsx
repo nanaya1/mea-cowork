@@ -127,6 +127,7 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
   const [activeIndex, setActiveIndex] = useState(-1)
 
   const panelRef = useRef<HTMLDivElement>(null)
+  const [anchorTop, setAnchorTop] = useState<number | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<DynamicVirtualListRef>(null)
   const footerRef = useRef<HTMLDivElement>(null)
@@ -241,6 +242,22 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
     inputQueryConsumedRef.current = true
     consumeInputQuery()
   }, [consumeInputQuery])
+
+  useLayoutEffect(() => {
+    const anchorTopInStack = ctx.triggerInfo?.anchorRect?.top
+    const stack = panelRef.current?.parentElement
+    if (anchorTopInStack === undefined || !stack) {
+      setAnchorTop(null)
+      return
+    }
+    const syncAnchor = () => {
+      const next = anchorTopInStack - stack.getBoundingClientRect().top
+      setAnchorTop((previous) => (previous === next ? previous : next))
+    }
+    syncAnchor()
+    window.addEventListener('resize', syncAnchor)
+    return () => window.removeEventListener('resize', syncAnchor)
+  }, [ctx.triggerInfo?.anchorRect?.top])
 
   useLayoutEffect(() => {
     if (!ctx.isVisible && !ctx.symbol) {
@@ -1115,7 +1132,7 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
   return (
     <div
       ref={panelRef}
-      style={{ maxHeight: panelMaxHeight }}
+      style={{ maxHeight: panelMaxHeight, ...(anchorTop == null ? {} : { top: anchorTop }) }}
       className={classNames(
         '-top-1 -translate-y-full absolute right-2 left-2 flex origin-bottom flex-col justify-end',
         ctx.isVisible

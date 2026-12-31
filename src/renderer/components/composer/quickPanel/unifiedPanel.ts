@@ -45,7 +45,7 @@ export type ComposerUnifiedPanelResourceProvider = (
 
 export interface ComposerUnifiedPanelControl {
   available: boolean
-  open: (options?: { launcherId?: string; searchText?: string }) => void
+  open: (options?: { launcherId?: string; searchText?: string; anchor?: HTMLElement }) => void
 }
 
 export type ComposerUnifiedPanelSelectHandler = (

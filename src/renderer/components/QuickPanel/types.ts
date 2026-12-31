@@ -5,6 +5,8 @@ export type QuickPanelTriggerInfo = {
   type: 'input' | 'button'
   position?: number
   originalText?: string
+  /** Optional DOM anchor used by composer button panels for vertical placement. */
+  anchorRect?: Pick<DOMRect, 'top'>
 }
 
 export interface QuickPanelInsertTextOptions {
