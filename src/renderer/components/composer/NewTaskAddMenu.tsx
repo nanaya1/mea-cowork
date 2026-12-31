@@ -37,6 +37,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const [search, setSearch] = useState('')
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
   const submenuLeaveTimerRef = useRef<number | null>(null)
+  const portalRef = useRef<HTMLDivElement>(null)
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
   const launchers = getLaunchers()
   const itemsByKind = useMemo(() => {
@@ -67,6 +68,19 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
     launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (triggerRef.current?.contains(target) || portalRef.current?.contains(target)) return
+      setOpen(false)
+      setActiveKind(null)
+    }
+    document.addEventListener('pointerdown', handleOutsidePointerDown)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown)
   }, [open])
 
   const openPanel = (kind: NewTaskAddMenuKind) => {
@@ -109,6 +123,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
       {open && anchorRect
         ? createPortal(
             <div
+              ref={portalRef}
               onPointerDown={(event) => event.stopPropagation()}
               className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
               style={portalStyle}>
