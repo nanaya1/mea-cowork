@@ -1,15 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { basename, dirname, resolve, win32 } from 'node:path'
-
 import { evaluateCdpExpression } from './cdpClient'
 import { type AppRecord, readCdpTargets } from './lifecycle'
-import {
-  assertOwnedProcess,
-  findListeningPid,
-  isAlive,
-  MAIN_INSPECTOR_PORT,
-  windowsProcessExecutablePath
-} from './process'
+import { assertOwnedProcess, findListeningPid, isAlive, MAIN_INSPECTOR_PORT } from './process'
 
 interface InspectorTarget {
   type: string
@@ -20,7 +11,7 @@ const MAIN_WINDOW_PATH = '/windows/main/index.html'
 
 async function ownedMainInspectorUrl(record: AppRecord): Promise<string> {
   if (findListeningPid(record.platform, MAIN_INSPECTOR_PORT) !== record.electronPid) {
-    throw new Error('Owned Cherry Studio instance does not own the main-process inspector')
+    throw new Error('Controlled application does not own the main-process inspector')
   }
 
   const response = await fetch(`http://127.0.0.1:${MAIN_INSPECTOR_PORT}/json/list`, {
@@ -44,7 +35,7 @@ async function ownedMainInspectorUrl(record: AppRecord): Promise<string> {
 
 export async function prepareWindowsCdpConnection(record: AppRecord): Promise<void> {
   if (record.platform !== 'windows') return
-  if (!isAlive(record.electronPid)) throw new Error('Owned Cherry Studio instance is not running')
+  if (!isAlive(record.electronPid)) throw new Error('Controlled application is not running')
   assertOwnedProcess(record, record.electronPid, 'electron')
   const debuggerUrl = await ownedMainInspectorUrl(record)
   const destroyed = await evaluateCdpExpression<number>(
@@ -84,68 +75,4 @@ export async function prepareWindowsCdpConnection(record: AppRecord): Promise<vo
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 100))
   }
   throw new Error('Non-main Windows CDP targets did not close')
-}
-
-export async function sendProtocolUrlToOwnedApp(record: AppRecord, url: string): Promise<void> {
-  if (!isAlive(record.electronPid)) throw new Error('Owned Cherry Studio instance is not running')
-  assertOwnedProcess(record, record.electronPid, 'electron')
-  if (record.mode === 'branch') {
-    const debuggerUrl = await ownedMainInspectorUrl(record)
-    const delivered = await evaluateCdpExpression<boolean>(
-      debuggerUrl,
-      `(() => {
-        const electron = process.mainModule?.require?.('electron')
-        if (!electron?.app) throw new Error('Electron app is unavailable in the main-process inspector')
-        return electron.app.emit('open-url', { preventDefault() {} }, ${JSON.stringify(url)})
-      })()`
-    )
-    if (!delivered) throw new Error('Owned Cherry Studio instance has no protocol URL listener')
-    return
-  }
-
-  if (record.platform === 'macos') {
-    const executablePath = record.executablePath
-    const isVerifiedExecutable = Boolean(
-      record.executablePath && resolve(executablePath ?? '') === resolve(record.executablePath)
-    )
-    if (!executablePath || !isVerifiedExecutable) {
-      throw new Error('Owned macOS Electron executable could not be verified')
-    }
-    const appBundlePath = dirname(dirname(dirname(executablePath)))
-    if (!basename(appBundlePath).endsWith('.app')) {
-      throw new Error('Owned macOS application bundle could not be verified')
-    }
-    try {
-      execFileSync('open', ['-a', appBundlePath, url], {
-        cwd: record.cwd,
-        stdio: 'ignore',
-        timeout: 15_000
-      })
-      return
-    } catch {
-      throw new Error('Failed to deliver the protocol callback to the owned Cherry Studio instance')
-    }
-  }
-
-  const executablePath = windowsProcessExecutablePath(record.electronPid)
-  const isVerifiedExecutable = Boolean(
-    record.executablePath &&
-    win32.resolve(executablePath).toLowerCase() === win32.resolve(record.executablePath).toLowerCase()
-  )
-  if (!executablePath || !isVerifiedExecutable) {
-    throw new Error('Owned Windows Electron executable could not be verified')
-  }
-  const userDataArgument = record.args.find((arg) => arg.startsWith('--user-data-dir='))
-  if (!userDataArgument) throw new Error('Owned Windows application profile is missing')
-  try {
-    execFileSync(executablePath, [userDataArgument, url], {
-      cwd: record.cwd,
-      env: { ...process.env },
-      stdio: 'ignore',
-      timeout: 15_000,
-      windowsHide: true
-    })
-  } catch {
-    throw new Error('Failed to deliver the protocol callback to the owned Cherry Studio instance')
-  }
 }

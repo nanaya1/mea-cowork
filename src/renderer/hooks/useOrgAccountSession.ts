@@ -19,18 +19,26 @@ export function useOrgAccountSession(enabled = true) {
   const [orgUnavailable, setOrgUnavailable] = useState(false)
   const requestRef = useRef(0)
 
+  const latestGeneration = useRef(-1)
   const applyStatus = useCallback((next: EnterpriseStatus) => {
-    setStatus((current) => (current && next.generation < current.generation ? current : next))
+    if (next.generation < latestGeneration.current) return
+    latestGeneration.current = next.generation
+    const requestId = requestRef.current
+    setStatus(next)
     setLoadState('ready')
     // [enterprise] C3：登录态变化时同步查询不可用标记（登出置位 / 重登恢复）
     ipcApi
       .request('enterprise.status.org_unavailable')
-      .then((res) => setOrgUnavailable(res.unavailable))
-      .catch(() => setOrgUnavailable(false))
+      .then((res) => {
+        if (requestId === requestRef.current) setOrgUnavailable(res.unavailable)
+      })
+      .catch(() => {
+        if (requestId === requestRef.current) setOrgUnavailable(false)
+      })
   }, [])
 
   useIpcOn('enterprise.status_changed', (next) => {
-    if (!enabled) return
+    if (!enabled || next.generation < latestGeneration.current) return
     requestRef.current += 1
     applyStatus(next)
   })

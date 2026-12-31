@@ -4,6 +4,7 @@ import { v4 as uuid } from 'uuid'
 import { ipcApi } from '@renderer/ipc'
 import { isTranslateLangCode, type TranslateLangCode } from '@shared/data/preference/preferenceTypes'
 import type { TranslateLanguage } from '@shared/data/types/translate'
+import type { ChatTranslationFallback } from '@shared/ipc/schemas/translate'
 
 /** Must stay in sync with main-side prefix (validated in `translateService.open`). */
 const TRANSLATE_STREAM_PREFIX = 'translate:'
@@ -17,7 +18,8 @@ export const translateText = async (
   text: string,
   targetLanguage: TranslateLangCode | TranslateLanguage,
   onResponse?: (text: string, isComplete: boolean) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  chatFallback?: ChatTranslationFallback
 ): Promise<string> => {
   if (signal?.aborted) {
     throw new DOMException('Translation aborted before start', 'AbortError')
@@ -101,9 +103,16 @@ export const translateText = async (
       })
     )
 
-    ipcApi.request('translate.open', { streamId, text, targetLangCode }).catch((openError: unknown) => {
-      cleanup()
-      reject(openError instanceof Error ? openError : new Error(String(openError)))
-    })
+    ipcApi
+      .request('translate.open', { streamId, text, targetLangCode, ...(chatFallback && { chatFallback }) })
+      .catch((openError: unknown) => {
+        cleanup()
+        const error = openError instanceof Error ? openError : new Error(String(openError))
+        reject(
+          error.message === 'translate.error.not_configured'
+            ? new Error(t('translate.error.not_configured'), { cause: error })
+            : error
+        )
+      })
   })
 }

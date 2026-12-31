@@ -26,17 +26,18 @@ interface PlatformFlags {
 
 const disableHardwareAccelerationMock = vi.fn()
 const appendSwitchMock = vi.fn()
-const setNameMock = vi.fn()
+const hasSwitchMock = vi.fn()
 const bootConfigGetMock = vi.fn()
 
 function stubElectron() {
   vi.doMock('electron', () => ({
     __esModule: true,
     app: {
+      setName: vi.fn(),
       disableHardwareAcceleration: disableHardwareAccelerationMock,
-      setName: setNameMock,
       commandLine: {
-        appendSwitch: appendSwitchMock
+        appendSwitch: appendSwitchMock,
+        hasSwitch: hasSwitchMock
       }
     }
   }))
@@ -45,6 +46,7 @@ function stubElectron() {
 function stubConstants(flags: PlatformFlags) {
   vi.doMock('@main/core/platform', () => ({
     isLinux: flags.isLinux,
+    isLinuxWayland: flags.isLinux && process.env.XDG_SESSION_TYPE === 'wayland',
     isWin: flags.isWin,
     isPortable: false,
     isMac: !flags.isLinux && !flags.isWin,
@@ -74,7 +76,7 @@ beforeEach(() => {
   vi.resetModules()
   disableHardwareAccelerationMock.mockReset()
   appendSwitchMock.mockReset()
-  setNameMock.mockReset()
+  hasSwitchMock.mockReset().mockReturnValue(false)
   bootConfigGetMock.mockReset()
 })
 
@@ -86,17 +88,6 @@ afterEach(() => {
 })
 
 describe('configureChromiumFlags', () => {
-  it('sets the macOS runtime application name without changing the executable name', async () => {
-    stubConstants({ isLinux: false, isWin: false })
-    stubElectron()
-    stubBootConfig()
-
-    const { configureChromiumFlags } = await loadModule()
-    configureChromiumFlags()
-
-    expect(setNameMock).toHaveBeenCalledWith('MEA Cowork 企业版')
-  })
-
   describe('hardware acceleration toggle', () => {
     it('calls disableHardwareAcceleration() when BootConfig flag is true', async () => {
       stubConstants({ isLinux: false, isWin: false })
@@ -142,8 +133,8 @@ describe('configureChromiumFlags', () => {
       configureChromiumFlags()
 
       expect(appendSwitchMock).toHaveBeenCalledWith('wm-window-animations-disabled')
-      expect(appendSwitchMock).not.toHaveBeenCalledWith('class', 'CherryStudio')
-      expect(appendSwitchMock).not.toHaveBeenCalledWith('name', 'CherryStudio')
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('class', 'MEACowork')
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('name', 'MEACowork')
       expect(appendSwitchMock).not.toHaveBeenCalledWith('enable-features', 'GlobalShortcutsPortal')
     })
 
@@ -156,8 +147,8 @@ describe('configureChromiumFlags', () => {
       const { configureChromiumFlags } = await loadModule()
       configureChromiumFlags()
 
-      expect(appendSwitchMock).toHaveBeenCalledWith('class', 'CherryStudio')
-      expect(appendSwitchMock).toHaveBeenCalledWith('name', 'CherryStudio')
+      expect(appendSwitchMock).toHaveBeenCalledWith('class', 'MEACowork')
+      expect(appendSwitchMock).toHaveBeenCalledWith('name', 'MEACowork')
       expect(appendSwitchMock).not.toHaveBeenCalledWith('enable-features', 'GlobalShortcutsPortal')
       expect(appendSwitchMock).not.toHaveBeenCalledWith('wm-window-animations-disabled')
     })
@@ -172,8 +163,8 @@ describe('configureChromiumFlags', () => {
       configureChromiumFlags()
 
       expect(appendSwitchMock).toHaveBeenCalledWith('enable-features', 'GlobalShortcutsPortal')
-      expect(appendSwitchMock).toHaveBeenCalledWith('class', 'CherryStudio')
-      expect(appendSwitchMock).toHaveBeenCalledWith('name', 'CherryStudio')
+      expect(appendSwitchMock).toHaveBeenCalledWith('class', 'MEACowork')
+      expect(appendSwitchMock).toHaveBeenCalledWith('name', 'MEACowork')
     })
 
     it('macOS: appends NO platform-specific switches', async () => {
@@ -185,67 +176,61 @@ describe('configureChromiumFlags', () => {
       configureChromiumFlags()
 
       expect(appendSwitchMock).not.toHaveBeenCalledWith('wm-window-animations-disabled')
-      expect(appendSwitchMock).not.toHaveBeenCalledWith('class', 'CherryStudio')
-      expect(appendSwitchMock).not.toHaveBeenCalledWith('name', 'CherryStudio')
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('class', 'MEACowork')
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('name', 'MEACowork')
       expect(appendSwitchMock).not.toHaveBeenCalledWith('enable-features', 'GlobalShortcutsPortal')
     })
   })
 
-  describe('unconditional feature flags', () => {
-    const UNCONDITIONAL_FEATURES =
-      'DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,PageAllocatorRetryOnCommitFailure'
+  describe('Linux key storage backend', () => {
+    function stubDesktop(desktop: string, session = '') {
+      vi.stubEnv('XDG_CURRENT_DESKTOP', desktop)
+      vi.stubEnv('DESKTOP_SESSION', session)
+      vi.stubEnv('KDE_FULL_SESSION', '')
+    }
 
-    it('always appends the unconditional enable-features flag on macOS', async () => {
-      stubConstants({ isLinux: false, isWin: false })
+    async function configure(flags: PlatformFlags) {
+      stubConstants(flags)
       stubElectron()
       stubBootConfig()
-
       const { configureChromiumFlags } = await loadModule()
       configureChromiumFlags()
+    }
 
-      expect(appendSwitchMock).toHaveBeenCalledWith('enable-features', UNCONDITIONAL_FEATURES)
+    it('selects libsecret on desktops Chromium does not recognise (Hyprland)', async () => {
+      stubDesktop('Hyprland')
+      await configure({ isLinux: true, isWin: false })
+
+      expect(appendSwitchMock).toHaveBeenCalledWith('password-store', 'gnome-libsecret')
     })
 
-    it('always appends the unconditional enable-features flag on Windows', async () => {
-      stubConstants({ isLinux: false, isWin: true })
-      stubElectron()
-      stubBootConfig()
+    it('leaves KDE sessions to KWallet', async () => {
+      stubDesktop('KDE')
+      await configure({ isLinux: true, isWin: false })
 
-      const { configureChromiumFlags } = await loadModule()
-      configureChromiumFlags()
-
-      expect(appendSwitchMock).toHaveBeenCalledWith('enable-features', UNCONDITIONAL_FEATURES)
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('password-store', expect.anything())
     })
 
-    it('always appends the unconditional enable-features flag on Linux Wayland', async () => {
-      vi.stubEnv('XDG_SESSION_TYPE', 'wayland')
-      stubConstants({ isLinux: true, isWin: false })
-      stubElectron()
-      stubBootConfig()
+    it('detects KDE from DESKTOP_SESSION when XDG_CURRENT_DESKTOP is empty', async () => {
+      stubDesktop('', 'plasma-kde')
+      await configure({ isLinux: true, isWin: false })
 
-      const { configureChromiumFlags } = await loadModule()
-      configureChromiumFlags()
-
-      expect(appendSwitchMock).toHaveBeenCalledWith('enable-features', UNCONDITIONAL_FEATURES)
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('password-store', expect.anything())
     })
-  })
 
-  describe('all off baseline', () => {
-    it('macOS with BootConfig off: only the unconditional feature flag is appended', async () => {
-      stubConstants({ isLinux: false, isWin: false })
-      stubElectron()
-      stubBootConfig({ disableHardwareAcceleration: false })
+    it('respects a user-supplied --password-store', async () => {
+      stubDesktop('Hyprland')
+      hasSwitchMock.mockImplementation((name: string) => name === 'password-store')
+      await configure({ isLinux: true, isWin: false })
 
-      const { configureChromiumFlags } = await loadModule()
-      configureChromiumFlags()
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('password-store', expect.anything())
+    })
 
-      expect(disableHardwareAccelerationMock).not.toHaveBeenCalled()
-      // Only the unconditional enable-features call: 1 total.
-      expect(appendSwitchMock).toHaveBeenCalledTimes(1)
-      expect(appendSwitchMock).toHaveBeenCalledWith(
-        'enable-features',
-        'DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,PageAllocatorRetryOnCommitFailure'
-      )
+    it('does nothing outside Linux', async () => {
+      stubDesktop('Hyprland')
+      await configure({ isLinux: false, isWin: true })
+
+      expect(appendSwitchMock).not.toHaveBeenCalledWith('password-store', expect.anything())
     })
   })
 })

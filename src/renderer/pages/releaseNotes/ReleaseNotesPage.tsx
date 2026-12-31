@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, PageHeader, Scrollbar } from '@cherrystudio/ui'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, PageHeader, ScrollArea } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import { ReleaseNotes } from '@renderer/components/ReleaseNotes'
 import { ipcApi } from '@renderer/ipc'
+import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '@shared/utils/constants'
 import type { ReleaseNotesEntry } from '@shared/utils/releaseNotes'
 import { localizeReleaseNotes, mergeReleaseHistory, mergeReleaseNotes } from '@shared/utils/releaseNotes'
 
@@ -24,12 +25,13 @@ export default function ReleaseNotesPage() {
   const releases = remoteReleases ? mergeReleaseHistory(remoteReleases, bundledReleases) : bundledReleases
 
   useEffect(() => {
+    if (!ENABLE_CHERRY_OFFICIAL_SERVICES) return
     let active = true
 
     void ipcApi
       .request('app.updater.release_notes.get')
       .then((releaseHistory) => {
-        if (!active || !releaseHistory) return
+        if (!active || !releaseHistory?.length) return
 
         setRemoteReleases(releaseHistory)
         setExpandedVersions([mergeReleaseHistory(releaseHistory, bundledReleases)[0].version])
@@ -45,12 +47,17 @@ export default function ReleaseNotesPage() {
     <div className="flex h-full min-h-0 flex-col bg-background">
       <PageHeader
         bordered
-        className="mb-0"
+        className="my-0 h-10.5"
         title={t('settings.about.releases.title')}
-        action={<span className="text-foreground-tertiary text-xs">v{releases[0].version}</span>}
+        action={
+          <span className="text-foreground-tertiary text-xs">v{releases[0]?.version ?? __APP_RELEASE_VERSION__}</span>
+        }
       />
-      <Scrollbar className="min-h-0 flex-1 overflow-x-hidden">
+      <ScrollArea viewportProps={{ className: 'overflow-x-hidden' }} className="min-h-0 flex-1">
         <main className="mx-auto w-full min-w-0 max-w-3xl px-6 py-6">
+          {releases.length === 0 && (
+            <p className="text-muted-foreground text-sm">{t('settings.usage.explore.noEntries')}</p>
+          )}
           <Accordion type="multiple" value={expandedVersions} onValueChange={setExpandedVersions} className="min-w-0">
             {releases.map(({ releaseNotes, version }) => (
               <AccordionItem key={version} value={version} className="min-w-0 border-border-subtle first:border-t-0">
@@ -67,7 +74,7 @@ export default function ReleaseNotesPage() {
             ))}
           </Accordion>
         </main>
-      </Scrollbar>
+      </ScrollArea>
     </div>
   )
 }

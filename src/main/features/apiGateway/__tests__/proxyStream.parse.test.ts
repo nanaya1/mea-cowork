@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { StreamListener } from '@main/ai/streamManager/types'
-import { CHERRY_CLOUD_MODEL_GROUP, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { BaseService } from '@main/core/lifecycle'
 import { createUniqueModelId } from '@shared/data/types/model'
 
 /**
@@ -13,7 +13,8 @@ const {
   mockStreamPrompt,
   mockGetProvider,
   mockListModels,
-  mockIsInternalAgentRequest,
+  mockIsInternalRequest,
+  mockGetAgentSessionId,
   mockExtractStreamOptions,
   mockExtractProviderOptions,
   captured
@@ -21,12 +22,20 @@ const {
   mockStreamPrompt: vi.fn(),
   mockGetProvider: vi.fn(),
   mockListModels: vi.fn(),
-  mockIsInternalAgentRequest: vi.fn(),
+  mockIsInternalRequest: vi.fn<(headers: Headers) => boolean>(),
+  mockGetAgentSessionId: vi.fn<(headers: Headers) => string | undefined>(),
   mockExtractStreamOptions: vi.fn(),
   mockExtractProviderOptions: vi.fn(),
   captured: {
     opts: undefined as
-      | { uniqueModelId?: string; listener?: StreamListener; contextOwner?: 'cherry' | 'caller' }
+      | {
+          uniqueModelId?: string
+          listener?: StreamListener
+          contextOwner?: 'cherry' | 'caller'
+          reasoningEffort?: string
+          serviceTier?: string
+          fastMode?: boolean
+        }
       | undefined
   }
 }))
@@ -37,17 +46,15 @@ vi.mock('@application', () => ({
       if (name === 'AiStreamManager') return { streamPrompt: mockStreamPrompt, abort: vi.fn() }
       if (name === 'ApiGatewayService') {
         return {
-          getAgentSessionId: vi.fn(),
+          getAgentSessionId: mockGetAgentSessionId,
           resolveAgentSessionUsage: vi.fn(),
-          isInternalAgentRequest: mockIsInternalAgentRequest
+          isInternalRequest: mockIsInternalRequest
         }
       }
       return undefined
     })
   }
 }))
-// cn keeps Cherry Cloud agent-only, which the external-request rejection below relies on.
-vi.mock('@main/utils/appEdition', () => ({ getAppEdition: () => 'cn' }))
 vi.mock('@data/services/ProviderService', () => ({
   providerService: { getByProviderId: mockGetProvider }
 }))
@@ -68,6 +75,7 @@ vi.mock('../adapters', () => ({
   },
   StreamAdapterFactory: {
     createAdapter: () => ({
+      getMessageId: () => 'test-response',
       transformChunk: () => [],
       finalizeEvents: () => [],
       buildNonStreamingResponse: () => ({ ok: true })
@@ -76,17 +84,18 @@ vi.mock('../adapters', () => ({
   }
 }))
 
-import { ApiGatewayService } from '../ApiGatewayService'
 import { processMessage } from '../proxyStream'
 
 beforeEach(() => {
+  BaseService.resetInstances()
   vi.clearAllMocks()
   captured.opts = undefined
   mockGetProvider.mockImplementation(() => {
     throw new Error('Provider not found')
   })
   mockListModels.mockReturnValue([])
-  mockIsInternalAgentRequest.mockReturnValue(false)
+  mockIsInternalRequest.mockReturnValue(false)
+  mockGetAgentSessionId.mockReturnValue(undefined)
   mockExtractStreamOptions.mockReturnValue({})
   mockExtractProviderOptions.mockReturnValue(undefined)
   mockStreamPrompt.mockImplementation((opts) => {
@@ -198,20 +207,6 @@ describe('processMessage model-id parsing', () => {
     expect(captured.opts?.contextOwner).toBe('caller')
   })
 
-  it('passes the normalized max output tokens to provider option extraction', async () => {
-    mockAvailableModel('openai', 'gpt-4')
-    mockExtractStreamOptions.mockReturnValue({ maxOutputTokens: 1024 })
-
-    await resolveValid('openai:gpt-4')
-
-    expect(mockExtractProviderOptions).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'openai' }),
-      expect.objectContaining({ apiModelId: 'gpt-4' }),
-      expect.objectContaining({ model: 'openai:gpt-4' }),
-      1024
-    )
-  })
-
   it('keeps later colons in the model id (split on FIRST colon only)', async () => {
     mockAvailableModel('openrouter', 'anthropic/claude:beta')
     expect(await resolveValid('openrouter:anthropic/claude:beta')).toBe(
@@ -240,38 +235,24 @@ describe('processMessage model-id parsing', () => {
     expect(await resolveValid('sophnet:DeepSeek-v3')).toBe(createUniqueModelId('sophnet', 'deepseek-v3'))
   })
 
-  it('does not resolve Cherry Cloud models for external requests', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free', 'deepseek-free', CHERRY_CLOUD_MODEL_GROUP)
-
-    await expect(
-      processMessage({
-        params: { model: `${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`, messages: [] },
-        inputFormat: 'anthropic',
-        outputFormat: 'anthropic'
-      })
-    ).rejects.toMatchObject({ status: 400 })
-    expect(mockListModels).not.toHaveBeenCalled()
-    expect(mockStreamPrompt).not.toHaveBeenCalled()
-  })
-
-  it('routes Cherry Cloud messages authorized by the production usage-token gate', async () => {
-    mockAvailableModel(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free', 'deepseek-free', CHERRY_CLOUD_MODEL_GROUP)
-    const gatewayService = new ApiGatewayService()
-    mockIsInternalAgentRequest.mockImplementation((headers) => gatewayService.isInternalAgentRequest(headers))
+  it('routes MEA Cowork messages for an internal request and attributes Agent session usage', async () => {
+    mockAvailableModel('xuelang', 'deepseek-free', 'deepseek-free', 'MEA Cowork')
+    mockIsInternalRequest.mockReturnValue(true)
+    mockGetAgentSessionId.mockReturnValue('session-1')
     const responsePromise = processMessage({
       params: {
-        model: `${CHERRY_CLOUD_PROVIDER_ID}:deepseek-free`,
+        model: `xuelang:deepseek-free`,
         max_tokens: 64,
         messages: [{ role: 'user', content: 'hello' }]
       },
       inputFormat: 'anthropic',
       outputFormat: 'anthropic',
-      requestHeaders: new Headers(gatewayService.getAgentSessionUsageHeaders('session-1'))
+      requestHeaders: new Headers()
     })
 
     await vi.waitFor(() => expect(captured.opts).toBeDefined())
-    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, 'deepseek-free'))
-    expect(mockListModels).toHaveBeenCalledWith({ providerId: CHERRY_CLOUD_PROVIDER_ID, enabled: true })
+    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId('xuelang', 'deepseek-free'))
+    expect(captured.opts).toMatchObject({ tokenUsageSource: 'agent' })
     void captured.opts!.listener!.onDone({} as any)
 
     await expect(responsePromise.then((response) => response.json())).resolves.toEqual({ ok: true })
@@ -291,5 +272,49 @@ describe('processMessage model-id parsing', () => {
       })
     ).rejects.toThrow(/not available through the API gateway/)
     expect(mockStreamPrompt).not.toHaveBeenCalled()
+  })
+})
+
+describe('internal requests without an Agent session', () => {
+  it('serves a MEA Cowork model without Agent usage attribution', async () => {
+    mockAvailableModel('xuelang', 'translation-model', 'translation-model', 'MEA Cowork')
+    mockIsInternalRequest.mockReturnValue(true)
+    const responsePromise = processMessage({
+      params: {
+        model: `xuelang:translation-model`,
+        messages: [{ role: 'user', content: 'translate' }]
+      },
+      inputFormat: 'openai',
+      outputFormat: 'openai',
+      requestHeaders: new Headers()
+    })
+    await vi.waitFor(() => expect(captured.opts).toBeDefined())
+    expect(captured.opts?.uniqueModelId).toBe(createUniqueModelId('xuelang', 'translation-model'))
+    expect(captured.opts).not.toHaveProperty('tokenUsageSource', 'agent')
+    void captured.opts!.listener!.onDone({} as any)
+    await expect(responsePromise.then((response) => response.json())).resolves.toEqual({ ok: true })
+  })
+})
+
+describe('internal Agent request selections', () => {
+  it.each([true, false])('accepts MEA Cowork selections only with internal authentication: %s', async (trusted) => {
+    mockAvailableModel('p', 'm')
+    mockIsInternalRequest.mockReturnValue(trusted)
+    const response = processMessage({
+      params: { model: 'p:m', messages: [] },
+      inputFormat: 'openai',
+      outputFormat: 'openai',
+      requestHeaders: new Headers({
+        'x-meacowork-reasoning-effort': 'high',
+        'x-meacowork-service-tier': 'flex',
+        'x-meacowork-fast-mode': 'true'
+      })
+    })
+    await vi.waitFor(() => expect(captured.opts).toBeDefined())
+    expect(captured.opts?.reasoningEffort).toBe(trusted ? 'high' : undefined)
+    expect(captured.opts?.serviceTier).toBe(trusted ? 'flex' : undefined)
+    expect(captured.opts?.fastMode).toBe(trusted)
+    await captured.opts!.listener!.onDone({} as never)
+    expect((await response).status).toBe(200)
   })
 })

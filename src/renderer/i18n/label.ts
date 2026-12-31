@@ -30,7 +30,6 @@ const providerKeyMap = {
   'baidu-cloud': 'provider.baidu-cloud',
   burncloud: 'provider.burncloud',
   cherryai: 'provider.cherryai',
-  cherryin: 'provider.cherryin',
   'claude-code': 'provider.claude-code',
   copilot: 'provider.copilot',
   dashscope: 'provider.dashscope',
@@ -50,6 +49,7 @@ const providerKeyMap = {
   infini: 'provider.infini',
   jina: 'provider.jina',
   lanyun: 'provider.lanyun',
+  litellm: 'provider.litellm',
   lmstudio: 'provider.lmstudio',
   minimax: 'provider.minimax',
   mistral: 'provider.mistral',
@@ -69,8 +69,10 @@ const providerKeyMap = {
   ph8: 'provider.ph8',
   ppio: 'provider.ppio',
   qiniu: 'provider.qiniu',
+  qwencloud: 'provider.qwencloud',
   qwenlm: 'provider.qwenlm',
   'radeon-cloud': 'provider.radeon-cloud',
+  'rapid-mlx': 'provider.rapid-mlx',
   silicon: 'provider.silicon',
   stepfun: 'provider.stepfun',
   'tencent-cloud-ti': 'provider.tencent-cloud-ti',
@@ -198,6 +200,7 @@ export const getThemeModeLabelKey = (key: string): string => {
 }
 
 const sidebarIconKeyMap = {
+  scheduled_tasks: 'settings.scheduledTasks.title',
   assistants: 'title.chat',
   agents: 'title.work',
   paintings: 'title.paintings',
@@ -217,6 +220,7 @@ export const getSidebarIconLabelKey = (key: string): string => {
 // the old one, but main's `components/app/Sidebar` still calls it. Kept until the
 // chat carve brings feat's Sidebar; remove together with that.
 const sidebarFavoriteKeyMap = {
+  scheduled_tasks: 'settings.scheduledTasks.title',
   assistants: 'assistants.title',
   agents: 'title.work',
   store: 'assistants.presets.title',

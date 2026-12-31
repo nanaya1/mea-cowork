@@ -30,7 +30,12 @@ import type { OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import type { CreateMiniAppDto, UpdateMiniAppDto } from '@shared/data/api/schemas/miniApps'
 import { PRESETS_MINI_APPS } from '@shared/data/presets/miniApps'
 import type { MiniApp, MiniAppId, SiteMiniApp } from '@shared/data/types/miniApp'
-import { type MiniAppManifest, MiniAppManifestSchema, resolveLocalizedText } from '@shared/types/miniAppManifest'
+import {
+  MINI_APP_SCHEME,
+  type MiniAppManifest,
+  MiniAppManifestSchema,
+  resolveLocalizedText
+} from '@shared/types/miniAppManifest'
 
 import { applyMoves, generateOrderKeyBetween, insertWithOrderKey } from './utils/orderKey'
 import { nullsToUndefined, timestampToISO } from './utils/rowMappers'
@@ -129,6 +134,10 @@ function rowToMiniApp(row: MiniAppRow & InstallationExtras): MiniApp {
     return {
       ...base,
       kind: 'app',
+      // MEA:mini-app-protocol Translate only the installed app's own legacy entry on read.
+      url: clean.url.startsWith(`cherry-miniapp://${clean.appId}/`)
+        ? `${MINI_APP_SCHEME}://${clean.appId}/${manifest.entry}`
+        : clean.url,
       // From the ROW. Hardcoding null here silently demotes every builtin app on the
       // next query — the badge, the region rule and the edit guard all read this (design §3.1).
       presetMiniAppId: row.presetMiniAppId,

@@ -94,6 +94,7 @@ const createKnowledgeBase = (overrides: Partial<KnowledgeBaseListItem> = {}): Kn
   id: 'base-1',
   name: 'Base 1',
   itemCount: 0,
+  orderKey: 'a0',
   groupId: null,
   dimensions: 1536,
   embeddingModelId: null,

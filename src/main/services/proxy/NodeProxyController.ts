@@ -2,16 +2,18 @@ import type { NodeProxyLogger } from './bypassRules'
 import type { NodeProxyBackend } from './NodeProxyBackend'
 import {
   buildNodeProxyEnvironment,
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
-  CHERRY_NODE_PROXY_RULES_ENV,
+  LEGACY_PROXY_MARKERS,
+  NODE_PROXY_BYPASS_RULES_ENV,
+  NODE_PROXY_RULES_ENV,
   type NodeProxyConfig,
   normalizeProxyBypassRules
 } from './proxyEnv'
 import { normalizeProxyEndpoint } from './proxyRouting'
 
 const PROXY_ENV_KEYS = [
-  CHERRY_NODE_PROXY_RULES_ENV,
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+  ...Object.values(LEGACY_PROXY_MARKERS),
+  NODE_PROXY_RULES_ENV,
+  NODE_PROXY_BYPASS_RULES_ENV,
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'grpc_proxy',
@@ -34,12 +36,19 @@ export class NodeProxyController {
   async configure(config: NodeProxyConfig): Promise<void> {
     const proxyUrl = config.proxyRules?.trim()
     const normalizedBypassRules = normalizeProxyBypassRules(config.proxyBypassRules)
-    // Keep local services reachable independently of the configured proxy.
-    if (proxyUrl) {
+    const loopbackEscape = normalizedBypassRules.some((rule) => rule.toLowerCase() === '<-loopback>')
+    // Keep local services reachable independently of the configured proxy. The matcher resolves
+    // conflicts the way Chromium's does — later rules override earlier rules — so with the
+    // `<-loopback>` escape hatch armed these defaults must stay out: appended at the end they
+    // would override the negation and send loopback back to direct.
+    if (proxyUrl && !loopbackEscape) {
       for (const hostname of ['localhost', '127.0.0.1', '::1', '[::1]']) {
         if (!normalizedBypassRules.includes(hostname)) normalizedBypassRules.push(hostname)
       }
     }
+    // NO_PROXY goes out verbatim for child processes; the in-process undici path ignores it (the
+    // backend arms EnvHttpProxyAgent without NO_PROXY), so the shared matcher is the single
+    // bypass decision and the ordered semantics hold end to end.
     const configKey = JSON.stringify({ proxyUrl: proxyUrl ?? null, proxyBypassRules: normalizedBypassRules })
     if (this.currentConfigKey === configKey) return
 

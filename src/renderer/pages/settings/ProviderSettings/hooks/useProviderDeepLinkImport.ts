@@ -1,15 +1,17 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import * as z from 'zod'
 
 import { useMutation } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
 import { useProviderActions, useProviders } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
-import type { ProviderType } from '@renderer/types/provider'
+import { ProviderTypeSchema } from '@renderer/types/provider'
 import { validateApiHost } from '@renderer/utils/api'
-import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
+import { isProviderVisibleInMea } from '@renderer/utils/providerSettings'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
+import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
 import UrlSchemaInfoPopup from '../UrlSchemaInfoPopup'
 
@@ -32,13 +34,15 @@ function resolveDefaultEndpoint(type?: string): EndpointType {
   }
 }
 
-interface ImportedProviderSearchData {
-  id: string
-  apiKey: string
-  baseUrl: string
-  type?: ProviderType
-  name?: string
-}
+const ImportedProviderSearchDataSchema = z.object({
+  id: z.string().min(1),
+  apiKey: z.string().min(1),
+  baseUrl: z.string().min(1),
+  type: ProviderTypeSchema.optional(),
+  name: z.string().optional()
+})
+
+type ImportedProviderSearchData = z.infer<typeof ImportedProviderSearchDataSchema>
 
 /** Consumes one provider deep-link import payload from the URL into create/update + add-api-key calls. */
 export function useProviderDeepLinkImport(
@@ -47,7 +51,10 @@ export function useProviderDeepLinkImport(
 ) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { createProvider } = useProviders()
+  const { createProvider, providers } = useProviders()
+  const canImportProvider = useEffectEvent((id: string) =>
+    isProviderVisibleInMea(providers.find((provider) => provider.id === id) ?? { id })
+  )
   const { updateProviderById } = useProviderActions()
   const { trigger: addApiKeyTrigger } = useMutation('POST', '/providers/:providerId/api-keys', {
     refresh: ({ args }) => [
@@ -64,14 +71,8 @@ export function useProviderDeepLinkImport(
 
     const importProvider = async (providerData: ImportedProviderSearchData) => {
       try {
-        if (providerData.id === XUELANG_PROVIDER_ID) {
-          onSelectProvider(XUELANG_PROVIDER_ID)
-          void navigate({ to: '/settings/provider', search: { id: XUELANG_PROVIDER_ID } })
-          return
-        }
-
         const popupResult = await UrlSchemaInfoPopup.show(providerData)
-        const { updatedProvider, isNew, displayName } = popupResult
+        const { updatedProvider, isNew, nameOnly, displayName } = popupResult
 
         if (!updatedProvider) {
           void navigate({ to: '/settings/provider' })
@@ -80,8 +81,12 @@ export function useProviderDeepLinkImport(
 
         const providerId = updatedProvider.id
         const defaultChatEndpoint = resolveDefaultEndpoint(updatedProvider.type)
-        if (updatedProvider.apiHost && !validateApiHost(updatedProvider.apiHost)) {
-          logger.warn('Rejected deep-link apiHost with invalid scheme', { providerId })
+        if (
+          !canImportProvider(providerId) ||
+          (updatedProvider.apiHost &&
+            (!validateApiHost(updatedProvider.apiHost) || isBlockedCherryServiceUrl(updatedProvider.apiHost)))
+        ) {
+          logger.warn('Rejected provider deep-link configuration', { providerId })
           toast.error(t('settings.models.provider_key_add_failed_by_invalid_data'))
           void navigate({ to: '/settings/provider' })
           return
@@ -102,11 +107,12 @@ export function useProviderDeepLinkImport(
             endpointConfigs
           })
         } else {
-          await updateProviderById(providerId, {
-            name: updatedProvider.name,
-            defaultChatEndpoint,
-            endpointConfigs
-          })
+          await updateProviderById(
+            providerId,
+            nameOnly
+              ? { name: updatedProvider.name }
+              : { name: updatedProvider.name, defaultChatEndpoint, endpointConfigs }
+          )
         }
 
         if (updatedProvider.apiKey.trim()) {
@@ -127,15 +133,21 @@ export function useProviderDeepLinkImport(
     }
 
     try {
-      const parsed = JSON.parse(searchAddProviderData) as ImportedProviderSearchData
+      const parsed = ImportedProviderSearchDataSchema.safeParse(JSON.parse(searchAddProviderData))
 
-      if (!parsed.id || !parsed.apiKey || !parsed.baseUrl) {
+      if (!parsed.success) {
         toast.error(t('settings.models.provider_key_add_failed_by_invalid_data'))
         void navigate({ to: '/settings/provider' })
         return
       }
 
-      void importProvider(parsed)
+      // MEA:hidden-cherryin-provider
+      if (!canImportProvider(parsed.data.id) || isBlockedCherryServiceUrl(parsed.data.baseUrl)) {
+        void navigate({ to: '/settings/provider', replace: true })
+        return
+      }
+
+      void importProvider(parsed.data)
     } catch (error) {
       logger.error('Failed to parse provider deep link import data', error as Error)
       toast.error(t('settings.models.provider_key_add_failed_by_invalid_data'))

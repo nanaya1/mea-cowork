@@ -1,19 +1,17 @@
-import { getEventListeners } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
-import { createRequire } from 'node:module'
 import type { Socket } from 'node:net'
 
-import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
+import { Client } from '@modelcontextprotocol/client'
 import { MockMainCacheServiceUtils } from '@test-mocks/main/CacheService'
-import { net } from 'electron'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
 import { BaseService } from '@main/core/lifecycle'
 import type { McpServer } from '@shared/data/types/mcpServer'
 
+vi.mock('@main/core/window/dataSpaceSession', () => ({
+  fetchFromDataSpace: (url: string, init: RequestInit) => fetch(url, init)
+}))
 vi.mock('open', () => ({ default: vi.fn() }))
 const { servers } = vi.hoisted(() => ({ servers: new Map<string, McpServer>() }))
 vi.mock('@data/services/McpServerService', () => ({
@@ -21,8 +19,6 @@ vi.mock('@data/services/McpServerService', () => ({
 }))
 
 const { McpRuntimeService } = await import('../McpRuntimeService')
-const require = createRequire(import.meta.url)
-const cjs = require('@modelcontextprotocol/sdk/client/sse.js') as { SSEClientTransport: typeof SSEClientTransport }
 
 async function localServer({ holdInitialize = false } = {}) {
   const sockets = new Set<Socket>()
@@ -60,7 +56,13 @@ async function localServer({ holdInitialize = false } = {}) {
       const message = JSON.parse(body) as (typeof messages)[number]
       messages.push(message)
       res.writeHead(202, { Connection: 'close' }).end()
-      if (message.method === 'initialize') {
+      if (message.method === 'server/discover') {
+        // A 2025 server answers the SDK 2 discovery probe with MethodNotFound.
+        const error = { code: -32601, message: 'Method not found' }
+        streams
+          .get('/normal')
+          ?.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: message.id, error })}\n\n`)
+      } else if (message.method === 'initialize') {
         const initialize = () =>
           reply(message.id, {
             protocolVersion: '2025-03-26',
@@ -112,7 +114,6 @@ beforeEach(() => {
   BaseService.resetInstances()
   servers.clear()
   MockMainCacheServiceUtils.resetMocks()
-  vi.mocked(net.fetch).mockImplementation((url, init) => fetch(url, init))
 })
 afterEach(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
@@ -121,136 +122,6 @@ afterEach(async () => {
 })
 
 // 捕获真实 start/connect 永不 settle、仅关闭 socket 却假报 stop 成功的缺陷。
-describe.each([
-  ['ESM', SSEClientTransport],
-  ['CJS', cjs.SSEClientTransport]
-] as const)('%s SSE 真实连接', (_name, Transport) => {
-  it.each(['/headers', '/events'])('关闭拒绝原始 connect：%s', async (path) => {
-    const server = await localServer()
-    cleanups.push(server.close)
-    const transport = new Transport(server.url(path))
-    cleanups.push(() => transport.close())
-    const client = new Client({ name: 'test', version: '1' })
-    const outcome = client.connect(transport).then(
-      () => 'success',
-      (error: Error) => error
-    )
-    await vi.waitFor(() => expect(server.requests).toContain(path))
-    await transport.close()
-    expect(await outcome).toMatchObject({ name: 'AbortError' })
-    await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
-    expect(getEventListeners((transport as any)._abortController.signal, 'abort')).toHaveLength(0)
-  })
-
-  it('正常 endpoint 和 initialize 成功，重复关闭仅通知一次且不可重新启动', async () => {
-    const server = await localServer()
-    cleanups.push(server.close)
-    const transport = new Transport(server.url('/normal'))
-    cleanups.push(() => transport.close())
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(transport)
-    expect(client.getServerVersion()).toEqual({ name: 'local', version: '1' })
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['echo'])
-    expect(await client.callTool({ name: 'echo', arguments: { text: '本机合成回声' } })).toEqual({
-      content: [{ type: 'text', text: '本机合成回声' }]
-    })
-    const closed = vi.fn()
-    transport.onclose = closed
-    await transport.close()
-    await transport.close()
-    expect(closed).toHaveBeenCalledTimes(1)
-    await expect(transport.start()).rejects.toThrow()
-    await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
-  })
-
-  it('有效 OAuth token 保留正常 SSE 和 POST 授权头，AUTHORIZED 续体仍可启动', async () => {
-    const server = await localServer()
-    cleanups.push(server.close)
-    let token = { access_token: 'synthetic-oauth', token_type: 'Bearer', refresh_token: 'synthetic-refresh' }
-    const provider = {
-      redirectUrl: server.url('/callback').href,
-      clientMetadata: { redirect_uris: [server.url('/callback').href] },
-      discoveryState: () => ({
-        authorizationServerUrl: server.url('/').href,
-        resourceMetadata: { resource: server.url('/normal').href },
-        authorizationServerMetadata: {
-          issuer: server.url('/').href,
-          authorization_endpoint: server.url('/authorize').href,
-          token_endpoint: server.url('/token').href
-        }
-      }),
-      tokens: () => token,
-      saveTokens: (value: typeof token) => {
-        token = value
-      },
-      clientInformation: () => ({ client_id: 'local-test' })
-    } as unknown as OAuthClientProvider
-    const transport = new Transport(server.url('/normal'), { authProvider: provider })
-    cleanups.push(() => transport.close())
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(transport)
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['echo'])
-    expect(server.authorization.every((header) => header === 'Bearer synthetic-oauth')).toBe(true)
-    await client.close()
-    await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
-    const authorized = new Transport(server.url('/normal'), { authProvider: provider })
-    cleanups.push(() => authorized.close())
-    await (authorized as any)._authThenStart()
-    expect(token.access_token).toBe('synthetic-refreshed')
-    expect(server.requests).toContain('/token')
-    expect(server.authorization.at(-1)).toBe('Bearer synthetic-refreshed')
-    await authorized.close()
-    await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
-  })
-
-  it('关闭结束所有 OAuth 嵌套 start，迟到 tokens 不得重新发起连接', async () => {
-    const server = await localServer()
-    cleanups.push(server.close)
-    let release!: (value: undefined) => void
-    const tokens = new Promise<undefined>((resolve) => {
-      release = resolve
-    })
-    const provider = { tokens: () => tokens } as unknown as OAuthClientProvider
-    const transport = new Transport(server.url('/events'), { authProvider: provider })
-    cleanups.push(() => transport.close())
-    const pending = [transport.start(), (transport as any)._startOrAuth()].map((promise: Promise<void>) =>
-      promise.then(
-        () => 'success',
-        (error: Error) => error
-      )
-    )
-    await transport.close()
-    release(undefined)
-    for (const outcome of await Promise.all(pending)) expect(outcome).toMatchObject({ name: 'AbortError' })
-    await new Promise<void>((resolve) => setImmediate(resolve))
-    expect(server.requests).toEqual([])
-    expect(getEventListeners((transport as any)._abortController.signal, 'abort')).toHaveLength(0)
-  })
-
-  it('OAuth AUTHORIZED 续体在 close 后不得重连', async () => {
-    const server = await localServer()
-    cleanups.push(server.close)
-    let release!: (value: { access_token: string; token_type: string }) => void
-    const tokens = new Promise<{ access_token: string; token_type: string }>((resolve) => {
-      release = resolve
-    })
-    const provider = {
-      tokens: () => tokens,
-      clientInformation: () => ({ client_id: 'local-test' })
-    } as unknown as OAuthClientProvider
-    const transport = new Transport(server.url('/events'), { authProvider: provider })
-    cleanups.push(() => transport.close())
-    const outcome = (transport as any)._authThenStart().then(
-      () => 'success',
-      (error: Error) => error
-    )
-    await transport.close()
-    release({ access_token: 'test-only', token_type: 'Bearer' })
-    expect(await outcome).toMatchObject({ name: 'AbortError' })
-    expect(server.requests).toEqual([])
-  })
-})
-
 function runtimeFor(server: Awaited<ReturnType<typeof localServer>>, path = '/normal') {
   const config = {
     id: 'local-runtime',
@@ -267,7 +138,13 @@ function runtimeFor(server: Awaited<ReturnType<typeof localServer>>, path = '/no
 }
 
 function expectEmptyRuntime(runtime: InstanceType<typeof McpRuntimeService>) {
-  for (const key of ['clients', 'pendingClients', 'connectingTransports', 'pendingProbes', 'activeToolCalls']) {
+  for (const key of [
+    'connections',
+    'pendingConnections',
+    'pendingConnectionControllers',
+    'pendingProbes',
+    'activeToolCalls'
+  ]) {
     expect((runtime as any)[key].size, key).toBe(0)
   }
 }
@@ -283,19 +160,17 @@ it('长工具调用在重复 stop 时真实拒绝，清空 socket；新 runtime 
   )
   await vi.waitFor(() => expect(server.messages.some((message) => message.method === 'tools/call')).toBe(true))
   await Promise.all([(runtime as any).onStop(), (runtime as any).onStop()])
-  expect(await outcome).toMatchObject({ name: 'McpError', code: -32001, data: undefined })
+  expect(await outcome).toMatchObject({ name: 'SdkError', code: 'REQUEST_TIMEOUT' })
   expect(((await outcome) as Error).message).toContain('AbortError')
   await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
   expectEmptyRuntime(runtime)
   const requestsAfterStop = server.requests.length
-  await expect(runtime.withClient(config.id, (client) => client.listTools())).rejects.toThrow('stopping')
+  await expect(runtime.listTools(config.id)).rejects.toThrow('stopping')
   expect(server.requests).toHaveLength(requestsAfterStop)
 
   BaseService.resetInstances()
   const { runtime: next } = runtimeFor(server)
-  expect((await next.withClient(config.id, (client) => client.listTools())).tools.map((tool) => tool.name)).toEqual([
-    'echo'
-  ])
+  expect((await next.listTools(config.id)).map((tool) => tool.name)).toEqual(['echo'])
   expect(await next.callTool({ serverId: config.id, name: 'echo', args: { text: 'fresh-runtime' } })).toEqual({
     content: [{ type: 'text', text: 'fresh-runtime' }]
   })
@@ -310,10 +185,13 @@ it.each(['endpoint', 'initialize'] as const)('%s 成功事件与 stop 同轮竞�
   cleanups.push(server.close)
   const { runtime, config } = runtimeFor(server, stage === 'endpoint' ? '/events' : '/normal')
   const operation = vi.fn(async () => 'unexpected success')
-  const outcome = runtime.withClient(config.id, operation).then(
-    (value) => value,
-    (error: Error) => error
-  )
+  const outcome = runtime
+    .listTools(config.id)
+    .then(operation)
+    .then(
+      (value) => value,
+      (error: Error) => error
+    )
   if (stage === 'endpoint') {
     await vi.waitFor(() => expect(server.streams.has('/events')).toBe(true))
     server.streams.get('/events')!.write('event: endpoint\ndata: /messages\n\n')
@@ -341,7 +219,7 @@ it('SDK connect 已成功但 runtime 续体尚未执行时 stop，不得缓存�
     stopping = (runtime as any).onStop()
   })
   const operation = vi.fn(async () => 'unexpected success')
-  await expect(runtime.withClient(config.id, operation)).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(runtime.listTools(config.id).then(operation)).rejects.toMatchObject({ name: 'AbortError' })
   expect(stopping).toBeDefined()
   await stopping
   expect(operation).not.toHaveBeenCalled()
@@ -366,7 +244,8 @@ it('2 SSE + HTTP 同时挂起时 stop 完成，所有原始 connect 拒绝且 so
     } as McpServer
     servers.set(config.id, config)
     return service
-      .withClient(config.id, async () => 'success')
+      .listTools(config.id)
+      .then(() => 'success')
       .then(
         (value) => value,
         (error: Error) => error
@@ -376,8 +255,8 @@ it('2 SSE + HTTP 同时挂起时 stop 完成，所有原始 connect 拒绝且 so
   await (service as any).onStop()
   for (const outcome of await Promise.all(outcomes)) expect(outcome).toMatchObject({ name: 'AbortError' })
   await vi.waitFor(() => expect(server.sockets.size).toBe(0), { timeout: 6_000 })
-  expect((service as any).pendingClients.size).toBe(0)
-  expect((service as any).connectingTransports.size).toBe(0)
-  expect((service as any).clients.size).toBe(0)
+  expect((service as any).pendingConnections.size).toBe(0)
+  expect((service as any).pendingConnectionControllers.size).toBe(0)
+  expect((service as any).connections.size).toBe(0)
   expect(server.requests).toHaveLength(3)
 })

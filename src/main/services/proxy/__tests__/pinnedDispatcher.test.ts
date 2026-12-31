@@ -60,6 +60,8 @@ async function startTarget() {
 }
 
 beforeEach(() => {
+  vi.stubEnv('MEACOWORK_NODE_PROXY_RULES', undefined)
+  vi.stubEnv('MEACOWORK_NODE_PROXY_BYPASS_RULES', undefined)
   vi.stubEnv('CHERRY_STUDIO_NODE_PROXY_RULES', undefined)
   vi.stubEnv('CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES', undefined)
 })

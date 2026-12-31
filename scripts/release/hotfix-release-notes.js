@@ -111,7 +111,9 @@ function updateHotfixReleaseMetadata({ builderPath, historyPath, prBody, version
     .split('\n')
     .map((line) => (line ? `    ${line}` : ''))
     .join('\n')
-  const updatedBuilder = [...block.lines.slice(0, block.start), replacement, ...block.lines.slice(block.end)].join('\n')
+  const updatedBuilder = [...block.lines.slice(0, block.start), replacement, ...block.lines.slice(block.end)]
+    .join('\n')
+    .replace(/\n*$/, '\n')
   let updatedHistory
 
   if (!version.includes('-')) {
@@ -141,7 +143,7 @@ function main() {
   const packageManifest = JSON.parse(fs.readFileSync('package.json', 'utf8'))
   updateHotfixReleaseMetadata({
     builderPath: 'electron-builder.yml',
-    historyPath: 'resources/cherry-studio/release-history.json',
+    historyPath: 'resources/meacowork/release-history.json',
     prBody,
     version: packageManifest.version
   })

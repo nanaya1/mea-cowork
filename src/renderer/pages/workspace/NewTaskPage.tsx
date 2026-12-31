@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Alert, Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
 import {
   type AgentComposerLaunchOptions,
@@ -27,11 +27,12 @@ import { useInvalidateCache, useQuery } from '@renderer/data/hooks/useDataApi'
 import { usePreference } from '@renderer/data/hooks/usePreference'
 import { useAgent, useUpdateAgent } from '@renderer/hooks/agent/useAgent'
 import { useUpdateSession } from '@renderer/hooks/agent/useSession'
-import { useAgentMutationsById, useSkillMutationsById } from '@renderer/hooks/resourceCatalog'
+import { useAgentMutationsById } from '@renderer/hooks/resourceCatalog'
 import { useAgentSessionsSource, useAssistantTopicsSource } from '@renderer/hooks/resourceViewSources'
 import { useCloseConversationTabs, useCurrentTabId } from '@renderer/hooks/tab'
 import { useAgentSessionParts } from '@renderer/hooks/useAgentSessionParts'
 import { useAssistant, useAssistants } from '@renderer/hooks/useAssistant'
+import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { useModelById } from '@renderer/hooks/useModel'
 import { useProviders } from '@renderer/hooks/useProvider'
 import { useInstalledSkills } from '@renderer/hooks/useSkills'
@@ -53,8 +54,12 @@ import {
   type AgentWorkspaceEntity
 } from '@shared/data/api/schemas/agentWorkspaces'
 import { getSkillDescription, getSkillDisplayName } from '@shared/data/api/schemas/skills'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
-import type { UniqueModelId } from '@shared/data/types/model'
+import { isUniqueModelId, parseUniqueModelId, type Model, type UniqueModelId } from '@shared/data/types/model'
+import { isBlockedCherryProvider } from '@shared/utils/cherryServiceUrl'
+
+function isBlockedDefaultModel(id: string): boolean {
+  return isUniqueModelId(id) && isBlockedCherryProvider(parseUniqueModelId(id).providerId)
+}
 
 const logger = loggerService.withContext('NewTaskPage')
 
@@ -76,10 +81,19 @@ function NewTaskQuickPanelFill({ children }: { children: ReactNode }) {
 export default function NewTaskPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const routeSearch = useSearch({ strict: false }) as { mode?: TaskMode; skillId?: string }
+  const routeSearch = useSearch({ from: '/app/new-task' })
   const routeMode = routeSearch.mode ?? 'agent'
   const [taskMode, setTaskMode] = useState<TaskMode>(routeMode)
   const [consumedSkillId, setConsumedSkillId] = useState<string | null>(null)
+  const launchSkillId = routeSearch.skillId
+  const skillLaunch = useMemo(
+    () => (launchSkillId && consumedSkillId !== launchSkillId ? { skillId: launchSkillId } : null),
+    [consumedSkillId, launchSkillId]
+  )
+  const [checkedSkillLaunch, setCheckedSkillLaunch] = useState<{
+    launch: NonNullable<typeof skillLaunch>
+    failed: boolean
+  } | null>(null)
   const currentTabId = useCurrentTabId()
   const invalidateCache = useInvalidateCache()
   const closeConversationTabs = useCloseConversationTabs()
@@ -106,11 +120,30 @@ export default function NewTaskPage() {
     isRefreshing: agentsRefreshing
   } = useQuery('/agents', { query: { limit: AGENTS_MAX_LIMIT } })
   const {
-    data: installedSkills = [],
-    isLoading: installedSkillsLoading,
-    isRefreshing: installedSkillsRefreshing,
-    error: installedSkillsError
-  } = useQuery('/skills')
+    data: launchSkill,
+    isRefreshing: launchSkillRefreshing,
+    error: launchSkillError,
+    refetch: refetchLaunchSkill
+  } = useQuery('/skills/:skillId', {
+    params: { skillId: launchSkillId ?? '' },
+    enabled: skillLaunch !== null,
+    swrOptions: { keepPreviousData: false, revalidateOnMount: false, revalidateIfStale: false }
+  })
+  useEffect(() => {
+    if (!skillLaunch) return
+    // The catalog and task page can hold different snapshots just after a global toggle.
+    let active = true
+    const complete = (failed: boolean) => {
+      if (active) setCheckedSkillLaunch({ launch: skillLaunch, failed })
+    }
+    void refetchLaunchSkill().then(
+      () => complete(false),
+      () => complete(true)
+    )
+    return () => {
+      active = false
+    }
+  }, [refetchLaunchSkill, skillLaunch])
   const defaultAgentId = useMemo(
     () =>
       agentsData?.items.find((candidate) => candidate.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT)
@@ -118,6 +151,9 @@ export default function NewTaskPage() {
     [agentsData]
   )
   const [agentId, setAgentId] = useState<string | null>(null)
+  const [draftAgentModelId, setDraftAgentModelId] = useState<UniqueModelId | null>(null)
+  const [savingAgentModel, setSavingAgentModel] = useState(false)
+  const savingAgentModelRef = useRef(false)
   const { agent, isLoading: agentLoading } = useAgent(agentId)
   const { updateModel } = useUpdateAgent()
   const { updateSession } = useUpdateSession()
@@ -129,56 +165,57 @@ export default function NewTaskPage() {
     chatAssistant.builtinRole === 'assistant' &&
     !chatAssistant.modelId &&
     !!defaultModelId &&
-    defaultModelId !== CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+    !isBlockedDefaultModel(defaultModelId)
   const { model: defaultChatModel } = useModelById(shouldProvisionChatModel ? (defaultModelId as UniqueModelId) : null)
-  const [draftModel, setDraftModel] = useState<{ agentId: string; modelId: UniqueModelId }>()
-  const draftModelId = draftModel?.agentId === agentId ? draftModel.modelId : undefined
-  const { model: agentModel, isLoading: agentModelLoading } = useModelById(draftModelId ?? agent?.model)
+  const { model: agentModel, isLoading: agentModelLoading } = useModelById(draftAgentModelId ?? agent?.model)
   const {
     skills: agentSkills,
     loading: agentSkillsLoading,
     refreshing: agentSkillsRefreshing,
-    error: agentSkillsError,
-    refresh: refreshAgentSkills
+    error: agentSkillsError
   } = useInstalledSkills(agentId ?? undefined, { enabled: Boolean(routeSearch.skillId && agentId) })
   const { updateAgent } = useAgentMutationsById(agentId ?? '')
-  const { updateGlobalEnabled } = useSkillMutationsById(routeSearch.skillId ?? '')
-  const [skillBindingPending, setSkillBindingPending] = useState(false)
-  const [skillBindingError, setSkillBindingError] = useState(false)
-  const skillBindingRequestRef = useRef(0)
+  const {
+    mcpServers,
+    isLoading: connectorsLoading,
+    error: connectorsError
+  } = useMcpServers(undefined, {
+    enabled: Boolean(routeSearch.mcpServerId)
+  })
+  const connector = mcpServers.find((server) => server.id === routeSearch.mcpServerId)
+  const [draftMcpIds, setDraftMcpIds] = useState<string[] | undefined>()
+  const selectedMcpIds = useMemo(() => {
+    if (draftMcpIds) return draftMcpIds
+    const bound = agent?.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT ? (agent.mcps ?? []) : []
+    return connector && !bound.includes(connector.id) ? [...bound, connector.id] : bound
+  }, [draftMcpIds, agent, connector])
   const [agentWorkspaceId, setAgentWorkspaceId] = useState<string | null>(null)
   const { data: agentWorkspaces = [] } = useQuery('/agent-workspaces')
   const selectedWorkspace = useMemo(
     () => agentWorkspaces.find((workspace) => workspace.id === agentWorkspaceId),
     [agentWorkspaceId, agentWorkspaces]
   )
-  const launchSkillId = routeSearch.skillId
-  const hasPendingSkillLaunch = Boolean(launchSkillId && consumedSkillId !== launchSkillId)
-  const launchSkill = useMemo(
-    () => installedSkills.find((candidate) => candidate.id === launchSkillId),
-    [installedSkills, launchSkillId]
+  const hasPendingSkillLaunch = skillLaunch !== null
+  const skillLaunchChecked = checkedSkillLaunch?.launch === skillLaunch
+  const launchLoading = Boolean(
+    (hasPendingSkillLaunch &&
+      (!skillLaunchChecked || launchSkillRefreshing || agentSkillsLoading || agentSkillsRefreshing)) ||
+    (routeSearch.mcpServerId && connectorsLoading) ||
+    ((hasPendingSkillLaunch || routeSearch.mcpServerId) && agentLoading)
   )
-  const isLaunchSkillUnavailable = Boolean(
-    hasPendingSkillLaunch &&
-    !installedSkillsLoading &&
-    !installedSkillsRefreshing &&
-    !installedSkillsError &&
-    !launchSkill
+  const launchUnavailable = Boolean(
+    (hasPendingSkillLaunch &&
+      skillLaunchChecked &&
+      (checkedSkillLaunch.failed || launchSkillError || agentSkillsError || !launchSkill?.isGlobalEnabled)) ||
+    (routeSearch.mcpServerId && (connectorsError || !connector?.isActive))
   )
-  const isSkillBindingLoading = Boolean(
-    hasPendingSkillLaunch &&
-    (installedSkillsLoading ||
-      installedSkillsRefreshing ||
-      (agentId && (agentLoading || agentSkillsLoading || agentSkillsRefreshing)))
-  )
-  const isSkillBound = Boolean(
-    launchSkill?.isGlobalEnabled &&
-    agentSkills.some((candidate) => candidate.id === launchSkill.id && candidate.isEnabled)
-  )
-  const requiresSkillBinding = Boolean(
-    hasPendingSkillLaunch && launchSkill && agentId && (!isSkillBindingLoading || skillBindingPending) && !isSkillBound
-  )
-  const canUseLaunchSkill = Boolean(hasPendingSkillLaunch && launchSkill && agentId && isSkillBound)
+  const isSkillBound = agentSkills.some((skill) => skill.id === launchSkillId && skill.isEnabled)
+  // A saved link can outlive the resource or its enabled state. Drop it without changing any switches.
+  useEffect(() => {
+    if (launchLoading || !launchUnavailable) return
+    void navigate({ to: '/app/new-task', search: { mode: routeMode }, replace: true })
+  }, [launchLoading, launchUnavailable, navigate, routeMode])
+
   const resolvedLaunchSkillId = launchSkill?.id
   const launchSkillName = launchSkill
     ? getSkillDisplayName(launchSkill, i18n.resolvedLanguage ?? i18n.language)
@@ -195,7 +232,10 @@ export default function NewTaskPage() {
       description: launchSkillDescription ?? undefined,
       filename: launchSkillFolderName
     })
-    const initialText = token.promptText ?? `Use the ${launchSkillFolderName} skill.`
+    const initialText =
+      launchSkillFolderName === 'skill-creator'
+        ? `${token.promptText} ${t('workspace.newTask.skillCreatorPrompt')}`
+        : (token.promptText ?? `Use the ${launchSkillFolderName} skill.`)
     return {
       initialDraft: {
         text: initialText,
@@ -203,45 +243,11 @@ export default function NewTaskPage() {
       },
       onSent: () => setConsumedSkillId(resolvedLaunchSkillId)
     }
-  }, [hasPendingSkillLaunch, launchSkillDescription, launchSkillFolderName, launchSkillName, resolvedLaunchSkillId])
-
-  const handleBindLaunchSkill = useCallback(async () => {
-    if (!launchSkill || !agentId || skillBindingPending) return
-
-    const requestId = ++skillBindingRequestRef.current
-    setSkillBindingError(false)
-    setSkillBindingPending(true)
-    try {
-      if (!launchSkill.isGlobalEnabled) {
-        await updateGlobalEnabled(true)
-      }
-      await updateAgent({ skillUpdates: [{ skillId: launchSkill.id, isEnabled: true }] })
-      await refreshAgentSkills()
-    } catch (error) {
-      logger.error('Failed to bind launch skill to agent', {
-        skillId: launchSkill.id,
-        agentId,
-        error: error instanceof Error ? error.message : String(error)
-      })
-      if (skillBindingRequestRef.current === requestId) setSkillBindingError(true)
-    } finally {
-      if (skillBindingRequestRef.current === requestId) setSkillBindingPending(false)
-    }
-  }, [agentId, launchSkill, refreshAgentSkills, skillBindingPending, updateAgent, updateGlobalEnabled])
+  }, [hasPendingSkillLaunch, launchSkillDescription, launchSkillFolderName, launchSkillName, resolvedLaunchSkillId, t])
 
   useEffect(() => {
     setTaskMode(routeMode)
   }, [routeMode])
-
-  useEffect(() => {
-    skillBindingRequestRef.current += 1
-    setSkillBindingError(false)
-    setSkillBindingPending(false)
-  }, [agentId, launchSkillId])
-
-  useEffect(() => {
-    if (isSkillBound) setSkillBindingError(false)
-  }, [isSkillBound])
 
   const [chatTopicId, setChatTopicId] = useState('')
   const chatMessages = useTopicMessages(chatTopicId, { enabled: !!chatTopicId, fetchOnMount: false })
@@ -293,19 +299,14 @@ export default function NewTaskPage() {
   const agentSelectionInitializedRef = useRef(false)
   const chatPlaceholderRef = useRef<{ target: string; topicId: string } | null>(null)
   const agentPlaceholderRef = useRef<{ target: string; session: AgentSessionEntity } | null>(null)
-  // Navigation waits for reserved messages, resource caches, and the Composer draft to synchronize.
-  // MEA:new-task-draft-clearing 等待编辑器和草稿同步清空，避免导航卸载回写已发送内容。
-  const pendingNavigationRef = useRef<{ type: TaskMode; id: string } | null>(null)
-  const handleDraftCleared = useCallback(() => {
-    const destination = pendingNavigationRef.current
-    if (!destination) return
-    pendingNavigationRef.current = null
-    if (destination.type === 'chat') {
-      void navigate({ to: '/app/chat', search: { topicId: destination.id }, replace: true })
-    } else {
-      void navigate({ to: '/app/agents', search: { sessionId: destination.id }, replace: true })
-    }
-  }, [navigate])
+  // MEA:new-task-composer-layout Keep the composer mounted until the sent draft is cleared.
+  const pendingNavigationRef = useRef<Partial<Record<TaskMode, () => void>>>({})
+  const handleDraftCleared = useCallback((mode: TaskMode) => {
+    const openConversation = pendingNavigationRef.current[mode]
+    if (!openConversation) return
+    pendingNavigationRef.current = {}
+    openConversation()
+  }, [])
 
   useEffect(() => {
     if (!isAssistantListResolved || chatSelectionInitializedRef.current) return
@@ -342,14 +343,21 @@ export default function NewTaskPage() {
   const agentModelProvisionedRef = useRef<string | null>(null)
   useEffect(() => {
     if (agentId !== defaultAgentId || !agentId || agentsLoading) return
-    if (agent?.model || agentLoading) return
+    if (
+      agent?.model ||
+      agentLoading ||
+      draftAgentModelId ||
+      savingAgentModelRef.current ||
+      agentModelProvisionedRef.current === agentId
+    )
+      return
     const fallbackModelId = (defaultModelId ?? null) as UniqueModelId | null
-    if (!fallbackModelId || fallbackModelId === CHERRYAI_DEFAULT_UNIQUE_MODEL_ID) return
+    if (!fallbackModelId || isBlockedDefaultModel(fallbackModelId)) return
     agentModelProvisionedRef.current = agentId
-    updateModel({ agentId, modelId: fallbackModelId }, { showSuccessToast: false }).catch(() => {
-      if (agentModelProvisionedRef.current === agentId) agentModelProvisionedRef.current = null
+    void updateModel({ agentId, modelId: fallbackModelId }, { showSuccessToast: false }).then((saved) => {
+      if (!saved && agentModelProvisionedRef.current === agentId) agentModelProvisionedRef.current = null
     })
-  }, [agent, agentId, agentLoading, agentsLoading, defaultAgentId, defaultModelId, updateModel])
+  }, [agent, agentId, agentLoading, agentsLoading, defaultAgentId, defaultModelId, draftAgentModelId, updateModel])
 
   useEffect(
     () => () => {
@@ -397,9 +405,10 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started chat task', error as Error)
         }
-        // void navigate({ to: '/app/chat', search: { topicId }, replace: true })
-        // MEA:new-task-draft-clearing 成功发送后由清理完成回调导航。
-        pendingNavigationRef.current = { type: 'chat', id: topicId }
+        if (!isCurrent()) return false
+        pendingNavigationRef.current.chat = () => {
+          void navigate({ to: '/app/chat', search: { topicId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -422,12 +431,36 @@ export default function NewTaskPage() {
   const workspaceTarget = agentWorkspaceId ?? AGENT_WORKSPACE_TYPE.SYSTEM
   const handleAgentSend = useCallback(
     async (_message?: { text: string }, options?: AgentComposerSendOptions) => {
-      if (!agentId || !options?.body || agentInFlightRef.current) return false
+      if (
+        launchLoading ||
+        launchUnavailable ||
+        !agentId ||
+        !options?.body ||
+        agentInFlightRef.current ||
+        savingAgentModelRef.current
+      )
+        return false
       agentInFlightRef.current = true
       const epoch = agentEpochRef.current
       const isCurrent = () => agentEpochRef.current === epoch
       const target = `${agentId}:${workspaceTarget}`
       try {
+        // Only bind on submission. Opening a launch URL must not change the agent.
+        const skillPrompt = skillLaunchOptions?.initialDraft?.text
+        const needsSkill =
+          launchSkill &&
+          !isSkillBound &&
+          skillPrompt &&
+          options.body.userMessageParts.some((part) => part.type === 'text' && part.text.includes(skillPrompt))
+        const needsConnector =
+          connector && selectedMcpIds.includes(connector.id) && agent && !agent.mcps?.includes(connector.id)
+        if (needsSkill || needsConnector) {
+          await updateAgent({
+            ...(needsSkill && { skillUpdates: [{ skillId: launchSkill.id, isEnabled: true }] }),
+            ...(needsConnector && { mcps: [...(agent.mcps ?? []), connector.id] })
+          })
+          if (!isCurrent()) return false
+        }
         let session = agentPlaceholderRef.current?.target === target ? agentPlaceholderRef.current.session : undefined
         if (!session) {
           const result = await reuseOrCreateSession(agentId, workspaceSource)
@@ -436,9 +469,15 @@ export default function NewTaskPage() {
           agentPlaceholderRef.current = { target, session }
           closeConversationTabs('agents', result.deletedDuplicateSessionIds)
         }
-        if ((session.model ?? null) !== (draftModelId ?? null)) {
+        const changeModel = draftAgentModelId && session.model !== draftAgentModelId
+        const changeMcps = selectedMcpIds.length > 0 || Boolean(session.selectedMcpIds?.length)
+        if (changeModel || changeMcps) {
           const updated = await updateSession(
-            { id: session.id, model: draftModelId ?? null },
+            {
+              id: session.id,
+              ...(changeModel && { model: draftAgentModelId }),
+              ...(changeMcps && { selectedMcpIds })
+            },
             { showSuccessToast: false }
           )
           if (!isCurrent()) return false
@@ -470,9 +509,11 @@ export default function NewTaskPage() {
         } catch (error) {
           logger.error('Failed to synchronize started agent task', error as Error)
         }
-        // void navigate({ to: '/app/agents', search: { sessionId: session.id }, replace: true })
-        // MEA:new-task-draft-clearing 成功发送后由清理完成回调导航。
-        pendingNavigationRef.current = { type: 'agent', id: session.id }
+        if (!isCurrent()) return false
+        const sessionId = session.id
+        pendingNavigationRef.current.agent = () => {
+          void navigate({ to: '/app/agents', search: { sessionId }, replace: true })
+        }
         return true
       } catch (error) {
         if (!isCurrent()) return false
@@ -485,7 +526,16 @@ export default function NewTaskPage() {
     [
       agentId,
       closeConversationTabs,
-      draftModelId,
+      agent,
+      connector,
+      selectedMcpIds,
+      isSkillBound,
+      launchLoading,
+      launchSkill,
+      launchUnavailable,
+      skillLaunchOptions,
+      updateAgent,
+      draftAgentModelId,
       invalidateCache,
       navigate,
       reuseOrCreateSession,
@@ -508,13 +558,29 @@ export default function NewTaskPage() {
     [setLastUsedAssistantId]
   )
   const handleAgentChange = useCallback((nextAgentId: string | null) => {
-    if (agentInFlightRef.current) return
+    if (agentInFlightRef.current || savingAgentModelRef.current) return
     agentSelectionInitializedRef.current = true
     agentEpochRef.current += 1
     agentPlaceholderRef.current = null
-    skillBindingRequestRef.current += 1
+    setDraftAgentModelId(null)
+    setDraftMcpIds(undefined)
     setAgentId(nextAgentId)
   }, [])
+  const handleDraftModelSelect = useCallback(
+    async (model: Model) => {
+      if (!agentId || agent?.id !== agentId || agentInFlightRef.current || savingAgentModelRef.current) return
+      savingAgentModelRef.current = true
+      setSavingAgentModel(true)
+      try {
+        const saved = await updateModel({ agentId, modelId: model.id }, { showSuccessToast: false })
+        if (saved) setDraftAgentModelId(model.id)
+      } finally {
+        savingAgentModelRef.current = false
+        setSavingAgentModel(false)
+      }
+    },
+    [agentId, agent?.id, updateModel]
+  )
   const handleWorkspaceChange = useCallback((workspaceId: string | null) => {
     if (agentInFlightRef.current) return
     agentEpochRef.current += 1
@@ -567,84 +633,32 @@ export default function NewTaskPage() {
                     hideBelowControls
                     onDraftAssistantChange={handleChatAssistantChange}
                     onSend={handleChatSend}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
-                    onDraftCleared={handleDraftCleared}
+                    onDraftCleared={() => handleDraftCleared('chat')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>
             </TabsContent>
             <TabsContent value="agent" forceMount className="data-[state=inactive]:hidden">
-              {hasPendingSkillLaunch && !agentId && !agentsLoading && !agentsRefreshing && (
-                <Alert
-                  type="info"
-                  showIcon
-                  message={t('workspace.newTask.skill.selectAgent')}
-                  className="mb-3 shadow-none"
-                />
-              )}
-              {isLaunchSkillUnavailable && (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={t('workspace.newTask.skill.unavailable')}
-                  className="mb-3 shadow-none"
-                />
-              )}
-              {hasPendingSkillLaunch && (installedSkillsError || agentSkillsError || skillBindingError) && (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={t('workspace.newTask.skill.bindFailed')}
-                  className="mb-3 shadow-none"
-                  action={
-                    launchSkill && agentId ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={skillBindingPending}
-                        onClick={() => void handleBindLaunchSkill()}>
-                        {t('workspace.newTask.skill.bindAction')}
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              )}
-              {requiresSkillBinding && !installedSkillsError && !agentSkillsError && !skillBindingError && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  message={t('workspace.newTask.skill.notBound', {
-                    skill: launchSkill?.name,
-                    agent: agent?.name ?? ''
-                  })}
-                  className="mb-3 shadow-none"
-                  action={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={skillBindingPending}
-                      onClick={() => void handleBindLaunchSkill()}>
-                      {t('workspace.newTask.skill.bindAction')}
-                    </Button>
-                  }
-                />
-              )}
               <QuickPanelProvider>
                 <NewTaskQuickPanelFill>
                   <AgentHomeComposer
                     agentId={agentId ?? ''}
                     sessionId={temporaryAgentSessionId}
                     // MEA: draftScopeKey={agentDraftScopeKey}；v2.1.4 已按临时 sessionId 隔离草稿。
-                    sessionOverride={{ workspace: agentWorkspace, workspaceId: agentWorkspaceId }}
+                    sessionOverride={{
+                      workspace: agentWorkspace,
+                      workspaceId: agentWorkspaceId,
+                      selectedMcpIds,
+                      launchMcpId: connector?.id,
+                      onDraftMcpChange: setDraftMcpIds
+                    }}
                     resolvedAgent={agent}
                     resolvedModel={agentModel}
-                    onDraftModelChange={(model) => {
-                      if (agentId) setDraftModel({ agentId, modelId: model.id })
-                    }}
                     resolvedWorkspaceWarning={null}
                     sendMessage={handleAgentSend}
                     stop={async () => undefined}
                     onAgentChange={handleAgentChange}
+                    onDraftModelSelect={handleDraftModelSelect}
                     agentChanging={agentLoading}
                     // MEA:new-task-composer-layout 固定内置智能体，不显示智能体选择框。
                     showAgentControl={false}
@@ -654,19 +668,17 @@ export default function NewTaskPage() {
                     workspaceId={agentWorkspaceId}
                     onWorkspaceChange={handleWorkspaceChange}
                     isStreaming={false}
+                    canChangeModel={!savingAgentModel}
                     sendDisabled={
                       !agentId ||
+                      savingAgentModel ||
+                      launchLoading ||
+                      launchUnavailable ||
                       agentModelLoading ||
-                      !agentModel ||
-                      (hasPendingSkillLaunch &&
-                        (isSkillBindingLoading ||
-                          requiresSkillBinding ||
-                          isLaunchSkillUnavailable ||
-                          !canUseLaunchSkill))
+                      !agentModel
                     }
-                    launchOptions={canUseLaunchSkill ? skillLaunchOptions : undefined}
-                    // MEA: onDraftCleared={handleDraftCleared}；v2.1.4 已移除该回调，发送成功后在 handler 内跳转。
-                    onDraftCleared={handleDraftCleared}
+                    launchOptions={skillLaunchChecked && !launchUnavailable && agentId ? skillLaunchOptions : undefined}
+                    onDraftCleared={() => handleDraftCleared('agent')}
                   />
                 </NewTaskQuickPanelFill>
               </QuickPanelProvider>

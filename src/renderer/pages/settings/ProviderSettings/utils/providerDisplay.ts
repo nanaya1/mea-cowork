@@ -1,7 +1,9 @@
 import { getProviderLabelKey } from '@renderer/i18n/label'
 import i18n from '@renderer/i18n/resolver'
+import { matchesSearchText } from '@renderer/utils/pinyin'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
 import type { EndpointConfig, Provider } from '@shared/data/types/provider'
+import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 import { isLoginBasedProvider } from '@shared/utils/provider'
 
 export function isCanonicalPresetProvider(provider: Provider): boolean {
@@ -32,11 +34,8 @@ export function isProviderPresetInstanceSource(provider: Provider): boolean {
   )
 }
 
-const CHERRY_WEBSITE_PATTERN =
-  /(?:cherry-ai\.com|cherryai\.com\.cn|cherryin\.ai|github\.com\/CherryHQ|\/cherry-studio(?:\/|$))/i
-
 export function getVisibleProviderWebsite(url?: string): string | undefined {
-  return url && !CHERRY_WEBSITE_PATTERN.test(url) ? url : undefined
+  return url && !isBlockedCherryServiceUrl(url) && !/\/cherry-studio(?:[/?#]|$)/i.test(url) ? url : undefined
 }
 
 export function getFancyProviderName(provider: Provider): string {
@@ -65,7 +64,7 @@ export function matchKeywordsInProvider(keywords: string[], provider: Provider, 
   if (keywords.length === 0) return true
   const base = getProviderSearchString(provider)
   const searchStr = (extraSearchString ? `${base} ${extraSearchString}` : base).toLowerCase()
-  return keywords.every((kw) => searchStr.includes(kw))
+  return keywords.every((kw) => matchesSearchText(searchStr, kw))
 }
 
 /**

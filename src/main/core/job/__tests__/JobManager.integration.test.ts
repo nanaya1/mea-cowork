@@ -130,8 +130,8 @@ async function bootstrapManager(opts: BootstrapOptions = {}): Promise<{
         return scheduler
       case 'JobManager':
         return jobManager
-      case 'PowerService':
-        return { preventSleep: () => ({ dispose: () => {} }) }
+      case 'RuntimeActivityService':
+        return { begin: () => ({ dispose: () => {} }) }
     }
     throw new Error(`Unexpected application.get('${name}')`)
   })
@@ -196,6 +196,7 @@ describe('JobManager integration', () => {
           type: 'task.abandon',
           status: 'running',
           queue: 'task.abandon',
+          createdAt: now - 2000,
           scheduledAt: now - 1000,
           startedAt: now - 800,
           attempt: 0,
@@ -208,6 +209,7 @@ describe('JobManager integration', () => {
           type: 'task.abandon',
           status: 'delayed',
           queue: 'task.abandon',
+          createdAt: now - 2000,
           scheduledAt: now + 60_000,
           attempt: 0,
           maxAttempts: 1,
@@ -227,6 +229,27 @@ describe('JobManager integration', () => {
       expect(all.every((r) => r.error?.code === 'JOB_CANCELLED')).toBe(true)
 
       await teardownManager(scheduler, jobManager)
+    })
+
+    it('recovers a job the way it was enqueued, over its handler, on the next launch', async () => {
+      const handlers: Array<[string, JobHandler]> = [['override.task', makeSlowHandler('retry') as JobHandler]]
+      const first = await bootstrapManager({ handlers })
+      const later = Date.now() + 10 * 60_000
+      const abandoned = first.jobManager.enqueue('override.task' as never, { message: 'a' } as never, {
+        scheduledAt: later,
+        recovery: 'abandon'
+      })
+      const resumed = first.jobManager.enqueue('override.task' as never, { message: 'b' } as never, {
+        scheduledAt: later
+      })
+      await teardownManager(first.scheduler, first.jobManager)
+
+      const second = await bootstrapManager({ handlers })
+
+      expect(jobService.getById(abandoned.id)?.status).toBe('cancelled')
+      expect(jobService.getById(resumed.id)?.status).toBe('delayed')
+
+      await teardownManager(second.scheduler, second.jobManager)
     })
 
     it('cancelRequested: settles the leftover without disturbing a newer finished run in the projection', async () => {
@@ -254,6 +277,7 @@ describe('JobManager integration', () => {
             status: 'running',
             queue: 'task.retry',
             scheduleId: schedule.id,
+            createdAt: now - 10_000,
             scheduledAt: now - 9_000,
             startedAt: now - 8_000,
             attempt: 0,
@@ -268,6 +292,7 @@ describe('JobManager integration', () => {
             status: 'completed',
             queue: 'task.retry',
             scheduleId: schedule.id,
+            createdAt: now - 4000,
             scheduledAt: now - 3_500,
             startedAt: now - 3_000,
             finishedAt: newerFinishedAt,
@@ -311,6 +336,7 @@ describe('JobManager integration', () => {
             type: 'task.retry',
             status: 'running',
             queue: 'task.retry',
+            createdAt: now - 2000,
             scheduledAt: now - 1000,
             startedAt: now - 800,
             attempt: 0,
@@ -323,6 +349,7 @@ describe('JobManager integration', () => {
             type: 'task.retry',
             status: 'delayed',
             queue: 'task.retry',
+            createdAt: now - 2000,
             scheduledAt: now + 60_000,
             attempt: 0,
             maxAttempts: 2,
@@ -435,6 +462,152 @@ describe('JobManager integration', () => {
       await teardownManager(scheduler, jobManager)
     })
 
+    it('abandon: runs a job this launch queued during the quiet window, still cancelling leftovers', async () => {
+      // Queued behind the concurrency cap, the job is non-terminal and not executing when the sweep
+      // fires, exactly like a leftover; cancelling it would leave `finished` unsettled.
+      const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
+      const [leftover] = await dbh
+        .insert(jobTable)
+        .values({
+          type: 'queued.abandon',
+          status: 'running',
+          queue: 'queued.leftover',
+          createdAt: Date.now() - 2000,
+          scheduledAt: Date.now() - 1000,
+          startedAt: Date.now() - 800,
+          input: { message: 'leftover' }
+        })
+        .returning()
+      let releaseGate!: () => void
+      const gate = new Promise<void>((resolve) => {
+        releaseGate = resolve
+      })
+      const settledIds: string[] = []
+      const handler: JobHandler<SlowInput> = {
+        recovery: 'abandon',
+        defaultConcurrency: 1,
+        async execute(ctx) {
+          await Promise.race([
+            gate,
+            new Promise<never>((_, reject) =>
+              ctx.signal.addEventListener('abort', () => reject(new Error('AbortError')), { once: true })
+            )
+          ])
+          return { echoed: ctx.input.message } satisfies SlowOutput
+        },
+        onSettled(event) {
+          settledIds.push(event.jobId)
+        }
+      }
+
+      let running!: JobHandle
+      let queued!: JobHandle
+      const { scheduler, jobManager } = await bootstrapManager({
+        handlers: [['queued.abandon', handler as JobHandler]],
+        beforeRecovery: async (jm) => {
+          running = jm.enqueue('queued.abandon' as never, { message: 'running' } as never)
+          queued = jm.enqueue('queued.abandon' as never, { message: 'queued' } as never)
+          await drainAllQueues(jm)
+        }
+      })
+
+      expect(jobService.getById(leftover.id)?.status).toBe('cancelled')
+      expect(jobService.getById(queued.id)?.status).toBe('pending')
+
+      releaseGate()
+      expect((await running.finished).status).toBe('completed')
+      expect((await queued.finished).status).toBe('completed')
+      await vi.waitFor(() => expect(settledIds).toContain(queued.id))
+
+      await teardownManager(scheduler, jobManager)
+    })
+
+    it('abandon: never runs a leftover, even when a quiet-window enqueue dispatches its queue', async () => {
+      // Resumed by its handler but enqueued to be abandoned, like the conversions Knowledge starts.
+      const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
+      const [leftover] = await dbh
+        .insert(jobTable)
+        .values({
+          type: 'claimed.abandon',
+          status: 'pending',
+          queue: 'claimed.abandon',
+          createdAt: Date.now() - 2000,
+          scheduledAt: Date.now() - 1000,
+          recovery: 'abandon',
+          input: { message: 'leftover' }
+        })
+        .returning()
+      const executedIds: string[] = []
+      const handler: JobHandler<SlowInput> = {
+        recovery: 'retry',
+        defaultConcurrency: 1,
+        async execute(ctx) {
+          executedIds.push(ctx.jobId)
+          return { echoed: ctx.input.message } satisfies SlowOutput
+        }
+      }
+
+      let fresh!: JobHandle
+      const { scheduler, jobManager } = await bootstrapManager({
+        handlers: [['claimed.abandon', handler as JobHandler]],
+        beforeRecovery: async (jm) => {
+          fresh = jm.enqueue('claimed.abandon' as never, { message: 'fresh' } as never)
+          await drainAllQueues(jm)
+        }
+      })
+
+      expect((await fresh.finished).status).toBe('completed')
+      expect(jobService.getById(leftover.id)?.status).toBe('cancelled')
+      expect(executedIds).toEqual([fresh.id])
+
+      await teardownManager(scheduler, jobManager)
+    })
+
+    it('abandon: gives a quiet-window enqueue its own job when a leftover holds its idempotency key', async () => {
+      // A crash leaves the row running; joining it would wait on work that died with the previous launch.
+      const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
+      const [leftover] = await dbh
+        .insert(jobTable)
+        .values({
+          type: 'keyed.abandon',
+          status: 'running',
+          queue: 'keyed.abandon',
+          idempotencyKey: 'keyed.abandon:item',
+          createdAt: Date.now() - 2000,
+          scheduledAt: Date.now() - 1000,
+          startedAt: Date.now() - 800,
+          input: { message: 'leftover' }
+        })
+        .returning()
+      const executedIds: string[] = []
+      const handler: JobHandler<SlowInput> = {
+        recovery: 'abandon',
+        async execute(ctx) {
+          executedIds.push(ctx.jobId)
+          return { echoed: ctx.input.message } satisfies SlowOutput
+        }
+      }
+
+      let fresh!: JobHandle
+      const { scheduler, jobManager } = await bootstrapManager({
+        beforeRecovery: async (jm) => {
+          // After onInit, as a dependent service's onInit registers it.
+          jm.registerHandler('keyed.abandon' as never, handler)
+          fresh = jm.enqueue('keyed.abandon' as never, { message: 'fresh' } as never, {
+            idempotencyKey: 'keyed.abandon:item'
+          })
+          await drainAllQueues(jm)
+        }
+      })
+
+      expect(fresh.id).not.toBe(leftover.id)
+      expect((await fresh.finished).status).toBe('completed')
+      expect(jobService.getById(leftover.id)?.status).toBe('cancelled')
+      expect(executedIds).toEqual([fresh.id])
+
+      await teardownManager(scheduler, jobManager)
+    })
+
     it('singleton: keeps the newest non-terminal, cancels older ones', async () => {
       const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
 
@@ -500,12 +673,15 @@ describe('JobManager integration', () => {
     it('orphan running jobs (handler no longer registered) are cancelled', async () => {
       const dbh = MockMainDbServiceExport.dbService.getDb() as DbType
 
+      // A leftover must predate the strict startup cutoff, even when setup takes less than 1 ms.
+      const previousRun = Date.now() - 1000
       await dbh.insert(jobTable).values({
         type: 'task.gone',
         status: 'running',
         queue: 'task.gone',
-        scheduledAt: Date.now(),
-        startedAt: Date.now(),
+        createdAt: previousRun,
+        scheduledAt: previousRun,
+        startedAt: previousRun,
         attempt: 0,
         maxAttempts: 1,
         input: 'orphan',
@@ -536,6 +712,7 @@ describe('JobManager integration', () => {
           type: 'task.f13',
           status: 'pending',
           queue: 'task.f13',
+          createdAt: Date.now() - 2000,
           scheduledAt: Date.now() - 1000,
           attempt: 0,
           maxAttempts: 1,

@@ -20,7 +20,7 @@ describe('regression execution plan', () => {
     expect(cacheIndex).toBeGreaterThan(-1)
     expect(cacheIndex).toBeLessThan(installIndex)
     expect(cache.with.path).toBe(`${install.env.npm_config_cache}/_cacache`)
-    expect(install.env.npm_config_cache).toBe('${{ runner.temp }}/cherry-code-tools-npm')
+    expect(install.env.npm_config_cache).toBe('${{ runner.temp }}/meacowork-code-tools-npm')
     for (const dimension of ['runner.os', 'runner.arch', 'env.NODE_VERSION']) {
       expect(cache.with.key).toContain(`\${{ ${dimension} }}`)
     }
@@ -47,7 +47,7 @@ describe('regression execution plan', () => {
     const steps = workflow.jobs.test.steps as Array<{ name: string; if?: string; run?: string }>
     const prepare = steps.findIndex((step) => step.name === 'Prepare application runtime once')
     expect(prepare).toBeGreaterThan(steps.findIndex((step) => step.name === 'Install application dependencies'))
-    expect(prepare).toBeLessThan(steps.findIndex((step) => step.name === 'Launch controlled Cherry Studio once'))
+    expect(prepare).toBeLessThan(steps.findIndex((step) => step.name === 'Launch the controlled application once'))
     expect(steps[prepare].if).toBe("needs.resolve.outputs.mode == 'branch'")
     const commands = steps.flatMap((step) => step.run?.split('\n') ?? [])
     expect(commands.filter((command) => command.includes('rebuild:electron'))).toEqual([
@@ -86,7 +86,7 @@ describe('regression execution plan', () => {
 })
 
 it('discovers each manifest case exactly once through Playwright with its phase and task tag', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-enumeration-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-enumeration-'))
   try {
     const cli = createRequire(import.meta.url).resolve('@playwright/test/cli')
     const report = JSON.parse(
@@ -96,7 +96,7 @@ it('discovers each manifest case exactly once through Playwright with its phase 
         {
           encoding: 'utf8',
           timeout: 20_000,
-          env: { ...process.env, CHERRY_TEST_RUN_DIR: directory }
+          env: { ...process.env, MEACOWORK_TEST_RUN_DIR: directory }
         }
       )
     ) as JSONReport

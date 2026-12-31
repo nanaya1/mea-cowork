@@ -7,16 +7,16 @@ const APP = 'com.example.mygame'
 
 describe('shouldAllowRequest', () => {
   it('allows the app its own origin', () => {
-    expect(shouldAllowRequest(`cherry-miniapp://${APP}/index.html`, APP)).toBe(true)
+    expect(shouldAllowRequest(`meacowork-miniapp://${APP}/index.html`, APP)).toBe(true)
   })
 
   it('blocks another app origin', () => {
-    expect(shouldAllowRequest('cherry-miniapp://com.example.other/x', APP)).toBe(false)
+    expect(shouldAllowRequest('meacowork-miniapp://com.example.other/x', APP)).toBe(false)
   })
 
   it('blocks an origin that merely starts with this appId', () => {
     // Prefix matching would hand `com.example.mygame.evil` the whole package.
-    expect(shouldAllowRequest(`cherry-miniapp://${APP}.evil/x`, APP)).toBe(false)
+    expect(shouldAllowRequest(`meacowork-miniapp://${APP}.evil/x`, APP)).toBe(false)
   })
 
   it("admits DevTools' own frontend, which loads inside the guest session", () => {
@@ -87,7 +87,7 @@ describe('installNetworkPolicy', () => {
     await installNetworkPolicy(session, APP)
 
     const preventDefault = vi.fn()
-    captured.willDownload!({ preventDefault }, { getURL: () => 'blob:cherry-miniapp://com.example.a/uuid' })
+    captured.willDownload!({ preventDefault }, { getURL: () => 'blob:meacowork-miniapp://com.example.a/uuid' })
 
     expect(preventDefault).toHaveBeenCalledTimes(1)
   })
@@ -111,7 +111,7 @@ describe('installNetworkPolicy', () => {
     await installNetworkPolicy(session, APP)
 
     const details = {
-      url: `cherry-miniapp://${APP}/index.html`,
+      url: `meacowork-miniapp://${APP}/index.html`,
       responseHeaders: { 'content-type': ['text/html'] }
     } as unknown as Electron.OnHeadersReceivedListenerDetails
     const result = await new Promise<Electron.HeadersReceivedResponse>((resolve) =>
@@ -143,7 +143,7 @@ describe('installNetworkPolicy', () => {
     const decide = (url: string) => new Promise<boolean>((r) => captured.onRequest!({ url }, ({ cancel }) => r(cancel)))
 
     expect(await decide('https://api.mygame.com/v1')).toBe(true)
-    expect(await decide(`cherry-miniapp://${APP}/index.html`)).toBe(false)
+    expect(await decide(`meacowork-miniapp://${APP}/index.html`)).toBe(false)
   })
 
   it('refuses every Chromium permission prompt and check', async () => {

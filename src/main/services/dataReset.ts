@@ -40,12 +40,15 @@ export const USER_DATA_WIPE = [
   'Data.restore',
   'Credentials',
   'Sensitive',
+  'SpaceIntegrations',
   'IndexedDB.restore',
   'Local Storage.restore',
   'cache.json',
   'version.log',
   'restore-journal.json',
   'restore-staging',
+  'upgrade-backups',
+  'restore-session',
   '.claude',
   '.copilot_token',
   'config.json',
@@ -72,14 +75,13 @@ export const USER_DATA_WIPE = [
 ]
 
 /** Retained diagnostics and downloaded runtimes. */
-export const USER_DATA_KEPT = ['logs', 'Crashpad', 'Runtime', 'Toolchain', 'tesseract']
+export const USER_DATA_KEPT = ['logs', 'SpaceLogs', 'Crashpad', 'Runtime', 'Toolchain', 'tesseract']
 
 // Absorb transient Windows file locks before consuming a reset attempt.
 const RM_OPTIONS = { recursive: true, force: true, maxRetries: 3, retryDelay: 100 } as const
 
-const dataResetOperationSchema = z.enum(['full_reset', 'v1_remigration'])
+const dataResetOperationSchema = z.literal('full_reset')
 const dataResetScopeSchema = z.enum(['current-profile', 'specified-profile', 'device'])
-type DataResetOperation = z.infer<typeof dataResetOperationSchema>
 
 /**
  * Strict on-disk marker schema. `pending` binds authorization to a canonical
@@ -249,15 +251,10 @@ export async function requestDataReset(): Promise<void> {
   })
   if (response !== 1) return
 
-  await stageDataReset('full_reset', true)
+  await stageDataReset()
 }
 
-/** Stages a targeted v2 cleanup so the existing v1 migration can run again. */
-export async function requestV1Remigration(): Promise<void> {
-  await stageDataReset('v1_remigration', false)
-}
-
-async function stageDataReset(operation: DataResetOperation, shouldClearChromiumState: boolean): Promise<void> {
+async function stageDataReset(): Promise<void> {
   const userDataPath = application.getPath('app.userdata')
   const context = getProfileLaunchContext()
   if (context?.kind === 'signed-out' || context?.profileId === 'signed-out') {
@@ -281,7 +278,7 @@ async function stageDataReset(operation: DataResetOperation, shouldClearChromium
       profileId: context.profileId,
       identityDigest: context.identityDigest,
       canonicalTarget: canonicalize(userDataPath),
-      operation
+      operation: 'full_reset'
     })
   } catch (error) {
     if (!(error instanceof MarkerCommitError)) throw error
@@ -291,10 +288,7 @@ async function stageDataReset(operation: DataResetOperation, shouldClearChromium
     })
   }
 
-  if (shouldClearChromiumState) {
-    // Full reset removes Chromium storage. Remigration must retain it as a v1 source.
-    await clearChromiumState()
-  }
+  await clearChromiumState()
 
   // Give services time to release files before the next boot wipes them.
   const timer = setTimeout(() => {
@@ -373,7 +367,7 @@ export function runDataReset(): void {
 
     const attempts = marker.attempts ?? 0
     const operation = marker.operation ?? 'full_reset'
-    if (operation === 'full_reset' && attempts >= MAX_WIPE_ATTEMPTS) {
+    if (attempts >= MAX_WIPE_ATTEMPTS) {
       logger.error('Data reset abandoned: attempt cap reached with critical failures — clearing the marker', {
         attempts
       })
@@ -396,44 +390,25 @@ export function runDataReset(): void {
           : { ...marker, attempts: attempts + 1, canonicalTarget: actualCanonical }
       )
     } catch (error) {
-      logger.error('Data reset halted: the attempt count could not be durably recorded — refusing to boot', {
+      // Without a durable attempt count the reset can never progress, and quitting would repeat
+      // forever on a disk that stays unwritable — abandon it and let the app start instead.
+      logger.error('Data reset abandoned: the attempt count could not be durably recorded', {
         error: String(error)
       })
-      showDataResetError(
-        'Data Reset Failed',
-        'MEA Cowork could not record the data reset state ' +
-          `in ${markerPath()}.\n\n` +
-          'Starting now could erase data you create later, so the app will quit instead.\n\n' +
-          'Please check disk space and file permissions, then start MEA Cowork again.'
-      )
+      abandonIncompleteReset()
       return
     }
 
     const failures: string[] = []
-    if (operation === 'v1_remigration') {
-      wipeV1RemigrationData(failures)
-    } else {
-      wipeDirectoryEntries(userData, shouldWipe, failures)
-      wipeNestedUserDataTargets(failures)
-      // Temporary cache removal is best-effort.
-      try {
-        fs.rmSync(application.getPath('app.temp'), RM_OPTIONS)
-      } catch (error) {
-        logger.warn('Failed to remove the app temp dir during data reset', { error: String(error) })
-      }
+    wipeDirectoryEntries(userData, shouldWipe, failures)
+    wipeNestedUserDataTargets(failures)
+    try {
+      fs.rmSync(application.getPath('app.temp'), RM_OPTIONS)
+    } catch (error) {
+      logger.warn('Failed to remove the app temp dir during data reset', { error: String(error) })
     }
 
     if (failures.length > 0) {
-      if (operation === 'v1_remigration') {
-        logger.error('v1 remigration cleanup failed — keeping the marker and refusing to boot', { failures })
-        showDataResetError(
-          'Migration Reset Failed',
-          'MEA Cowork could not safely remove the current v2 data required to rerun migration. ' +
-            'The app will quit and keep the pending request so the cleanup can retry on the next launch.\n\n' +
-            'Please check disk space, file permissions, and antivirus locks, then start MEA Cowork again.'
-        )
-        return
-      }
       if (attempts + 1 < MAX_WIPE_ATTEMPTS) {
         logger.error('Data reset pass had critical failures — relaunching to retry in preboot', { failures })
         application.relaunch()
@@ -472,10 +447,10 @@ export function runDataReset(): void {
       )
       showDataResetError(
         'Data Reset Incomplete',
-        'MEA Cowork erased its data but could not record the reset as finished ' +
+        '雪浪工匠 erased its data but could not record the reset as finished ' +
           `in ${markerPath()}.\n\n` +
           'Starting now could erase anything you create on the next launch, so the app will quit instead.\n\n' +
-          'Please check disk space and file permissions, then start MEA Cowork again.'
+          'Please check disk space and file permissions, then start 雪浪工匠 again.'
       )
       return
     }
@@ -494,31 +469,10 @@ export function runDataReset(): void {
     logger.error('Data reset failed — refusing to boot', error as Error)
     showDataResetError(
       'Data Reset Failed',
-      'MEA Cowork could not safely complete a pending data reset. ' +
+      '雪浪工匠 could not safely complete a pending data reset. ' +
         'The app will quit instead of starting with a reset marker still present.\n\n' +
-        'Please check disk space and file permissions, then start MEA Cowork again.'
+        'Please check disk space and file permissions, then start 雪浪工匠 again.'
     )
-  }
-}
-
-/** Removes only current v2 state while preserving every source consumed by v1 migration. */
-function wipeV1RemigrationData(failures: string[]): void {
-  const databaseFile = application.getPath('app.database.file')
-  const targets = [
-    `${databaseFile}-wal`,
-    `${databaseFile}-shm`,
-    application.getPath('feature.agents.claude.root'),
-    databaseFile
-  ]
-
-  for (const target of targets) {
-    try {
-      fs.rmSync(target, RM_OPTIONS)
-    } catch (error) {
-      logger.warn('Failed to remove v2 data during v1 remigration cleanup', { target, error: String(error) })
-      failures.push(target)
-      return
-    }
   }
 }
 
@@ -546,8 +500,23 @@ function abandonIncompleteReset(): void {
 }
 
 function showDataResetError(title: string, message: string): void {
-  dialog.showErrorBox(title, message)
+  showPrebootNotice(title, message)
   application.forceExit(1)
+}
+
+/**
+ * Preboot runs before `app.whenReady()`, where `dialog.showErrorBox` throws. A throw here used to
+ * abort the whole boot path, so the pending marker was retried on every start and the app could
+ * never open. Log instead, and only show the dialog once Electron can render one.
+ */
+function showPrebootNotice(title: string, message: string): void {
+  logger.error(`[preboot] ${title}: ${message}`)
+  if (!application.isReady()) return
+  try {
+    dialog.showErrorBox(title, message)
+  } catch (error) {
+    logger.warn('Could not show the preboot dialog', { title, error: String(error) })
+  }
 }
 
 function shouldWipe(entry: string): boolean {
@@ -605,16 +574,16 @@ function canonicalize(p: string): string {
 function showPathMismatchWarning(): void {
   dialog.showErrorBox(
     'Data Reset Cancelled',
-    'MEA Cowork did not run Data Reset because the data location changed after confirmation.\n\n' +
+    '雪浪工匠 did not run Data Reset because the data location changed after confirmation.\n\n' +
       'No data was removed, and the pending request has been cleared. ' +
       'Run Data Reset again from Settings if you still want to erase this profile.'
   )
 }
 
 function showIncompleteResetWarning(): void {
-  dialog.showErrorBox(
+  showPrebootNotice(
     'Data Reset Incomplete',
-    'MEA Cowork could not remove some of its data during the data reset.\n\n' +
+    '雪浪工匠 could not remove some of its data during the data reset.\n\n' +
       'The app will start with whatever remains. ' +
       'Please check file permissions (or antivirus locks) and run Data Reset again from Settings.'
   )

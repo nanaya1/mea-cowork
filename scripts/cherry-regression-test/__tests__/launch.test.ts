@@ -15,7 +15,7 @@ beforeEach(() => vi.clearAllMocks())
 it.each(['macos', 'windows'] as const)(
   'launches a prepared %s checkout without repeating runtime builds',
   async (platform) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-prepared-launch-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-prepared-launch-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     let launched = false
@@ -27,7 +27,7 @@ it.each(['macos', 'windows'] as const)(
     vi.spyOn(process, 'kill').mockReturnValue(true)
     vi.stubGlobal('fetch', async () => ({
       ok: true,
-      json: async () => [{ type: 'page', title: 'Cherry Studio', url: 'http://localhost:5173/windows/main/index.html' }]
+      json: async () => [{ type: 'page', title: '雪浪工匠', url: 'http://localhost:5173/windows/main/index.html' }]
     }))
     try {
       const record = await launchApp(paths, {
@@ -54,10 +54,10 @@ it.each(['macos', 'windows'] as const)(
 )
 
 it('starts Windows installers with both owned inspector and renderer CDP ports', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
-  writeFileSync(paths.installation, JSON.stringify({ executablePath: 'C:\\Cherry\\Cherry Studio.exe' }))
+  writeFileSync(paths.installation, JSON.stringify({ executablePath: 'C:\\MEACowork\\MEA Cowork.exe' }))
   let launched = false
   execFileSync.mockImplementation(() => (launched ? '42001' : ''))
   spawn.mockImplementation(() => {
@@ -70,8 +70,8 @@ it('starts Windows installers with both owned inspector and renderer CDP ports',
     json: async () => [
       {
         type: 'page',
-        title: 'Cherry Studio',
-        url: 'file:///C:/Cherry/resources/app.asar/out/renderer/windows/main/index.html'
+        title: '雪浪工匠',
+        url: 'file:///C:/MEACowork/resources/app.asar/out/renderer/windows/main/index.html'
       }
     ]
   }))
@@ -97,7 +97,7 @@ it('starts Windows installers with both owned inspector and renderer CDP ports',
 })
 
 it('retains launch ownership and both errors so cleanup can retry after the runner exits', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-failure-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-failure-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
   let childAlive = true
@@ -146,7 +146,7 @@ it('retains launch ownership and both errors so cleanup can retry after the runn
 it.each([true, false])(
   'escalates an unresponsive owned group and reports failure if needed (kill succeeds: %s)',
   async (killSucceeds) => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-launch-timeout-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-launch-timeout-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     writeFileSync(

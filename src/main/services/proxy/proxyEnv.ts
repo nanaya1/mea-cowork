@@ -1,9 +1,18 @@
-export const CHERRY_NODE_PROXY_RULES_ENV = 'CHERRY_STUDIO_NODE_PROXY_RULES'
-export const CHERRY_NODE_PROXY_BYPASS_RULES_ENV = 'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES'
+export const NODE_PROXY_RULES_ENV = 'MEACOWORK_NODE_PROXY_RULES'
+export const NODE_PROXY_BYPASS_RULES_ENV = 'MEACOWORK_NODE_PROXY_BYPASS_RULES'
+
+export const LEGACY_PROXY_MARKERS = {
+  [NODE_PROXY_RULES_ENV]: 'CHERRY_STUDIO_NODE_PROXY_RULES',
+  [NODE_PROXY_BYPASS_RULES_ENV]: 'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES'
+} as const
+
+export function proxyMarker(env: Readonly<NodeJS.ProcessEnv>, key: keyof typeof LEGACY_PROXY_MARKERS) {
+  return env[key] ?? env[LEGACY_PROXY_MARKERS[key]]
+}
 
 const NODE_PROXY_ENV_KEYS = [
-  CHERRY_NODE_PROXY_RULES_ENV,
-  CHERRY_NODE_PROXY_BYPASS_RULES_ENV,
+  NODE_PROXY_RULES_ENV,
+  NODE_PROXY_BYPASS_RULES_ENV,
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'http_proxy',
@@ -39,7 +48,7 @@ export const getProxyEnvironment = (env: NodeJS.ProcessEnv = process.env): Recor
   const proxyEnv: Record<string, string> = {}
 
   for (const key of NODE_PROXY_ENV_KEYS) {
-    const value = env[key]
+    const value = key === NODE_PROXY_RULES_ENV || key === NODE_PROXY_BYPASS_RULES_ENV ? proxyMarker(env, key) : env[key]
     if (typeof value === 'string' && value.trim() !== '') {
       proxyEnv[key] = value
     }
@@ -84,8 +93,8 @@ export const buildNodeProxyEnvironment = (config: NodeProxyConfig): Record<strin
   const normalizedByPassRules = normalizeProxyBypassRules(config.proxyBypassRules)
   const proxyProtocol = getProxyProtocol(proxyUrl)
   const env: Record<string, string> = {
-    [CHERRY_NODE_PROXY_RULES_ENV]: proxyUrl,
-    [CHERRY_NODE_PROXY_BYPASS_RULES_ENV]: normalizedByPassRules.join(',')
+    [NODE_PROXY_RULES_ENV]: proxyUrl,
+    [NODE_PROXY_BYPASS_RULES_ENV]: normalizedByPassRules.join(',')
   }
 
   if (normalizedByPassRules.length > 0) {

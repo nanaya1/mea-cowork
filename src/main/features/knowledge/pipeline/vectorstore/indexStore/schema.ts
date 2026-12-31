@@ -4,7 +4,7 @@ import type { SqliteExecutor } from './types'
  * Per-base knowledge `index.sqlite` schema (7-table material model).
  *
  * This is the schema for the per-knowledge-base index database located at
- * `KnowledgeBase/{baseId}/.cherry/index.sqlite` — a SEPARATE file per base,
+ * `KnowledgeBase/{baseId}/.meacowork/index.sqlite` — a SEPARATE file per base,
  * created fresh at runtime. It is NOT the main app DB and is intentionally
  * NOT managed by drizzle-kit (whose schema glob `src/main/data/db/schemas/**`
  * targets the main DB migration chain). See knowledge-technical-design.md §4.
@@ -112,6 +112,14 @@ export const KNOWLEDGE_INDEX_SCHEMA_STATEMENTS: readonly string[] = [
     CHECK (relative_path <> '.cherry' AND relative_path NOT LIKE '.cherry/%')
   )`,
   `CREATE INDEX IF NOT EXISTS material_content_idx ON material(current_content_hash)`,
+
+  // Additive guards also protect existing v2 tables without resetting their vectors.
+  `CREATE TRIGGER IF NOT EXISTS material_reserved_insert BEFORE INSERT ON material
+    WHEN NEW.relative_path = '.meacowork' OR NEW.relative_path GLOB '.meacowork/*'
+    BEGIN SELECT RAISE(ABORT, 'Reserved knowledge material path'); END`,
+  `CREATE TRIGGER IF NOT EXISTS material_reserved_update BEFORE UPDATE OF relative_path ON material
+    WHEN NEW.relative_path = '.meacowork' OR NEW.relative_path GLOB '.meacowork/*'
+    BEGIN SELECT RAISE(ABORT, 'Reserved knowledge material path'); END`,
 
   // search_unit — agent-readable retrieval unit with offsets. unit_type carries a
   // single value today; new granularities join the CHECK with their first writer.

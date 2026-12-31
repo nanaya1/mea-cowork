@@ -45,6 +45,10 @@ vi.mock('@renderer/components/ConversationNotificationRuntime', () => ({
 vi.mock('../hooks/useAutoBackupEvents', () => ({ useAutoBackupEvents: () => {} }))
 vi.mock('../hooks/useTopicNamingErrorNotification', () => ({ useTopicNamingErrorNotification: () => {} }))
 vi.mock('../hooks/useAppUpdateHandler', () => ({ useAppUpdateHandler: () => {} }))
+vi.mock('@renderer/windows/WindowFileEditRecovery', () => ({ WindowFileEditRecovery: () => null }))
+vi.mock('@renderer/components/DictationShortcutHost', () => ({ DictationShortcutHost: () => null }))
+vi.mock('@renderer/components/VoicePlaybackHost', () => ({ VoicePlaybackHost: () => null }))
+vi.mock('@renderer/hooks/useAutoReadPreferenceSync', () => ({ useAutoReadPreferenceSync: () => {} }))
 vi.mock('@renderer/components/PopupHost', () => ({ PopupHost: () => null }))
 vi.mock('@renderer/components/ToastHost', () => ({ default: () => null }))
 vi.mock('@renderer/components/ThemeProvider', () => ({

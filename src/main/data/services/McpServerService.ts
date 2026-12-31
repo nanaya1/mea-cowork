@@ -7,19 +7,29 @@
  */
 
 import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm'
+import { isEqual } from 'es-toolkit/compat'
 
 import { application } from '@application'
 import { mcpServerTable } from '@data/db/schemas/mcpServer'
 import { agentService } from '@data/services/AgentService'
 import { loggerService } from '@logger'
+import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 import type { CreateMcpServerDto, ListMcpServersQuery, UpdateMcpServerDto } from '@shared/data/api/schemas/mcpServers'
 import type { McpServer } from '@shared/data/types/mcpServer'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
+import { BuiltinMcpServerNames, getMcpServerType, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
 
 import { nullsToUndefined, timestampToISO } from './utils/rowMappers'
 
 const logger = loggerService.withContext('DataApi:McpServerService')
+
+function canonicalAutoInstallFields(server: Pick<McpServer, 'name' | 'type' | 'installSource'>) {
+  if (server.installSource !== 'builtin' || server.name !== LEGACY_MCP_AUTO_INSTALL_NAME) return {}
+  return {
+    name: BuiltinMcpServerNames.mcpAutoInstall,
+    ...(server.type === 'inMemory' && { type: 'stdio' as const })
+  }
+}
 
 /**
  * Convert database row to McpServer entity
@@ -28,7 +38,11 @@ function rowToMcpServer(row: typeof mcpServerTable.$inferSelect): McpServer {
   const clean = nullsToUndefined(row)
   return {
     ...clean,
-    type: clean.type as McpServer['type'],
+    // MEA:mcp-transport-inference Older JSON imports defaulted URL-only servers to stdio.
+    type:
+      clean.type === 'stdio' && clean.baseUrl && !clean.command?.trim()
+        ? getMcpServerType(clean.baseUrl)
+        : (clean.type as McpServer['type']),
     installSource: clean.installSource as McpServer['installSource'],
     createdAt: timestampToISO(row.createdAt),
     updatedAt: timestampToISO(row.updatedAt)
@@ -90,12 +104,52 @@ export class McpServerService {
     }
   }
 
+  findByConfig(
+    config: Pick<
+      CreateMcpServerDto,
+      'name' | 'type' | 'command' | 'args' | 'env' | 'baseUrl' | 'headers' | 'registryUrl' | 'dxtPath'
+    >
+  ): McpServer | undefined {
+    const type = config.type ?? (config.baseUrl ? 'sse' : 'stdio')
+    const pathValue = (env: Record<string, string> | undefined) =>
+      Object.entries(env ?? {})
+        .filter(([key]) => key.toLowerCase() === 'path')
+        .at(-1)?.[1]
+    return this.db
+      .select()
+      .from(mcpServerTable)
+      .where(eq(mcpServerTable.name, config.name))
+      .orderBy(asc(mcpServerTable.createdAt), asc(mcpServerTable.id))
+      .all()
+      .map(rowToMcpServer)
+      .find((server) => {
+        if (server.installSource === 'builtin' || server.type === 'inMemory') return false
+        if (
+          (server.type ?? (server.baseUrl ? 'sse' : 'stdio')) !== type ||
+          (server.baseUrl ?? '') !== (config.baseUrl ?? '')
+        )
+          return false
+        if (type !== 'stdio')
+          return isEqual(
+            mergeHeaders(defaultAppHeaders(), server.headers),
+            mergeHeaders(defaultAppHeaders(), config.headers)
+          )
+        return (
+          (server.command ?? '').trim() === (config.command ?? '').trim() &&
+          isEqual(server.args ?? [], config.args ?? []) &&
+          isEqual(server.env ?? {}, config.env ?? {}) &&
+          (process.platform !== 'win32' || pathValue(server.env) === pathValue(config.env)) &&
+          (server.registryUrl ?? '') === (config.registryUrl ?? '') &&
+          (server.dxtPath ?? '') === (config.dxtPath ?? '')
+        )
+      })
+  }
+
   /**
    * Create a new MCP server
    */
   create(dto: CreateMcpServerDto): McpServer {
     this.validateName(dto.name)
-    this.validateQVerisConfiguration({ name: dto.name, env: dto.env, isActive: dto.isActive ?? false })
 
     const { row, affectedAgentIds } = application.get('DbService').withWriteTx((tx) => {
       const { sortOrder, isActive, ...rest } = dto
@@ -103,6 +157,7 @@ export class McpServerService {
         .insert(mcpServerTable)
         .values({
           ...rest,
+          ...canonicalAutoInstallFields(dto),
           sortOrder: sortOrder ?? 0,
           isActive: isActive ?? false
         })
@@ -125,7 +180,6 @@ export class McpServerService {
       const names = new Set<string>()
       for (const dto of dtos) {
         this.validateName(dto.name)
-        this.validateQVerisConfiguration({ name: dto.name, env: dto.env, isActive: dto.isActive ?? false })
         if (names.has(dto.name)) {
           throw DataApiErrorFactory.conflict(`MCP server '${dto.name}' already exists`, 'McpServer')
         }
@@ -176,16 +230,19 @@ export class McpServerService {
       }
 
       const existing = rowToMcpServer(existingRow)
-      const name = dto.name ?? existing.name
-      const env = dto.env ?? existing.env
-      const isActive = dto.isActive ?? existing.isActive
-
-      this.validateName(name)
-      this.validateQVerisConfiguration({ name, env, isActive })
+      this.validateName(dto.name ?? existing.name)
 
       const updates = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)) as Partial<
         typeof mcpServerTable.$inferInsert
       >
+      Object.assign(
+        updates,
+        canonicalAutoInstallFields({
+          name: dto.name ?? existing.name,
+          type: dto.type ?? existing.type,
+          installSource: dto.installSource ?? existing.installSource
+        })
+      )
       const [row] = tx.update(mcpServerTable).set(updates).where(eq(mcpServerTable.id, id)).returning().all()
       return {
         server: rowToMcpServer(row),
@@ -274,12 +331,6 @@ export class McpServerService {
   private validateName(name: string): void {
     if (!name?.trim()) {
       throw DataApiErrorFactory.validation({ name: ['Name is required'] })
-    }
-  }
-
-  private validateQVerisConfiguration(server: Pick<McpServer, 'name' | 'env' | 'isActive'>): void {
-    if (server.name === BuiltinMcpServerNames.qveris && server.isActive && !server.env?.QVERIS_API_KEY?.trim()) {
-      throw DataApiErrorFactory.validation({ env: ['QVERIS_API_KEY is required when QVeris is enabled'] })
     }
   }
 }

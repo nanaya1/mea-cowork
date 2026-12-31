@@ -1,6 +1,5 @@
 import { application } from '@application'
 import { OAuthServiceError } from '@main/services/oauth/errors'
-import { authorizeTokenDanceApiKey } from '@main/services/tokenDanceOAuth'
 import { isClaudeCodeProviderId } from '@shared/data/presets/claudeCode'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { oauthRequestSchemas } from '@shared/ipc/schemas/oauth'
@@ -33,7 +32,6 @@ export const oauthHandlers: IpcHandlersFor<typeof oauthRequestSchemas> = {
   'oauth.has_token': ({ providerId }) => runtime().hasToken(providerId),
   'oauth.get_account': ({ providerId }) => runtime().getAccount(providerId),
   'oauth.logout': ({ providerId }) => runtime().logout(providerId),
-  'oauth.tokendance.authorize_api_key': () => authorizeTokenDanceApiKey(),
   // External-CLI login probe. `claude-code` is the only provider whose
   // `authMethods` includes `'external-cli'` today; reject anything else rather
   // than silently returning the Claude probe for an unrelated providerId. A
@@ -45,6 +43,6 @@ export const oauthHandlers: IpcHandlersFor<typeof oauthRequestSchemas> = {
     return application.get('CodeCliService').checkClaudeLogin()
   },
   'oauth.provision_api_keys': ({ providerId }) => mapOAuthServiceError(runtime().provisionApiKeys(providerId)),
-  'oauth.start_deep_link_flow': ({ providerId, oauthServer, apiHost }, ctx) =>
-    runtime().startDeepLinkFlow(ctx.senderId, providerId, { oauthServer, apiHost: apiHost ?? oauthServer })
+  'oauth.start_deep_link_flow': ({ providerId, oauthServer, apiHost, requestId }, ctx) =>
+    runtime().startDeepLinkFlow(ctx.senderId, providerId, { oauthServer, apiHost: apiHost ?? oauthServer, requestId })
 }

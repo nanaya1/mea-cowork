@@ -11,14 +11,15 @@ permissions:
 concurrency:
   group: release-state
   cancel-in-progress: false
+  queue: max
 
 env:
-  RELEASE_METADATA_FILES: '["package.json","electron-builder.yml","resources/cherry-studio/release-history.json","resources/builtin-agents/cherry-assistant/product-manifest.json"]'
+  RELEASE_METADATA_FILES: '["package.json","electron-builder.yml","resources/meacowork/release-history.json","resources/builtin-agents/meacowork-assistant/product-manifest.json"]'
 
 jobs:
   sync-release-metadata:
     name: Sync published release metadata to main
-    if: github.repository == 'CherryHQ/cherry-studio'
+    if: vars.MEACOWORK_REPOSITORY != '' && github.repository == vars.MEACOWORK_REPOSITORY
     runs-on: ubuntu-latest
     steps:
       - name: Resolve release tag
@@ -210,10 +211,6 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           BODY="$(printf '%s\n' \
-            '> ### Branch strategy' \
-            '>' \
-            '> - Active development targets `main`.' \
-            '' \
             '### What this PR does' \
             '' \
             'Before this PR:' \

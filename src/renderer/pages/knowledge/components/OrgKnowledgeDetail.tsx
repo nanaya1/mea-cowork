@@ -36,14 +36,14 @@ import ShareKnowledgeDialog from './ShareKnowledgeDialog'
 
 // 仅两个入口文件接入内存预览，直接按需加载未由 barrel 导出的 Office 组件。
 // eslint-disable-next-line barrel/closed
-const WordFilePreview = lazy(() => import('@renderer/components/FilePreview/plugins/word/WordFilePreview'))
+const WordFilePreview = lazy(() => import('@renderer/components/FilePreview/EnterpriseDocumentPreview'))
 const SpreadsheetFilePreview = lazy(
   // eslint-disable-next-line barrel/closed
-  () => import('@renderer/components/FilePreview/plugins/spreadsheet/SpreadsheetFilePreview')
+  () => import('@renderer/components/FilePreview/EnterpriseDocumentPreview')
 )
 const PowerPointFilePreview = lazy(
   // eslint-disable-next-line barrel/closed
-  () => import('@renderer/components/FilePreview/plugins/powerpoint/PowerPointFilePreview')
+  () => import('@renderer/components/FilePreview/EnterpriseDocumentPreview')
 )
 
 const logger = loggerService.withContext('OrgKnowledgeDetail')

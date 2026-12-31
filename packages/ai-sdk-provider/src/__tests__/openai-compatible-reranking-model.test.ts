@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCherryIn } from '../cherryin-provider'
+import { createMeaGateway } from '../mea-gateway-provider'
 import { createOpenAICompatibleRerankingModel } from '../openai-compatible-reranking-model'
 
 describe('createOpenAICompatibleRerankingModel', () => {
@@ -162,7 +162,7 @@ describe('createOpenAICompatibleRerankingModel', () => {
     ).rejects.toThrow()
   })
 
-  it('is reused by CherryIN reranking models', async () => {
+  it('is reused by MEA Cowork reranking models', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -170,9 +170,9 @@ describe('createOpenAICompatibleRerankingModel', () => {
         })
       )
     )
-    const provider = createCherryIn({
+    const provider = createMeaGateway({
       apiKey: 'cherry-key',
-      baseURL: 'https://open.cherryin.net/v1',
+      baseURL: 'https://gateway.example/v1',
       headers: { 'x-static': 'yes' },
       fetch: fetchMock
     })
@@ -183,7 +183,7 @@ describe('createOpenAICompatibleRerankingModel', () => {
       topN: 1
     })
 
-    expect(fetchMock).toHaveBeenCalledWith('https://open.cherryin.net/v1/rerank', expect.any(Object))
+    expect(fetchMock).toHaveBeenCalledWith('https://gateway.example/v1/rerank', expect.any(Object))
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit
     expect(JSON.parse(init.body as string)).toEqual({
       model: 'BAAI/bge-reranker-v2-m3',

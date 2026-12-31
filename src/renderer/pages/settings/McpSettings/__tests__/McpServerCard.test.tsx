@@ -35,6 +35,38 @@ vi.mock('react-i18next', async (importOriginal) => {
 })
 
 describe('McpServerCard', () => {
+  it('reads an active server version without asking the runtime to connect', async () => {
+    mocks.request.mockReset().mockResolvedValue('1.2.3')
+    const server: McpServer = { id: 'oauth-server', name: 'OAuth', type: 'streamableHttp', isActive: true }
+
+    render(<McpServerCard server={server} onEdit={vi.fn()} />)
+
+    expect(await screen.findByText('1.2.3')).toBeInTheDocument()
+    expect(mocks.request).toHaveBeenCalledWith('mcp.server.get_version', { serverId: 'oauth-server', connect: false })
+  })
+
+  it('hides the try action for an inactive connector', () => {
+    render(
+      <McpServerCard
+        server={{ id: 'inactive', name: 'Weather', type: 'sse', isActive: false }}
+        onEdit={vi.fn()}
+        variant="catalog"
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'library.skill_detail.try' })).not.toBeInTheDocument()
+  })
+
+  it('shows the active connector state and opens editing on card click', async () => {
+    mocks.request.mockResolvedValue(undefined)
+    const server: McpServer = { id: 'local-1', name: 'Weather', type: 'sse', isActive: true }
+    const onEdit = vi.fn()
+    render(<McpServerCard server={server} onEdit={onEdit} variant="catalog" />)
+    expect(screen.getByRole('switch', { name: 'Weather' })).toBeChecked()
+    expect(onEdit).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByText('Weather'))
+    expect(onEdit).toHaveBeenCalledOnce()
+  })
+
   it('does not expose a sidebar shortcut action', () => {
     const server: McpServer = {
       id: '11111111-1111-4111-8111-111111111111',
@@ -49,20 +81,42 @@ describe('McpServerCard', () => {
     expect(screen.queryByRole('button', { name: 'launchpad.pin_to_sidebar' })).not.toBeInTheDocument()
   })
 
-  it('[enterprise] shows an organization tag for a copied organization connector', () => {
+  it('omits organization and version tags in the installed catalog', () => {
+    mocks.request.mockReset().mockResolvedValue('1.2.3')
     const server: McpServer = {
       id: 'server-1',
       name: 'Organization connector',
       type: 'sse',
       baseUrl: 'https://enterprise.example/sse',
-      isActive: false,
+      isActive: true,
       installSource: 'manual',
       tags: ['org']
     }
 
     render(<McpServerCard server={server} onEdit={vi.fn()} variant="catalog" />)
 
-    expect(screen.getByText('workspace.skillsConnectors.sources.org')).toBeVisible()
+    expect(screen.queryByText('workspace.skillsConnectors.sources.org')).not.toBeInTheDocument()
+    expect(screen.queryByText('workspace.skillsConnectors.sources.builtin')).not.toBeInTheDocument()
+    expect(mocks.request).not.toHaveBeenCalledWith('mcp.server.get_version', expect.anything())
+  })
+
+  it.each([
+    ['Example', 'Example'],
+    ['MEA Cowork', '雪浪工匠']
+  ])('shows the built-in tag and the display name for %s', (provider, label) => {
+    const server: McpServer = {
+      id: 'builtin-1',
+      name: 'Calendar',
+      type: 'stdio',
+      isActive: false,
+      installSource: 'builtin',
+      provider
+    }
+    render(<McpServerCard server={server} onEdit={vi.fn()} variant="catalog" />)
+    expect(screen.getByTitle('workspace.skillsConnectors.sources.builtin')).toBeVisible()
+    expect(screen.getByTitle(label)).toBeVisible()
+    expect(screen.queryByTitle('settings.mcp.types.stdio')).not.toBeInTheDocument()
+    expect(screen.queryByText('settings.mcp.builtinServers')).not.toBeInTheDocument()
   })
 
   it('deletes a server whose card crashed through the mcp.server.remove IPC channel', async () => {

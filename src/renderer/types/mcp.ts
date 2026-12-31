@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 import { McpConfigSampleSchema } from '@shared/data/types/mcpServer'
-import { isBuiltinMcpServerName } from '@shared/utils/mcp'
+import { getMcpServerType, isBuiltinMcpServerName } from '@shared/utils/mcp'
 
 /**
  * 定义 MCP 服务器的通信类型。
@@ -12,7 +12,6 @@ import { isBuiltinMcpServerName } from '@shared/utils/mcp'
  */
 export const McpServerTypeSchema = z
   .string()
-  .default('stdio')
   .transform((type) => {
     if (type.includes('http')) {
       return 'streamableHttp'
@@ -44,7 +43,7 @@ export const McpServerConfigSchema = z
     name: z.string().optional().describe('Server name for identification and display'),
     /**
      * 服务器的通信类型。
-     * 可选。如果未指定，默认为 "stdio"。
+     * 省略时按 URL 推断，无地址时使用 stdio。
      */
     type: McpServerTypeSchema.optional(),
     /**
@@ -193,20 +192,13 @@ export const McpServerConfigSchema = z
       message: 'Server type is inMemory but this is not a builtin MCP server, which is not allowed'
     }
   )
+  .refine((schema) => !(schema.type === 'stdio' && (schema.baseUrl || schema.url)), {
+    message: 'A stdio server cannot use a URL',
+    path: ['type']
+  })
   .transform((schema) => {
-    // 显式传入的type会覆盖掉从url推断的逻辑
-    if (!schema.type) {
-      const url = schema.baseUrl ?? schema.url ?? null
-      // NOTE: url 暗示了服务器的类型为 streamableHttp 或 sse，未来可能会扩展其他类型
-      if (url !== null) {
-        const type = getMcpServerType(url)
-        return {
-          ...schema,
-          type
-        } as const
-      }
-    }
-    return schema
+    const url = schema.baseUrl || schema.url
+    return { ...schema, type: schema.type ?? (url ? getMcpServerType(url) : ('stdio' as const)) }
   })
 /**
  * 将服务器别名（字符串ID）映射到其配置的对象。
@@ -233,15 +225,6 @@ export type McpServerConfig = z.infer<typeof McpServerConfigSchema>
 export type McpServersMap = z.infer<typeof McpServersMapSchema>
 export type McpConfig = z.infer<typeof McpConfigSchema>
 /**
- * 验证一个未知对象是否为合法的MCP配置。
- * @param config - 要验证的配置对象
- * @returns 如果有效则为解析后的 `McpConfig` 对象，否则抛出 ZodError。
- */
-
-export function validateMcpConfig(config: unknown): McpConfig {
-  return McpConfigSchema.parse(config)
-}
-/**
  * 安全地验证一个未知对象，返回结果和可能的错误。
  * @param config - 要验证的配置对象
  * @returns 包含成功/失败状态和数据的 `SafeParseResult`。
@@ -251,22 +234,4 @@ export function safeValidateMcpConfig(config: unknown) {
   return McpConfigSchema.safeParse(config)
 }
 
-/**
- * 安全地验证一个未知对象是否为合法的MCP服务器配置。
- * @param config - 要验证的配置对象
- * @returns 包含成功/失败状态和数据的 `SafeParseResult`。
- */
-export function safeValidateMcpServerConfig(config: unknown) {
-  return McpServerConfigSchema.safeParse(config)
-}
-
-/**
- * 根据给定的URL判断MCP服务器的类型。
- * 如果URL以 "/mcp" 结尾，则类型为 "streamableHttp"，否则为 "sse"。
- *
- * @param url - 服务器的URL地址
- * @returns MCP服务器类型（'streamableHttp' 或 'sse'）
- */
-export function getMcpServerType(url: string): McpServerType {
-  return url.endsWith('/mcp') ? 'streamableHttp' : 'sse'
-}
+export { getMcpServerType }

@@ -1,4 +1,4 @@
-import { app, net } from 'electron'
+import { app } from 'electron'
 
 import {
   type CatalogManifest,
@@ -12,33 +12,15 @@ import {
 } from '@cherrystudio/provider-registry/node'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { notifyDataApiDataChange } from '@main/data/dataApiDataChange'
 import { providerRegistryService } from '@main/data/services/ProviderRegistryService'
 import { readActiveOverrideManifest } from '@main/data/services/utils/registryDataPaths'
 import { writeProviderRegistrySnapshot } from '@main/services/providerRegistrySnapshot'
-import { regionService } from '@main/services/RegionService'
 import { generateUserAgent } from '@main/utils/systemInfo'
 import type { DataApiDataChangeEffect } from '@shared/data/api/types'
 
 const logger = loggerService.withContext('ProviderRegistryUpdaterService')
-
-// Remote source of the regenerated catalog. Pinned to a stable branch (not a
-// moving `main`), under a schema-version dir so a structurally-breaking schema
-// change can't reach older clients: an app only ever fetches the `v{N}` its
-// bundled schema understands. Zod validation on download is the second line of
-// defence, fallback-to-bundled the third. The `x-files/*` branch matches
-// x-files/app-upgrade-config so the same GitCode repo mirror serves CN clients.
-const REMOTE_BRANCH = 'x-files/provider-registry'
-const REMOTE_SUBPATH = `v${REGISTRY_SCHEMA_VERSION}`
-export const REGISTRY_URL_GITHUB = `https://raw.githubusercontent.com/CherryHQ/cherry-studio/refs/heads/${REMOTE_BRANCH}/${REMOTE_SUBPATH}`
-export const REGISTRY_URL_GITCODE = `https://raw.gitcode.com/CherryHQ/cherry-studio/raw/${encodeURIComponent(REMOTE_BRANCH)}/${REMOTE_SUBPATH}`
-
-/**
- * The mirror an update cycle fetches from; the network doctor probes the same one.
- * Unknown egress keeps the updater's historical GitCode fallback.
- */
-export const resolveRegistryBaseUrl = async (): Promise<string> =>
-  (await regionService.getCountry()).toLowerCase() === 'cn' ? REGISTRY_URL_GITCODE : REGISTRY_URL_GITHUB
 
 const MANIFEST_FILE = 'manifest.json'
 
@@ -70,7 +52,7 @@ interface StagedFile {
 }
 
 /**
- * Downloads remote-safe model metadata from the pinned branch. Provider routing
+ * Downloads remote-safe model metadata when a registry source is configured. Provider routing
  * remains bundled because unsigned data must never control credential destinations.
  *
  * Existing model projections hot-reload in mounted renderers. Brand-new catalog
@@ -80,11 +62,11 @@ interface StagedFile {
 @Injectable('ProviderRegistryUpdaterService')
 @ServicePhase(Phase.WhenReady)
 export class ProviderRegistryUpdaterService extends BaseService {
+  // MEA:provider-branding No remote catalog is configured. Keep the bundled catalog and local snapshots.
+  protected readonly registryRoot: string | null = null
+
   protected onReady(): void {
-    // Dev/test never auto-download — an override under userData would silently
-    // shadow the source catalog a developer just regenerated. `check()` is still
-    // callable directly for manual/test runs.
-    if (!app.isPackaged) return
+    if (!app.isPackaged || !this.registryRoot) return
 
     this.registerInterval(() => this.check(), CHECK_INTERVAL_MS)
 
@@ -122,7 +104,8 @@ export class ProviderRegistryUpdaterService extends BaseService {
     manifest: CatalogManifest
     manifestBody: string
   } | null> {
-    const baseUrl = await resolveRegistryBaseUrl()
+    if (!this.registryRoot) return null
+    const baseUrl = `${this.registryRoot}/v${REGISTRY_SCHEMA_VERSION}`
     const headers = {
       'User-Agent': generateUserAgent(),
       'Cache-Control': 'no-cache',
@@ -130,7 +113,7 @@ export class ProviderRegistryUpdaterService extends BaseService {
     }
     const fetchText = async (name: string): Promise<string | null> => {
       try {
-        const response = await net.fetch(`${baseUrl}/${name}`, { headers })
+        const response = await fetchFromDataSpace(`${baseUrl}/${name}`, { headers })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         return await response.text()
       } catch (error) {

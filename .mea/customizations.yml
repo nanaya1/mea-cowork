@@ -8,6 +8,21 @@ policy:
   require_tests: true
   preserve_original_code_by_comment: true
 customizations:
+  - id: enterprise-release-upgrade
+    title: Enterprise v1.0.0 to 2.2.3 data continuity
+    owner: main
+    behavior: Keep the released enterprise profile paths and migration cursor. Verify a consistent snapshot before migration, block incomplete restores, and preserve session history and default model selection. Resolve existing enterprise Xuelang models through the MEA adapter.
+    markers:
+      - MEA:enterprise-release-upgrade
+    touchpoints:
+      - migrations/sqlite-drizzle/0036_enterprise_v2_2_3.sql
+      - src/main/data/db/DbService.ts
+      - src/main/data/db/restore/snapshot.ts
+      - src/main/ai/provider/endpoint.ts
+    tests:
+      - src/main/core/paths/__tests__/pathRegistry.test.ts
+      - src/main/data/db/__tests__/applyMigrations.populated.test.ts
+      - src/main/ai/provider/__tests__/config.test.ts
   - id: enterprise-agent-session-model
     title: 企业版 Agent 会话模型选择
     owner: main
@@ -886,3 +901,688 @@ customizations:
       - src/renderer/pages/knowledge/components/__tests__/KnowledgeInspection.test.tsx
       - src/renderer/pages/knowledge/__tests__/OrgKnowledgeNavigation.test.tsx
       - src/renderer/hooks/__tests__/useSelectableKnowledgeBases.test.ts
+
+  - id: windows-attachment-copies
+    title: Windows Agent 附件短路径副本
+    owner: main
+    behavior: Windows Claude Code 遇到图片缓存长路径风险时优先使用账号内只读受管原图的短路径，其他情况使用账号隔离的临时副本。副本仅在同一连接内校验复用，关闭时清理，按进程回收异常退出残留。
+    touchpoints:
+      - src/main/ai/runtime/claudeCode/ClaudeCodeRuntimeDriver.ts
+      - src/main/ai/runtime/claudeCode/windowsAttachmentCopies.ts
+    tests:
+      - src/main/ai/runtime/claudeCode/__tests__/windowsAttachmentCopies.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/desktopRuntime.integration.test.ts
+
+  - id: mini-app-protocol
+    title: MEA installed mini app protocol
+    owner: main
+    behavior: Serve installed apps only on meacowork-miniapp:// and translate legacy entry URLs on read. Preserve app IDs, storage partitions, and permission checks. Expose window.meacowork and keep window.cherry as a compatibility alias. Reserve __meacowork and __cherry for the same host theme.
+    touchpoints:
+      - src/shared/types/miniAppManifest.ts
+      - src/preload/miniAppBridge.ts
+      - src/main/data/services/MiniAppService.ts
+      - src/main/features/miniApp/runtime
+      - src/main/features/miniApp/install
+    tests:
+      - src/main/data/services/__tests__/MiniAppService.test.ts
+      - src/preload/__tests__/miniAppBridge.test.ts
+      - src/main/features/miniApp/runtime/__tests__/apiSurface.test.ts
+      - src/main/features/miniApp/runtime/__tests__/webviewHost.test.ts
+      - src/main/features/miniApp/runtime/__tests__/protocol.test.ts
+      - src/main/features/miniApp/install/__tests__/installer.test.ts
+      - src/main/features/miniApp/install/__tests__/archive.test.ts
+
+  - id: resource-center-agent-create
+    title: 资源中心隐藏新建智能体入口
+    owner: renderer
+    behavior: 资源中心的智能体菜单隐藏“新建智能体”按钮，保留智能体列表、搜索、编辑和其他资源操作。
+    touchpoints:
+      - src/renderer/components/resourceCatalog/catalog/ResourceGrid.tsx
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
+
+  - id: mini-app-toolbar-actions
+    title: 应用工具栏操作精简
+    owner: renderer
+    behavior: 隐藏工具栏的开启分屏入口，已处于分屏时保留关闭入口；简体中文重启操作显示为重启应用，保留既有重启处理。工具箱内嵌应用隐藏浏览器顶部右侧操作区，不显示「在浏览器中打开」、分屏、启动台、链接偏好、详情、开发者工具和更多操作；保留左侧导航及地址栏。
+    touchpoints:
+      - src/renderer/pages/miniApps/components/MinimalToolbar.tsx
+      - src/renderer/i18n/locales/zh-cn.json
+    tests:
+      - src/renderer/pages/miniApps/components/__tests__/MinimalToolbar.test.tsx
+
+  - id: api-gateway-listener-isolation
+    title: 对外网关与 Agent 内部网关独立
+    owner: main
+    behavior: 关闭对外网关时保留 MEA 的 24333 配置，Agent 仍可按需启动仅本机可访问的内部网关，内部调用不改变对外开关与配置。仅对通过内部认证的请求解析 X-MEACowork 快速模式、推理强度和服务等级请求头。Agent 会话和用量归属使用 x-meacowork-agent-session-id 和 x-meacowork-agent-usage-capture。
+    touchpoints:
+      - src/shared/utils/apiGateway.ts
+      - src/main/ai/constants.ts
+      - src/main/features/apiGateway/gatewayRequest.ts
+      - src/main/features/apiGateway/routes/messages.ts
+      - src/main/features/apiGateway/ApiGatewayService.ts
+      - src/main/ai/runtime/agentApiGateway.ts
+      - src/main/ai/runtime/claudeCode/agentSessionWarmup.ts
+    tests:
+      - src/main/features/apiGateway/__tests__/ApiGatewayService.test.ts
+      - src/main/features/apiGateway/__tests__/proxyStream.parse.test.ts
+      - src/main/features/apiGateway/routes/__tests__/routes.integration.test.ts
+      - src/main/ai/runtime/__tests__/agentApiGateway.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/agentSessionWarmup.test.ts
+
+  - id: legacy-feedback-history
+    title: 保留旧版反馈会话
+    owner: main
+    behavior: 旧产品反馈智能体退出常用列表和全局搜索。升级保留智能体和关联历史，已有关联会话仍可按原 ID 打开。
+    touchpoints:
+      - src/main/data/db/seeding/seederRegistry.ts
+      - src/main/data/services/AgentService.ts
+    tests:
+      - src/main/data/db/seeding/__tests__/cherrySupportSeeder.test.ts
+
+  - id: mea-published-upgrade
+    title: MEA 正式版数据库覆盖升级
+    owner: main
+    behavior: MEA 最早正式版为 2.0.11。启动直接使用现有 MEA 数据目录和数据库升级链，无需运行 Cherry Studio 旧版桥接安装流程。
+    touchpoints:
+      - src/main/main.ts
+      - src/main/core/preboot/userDataLocation.ts
+      - src/main/data/db/applyMigrations.ts
+      - migrations/sqlite-drizzle/0034_upstream_v2_2_3.sql
+    tests:
+      - src/main/data/db/__tests__/applyMigrations.test.ts
+      - src/main/data/db/__tests__/applyMigrations.populated.test.ts
+
+  - id: dingtalk-legacy-channels
+    title: 保留旧钉钉频道的会话兼容
+    owner: main
+    behavior: 升级标记已有钉钉频道，保留原始会话 ID、机器人码回退和群聊提及设置。已有频道使用兼容适配器和表单，新建频道默认进入新版钉钉流程。
+    markers:
+      - MEA:dingtalk-legacy-channels
+    touchpoints:
+      - migrations/sqlite-drizzle/0034_upstream_v2_2_3.sql
+      - src/main/ai/channels/channelAdapterLoader.ts
+      - src/main/ai/channels/adapters/dingtalk/LegacyDingTalkAdapter.ts
+      - src/shared/data/types/channel.ts
+      - src/shared/data/api/schemas/agentChannels.ts
+      - src/renderer/pages/settings/ChannelsSettings/ChannelForms.tsx
+    tests:
+      - src/main/data/db/__tests__/applyMigrations.test.ts
+      - src/main/ai/channels/adapters/__tests__/LegacyDingTalkAdapter.test.ts
+      - src/main/ai/channels/adapters/__tests__/DingTalkAdapter.test.ts
+
+  - id: scheduled-task-notification-route
+    title: 保留计划任务页面并从通知打开运行结果
+    owner: renderer
+    behavior: 定时任务首页按状态筛选卡片，已错过归入暂停，创建成功后保留当前列表。详情沿用 AgentChat，独立顶栏支持快速切换和管理任务，返回保留筛选和分页，通知按运行 ID 定位结果。前台正在查看的任务、对话或定时任务运行完成时保留已读记录，不弹窗、不响铃。失败状态使用红色文字，有错误详情时在状态旁显示信息图标，悬停或聚焦可查看详情。
+    markers:
+      - MEA:scheduled-task-notification-route
+    touchpoints:
+      - src/main/services/NotificationService.ts
+      - src/renderer/components/ConversationNotificationRuntime.tsx
+      - src/renderer/hooks/useReadConversationNotifications.ts
+      - src/main/ai/agents/agentTaskNotification.ts
+      - src/main/services/notificationActivation.ts
+      - src/shared/data/types/notification.ts
+      - src/renderer/routes/app/scheduled-tasks.tsx
+      - src/renderer/routes/app/scheduled-tasks.index.tsx
+      - src/renderer/pages/agents/ScheduledTasksPage.tsx
+      - src/renderer/pages/agents/components/ScheduledTaskSidebar.tsx
+      - src/renderer/pages/settings/TasksSettings.tsx
+    tests:
+      - src/main/services/__tests__/NotificationService.test.ts
+      - src/renderer/components/__tests__/ConversationNotificationRuntime.test.tsx
+      - src/renderer/utils/__tests__/taskConversationNavigation.test.ts
+      - src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts
+      - src/renderer/pages/agents/__tests__/ScheduledTasksPage.endStates.test.tsx
+      - src/renderer/pages/agents/__tests__/ScheduledTasksPage.test.tsx
+      - src/renderer/pages/agents/components/__tests__/ScheduledTaskSidebar.test.tsx
+
+  - id: remote-knowledge-schema-repair
+    title: 远程知识库历史数据库结构修复
+    owner: main
+    behavior: 启动迁移后幂等补齐 0031_busy_spot 创建的远程知识库服务及 Agent/Assistant 绑定表，使迁移游标已越过 0031 但实际缺表的历史数据库可无损恢复；不得修改已发布的 0031 迁移。
+    markers:
+      - MEA:remote-knowledge-schema-repair
+    touchpoints:
+      - src/main/data/db/applyMigrations.ts
+    tests:
+      - src/main/data/db/__tests__/applyMigrations.test.ts
+
+  - id: media-protocol
+    title: MEA in-memory media protocol
+    owner: main
+    behavior: Use meacowork-media:// for session-owned screenshot and voice resources. Keep renderer CSP permissions scoped to the original directives.
+    touchpoints:
+      - src/main/main.ts
+      - src/main/services/mediaProtocol
+      - src/shared/types/screenshot.ts
+      - src/renderer/windows/main/index.html
+      - src/renderer/windows/subWindow/index.html
+      - src/renderer/windows/quickAssistant/index.html
+      - src/renderer/windows/screenshot/index.html
+      - src/renderer/windows/selection/action/index.html
+      - src/renderer/windows/selection/agent/index.html
+    tests:
+      - src/main/services/mediaProtocol/__tests__/MediaProtocolService.test.ts
+      - scripts/__tests__/chat-window-csp.test.ts
+      - src/main/services/screenshot/__tests__/ScreenshotOverlayService.test.ts
+      - src/main/ai/voice/__tests__/VoiceSessionService.test.ts
+
+  - id: nutstore-legacy
+    title: Nutstore backup compatibility
+    owner: main
+    behavior: Disable new Nutstore SSO authorization while retaining token decryption and WebDAV access for existing accounts.
+    markers:
+      - MEA:nutstore-legacy
+    touchpoints:
+      - src/main/services/nutstore/NutstoreService.ts
+      - src/main/ipc.ts
+      - src/shared/IpcChannel.ts
+      - src/preload/preload.ts
+      - src/renderer/pages/settings/DataSettings/NutstoreSettings.tsx
+    tests:
+      - src/main/services/nutstore/__tests__/NutstoreService.test.ts
+      - src/renderer/services/__tests__/NutstoreService.test.ts
+
+  - id: composer-clipboard-format
+    title: MEA Cowork composer clipboard format
+    owner: renderer
+    behavior: Read and write only the MEA Cowork private fragment format while retaining plain text and HTML fallbacks.
+    touchpoints:
+      - src/renderer/utils/message/composerClipboard.ts
+    tests:
+      - src/renderer/utils/message/__tests__/composerClipboard.test.ts
+
+  - id: knowledge-index-directory
+    title: Knowledge index directory migration
+    owner: main
+    behavior: Move the legacy index directory on first open, preserving SQLite sidecars. Keep probes read-only and refuse conflicting indexes.
+    markers:
+      - MEA:knowledge-index-directory
+    touchpoints:
+      - src/main/features/knowledge/pathStorage.ts
+      - src/main/features/knowledge/pipeline/vectorstore/KnowledgeVectorStoreService.ts
+      - src/main/features/knowledge/pipeline/vectorstore/indexStore/schema.ts
+    tests:
+      - src/main/features/knowledge/__tests__/indexDirectory.test.ts
+      - src/main/features/knowledge/__tests__/pathStorage.test.ts
+      - src/main/features/knowledge/pipeline/vectorstore/indexStore/__tests__/schema.test.ts
+
+  - id: legacy-migration
+    title: Local legacy profile checks
+    owner: main
+    behavior: Preserve legacy detection and profile recovery without offering third-party installers or download links.
+    touchpoints:
+      - src/main/core/preboot/legacyUpgradeGate.ts
+      - src/main/data/migration/legacyUpgrade.ts
+      - src/main/data/migration/legacyBridgeTarget.ts
+      - src/main/data/migration/legacyBridgeTargets.json
+    tests:
+      - src/main/core/preboot/__tests__/legacyUpgradeGate.test.ts
+      - src/main/data/migration/__tests__/legacyUpgrade.test.ts
+      - src/main/data/migration/__tests__/legacyBridgeTarget.test.ts
+
+  - id: pi-artifact-identity
+    title: Pi artifact tool identity
+    owner: main
+    behavior: Recover successful nested artifact declarations from legacy and current built-in tool names while preserving call IDs and suppressing duplicates.
+    markers:
+      - MEA:pi-artifact-identity
+    touchpoints:
+      - src/main/ai/runtime/pi/PiMessageMetadata.ts
+    tests:
+      - src/main/ai/runtime/pi/PiMessageMetadata.test.ts
+
+  - id: mea-bundled-claude
+    title: Bundle native Claude runtime
+    owner: main
+    behavior: Ship the SDK-matched Claude binary outside ASAR and prefer it over user cache and network downloads.
+    touchpoints:
+      - scripts/packaging/after-pack.js
+      - electron-builder.yml
+      - src/main/ai/runtime/claudeCode/ClaudeCodeBinaryService.ts
+    tests:
+      - scripts/__tests__/computer-use-runtime-packaging.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/ClaudeCodeBinaryService.test.ts
+
+  - id: mea-package-and-tool-keys
+    title: MEA edition metadata and agent tool keys
+    owner: main
+    behavior: Emit meaEdition for global and cn packages. Read legacy metadata only as fallback. Keep MCP wire names stable when changing translation keys.
+    touchpoints:
+      - electron-builder.yml
+      - electron-builder.cn.config.cjs
+      - scripts/packaging/artifact-build-completed.js
+      - src/main/utils/appEdition.ts
+      - src/shared/ai/claudecode/toolRegistry.ts
+      - src/renderer/i18n/locales
+    tests:
+      - scripts/__tests__/edition-packaging.test.ts
+      - scripts/__tests__/artifact-build-completed.test.ts
+      - scripts/__tests__/release-workflow.test.ts
+      - src/main/utils/__tests__/appEdition.test.ts
+      - src/shared/ai/claudecode/__tests__/toolRegistry.test.ts
+
+  - id: mcp-prompt-identity
+    title: Neutral MCP guidance attribution
+    owner: main
+    behavior: Attribute source labels to the host application without changing server content or permission boundaries.
+    touchpoints:
+      - src/main/ai/mcp/serverInstructions.ts
+    tests:
+      - src/main/ai/mcp/__tests__/serverInstructions.test.ts
+
+  - id: branded-native-helpers-and-settings
+    title: MEA Cowork 原生组件与设置文案
+    owner: main
+    behavior: 正式版的 macOS 电脑操作组件从固定 fork 提交构建，使用 MEA Cowork 名称并保留 Bundle ID。macOS 语音助手嵌入 com.xuelangyun.gongjiangai.system-speech 作为 CFBundleIdentifier。语音授权、搜索测试、API 网关和设置帮助采用 MEA Cowork 品牌。保留旧 GitHub Token 配置兼容并从助理产品清单隐藏 CherryIN。两套回归 CLI 的判定和错误输出统一使用 MEA Cowork。
+    touchpoints:
+      - scripts/packaging/after-pack.js
+      - scripts/packaging/build-mac-computer-use.js
+      - scripts/e2e/regression/cli.ts
+      - scripts/cherry-regression-test/cli.ts
+      - scripts/e2e/regression/systemAutomation.ts
+      - src/main/core/paths/pathRegistry.ts
+      - native/system-speech/native/Info.plist
+      - scripts/generate-cherry-assistant-knowledge/generators/manifest.ts
+      - resources/builtin-agents/meacowork-assistant/product-manifest.json
+      - src/main/services/binaryManager/BinaryManager.ts
+      - src/main/i18n/locales/de-de.json
+      - src/renderer/i18n/locales
+      - src/renderer/pages/settings/SelectionAssistantSettings/components/SelectionActionSearchModal.tsx
+    tests:
+      - tests/e2e/smoke/loginBranding.test.ts
+      - scripts/e2e/regression/__tests__/report.test.ts
+      - scripts/cherry-regression-test/__tests__/report.test.ts
+      - scripts/__tests__/computer-use-runtime-packaging.test.ts
+      - src/main/core/paths/__tests__/pathRegistry.test.ts
+      - scripts/generate-cherry-assistant-knowledge/__tests__/manifest.test.ts
+      - src/main/services/binaryManager/__tests__/BinaryManager.test.ts
+      - src/renderer/pages/settings/SelectionAssistantSettings/components/__tests__/SelectionActionSearchModal.test.tsx
+
+  - id: support-and-api-docs-branding
+    title: 产品反馈与 API 网关文档使用 MEA Cowork 品牌
+    owner: main
+    behavior: 产品反馈 Agent 的构建模板和打包配置统一使用 MEA Cowork 品牌，API 网关英文说明将专有接口归属为 MEA Cowork。
+    touchpoints:
+      - resources/builtin-agents/meacowork-support/agent-template.json
+      - resources/builtin-agents/meacowork-support/agent.json
+      - src/main/i18n/locales/en-us.json
+    tests:
+      - scripts/generate-cherry-assistant-knowledge/__tests__/guide.test.ts
+
+  - id: builtin-automation-skill-branding
+    title: MEA Cowork 内置 Skill 品牌
+    owner: main
+    behavior: 内置桌面和浏览器操作使用 MEA Cowork 技能名。升级时保留旧技能的 ID 和启用设置，旧名仍受原有工具权限和导出限制约束。
+    touchpoints:
+      - resources/skills/meacowork-browser
+      - resources/skills/meacowork-computer
+      - resources/skills/meacowork-tool-guide
+      - resources/skills/find-skills/SKILL.md
+      - resources/skills/skill-creator/SKILL.md
+      - src/main/ai/skills/SkillService.ts
+      - src/main/ai/skills/automationSkills.ts
+      - src/main/ai/skills/skillExportPolicy.ts
+      - src/main/ai/tools/automationRepl.ts
+      - src/main/services/automation/AutomationReplService.ts
+    tests:
+      - src/main/ai/skills/__tests__/SkillService.test.ts
+      - src/main/ai/skills/__tests__/automationSkills.test.ts
+      - src/main/ai/skills/__tests__/skillExportPolicy.test.ts
+      - src/main/ai/runtime/aiSdk/params/__tests__/buildAgentParams.test.ts
+
+  - id: skill-marketplace-branding
+    title: MEA Cowork 内置技能市场命名
+    owner: main
+    behavior: 内置助理的技能市场使用 meacowork-skill-marketplace 作为技能名，标题显示 MEA Cowork Skill Marketplace。
+    touchpoints:
+      - resources/builtin-agents/meacowork-assistant/.claude/skills/meacowork-skill-marketplace/SKILL.md
+      - resources/builtin-agents/meacowork-assistant/agent.json
+      - resources/builtin-agents/meacowork-assistant/agent-template.json
+    tests:
+      - scripts/generate-cherry-assistant-knowledge/__tests__/guide.test.ts
+
+  - id: enterprise-login
+    title: 企业 OAuth 登录生命周期与等待恢复
+    owner: main
+    # behavior: 企业登录保持单一 PKCE attempt，重复 start 不重开浏览器；10 分钟绝对截止时间和 token exchange 的独立 30 秒超时覆盖休眠及响应体阻塞。取消只接受当前 attempt，旧回调、浏览器失败及 refresh 不得覆盖新尝试或复活已退出会话。UI 禁止重复登录、支持取消、等待提示和错误恢复；start 后查询权威状态，cancel true/false 均校准会话，广播丢失时按主进程开始时间在 deadline 单次查询，迟到查询不得覆盖新事件；登出不影响已复制资源。
+    behavior: 企业登录保持单一 PKCE attempt，重复 start 不重开浏览器；10 分钟绝对截止时间和 token exchange 的独立 30 秒超时覆盖休眠及响应体阻塞。取消只接受当前 attempt，旧回调、浏览器失败及 refresh 不得覆盖新尝试或复活已退出会话。UI 禁止重复登录、支持取消、等待提示和错误恢复；start 后查询权威状态，cancel true/false 均校准会话，广播丢失时按主进程开始时间在 deadline 单次查询，迟到查询不得覆盖新事件；登出不影响已复制资源。弹窗关闭清除局部错误，初开、重开及卸载重建不回放历史 timeout/failed/denied；当前窗口新事件及本次 start/cancel 结果仍反馈，关闭不取消授权，重开按真实状态恢复 60 秒等待提示。
+    markers:
+      - MEA:enterprise-login
+    touchpoints:
+      - src/main/enterprise/OrgAuthManager.ts
+      - src/main/enterprise/types.ts
+      - src/main/ipc/handlers/enterprise.ts
+      - src/shared/ipc/schemas/enterprise.ts
+      - src/renderer/hooks/useOrgAccountSession.ts
+      - src/renderer/components/UserPopup.tsx
+      - src/renderer/i18n/locales
+    tests:
+      - src/main/enterprise/__tests__/OrgAuthManager.test.ts
+      - src/main/enterprise/__tests__/OrgAuthCallback.test.ts
+      - src/main/ipc/handlers/__tests__/enterprise.test.ts
+      - src/renderer/hooks/__tests__/useOrgAccountSession.test.ts
+      - src/renderer/components/__tests__/UserPopup.test.tsx
+
+  - id: cherry-service-access
+    title: Disable upstream Cherry service entry points
+    owner: main
+    behavior: Keep Cherry vendor APIs, release downloads, error uploads and vendor links disabled in MEA Cowork. CN packaging does not embed the upstream update feed.
+    markers:
+      - MEA:cherry-service-access
+    touchpoints:
+      - electron-builder.cn.config.cjs
+      - src/main/services/AppUpdaterService.ts
+      - src/main/services/MainWindowService.ts
+      - src/main/services/mediaProtocol/MediaProtocolService.ts
+      - src/main/services/webview/WebviewService.ts
+      - src/main/utils/mobileAppDownload.ts
+      - src/main/utils/remoteFetch.ts
+      - src/main/services/oauth/GatewayOAuthConfig.ts
+      - src/main/ai/skills/skillHub.ts
+      - src/main/ai/provider/config.ts
+      - src/main/ai/provider/listModels.ts
+      - src/main/ai/utils/customFetch.ts
+      - src/main/services/AppMenuService.ts
+      - src/main/services/errorReporting/ErrorReportingService.ts
+      - src/main/services/errorReporting/sentry.ts
+      - src/main/ai/localModel/acquisition/downloadEngine.ts
+      - src/shared/utils/cherryServiceUrl.ts
+    tests:
+      - src/main/services/__tests__/AppUpdaterService.test.ts
+      - src/main/services/__tests__/MainWindowService.test.ts
+      - src/main/services/mediaProtocol/__tests__/MediaProtocolService.test.ts
+      - src/main/services/webview/__tests__/WebviewService.test.ts
+      - src/main/ai/skills/__tests__/skillHub.test.ts
+      - src/main/services/__tests__/AppMenuService.website.test.ts
+      - src/shared/utils/__tests__/sentry.test.ts
+      - src/main/services/errorReporting/__tests__/sentry.test.ts
+      - src/main/services/errorReporting/__tests__/sentryLog.test.ts
+      - scripts/__tests__/edition-packaging.test.ts
+      - scripts/__tests__/differential-download.test.ts
+      - src/renderer/pages/settings/ProviderSettings/utils/__tests__/providerDisplay.test.ts
+      - src/main/ai/provider/__tests__/providerAttributionHeaders.test.ts
+      - src/main/ai/provider/__tests__/reasoningModelTransform.test.ts
+      - src/main/services/oauth/runtime/__tests__/providerDefinitions.test.ts
+      - src/main/ai/localModel/acquisition/__tests__/downloadEngine.test.ts
+      - src/shared/utils/__tests__/cherryServiceUrl.test.ts
+      - src/main/utils/__tests__/mobileAppDownload.test.ts
+
+  - id: mobile-distribution
+    title: MEA Cowork 移动分发与设备配对
+    owner: renderer
+    behavior: 配对默认关闭，未配置分发时不展示下载入口，不查询地区或发布服务。保留已配对设备管理。
+    markers:
+      - MEA:mobile-distribution
+    touchpoints:
+      - src/shared/utils/constants.ts
+      - src/main/ipc/handlers/app.ts
+      - src/main/utils/mobileAppDownload.ts
+      - src/renderer/pages/settings/DeviceConnectionsSettings/DeviceConnectionsSettings.tsx
+      - src/renderer/pages/settings/DeviceConnectionsSettings/MobileAppDownload.tsx
+    tests:
+      - src/main/utils/__tests__/mobileAppDownload.test.ts
+      - src/renderer/pages/settings/DeviceConnectionsSettings/__tests__/DeviceConnectionsSettings.test.tsx
+
+  - id: retired-model-services
+    title: Remove official provider registrations and cloud IPC
+    owner: main
+    behavior: Only register the MEA gateway; keep retired identities for historical records and deny outbound access.
+    touchpoints:
+      - packages/provider-registry/src/providers/index.ts
+      - packages/ai-sdk-provider/src/mea-gateway-provider.ts
+      - packages/aiCore/src/core/providers/core/initialization.ts
+      - src/main/services/oauth/runtime/providers/xuelang.ts
+      - src/main/services/oauth/runtime/providerDefinitions.ts
+      - src/main/ipc/handlers/ipcHandlers.ts
+      - src/shared/ipc/schemas/ipcSchemas.ts
+      - src/renderer/utils/errorDiagnosis.ts
+    tests:
+      - src/main/ipc/handlers/__tests__/cherryCloud.test.ts
+      - src/main/features/apiGateway/utils/__tests__/models.test.ts
+      - src/main/ai/runtime/pi/gatewayModelBinding.test.ts
+      - src/main/ai/provider/__tests__/endpoint.test.ts
+      - src/main/ai/provider/__tests__/serverToolDelivery.test.ts
+      - src/main/services/oauth/runtime/__tests__/providerDefinitions.test.ts
+      - src/renderer/utils/__tests__/errorDiagnosis.test.ts
+
+  - id: provider-display-isolation
+    title: 历史服务商展示与模型选择
+    owner: renderer
+    behavior: 禁用服务商不映射为自身品牌，模型入口过滤禁用服务，内置读取不借用第三方图标。
+    touchpoints:
+      - src/renderer/utils/webSearchProviderMeta.ts
+      - src/renderer/utils/naming.ts
+      - src/renderer/components/availableModels/AvailableModelSelector.tsx
+      - src/renderer/components/availableModels/useAvailableModelSelectorData.ts
+      - src/renderer/components/composer/variants/AgentComposer.tsx
+      - src/renderer/components/composer/variants/ChatComposer.tsx
+      - src/renderer/pages/translate/TranslatePage.tsx
+      - src/renderer/pages/workspace/NewTaskPage.tsx
+    tests:
+      - src/renderer/utils/__tests__/webSearchProviderMeta.test.ts
+      - src/renderer/utils/__tests__/naming.test.ts
+      - src/renderer/components/availableModels/__tests__/AvailableModelSelector.test.tsx
+      - src/renderer/components/availableModels/__tests__/useAvailableModelSelectorData.test.ts
+      - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
+      - src/renderer/components/composer/variants/__tests__/ChatComposer.test.tsx
+      - src/renderer/pages/translate/__tests__/TranslatePage.test.tsx
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx
+
+  - id: manual-update-download
+    title: MEA Cowork unpublished update guidance
+    owner: renderer
+    behavior: Enterprise updates read versionCode from the installed package.json, use the stable client distribution API and verify SHA-256 and publisher identity before user-confirmed installer launch. Unsigned builds warn before opening an unsigned package. Before sign-in, the top-right update button shows download progress and reopens the dialog. The expanded sidebar shows updates alongside notifications. Other layouts show updates in the title bar. The shared Dialog and ReleaseNotes render enterprise updates without querying Cherry history. Verified downloads open the install dialog. Optional availability and installation reminders are dismissed independently per target until app exit. No Cherry update requests or unattended installation.
+    markers:
+      - MEA:manual-update-download
+    touchpoints:
+      - src/renderer/windows/main/hooks/useAppUpdateHandler.ts
+      - src/main/services/ClientUpdateService.ts
+      - src/main/services/clientDistribution.ts
+      - src/main/services/clientInstaller.ts
+      - src/main/core/application/Application.ts
+      - electron-builder.yml
+      - src/main/ipc/handlers/app.ts
+      - src/shared/types/clientUpdate.ts
+      - src/shared/ipc/schemas/app.ts
+      - src/renderer/components/ClientUpdateButton.tsx
+      - src/renderer/components/ClientUpdateProgress.tsx
+      - src/renderer/components/app/Sidebar.tsx
+      - src/renderer/components/layout/ShellTabBarActions.tsx
+      - src/renderer/components/ClientUpdateDialog.tsx
+      - src/renderer/assets/styles/index.css
+      - src/renderer/windows/main/MainApp.tsx
+      - src/renderer/pages/settings/AboutSettings/AboutSettings.tsx
+    tests:
+      - src/renderer/windows/main/__tests__/MainApp.test.tsx
+      - src/renderer/components/__tests__/ClientUpdateDialog.test.tsx
+      - src/main/services/__tests__/ClientUpdateService.test.ts
+      - src/main/services/__tests__/clientDistribution.test.ts
+      - src/renderer/pages/settings/AboutSettings/__tests__/AboutSettings.test.tsx
+      - src/renderer/windows/main/hooks/__tests__/useAppUpdateHandler.test.ts
+
+  - id: architecture-warning
+    title: MEA Cowork Apple Silicon installation guidance
+    owner: main
+    behavior: Warn Mac users running the Intel build under Rosetta to get the ARM64 installer through MEA Cowork distribution channels. The dialog has one acknowledgement button and does not open a website.
+    markers:
+      - MEA:architecture-warning
+    touchpoints:
+      - src/main/services/MainWindowService.ts
+      - src/main/i18n/locales
+    tests:
+      - src/main/services/__tests__/MainWindowService.test.ts
+
+  - id: chat-message-translation-model
+    title: Resolve a translation model for chat messages
+    owner: main
+    behavior: Use the enabled dedicated translation model when available. Fall back to the reply model and then the default chat model, skipping disabled or unavailable providers and models. Keep the saved translation model preference and localize the missing-model error.
+    markers:
+      - MEA:chat-message-translation-model
+    touchpoints:
+      - src/main/services/translate/translateService.ts
+      - src/shared/ipc/schemas/translate.ts
+      - src/renderer/pages/home/messages/homeMessageListAdapter.tsx
+      - src/renderer/utils/translate/translateText.ts
+    tests:
+      - src/main/services/translate/__tests__/translateService.test.ts
+      - src/renderer/pages/home/messages/__tests__/homeMessageListAdapter.test.tsx
+      - src/renderer/utils/translate/__tests__/translateText.test.ts
+
+  - id: mcp-connector-discovery
+    title: MCP 发现与管理沿用 MEA 连接器目录
+    owner: renderer
+    behavior: 保留技能与连接器页面及连接器目录的发现、服务商和自定义服务器布局。设备管理兼容旧版 PHM 发现路径并保留 issuer 校验。不同服务的 MCP OAuth 授权共享本地端口，按一次性 state 分发，取消和超时互不影响。交互授权成功后自动唤起主窗口。连接器市场按全部、已连接、未连接筛选，等待浏览器授权的卡片归入未连接并标记需授权。市场与技能共用详情弹窗，市场支持原地连接、取消连接、授权和断开，「我的连接器」列表隔离市场配置。市场和我的连接器卡片隐藏类型标签，详情仍显示类型。用户点击重试立即重新发起连接，后台自动连接继续遵守失败退避。精选连接器详情在连接失败时显示原因，日志默认折叠，可展开和复制。自定义连接器的通用表单独立滚动，底部删除和保存按钮保持可见。系统 npx 启动失败时，常规包命令使用内置 Bun 兜底一次，取消或超时后不重试。旧 MCP 发现链接进入对应的连接器视图，复用新版服务商导入和服务器导出能力，独立市场入口保持隐藏。
+    touchpoints:
+      - src/renderer/components/resourceCatalog/CatalogDetailDialog.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogDetailDialog.tsx
+      - src/main/ai/mcp/oauth/phmDiscovery.ts
+      - src/main/ai/mcp/McpRuntimeService.ts
+      - src/main/ai/mcp/oauth/McpOAuthCoordinator.ts
+      - src/main/ai/mcp/oauth/callback.ts
+      - src/main/ai/mcp/oauth/provider.ts
+      - src/main/ai/mcp/connections/ExternalMcpConnection.ts
+      - src/main/ai/mcp/mcpLaunch.ts
+      - src/renderer/pages/settings/McpSettings/ConnectorMetadata.tsx
+      - src/renderer/pages/settings/McpSettings/FeaturedConnectorCard.tsx
+      - src/renderer/pages/settings/McpSettings/McpServerCard.tsx
+      - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
+      - src/renderer/pages/settings/McpSettings/McpCatalog.tsx
+      - src/renderer/pages/settings/McpSettings/McpServersList.tsx
+      - src/renderer/pages/marketplace/MarketplaceMcpProvider.tsx
+      - src/renderer/routes/app/skills-connectors.tsx
+      - src/renderer/routes/settings/mcp
+      - src/renderer/utils/sidebar.ts
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
+      - src/main/ai/mcp/__tests__/mcpLaunch.test.ts
+      - src/main/ai/mcp/__tests__/McpRuntimeService.test.ts
+      - src/main/ai/mcp/connections/__tests__/ExternalMcpConnection.test.ts
+      - src/main/ai/mcp/oauth/__tests__/phmDiscovery.test.ts
+      - src/main/ai/mcp/oauth/__tests__/callback.test.ts
+      - src/main/ai/mcp/oauth/__tests__/provider.test.ts
+      - src/renderer/pages/settings/McpSettings/__tests__/OrgConnectorList.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServerCard.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServersList.test.tsx
+      - src/renderer/pages/settings/McpSettings/__tests__/McpCatalog.test.tsx
+      - src/renderer/routes/settings/__tests__/mcp.test.tsx
+      - src/renderer/pages/launchpad/__tests__/LaunchpadPage.test.tsx
+
+  - id: catalog-card-avatar
+    title: Show skill and connector card icons on a transparent background
+    owner: renderer
+    behavior: Show image icons in skill and connector lists without an added background. Use a colored initial when an icon is absent or fails to load.
+    touchpoints:
+      - src/renderer/components/resourceCatalog/CatalogCard.tsx
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
+
+  - id: skillhub-catalog
+    title: Browse and install SkillHub skills in Cowork
+    owner: renderer
+    behavior: Place the uncategorized tab last in Market. Keep the same column count across Market categories at a given window width. Display 雪浪云 for missing or blank authors in Market skill details. Hide the overview in Market and SkillHub catalog dialogs. Show author, industry, domain, update date and download count (Market updateTime, SkillHub updatedAt, both downloadCount) alongside version information. Show the anonymous SkillHub catalog under Skills with combined filters and automatic loading in batches of 48 and install validated packages and dependencies into My Installs. Preserve the configured URL path prefix for market requests and skill icons. Prefer the directory title for explicitly selected SkillHub installs when available. Cache version-matched market descriptions for Chinese display and backfill existing installations. Open matching Picks and SkillHub details from My Installs with local metadata as a fallback. Offer manual in-place updates in Picks and SkillHub for higher versions and preserve activation settings. In My Installs, the global switch tooltip shows the action available for the skill's current state.
+    touchpoints:
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/ResourceCards.tsx
+      - src/renderer/components/resourceCatalog/catalog/OrgSkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogCard.tsx
+      - src/renderer/components/resourceCatalog/CatalogCardAction.tsx
+      - src/shared/skillVersion.ts
+      - src/main/enterprise/personalResourceCatalog.ts
+      - src/main/enterprise/OrgSkillCatalog.ts
+      - src/renderer/hooks/useOrgSkills.ts
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogDetailDialog.tsx
+      - src/renderer/components/resourceCatalog/catalog/useSkillHubDetail.ts
+      - src/renderer/pages/workspace/SkillsConnectorsPage.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillHubCatalogView.tsx
+      - src/renderer/hooks/useSkillHubDescriptions.ts
+      - src/renderer/hooks/useSkills.ts
+      - src/renderer/pages/settings/SkillDetails/SkillDetails.tsx
+      - src/shared/data/cache/cacheSchemas.ts
+      - src/renderer/hooks/resourceCatalog/useResourceLibrary.ts
+      - src/main/ai/skills/skillHub.ts
+      - src/main/ai/skills/SkillService.ts
+      - src/main/ipc/handlers/skill.ts
+    tests:
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
+      - src/renderer/components/resourceCatalog/catalog/__tests__/ResourceGrid.test.tsx
+      - src/renderer/pages/workspace/SkillsConnectorsPage.test.tsx
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogDetailDialog.test.tsx
+      - src/main/ai/skills/__tests__/skillHub.test.ts
+      - src/renderer/hooks/__tests__/useSkills.test.ts
+
+  - id: onboarding-language-options
+    title: Limit onboarding language selection
+    owner: renderer
+    behavior: Show only Simplified Chinese and English in the onboarding language picker; keep the full language catalog available elsewhere.
+    touchpoints:
+      - src/renderer/windows/main/onboarding/OnboardingPage.tsx
+    tests:
+      - src/renderer/windows/main/onboarding/__tests__/OnboardingPage.test.tsx
+
+  - id: hide-help-whats-new
+    title: Hide upstream release notes from Help
+    owner: renderer
+    behavior: Keep the upstream What's new, documentation, and feedback entries hidden from the MEA Cowork Help menu while retaining diagnostic export and system checks.
+    markers:
+      - MEA:hide-help-whats-new
+    touchpoints:
+      - src/renderer/components/layout/HelpMenu.tsx
+    tests:
+      - src/renderer/components/layout/__tests__/HelpMenu.test.tsx
+
+  - id: xuelang-model-alias
+    title: Resolve canonical model IDs independently of alias order
+    owner: provider
+    behavior: Prefer the matching normalized API spelling for Qwen3.8-27B while preserving explicit MEM-1.0-Flash lookups.
+    markers:
+      - MEA:xuelang-model-alias
+    touchpoints:
+      - packages/provider-registry/src/registry-index.ts
+    tests:
+      - packages/provider-registry/src/__tests__/xuelang-catalog.test.ts
+      - packages/provider-registry/src/__tests__/catalog-invariants.test.ts
+
+  - id: mcp-transport-inference
+    title: 识别自定义连接器的传输类型
+    owner: renderer
+    behavior: 导入时按服务地址推断协议，切换类型时清理旧字段，读取历史配置时兼容误标为 stdio 的无命令远程服务。
+    markers:
+      - MEA:mcp-transport-inference
+    touchpoints:
+      - src/main/data/services/McpServerService.ts
+      - src/renderer/types/mcp.ts
+      - src/renderer/pages/settings/McpSettings/AddMcpServerModal.tsx
+      - src/renderer/pages/settings/McpSettings/McpServerFields.tsx
+      - src/shared/utils/mcp.ts
+    tests:
+      - src/main/data/services/__tests__/McpServerService.test.ts
+      - src/renderer/utils/__tests__/mcpTransfer.test.ts
+      - src/renderer/pages/settings/McpSettings/__tests__/McpServerFields.test.tsx
+
+  - id: task-mcp-selection
+    title: 按任务保存连接器选择
+    owner: renderer
+    behavior: 保留默认智能体自动绑定，内置助手新建任务默认勾选全部已绑定连接器，已有任务保留原选择，自定义智能体默认不勾选。运行时只加载当前任务选中且仍绑定的连接器，工具栏临时显示 MCP 图标并保留手动固定偏好。
+    markers:
+      - MEA:task-mcp-selection
+    touchpoints:
+      - src/shared/ai/sessionMcp.ts
+      - src/shared/data/api/schemas/agentSessions.ts
+      - src/main/data/db/schemas/agentSession.ts
+      - src/main/data/services/AgentSessionService.ts
+      - src/main/ai/runtime/claudeCode/agentSessionWarmup.ts
+      - src/main/ai/runtime/pi/piConnectionSignature.ts
+      - src/renderer/pages/workspace/NewTaskPage.tsx
+      - src/renderer/components/composer/variants/AgentComposer.tsx
+      - src/renderer/components/composer/variants/shared/ComposerToolbarShortcuts.tsx
+      - src/renderer/components/composer/tools/definitions/mcpStatusTool.tsx
+    tests:
+      - src/main/data/services/__tests__/AgentSessionService.test.ts
+      - src/main/ai/runtime/claudeCode/__tests__/agentSessionWarmup.test.ts
+      - src/main/ai/runtime/pi/piConnectionSignature.test.ts
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx
+      - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
+      - src/renderer/components/composer/tools/definitions/__tests__/mcpStatusTool.test.tsx

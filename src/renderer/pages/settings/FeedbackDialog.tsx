@@ -1,6 +1,1 @@
-export {
-  default,
-  FEEDBACK_GITHUB_URL,
-  FeedbackDialog,
-  getFeedbackAgentRoute
-} from '@renderer/components/feedback/FeedbackDialog'
+export { default, FeedbackDialog } from '@renderer/components/feedback/FeedbackDialog'

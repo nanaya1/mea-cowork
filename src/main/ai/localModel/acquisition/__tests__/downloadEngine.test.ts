@@ -93,6 +93,18 @@ describe('streamToFileVerified', () => {
 
   afterEach(() => rmSync(workDir, { recursive: true, force: true }))
 
+  it('blocks upstream model files and metadata before requesting or writing them', async () => {
+    const url = 'https://releases.cherry-ai.com/model'
+    const dest = path.join(workDir, 'weights.onnx')
+    const options = { sha256: PAYLOAD_SHA256, signal: new AbortController().signal }
+    const message = 'Downloads from this release source are disabled'
+
+    await expect(streamToFileVerified(url, dest, options)).rejects.toThrow(message)
+    await expect(fetchTextVerified(url, options)).rejects.toThrow(message)
+    expect(net.fetch).not.toHaveBeenCalled()
+    expect(readdirSync(workDir)).toEqual([])
+  })
+
   it('writes the file once the digest matches, creating missing parent directories', async () => {
     vi.mocked(net.fetch).mockImplementation((async () => streamResponse(PAYLOAD)) as unknown as typeof net.fetch)
     const dest = path.join(workDir, 'nested', 'weights.onnx')

@@ -1,9 +1,10 @@
 import path from 'node:path'
 
-import { type Session, session } from 'electron'
+import type { Session } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { getDataSpaceSession } from '@main/core/window/dataSpaceSession'
 import type { CacheCleanupGroupResult, CacheCleanupSizeSnapshot } from '@shared/types/cacheCleanupIpc'
 import { HTML_ARTIFACT_PREVIEW_PARTITION } from '@shared/utils/htmlArtifact'
 
@@ -46,7 +47,7 @@ function getCleanupPaths() {
     // defaultSession: application.getPath('app.session'),
     defaultSession: getBusinessSession().storagePath ?? application.getPath('app.session'),
     // webviewSession: application.getPath('app.session.webview'),
-    webviewSession: session.fromPartition('persist:webview').storagePath ?? application.getPath('app.session.webview'),
+    webviewSession: getDataSpaceSession('persist:webview').storagePath ?? application.getPath('app.session.webview'),
     trace: application.getPath('feature.trace'),
     legacyTrace: application.getPath('v1.trace')
   }
@@ -74,11 +75,11 @@ export async function inspectNormalCache(): Promise<CacheCleanupSizeSnapshot> {
   const paths = getCleanupPaths()
   const sessions = [
     { item: 'default_session', root: paths.defaultSession, value: getBusinessSession() },
-    { item: 'webview_session', root: paths.webviewSession, value: session.fromPartition('persist:webview') }
+    { item: 'webview_session', root: paths.webviewSession, value: getDataSpaceSession('persist:webview') }
   ]
   const previewSession = {
     item: 'html_artifact_preview_session',
-    value: session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION)
+    value: getDataSpaceSession(HTML_ARTIFACT_PREVIEW_PARTITION)
   }
 
   const electronMeasurements = await Promise.all(
@@ -131,8 +132,8 @@ export async function clearNormalCache(): Promise<CacheCleanupGroupResult> {
   const [defaultSessionSteps, webviewSessionSteps, previewSessionSteps, traceStep, legacyTraceStep] = await Promise.all(
     [
       clearSessionNormalCache(getBusinessSession(), 'default_session'),
-      clearSessionNormalCache(session.fromPartition('persist:webview'), 'webview_session'),
-      clearSessionNormalCache(session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION), 'html_artifact_preview_session'),
+      clearSessionNormalCache(getDataSpaceSession('persist:webview'), 'webview_session'),
+      clearSessionNormalCache(getDataSpaceSession(HTML_ARTIFACT_PREVIEW_PARTITION), 'html_artifact_preview_session'),
       captureStep('trace', () => application.get('TraceStorageService').cleanLocalData()),
       removeCleanupTarget({ item: 'legacy_trace', path: paths.legacyTrace, kind: 'directory' })
     ]
@@ -152,12 +153,12 @@ export async function clearSiteData(): Promise<CacheCleanupGroupResult> {
       getBusinessSession().clearData({ dataTypes: ['cookies'], avoidClosingConnections: true })
     ),
     captureStep('webview_site_data', () =>
-      session.fromPartition('persist:webview').clearData({
+      getDataSpaceSession('persist:webview').clearData({
         dataTypes: ['cookies', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL']
       })
     ),
     captureStep('html_artifact_preview_site_data', () =>
-      session.fromPartition(HTML_ARTIFACT_PREVIEW_PARTITION).clearData({
+      getDataSpaceSession(HTML_ARTIFACT_PREVIEW_PARTITION).clearData({
         dataTypes: ['cookies', 'fileSystems', 'indexedDB', 'localStorage', 'serviceWorkers', 'webSQL']
       })
     )

@@ -227,9 +227,7 @@ describe('ORG_SERVER_BASE_URL', () => {
     const { authorizationUrl } = await manager.startLogin()
     const state = new URL(authorizationUrl).searchParams.get('state')
 
-    await manager.handleAuthCallback(
-      new URL('meacowork://auth/callback?code=forged-code&state=forged-state')
-    )
+    await manager.handleAuthCallback(new URL('meacowork://auth/callback?code=forged-code&state=forged-state'))
     await manager.handleAuthCallback(new URL(`meacowork://auth/callback?code=auth-code&state=${state}`))
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -327,9 +325,7 @@ describe('ORG_SERVER_BASE_URL', () => {
 
     const secondState = new URL(secondLogin.authorizationUrl).searchParams.get('state')
     expect(manager.getStatus().phase).toBe('authorizing')
-    await manager.handleAuthCallback(
-      new URL(`meacowork://auth/callback?code=auth-code&state=${secondState}`)
-    )
+    await manager.handleAuthCallback(new URL(`meacowork://auth/callback?code=auth-code&state=${secondState}`))
     expect(globalThis.fetch).toHaveBeenCalledTimes(2)
   })
 

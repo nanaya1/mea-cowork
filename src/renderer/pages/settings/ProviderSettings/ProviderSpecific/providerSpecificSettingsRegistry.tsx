@@ -4,13 +4,11 @@ import { isClaudeCodeProviderId } from '@shared/data/presets/claudeCode'
 import { isCodexProviderId } from '@shared/data/presets/codex'
 import { isGrokCliProviderId } from '@shared/data/presets/grokCli'
 import type { Provider } from '@shared/data/types/provider'
-import { isAwsBedrockProvider, isProviderSupportAuth, isVertexProvider, matchesPreset } from '@shared/utils/provider'
-import { SystemProviderIds } from '@shared/utils/systemProviderId'
+import { hasApiKeys, isAwsBedrockProvider, isVertexProvider, matchesPreset } from '@shared/utils/provider'
 
 import type { useProviderMeta } from '../hooks/providerSetting/useProviderMeta'
 
 const AwsBedrockSettings = lazy(() => import('./AwsBedrockSettings'))
-const CherryInOauth = lazy(() => import('./CherryInOauth'))
 const ClaudeCodeSettings = lazy(() => import('./ClaudeCodeSettings'))
 const DmxapiSettings = lazy(() => import('./DmxapiSettings'))
 const GithubCopilotSettings = lazy(() => import('./GithubCopilotSettings'))
@@ -39,13 +37,9 @@ export const PROVIDER_SPECIFIC_SETTINGS_REGISTRY: Record<ProviderSpecificPlaceme
   beforeAuth: [
     {
       key: 'oauth',
-      when: ({ provider }) => isProviderSupportAuth(provider),
+      when: ({ provider }) =>
+        ['silicon', '302ai', 'aionly', 'ppio', 'aihubmix', 'tokendance'].includes(provider.id) && hasApiKeys(provider),
       render: (providerId) => <ProviderOauth providerId={providerId} />
-    },
-    {
-      key: 'cherryin-oauth',
-      when: ({ provider }) => provider.id === SystemProviderIds.cherryin,
-      render: (providerId) => <CherryInOauth providerId={providerId} />
     },
     {
       key: 'ovms-settings',

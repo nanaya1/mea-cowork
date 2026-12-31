@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@main/ai/skills/externalSkillExports', () => ({ supportsExternalSkillExports: () => true }))
+
 const {
   appSetPathMock,
   bootConfigFlushMock,
@@ -34,7 +36,7 @@ const {
 }))
 
 let relocationState: Record<string, unknown>
-let restartFromWindow: (() => void) | undefined
+let restartFromWindow: (() => Promise<boolean>) | undefined
 const TASK_ID = '11111111-1111-4111-8111-111111111111'
 
 vi.mock('@application', () => ({
@@ -42,7 +44,7 @@ vi.mock('@application', () => ({
     getPath: (key: string, filename?: string) => {
       let root: unknown
       if (key === 'app.install') root = relocationState.installPath
-      else if (key === 'cherry.home') root = relocationState.cherryHome
+      else if (key === 'meacowork.home') root = relocationState.cherryHome
       else if (key in relocationState) root = relocationState[key]
       else root = path.join(String(relocationState.protectedRoot), key.replaceAll('.', '-'))
       return filename ? path.join(String(root), filename) : root
@@ -80,10 +82,31 @@ vi.mock('electron', () => ({
 
 const roots: string[] = []
 
+function prepareSkillExports() {
+  const root = makeRoot()
+  const source = path.join(root, 'source')
+  const target = path.join(root, 'target')
+  const relative = path.join('Data', 'Agents', '.claude', 'skills')
+  const sourceSkill = path.join(source, relative, 'owned')
+  const targetSkill = path.join(target, relative, 'owned')
+  const exports = path.join(root, 'home', '.agents', 'skills')
+  const exported = path.join(exports, 'owned')
+  fs.mkdirSync(sourceSkill, { recursive: true })
+  fs.writeFileSync(path.join(sourceSkill, 'SKILL.md'), '# original')
+  fs.mkdirSync(exports, { recursive: true })
+  fs.symlinkSync(sourceSkill, exported, process.platform === 'win32' ? 'junction' : 'dir')
+  relocationState['app.userdata'] = source
+  relocationState['feature.agents.claude.skills'] = path.join(source, relative)
+  relocationState['external.agents.skills'] = exports
+  relocationState['temp.user_data_relocation'] = pending(source, target)
+  return { root, source, target, sourceSkill, targetSkill, exports, exported }
+}
+
 const fsPromisesMocks = vi.hoisted(() => ({
   cp: vi.fn<typeof FsPromises.cp>(),
   statfs: vi.fn<typeof FsPromises.statfs>(),
-  symlink: vi.fn<typeof FsPromises.symlink>()
+  symlink: vi.fn<typeof FsPromises.symlink>(),
+  unlink: vi.fn<typeof FsPromises.unlink>()
 }))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -91,7 +114,8 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const overrides = {
     cp: fsPromisesMocks.cp,
     statfs: fsPromisesMocks.statfs,
-    symlink: fsPromisesMocks.symlink
+    symlink: fsPromisesMocks.symlink,
+    unlink: fsPromisesMocks.unlink
   }
   return { ...actual, ...overrides, default: { ...actual, ...overrides } }
 })
@@ -121,6 +145,7 @@ type FsPromisesOverrides = Partial<{
   cp: typeof FsPromises.cp
   statfs: typeof FsPromises.statfs
   symlink: typeof FsPromises.symlink
+  unlink: typeof FsPromises.unlink
 }>
 
 async function usePromises(overrides: FsPromisesOverrides = {}) {
@@ -128,6 +153,7 @@ async function usePromises(overrides: FsPromisesOverrides = {}) {
   fsPromisesMocks.cp.mockReset().mockImplementation(overrides.cp ?? actual.cp)
   fsPromisesMocks.statfs.mockReset().mockImplementation(overrides.statfs ?? actual.statfs)
   fsPromisesMocks.symlink.mockReset().mockImplementation(overrides.symlink ?? actual.symlink)
+  fsPromisesMocks.unlink.mockReset().mockImplementation(overrides.unlink ?? actual.unlink)
 }
 
 async function loadDomain() {
@@ -155,7 +181,7 @@ beforeEach(async () => {
   })
   windowHasWindowMock.mockReturnValue(true)
   windowIsUnavailableMock.mockReturnValue(false)
-  windowOpenMock.mockImplementation((options: { onRestart(): void }) => {
+  windowOpenMock.mockImplementation((options: { onRestart(): Promise<boolean> }) => {
     restartFromWindow = options.onRestart
     return {
       waitForReady: () => Promise.resolve(),
@@ -173,6 +199,137 @@ afterEach(() => {
 })
 
 describe('userDataRelocation execution', () => {
+  it('retargets owned skill exports during a copy without changing user-owned entries', async () => {
+    const fixture = prepareSkillExports()
+    const userSkill = path.join(fixture.root, 'user-skill')
+    const userLink = path.join(fixture.exports, 'user-link')
+    const userDirectory = path.join(fixture.exports, 'user-directory')
+    fs.mkdirSync(userSkill)
+    fs.writeFileSync(path.join(userSkill, 'SKILL.md'), '# user')
+    fs.symlinkSync(userSkill, userLink, process.platform === 'win32' ? 'junction' : 'dir')
+    fs.mkdirSync(userDirectory)
+    fs.writeFileSync(path.join(userDirectory, 'SKILL.md'), '# user directory')
+    const { runUserDataRelocation } = await loadDomain()
+
+    await runUserDataRelocation()
+
+    expectCommitted(fixture.target)
+    fs.writeFileSync(path.join(fixture.sourceSkill, 'SKILL.md'), '# retained old profile')
+    expect(fs.realpathSync(fixture.exported)).toBe(fs.realpathSync(fixture.targetSkill))
+    expect(fs.readFileSync(path.join(fixture.exported, 'SKILL.md'), 'utf8')).toBe('# original')
+    expect(fs.realpathSync(userLink)).toBe(fs.realpathSync(userSkill))
+    expect(fs.readFileSync(path.join(userDirectory, 'SKILL.md'), 'utf8')).toBe('# user directory')
+  })
+
+  it('restores skill exports to the retained source if committing the new profile fails', async () => {
+    const fixture = prepareSkillExports()
+    bootConfigPersistMock.mockImplementationOnce(() => {
+      throw new Error('commit failed')
+    })
+    const { runUserDataRelocation } = await loadDomain()
+
+    await runUserDataRelocation()
+
+    expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed', error: 'commit failed' })
+    expect(fs.existsSync(fixture.target)).toBe(false)
+    expect(fs.realpathSync(fixture.exported)).toBe(fs.realpathSync(fixture.sourceSkill))
+    expect(fs.readFileSync(path.join(fixture.exported, 'SKILL.md'), 'utf8')).toBe('# original')
+  })
+
+  it('restores an export when creating its relocated link fails', async () => {
+    const fixture = prepareSkillExports()
+    fsPromisesMocks.symlink.mockRejectedValueOnce(new Error('export denied'))
+    const { runUserDataRelocation } = await loadDomain()
+
+    await runUserDataRelocation()
+
+    expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed', error: 'export denied' })
+    expect(fs.existsSync(fixture.target)).toBe(false)
+    expect(fs.realpathSync(fixture.exported)).toBe(fs.realpathSync(fixture.sourceSkill))
+  })
+
+  it('preserves a partially retargeted profile until export restoration can succeed', async () => {
+    const fixture = prepareSkillExports()
+    const secondSource = path.join(path.dirname(fixture.sourceSkill), 'second')
+    const secondExport = path.join(fixture.exports, 'second')
+    fs.mkdirSync(secondSource)
+    fs.writeFileSync(path.join(secondSource, 'SKILL.md'), '# second')
+    fs.symlinkSync(secondSource, secondExport, process.platform === 'win32' ? 'junction' : 'dir')
+    const actual = await vi.importActual<typeof FsPromises>('node:fs/promises')
+    const permissionError = Object.assign(new Error('export directory is unwritable'), { code: 'EACCES' })
+    let denied = false
+    let relocatedExport: string | undefined
+    fsPromisesMocks.symlink.mockImplementation(async (target, entry, type) => {
+      await actual.symlink(target, entry, type)
+      if (String(target).startsWith(fixture.target + path.sep)) {
+        relocatedExport = String(entry)
+        denied = true
+      }
+    })
+    fsPromisesMocks.unlink.mockImplementation(async (entry) => {
+      if (denied) throw permissionError
+      await actual.unlink(entry)
+    })
+    const { runUserDataRelocation } = await loadDomain()
+
+    await runUserDataRelocation()
+
+    expectNotCommitted()
+    expect(relocationState['temp.user_data_relocation']).toMatchObject({
+      status: 'failed',
+      taskId: TASK_ID,
+      from: fixture.source,
+      to: fixture.target,
+      copy: true
+    })
+    expect(fs.existsSync(fixture.target)).toBe(true)
+    expect(JSON.parse(fs.readFileSync(path.join(fixture.target, '.meacowork-relocation-owner.json'), 'utf8'))).toEqual({
+      kind: 'meacowork-user-data-relocation',
+      taskId: TASK_ID
+    })
+    expect(relocatedExport).toBeDefined()
+    expect(fs.readFileSync(path.join(relocatedExport!, 'SKILL.md'), 'utf8')).toMatch(/^# (original|second)$/)
+
+    await restartFromWindow?.()
+    expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed', taskId: TASK_ID })
+    expect(fs.existsSync(fixture.target)).toBe(true)
+    expect(relaunchMock).not.toHaveBeenCalled()
+
+    await runUserDataRelocation()
+    denied = false
+    await restartFromWindow?.()
+
+    expect(relocationState['temp.user_data_relocation']).toBeNull()
+    expect(fs.existsSync(fixture.target)).toBe(false)
+    expect(fs.realpathSync(fixture.exported)).toBe(fs.realpathSync(fixture.sourceSkill))
+    expect(fs.realpathSync(secondExport)).toBe(fs.realpathSync(secondSource))
+    expect(relaunchMock).toHaveBeenCalledOnce()
+  })
+
+  it('restores exports from an interrupted promotion even when the next copy fails', async () => {
+    const fixture = prepareSkillExports()
+    fs.mkdirSync(fixture.targetSkill, { recursive: true })
+    fs.writeFileSync(path.join(fixture.targetSkill, 'SKILL.md'), '# interrupted')
+    fs.writeFileSync(
+      path.join(fixture.target, '.cherry-relocation-owner.json'),
+      JSON.stringify({
+        kind: 'cherry-studio-user-data-relocation',
+        taskId: TASK_ID
+      })
+    )
+    fs.unlinkSync(fixture.exported)
+    fs.symlinkSync(fixture.targetSkill, fixture.exported, process.platform === 'win32' ? 'junction' : 'dir')
+    fsPromisesMocks.cp.mockRejectedValueOnce(new Error('retry copy failed'))
+    const { runUserDataRelocation } = await loadDomain()
+
+    await runUserDataRelocation()
+
+    expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed', error: 'retry copy failed' })
+    expect(fs.existsSync(fixture.target)).toBe(false)
+    expect(fs.realpathSync(fixture.exported)).toBe(fs.realpathSync(fixture.sourceSkill))
+    expect(fs.readFileSync(path.join(fixture.exported, 'SKILL.md'), 'utf8')).toBe('# original')
+  })
+
   it('prepares a fresh temporary sessionData directory for a pending copy', async () => {
     const root = makeRoot()
     const source = path.join(root, 'source')
@@ -443,7 +600,7 @@ describe('userDataRelocation execution', () => {
     expect(updateProgressMock).toHaveBeenCalledWith(expect.objectContaining({ stage: 'completed' }))
   })
 
-  it('requires a 20 percent free-space margin before moving or creating the target', async () => {
+  it('rejects insufficient free space before moving or creating the target', async () => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
@@ -452,7 +609,7 @@ describe('userDataRelocation execution', () => {
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)
 
-    await usePromises({ statfs: vi.fn().mockResolvedValue({ bsize: 1, bavail: 4, blocks: 10 }) })
+    await usePromises({ statfs: vi.fn().mockResolvedValue({ bsize: 1, bavail: 3, blocks: 10 }) })
     const { runUserDataRelocation } = await loadDomain()
     await expect(runUserDataRelocation()).resolves.toBe('handled')
 
@@ -465,34 +622,39 @@ describe('userDataRelocation execution', () => {
     expect(bootConfigFlushMock).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps failed state until the recovery window explicitly continues on the old path', async () => {
-    const root = makeRoot()
-    const source = path.join(root, 'source')
-    const target = path.join(root, 'target')
-    fs.mkdirSync(source)
-    relocationState['app.userdata'] = source
-    relocationState['temp.user_data_relocation'] = {
-      status: 'failed',
-      taskId: TASK_ID,
-      from: source,
-      to: target,
-      copy: true,
-      error: 'copy failed',
-      failedAt: '2026-07-13T00:00:00.000Z'
+  it.each(['outside', 'inside'])(
+    'keeps failed state until continuing on the old path (%s target)',
+    async (location) => {
+      const root = makeRoot()
+      const source = path.join(root, 'source')
+      const target = path.join(location === 'inside' ? source : root, 'target')
+      fs.mkdirSync(source)
+      relocationState['app.userdata'] = source
+      relocationState['temp.user_data_relocation'] = {
+        status: 'failed',
+        taskId: TASK_ID,
+        from: source,
+        to: target,
+        copy: true,
+        error: 'copy failed',
+        failedAt: '2026-07-13T00:00:00.000Z'
+      }
+
+      const { runUserDataRelocation } = await loadDomain()
+      await expect(runUserDataRelocation()).resolves.toBe('handled')
+
+      expect(appSetPathMock).not.toHaveBeenCalled()
+      expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed' })
+      expect(updateProgressMock).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'failed', error: 'copy failed' })
+      )
+
+      await restartFromWindow?.()
+      expect(relocationState['temp.user_data_relocation']).toBeNull()
+      expect(bootConfigFlushMock).toHaveBeenCalledTimes(1)
+      expect(relaunchMock).toHaveBeenCalledTimes(1)
     }
-
-    const { runUserDataRelocation } = await loadDomain()
-    await expect(runUserDataRelocation()).resolves.toBe('handled')
-
-    expect(appSetPathMock).not.toHaveBeenCalled()
-    expect(relocationState['temp.user_data_relocation']).toMatchObject({ status: 'failed' })
-    expect(updateProgressMock).toHaveBeenCalledWith(expect.objectContaining({ stage: 'failed', error: 'copy failed' }))
-
-    restartFromWindow?.()
-    expect(relocationState['temp.user_data_relocation']).toBeNull()
-    expect(bootConfigFlushMock).toHaveBeenCalledTimes(1)
-    expect(relaunchMock).toHaveBeenCalledTimes(1)
-  })
+  )
 
   it('fails the relocation instead of crashing when the temporary sessionData cannot be prepared', async () => {
     const root = makeRoot()
@@ -530,6 +692,15 @@ describe('userDataRelocation execution', () => {
     const target = path.join(root, 'target')
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'data')
+    fs.writeFileSync(path.join(source, '.cherry-relocation-owner.json'), 'stale')
+    fs.writeFileSync(path.join(source, '.meacowork-relocation-owner.json'), 'stale')
+    const selections = '{"version":1,"kind":"account","serverInstanceId":"test","userId":"1"}'
+    fs.writeFileSync(path.join(source, 'personal-profile.json'), selections)
+    for (const profile of ['account-a', 'account-b']) {
+      const accountPath = path.join(source, 'PersonalProfiles', profile)
+      fs.mkdirSync(accountPath, { recursive: true })
+      fs.writeFileSync(path.join(accountPath, 'data.txt'), profile)
+    }
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)
     // Pre-existing mapping for another executable must survive the commit.
@@ -539,8 +710,12 @@ describe('userDataRelocation execution', () => {
     await expect(runUserDataRelocation()).resolves.toBe('handled')
 
     expect(fs.readFileSync(path.join(target, 'data.txt'), 'utf8')).toBe('data')
-    // expect(fs.existsSync(path.join(target, '.cherry-relocation-owner.json'))).toBe(false)
+    expect(fs.readFileSync(path.join(target, 'personal-profile.json'), 'utf8')).toBe(selections)
+    for (const profile of ['account-a', 'account-b']) {
+      expect(fs.readFileSync(path.join(target, 'PersonalProfiles', profile, 'data.txt'), 'utf8')).toBe(profile)
+    }
     expect(fs.existsSync(path.join(target, '.meacowork-relocation-owner.json'))).toBe(false)
+    expect(fs.existsSync(path.join(target, '.cherry-relocation-owner.json'))).toBe(false)
     expectCommitted(target, { '/other/exe': '/other/data' })
   })
 
@@ -583,12 +758,7 @@ describe('userDataRelocation execution', () => {
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target, false)
 
-    const { inspectUserDataRelocationTarget, runUserDataRelocation } = await loadDomain()
-
-    expect(inspectUserDataRelocationTarget(target)).toEqual({
-      valid: true,
-      targetEmpty: false
-    })
+    const { runUserDataRelocation } = await loadDomain()
     await expect(runUserDataRelocation()).resolves.toBe('handled')
 
     expect(fs.readFileSync(path.join(target, 'arbitrary-document.xlsx'), 'utf8')).toBe('existing file')
@@ -672,18 +842,19 @@ describe('userDataRelocation execution', () => {
     })
   })
 
-  it('resumes after a power loss by deleting a matching owned work tree only', async () => {
+  it.each([
+    ['meacowork', 'meacowork-user-data-relocation'],
+    ['cherry', 'meacowork-user-data-relocation'],
+    ['cherry', 'cherry-studio-user-data-relocation']
+  ])('resumes after a power loss with %s work paths and %s ownership', async (prefix, kind) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
-    const work = path.join(root, `.target.cherry-relocation-${TASK_ID}-work`)
+    const work = path.join(root, `.target.${prefix}-relocation-${TASK_ID}-work`)
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'data')
     fs.mkdirSync(work)
-    fs.writeFileSync(
-      path.join(work, '.cherry-relocation-owner.json'),
-      JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId: TASK_ID })
-    )
+    fs.writeFileSync(path.join(work, `.${prefix}-relocation-owner.json`), JSON.stringify({ kind, taskId: TASK_ID }))
     fs.writeFileSync(path.join(work, 'partial.txt'), 'partial')
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)
@@ -696,17 +867,41 @@ describe('userDataRelocation execution', () => {
     expectCommitted(target)
   })
 
-  it('recovers a power loss after promotion by removing only the owned promoted target', async () => {
+  it.each(['directories', 'markers'])('preserves conflicting relocation %s', async (conflict) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
+    const work = path.join(root, `.target.meacowork-relocation-${TASK_ID}-work`)
     const aside = path.join(root, `.target.cherry-relocation-${TASK_ID}-aside`)
+    fs.mkdirSync(source)
+    fs.mkdirSync(work)
+    const owner = JSON.stringify({ kind: 'meacowork-user-data-relocation', taskId: TASK_ID })
+    fs.writeFileSync(path.join(work, '.meacowork-relocation-owner.json'), owner)
+    if (conflict === 'directories') fs.mkdirSync(aside)
+    else fs.writeFileSync(path.join(work, '.cherry-relocation-owner.json'), owner)
+    relocationState['app.userdata'] = source
+    relocationState['temp.user_data_relocation'] = pending(source, target)
+    const { runUserDataRelocation } = await loadDomain()
+    await runUserDataRelocation()
+    expectNotCommitted()
+    expect(fs.readFileSync(path.join(work, '.meacowork-relocation-owner.json'), 'utf8')).toBe(owner)
+    if (conflict === 'directories') expect(fs.existsSync(aside)).toBe(true)
+  })
+
+  it.each(['meacowork', 'cherry'])('recovers an owned promoted target with %s paths', async (prefix) => {
+    const root = makeRoot()
+    const source = path.join(root, 'source')
+    const target = path.join(root, 'target')
+    const aside = path.join(root, `.target.${prefix}-relocation-${TASK_ID}-aside`)
     fs.mkdirSync(source)
     fs.writeFileSync(path.join(source, 'data.txt'), 'fresh')
     fs.mkdirSync(target)
     fs.writeFileSync(
-      path.join(target, '.cherry-relocation-owner.json'),
-      JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId: TASK_ID })
+      path.join(target, `.${prefix}-relocation-owner.json`),
+      JSON.stringify({
+        kind: prefix === 'cherry' ? 'cherry-studio-user-data-relocation' : 'meacowork-user-data-relocation',
+        taskId: TASK_ID
+      })
     )
     fs.writeFileSync(path.join(target, 'stale-promoted.txt'), 'stale')
     fs.mkdirSync(aside)
@@ -722,7 +917,12 @@ describe('userDataRelocation execution', () => {
     expectCommitted(target)
   })
 
-  it('never deletes an unowned target found beside an interrupted aside', async () => {
+  it.each([
+    undefined,
+    { kind: 'meacowork-user-data-relocation', taskId: 'other-task' },
+    { kind: 'cherry-studio-user-data-relocation', taskId: 'other-task' },
+    { kind: 'unknown', taskId: TASK_ID }
+  ])('never deletes an unowned target beside an interrupted aside with marker %j', async (marker) => {
     const root = makeRoot()
     const source = path.join(root, 'source')
     const target = path.join(root, 'target')
@@ -731,6 +931,7 @@ describe('userDataRelocation execution', () => {
     fs.mkdirSync(target)
     fs.mkdirSync(aside)
     fs.writeFileSync(path.join(target, 'existing.txt'), 'existing')
+    if (marker) fs.writeFileSync(path.join(target, '.cherry-relocation-owner.json'), JSON.stringify(marker))
     fs.writeFileSync(path.join(target, 'new-after-crash.txt'), 'preserve')
     relocationState['app.userdata'] = source
     relocationState['temp.user_data_relocation'] = pending(source, target)

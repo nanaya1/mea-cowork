@@ -4,11 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AppEventSchemas } from '@shared/ipc/schemas/app'
 
+const currentPayload: AppEventSchemas['app.updater.not_available'] = { isCurrent: true }
+
+const withheldPayload: AppEventSchemas['app.updater.not_available'] = { isCurrent: false }
+
 const mocks = vi.hoisted(() => ({
   appUpdateState: { manualCheck: false },
   handlers: new Map<string, (payload: unknown) => void>(),
+  ipcRequest: vi.fn(),
   loggerError: vi.fn(),
   notificationSend: vi.fn(),
+  popupConfirm: vi.fn(),
   popupInfo: vi.fn(),
   toastSuccess: vi.fn(),
   updateAppUpdateState: vi.fn(),
@@ -29,6 +35,7 @@ vi.mock('@renderer/hooks/useAppUpdateState', () => ({
 }))
 
 vi.mock('@renderer/ipc', () => ({
+  ipcApi: { request: mocks.ipcRequest },
   useIpcOn: (event: string, handler: (payload: unknown) => void) => {
     mocks.handlers.set(event, handler)
   }
@@ -39,7 +46,7 @@ vi.mock('@renderer/services/notification', () => ({
 }))
 
 vi.mock('@renderer/services/popup', () => ({
-  popup: { info: mocks.popupInfo }
+  popup: { confirm: mocks.popupConfirm, info: mocks.popupInfo }
 }))
 
 vi.mock('@renderer/services/toast', () => ({
@@ -91,27 +98,23 @@ describe('useAppUpdateHandler', () => {
     vi.clearAllMocks()
     mocks.handlers.clear()
     mocks.appUpdateState.manualCheck = false
+    mocks.popupConfirm.mockResolvedValue(false)
+    mocks.ipcRequest.mockResolvedValue(undefined)
   })
 
-  it('maps available and progress events to the update state and notification', () => {
+  it('updates download state without duplicating the main-owned version notification', () => {
     renderHook(() => useAppUpdateHandler())
 
     emit('app.updater.available', releaseInfo)
     emit('app.updater.download_progress', progress)
 
-    expect(mocks.notificationSend).toHaveBeenCalledWith({
-      id: 'notification-id',
-      type: 'info',
-      title: 'button.update_available',
-      message: 'button.update_available:2.1.0',
-      timestamp: expect.any(Number),
-      source: 'update'
-    })
+    expect(mocks.notificationSend).not.toHaveBeenCalled()
     expect(mocks.updateAppUpdateState).toHaveBeenNthCalledWith(1, {
       checking: false,
       downloading: true,
       info: releaseInfo,
-      available: true
+      available: true,
+      lastErrorKey: null
     })
     expect(mocks.updateAppUpdateState).toHaveBeenNthCalledWith(2, {
       downloading: false,
@@ -122,7 +125,7 @@ describe('useAppUpdateHandler', () => {
   it('uses the latest manual-check state to surface no-update and downloaded results', async () => {
     const { rerender } = renderHook(() => useAppUpdateHandler())
 
-    emit('app.updater.not_available', undefined)
+    emit('app.updater.not_available', currentPayload)
     emit('app.updater.downloaded', releaseInfo)
 
     expect(mocks.toastSuccess).not.toHaveBeenCalled()
@@ -131,7 +134,7 @@ describe('useAppUpdateHandler', () => {
     mocks.appUpdateState.manualCheck = true
     rerender()
 
-    emit('app.updater.not_available', undefined)
+    emit('app.updater.not_available', currentPayload)
     emit('app.updater.downloaded', releaseInfo)
 
     expect(mocks.toastSuccess).toHaveBeenCalledExactlyOnceWith('settings.about.updateNotAvailable')
@@ -139,8 +142,49 @@ describe('useAppUpdateHandler', () => {
     expect(mocks.updateAppUpdateState).toHaveBeenCalledWith({
       downloading: false,
       info: releaseInfo,
-      downloaded: true
+      downloaded: true,
+      lastErrorKey: null
     })
+  })
+
+  it('explains a withheld update without offering or opening an upstream download', async () => {
+    mocks.popupConfirm.mockResolvedValue(true)
+    mocks.appUpdateState.manualCheck = true
+    renderHook(() => useAppUpdateHandler())
+
+    emit('app.updater.not_available', withheldPayload)
+
+    expect(mocks.toastSuccess).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(mocks.popupInfo).toHaveBeenCalledExactlyOnceWith({
+        title: 'settings.about.updateError',
+        content: 'settings.about.updateNotPublished',
+        icon: null
+      })
+    )
+    expect(mocks.popupConfirm).not.toHaveBeenCalled()
+    expect(mocks.ipcRequest).not.toHaveBeenCalled()
+  })
+
+  it('stays silent about a withheld feed for background checks', () => {
+    renderHook(() => useAppUpdateHandler())
+
+    emit('app.updater.not_available', withheldPayload)
+
+    expect(mocks.toastSuccess).not.toHaveBeenCalled()
+    expect(mocks.popupConfirm).not.toHaveBeenCalled()
+    expect(mocks.popupInfo).not.toHaveBeenCalled()
+    expect(mocks.updateAppUpdateState).toHaveBeenCalledWith({ checking: false, manualCheck: false, lastErrorKey: null })
+  })
+
+  it('fails closed to the up-to-date toast on a version-skewed void payload', () => {
+    mocks.appUpdateState.manualCheck = true
+    renderHook(() => useAppUpdateHandler())
+
+    emit('app.updater.not_available', undefined as unknown as AppEventSchemas['app.updater.not_available'])
+
+    expect(mocks.toastSuccess).toHaveBeenCalledExactlyOnceWith('settings.about.updateNotAvailable')
+    expect(mocks.popupConfirm).not.toHaveBeenCalled()
   })
 
   it('always resets failures but only interrupts a manual check with an error popup', () => {
@@ -148,6 +192,11 @@ describe('useAppUpdateHandler', () => {
 
     emit('app.updater.error', new Error('background failure'))
     expect(mocks.popupInfo).not.toHaveBeenCalled()
+    expect(mocks.updateAppUpdateState).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        lastErrorKey: 'settings.about.updateError'
+      })
+    )
 
     mocks.appUpdateState.manualCheck = true
     rerender()
@@ -157,7 +206,8 @@ describe('useAppUpdateHandler', () => {
       checking: false,
       downloading: false,
       downloadProgress: 0,
-      manualCheck: false
+      manualCheck: false,
+      lastErrorKey: 'settings.about.updateError'
     })
     expect(mocks.popupInfo).toHaveBeenCalledExactlyOnceWith({
       title: 'settings.about.updateError',

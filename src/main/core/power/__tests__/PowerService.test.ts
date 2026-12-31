@@ -303,7 +303,7 @@ describe('PowerService', () => {
       expect(shutdownHandlerOn).toHaveBeenCalledWith('shutdown', expect.any(Function))
       // The block must actually be requested — otherwise the addon only observes the
       // event and does not hold the OS (the v1 gap this path now closes).
-      expect(blockShutdown).toHaveBeenCalledWith('MEA Cowork is finishing background work')
+      expect(blockShutdown).toHaveBeenCalledWith('雪浪工匠正在完成后台任务')
 
       const winCallback = shutdownHandlerOn.mock.calls[0][1] as () => Promise<void>
       await winCallback()
@@ -432,6 +432,21 @@ describe('PowerService', () => {
       await (service as any).onStop()
       expect(psbStop).toHaveBeenCalledTimes(1)
       expect(service.isPreventingSleep()).toBe(false)
+    })
+  })
+
+  describe('restart', () => {
+    it('keeps firing power events after a stop and a restart', async () => {
+      const service = new PowerService()
+      await service._doInit()
+      await service._doStop()
+      await service._doInit()
+      const spy = vi.fn()
+      service.onSuspend(spy)
+
+      fire('suspend')
+
+      expect(spy).toHaveBeenCalledTimes(1)
     })
   })
 })

@@ -9,7 +9,9 @@ export interface DetectedWindow {
 
 /** Init data handed to one overlay window. */
 export interface ScreenshotInitData {
-  /** `cherry-media://image/{id}` URL of this display's frozen capture. */
+  /** Whether this session has a consumer for its result. */
+  canSubmitResult?: boolean
+  /** `meacowork-media://image/{id}` URL of this display's frozen capture. */
   imageUrl: string
   /** Id of the same entry, so region requests can name it without re-parsing the URL. */
   mediaId: string

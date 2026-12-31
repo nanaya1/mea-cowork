@@ -19,7 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Scrollbar
+  ScrollArea
 } from '@cherrystudio/ui'
 import type { DoctorController } from '@renderer/hooks/doctor'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
@@ -241,22 +241,29 @@ function DoctorCheckEvidence({
                   />
                 ))}
               </dl>
-              {sensitiveEvidence.length > 0 && !isEvidenceRevealed ? (
+              {sensitiveEvidence.length > 0 ? (
                 <Dialog
                   open={isConfirming}
                   onOpenChange={(open) => {
                     if (!open && isConfirming) controller.cancelConfirmation()
                   }}>
-                  <DialogTrigger asChild>
-                    <Button
-                      variant="link"
-                      className="mt-2 h-auto px-0 py-0 text-xs"
-                      disabled={controller.isInteracting}
-                      onClick={() => controller.requestEvidence(row.id)}>
-                      {t('settings.doctor.actions.show_details')}
-                    </Button>
-                  </DialogTrigger>
+                  {!isEvidenceRevealed ? (
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="link"
+                        className="mt-2 h-auto px-0 py-0 text-xs"
+                        disabled={controller.isInteracting}
+                        onClick={() => controller.requestEvidence(row.id)}>
+                        {t('settings.doctor.actions.show_details')}
+                      </Button>
+                    </DialogTrigger>
+                  ) : null}
                   <DialogContent
+                    onCloseAutoFocus={(event) => {
+                      if (!isEvidenceRevealed) return
+                      event.preventDefault()
+                      sensitiveEvidenceRef.current?.focus()
+                    }}
                     aria-describedby={undefined}
                     closeOnOverlayClick={false}
                     showCloseButton={false}
@@ -431,9 +438,9 @@ function ConfirmationPanel({
 
   return (
     <div ref={focusRef} tabIndex={-1} className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]">
-      <Scrollbar className="min-h-0 px-6 py-4">
+      <ScrollArea contentProps={{ className: 'px-6 py-4' }} className="min-h-0">
         <Alert type="warning" showIcon message={title} description={description} />
-      </Scrollbar>
+      </ScrollArea>
       <DialogFooter className="border-t border-border px-6 py-4">
         <Button variant="outline" onClick={onCancel}>
           {t('common.cancel')}
@@ -459,6 +466,8 @@ function actionLabel(
     }
     case 'navigate':
       return t(DOCTOR_NAVIGATION_LABEL_KEYS[action.target])
+    case 'personal_login':
+      return t('settings.provider.org_service.login')
     case 'open_path':
       return t('settings.doctor.actions.open_path')
     case 'open_external':
@@ -466,7 +475,7 @@ function actionLabel(
     case 'relaunch':
       return t('settings.doctor.actions.relaunch')
     case 'report':
-      return t('settings.doctor.actions.report_problem')
+      return t('settings.doctor.panels.export')
     default:
       return assertNever(action)
   }

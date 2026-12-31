@@ -58,7 +58,7 @@ describe('useBuiltinMiniApps', () => {
     const { result } = renderHook(() => useBuiltinMiniApps([], 'en'))
 
     // `resources/` has no URL of its own from the renderer, and the per-app
-    // `cherry-miniapp://` origin does not exist until the app is installed (§10.4).
+    // `meacowork-miniapp://` origin does not exist until the app is installed (§10.4).
     expect(result.current[0].iconUrl).toBe(
       'file:///opt/cherry/resources/builtin-mini-apps/com.cherrystudio.miniapp.notes/icon.webp'
     )

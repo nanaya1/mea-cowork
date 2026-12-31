@@ -1,0 +1,5 @@
+# Bilingual-pair consistency record (docs/dev/i18n/README.md).
+# After editing either side, update its counterpart and re-record with:
+#   pnpm docs:check-pairing --write .agents/notes/proposed/feature/2026-12-06-personal-display-name.md
+2026-12-06-personal-display-name.md: 353417a536baf70e1852a796621ea52f41c9cc6a
+2026-12-06-personal-display-name.zh.md: ed15e33056dedbc59b06cc9d085cabcb6ba2f47a

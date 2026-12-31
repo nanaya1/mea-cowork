@@ -52,7 +52,6 @@ const renderWebview = (props: {
       kind={props.kind}
       onSetRefCallback={vi.fn()}
       onLoadedCallback={vi.fn()}
-      onNavigateCallback={vi.fn()}
       onFocusChange={props.onFocusChange}
     />
   )
@@ -126,7 +125,6 @@ describe('WebviewContainer', () => {
         kind="site"
         onSetRefCallback={vi.fn()}
         onLoadedCallback={onLoaded}
-        onNavigateCallback={vi.fn()}
       />
     )
     const webview = container.querySelector('webview')
@@ -152,7 +150,6 @@ describe('WebviewContainer', () => {
         kind="site"
         onSetRefCallback={vi.fn()}
         onLoadedCallback={onLoaded}
-        onNavigateCallback={vi.fn()}
       />
     )
     const webview = container.querySelector('webview')
@@ -176,7 +173,6 @@ describe('WebviewContainer', () => {
         kind="site"
         onSetRefCallback={vi.fn()}
         onLoadedCallback={onLoaded}
-        onNavigateCallback={vi.fn()}
       />
     )
     const webview = container.querySelector('webview')
@@ -200,7 +196,6 @@ describe('WebviewContainer', () => {
         kind="site"
         onSetRefCallback={vi.fn()}
         onLoadedCallback={onLoaded}
-        onNavigateCallback={vi.fn()}
       />
     )
     const webview = container.querySelector('webview')
@@ -285,18 +280,42 @@ describe('WebviewContainer', () => {
 })
 
 describe('WebviewContainer partitioning', () => {
-  it('keeps site mini apps on the shared partition with no preload', async () => {
-    const wv = await webviewIn(renderWebview({ appid: 'google', url: 'https://google.com', kind: 'site' }))
-    expect(wv.getAttribute('partition')).toBe('persist:webview')
-    expect(wv.getAttribute('preload')).toBeNull()
+  it('uses a separate toolbox partition without popups or preload', async () => {
+    const view = await webviewIn(renderWebview({ appid: 'toolbox-demo', kind: 'site' }))
+    expect(view.getAttribute('partition')).toBe('toolbox:demo')
+    expect(view.hasAttribute('allowpopups')).toBe(false)
+    expect(view.hasAttribute('preload')).toBe(false)
+  })
+  it('loads a new toolbox login page when the callback only differs in its query', async () => {
+    const props = {
+      appid: 'toolbox-demo',
+      kind: 'site' as const,
+      onSetRefCallback: vi.fn(),
+      onLoadedCallback: vi.fn()
+    }
+    const callback = 'https://tools.test/callback?cowork_ticket='
+    const view = render(<WebviewContainer {...props} url={callback + 'first'} />)
+    const initial = await webviewIn(view.container)
+    view.rerender(<WebviewContainer {...props} url={callback + 'second'} />)
+    const next = await webviewIn(view.container)
+    expect(next).not.toBe(initial)
+    expect(next).toHaveAttribute('src', callback + 'second')
+  })
+
+  it('shares the persistent website partition across tabs with no preload', async () => {
+    const first = await webviewIn(renderWebview({ appid: 'google', url: 'https://google.com', kind: 'site' }))
+    const duplicate = await webviewIn(renderWebview({ appid: 'google', url: 'https://google.com', kind: 'site' }))
+    expect(first.getAttribute('partition')).toBe('persist:webview')
+    expect(duplicate.getAttribute('partition')).toBe(first.getAttribute('partition'))
+    expect(first.getAttribute('preload')).toBeNull()
   })
 
   it('gives each local app its own partition', async () => {
     const a = await webviewIn(
-      renderWebview({ appid: 'com.example.a', url: 'cherry-miniapp://com.example.a/index.html', kind: 'app' })
+      renderWebview({ appid: 'com.example.a', url: 'meacowork-miniapp://com.example.a/index.html', kind: 'app' })
     )
     const b = await webviewIn(
-      renderWebview({ appid: 'com.example.b', url: 'cherry-miniapp://com.example.b/index.html', kind: 'app' })
+      renderWebview({ appid: 'com.example.b', url: 'meacowork-miniapp://com.example.b/index.html', kind: 'app' })
     )
     expect(a.getAttribute('partition')).toBe('persist:miniapp:com.example.a')
     expect(b.getAttribute('partition')).not.toBe(a.getAttribute('partition'))
@@ -304,7 +323,7 @@ describe('WebviewContainer partitioning', () => {
 
   it('never sets a preload attribute — main imposes it', async () => {
     const wv = await webviewIn(
-      renderWebview({ appid: 'com.example.a', url: 'cherry-miniapp://com.example.a/index.html', kind: 'app' })
+      renderWebview({ appid: 'com.example.a', url: 'meacowork-miniapp://com.example.a/index.html', kind: 'app' })
     )
     // The renderer sets NO preload — main imposes it on the webPreferences side.
     // A renderer that names one is refused outright by `applyMiniAppWebviewPolicy`.
@@ -313,7 +332,7 @@ describe('WebviewContainer partitioning', () => {
 
   it('never enables popups for a local app', async () => {
     const wv = await webviewIn(
-      renderWebview({ appid: 'com.example.a', url: 'cherry-miniapp://com.example.a/index.html', kind: 'app' })
+      renderWebview({ appid: 'com.example.a', url: 'meacowork-miniapp://com.example.a/index.html', kind: 'app' })
     )
     expect(wv.getAttribute('allowpopups')).toBeNull()
   })
@@ -326,7 +345,7 @@ describe('WebviewContainer partitioning', () => {
       const wv = await webviewIn(
         renderWebview({
           appid: kind === 'app' ? 'com.example.a' : 'google',
-          url: kind === 'app' ? 'cherry-miniapp://com.example.a/index.html' : 'https://google.com',
+          url: kind === 'app' ? 'meacowork-miniapp://com.example.a/index.html' : 'https://google.com',
           kind
         })
       )
@@ -354,7 +373,7 @@ describe('WebviewContainer partition readiness', () => {
 
     const container = renderWebview({
       appid: 'com.example.a',
-      url: 'cherry-miniapp://com.example.a/index.html',
+      url: 'meacowork-miniapp://com.example.a/index.html',
       kind: 'app'
     })
 
@@ -366,11 +385,10 @@ describe('WebviewContainer partition readiness', () => {
     const props = {
       kind: 'app' as const,
       onSetRefCallback: vi.fn(),
-      onLoadedCallback: vi.fn(),
-      onNavigateCallback: vi.fn()
+      onLoadedCallback: vi.fn()
     }
     const view = render(
-      <WebviewContainer {...props} appid="com.example.a" url="cherry-miniapp://com.example.a/index.html" />
+      <WebviewContainer {...props} appid="com.example.a" url="meacowork-miniapp://com.example.a/index.html" />
     )
     await webviewIn(view.container)
     let resolve: () => void = () => {}
@@ -381,18 +399,20 @@ describe('WebviewContainer partition readiness', () => {
           })
         : Promise.resolve(undefined)
     )
-    view.rerender(<WebviewContainer {...props} appid="com.example.b" url="cherry-miniapp://com.example.b/index.html" />)
+    view.rerender(
+      <WebviewContainer {...props} appid="com.example.b" url="meacowork-miniapp://com.example.b/index.html" />
+    )
     expect(view.container.querySelector('webview')).toBeNull()
     await act(async () => resolve())
     const guest = await webviewIn(view.container)
     expect(guest).toHaveAttribute('partition', 'persist:miniapp:com.example.b')
-    expect(guest).toHaveAttribute('src', 'cherry-miniapp://com.example.b/index.html')
+    expect(guest).toHaveAttribute('src', 'meacowork-miniapp://com.example.b/index.html')
   })
 
   it('mounts it once prepare resolves', async () => {
     const container = renderWebview({
       appid: 'com.example.a',
-      url: 'cherry-miniapp://com.example.a/index.html',
+      url: 'meacowork-miniapp://com.example.a/index.html',
       kind: 'app'
     })
 
@@ -404,9 +424,9 @@ describe('WebviewContainer partition readiness', () => {
     // The bug this guards: gating the mount without gating the init effect leaves a
     // webview that is attached, configured, and pointed at nothing.
     const wv = await webviewIn(
-      renderWebview({ appid: 'com.example.a', url: 'cherry-miniapp://com.example.a/index.html', kind: 'app' })
+      renderWebview({ appid: 'com.example.a', url: 'meacowork-miniapp://com.example.a/index.html', kind: 'app' })
     )
-    await waitFor(() => expect(wv.getAttribute('src')).toBe('cherry-miniapp://com.example.a/index.html'))
+    await waitFor(() => expect(wv.getAttribute('src')).toBe('meacowork-miniapp://com.example.a/index.html'))
   })
 
   it('mounts a site mini app without asking the main process at all', () => {
@@ -421,7 +441,7 @@ describe('WebviewContainer partition readiness', () => {
 
     const container = renderWebview({
       appid: 'com.example.a',
-      url: 'cherry-miniapp://com.example.a/index.html',
+      url: 'meacowork-miniapp://com.example.a/index.html',
       kind: 'app'
     })
 
@@ -442,7 +462,7 @@ describe('WebviewContainer update check on open', () => {
 
     const container = renderWebview({
       appid: 'com.example.mygame',
-      url: 'cherry-miniapp://com.example.mygame/index.html',
+      url: 'meacowork-miniapp://com.example.mygame/index.html',
       kind: 'app'
     })
 
@@ -462,7 +482,7 @@ describe('WebviewContainer update check on open', () => {
 
     const container = renderWebview({
       appid: 'com.example.mygame',
-      url: 'cherry-miniapp://com.example.mygame/index.html',
+      url: 'meacowork-miniapp://com.example.mygame/index.html',
       kind: 'app'
     })
 

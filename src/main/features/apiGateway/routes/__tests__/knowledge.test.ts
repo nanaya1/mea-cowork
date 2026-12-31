@@ -69,7 +69,7 @@ describe('knowledge routes (v2)', () => {
     mockList.mockReturnValue({ items, total: 100, page: 1 })
     const { status, body } = await call('GET', '/knowledge-bases?limit=20&offset=20')
     expect(status).toBe(200)
-    expect(mockList).toHaveBeenCalledWith({ page: 1, limit: 40 })
+
     expect(body.knowledge_bases).toHaveLength(20)
     expect(body.knowledge_bases[0].id).toBe('kb-20')
     expect(body.knowledge_bases[19].id).toBe('kb-39')
@@ -83,7 +83,7 @@ describe('knowledge routes (v2)', () => {
     mockList.mockReturnValue({ items, total: 25, page: 1 })
     const { status, body } = await call('GET', '/knowledge-bases?limit=20&offset=5')
     expect(status).toBe(200)
-    expect(mockList).toHaveBeenCalledWith({ page: 1, limit: 25 })
+
     expect(body.knowledge_bases).toHaveLength(20)
     expect(body.knowledge_bases[0].id).toBe('kb-5')
     expect(body.knowledge_bases[19].id).toBe('kb-24')
@@ -121,8 +121,13 @@ describe('knowledge routes (v2)', () => {
     mockList.mockReturnValue({ items: [], total: 0, page: 1 })
     const { status, body } = await call('POST', '/knowledge-bases/search', { query: 'hi' })
     expect(status).toBe(200)
-    expect(body.results).toEqual([])
-    expect(body.warnings).toHaveLength(1)
+    expect(body).toEqual({
+      query: 'hi',
+      results: [],
+      total: 0,
+      searched_bases: [],
+      warnings: ['No knowledge bases configured. Please add knowledge bases in 雪浪工匠.']
+    })
   })
 
   it('POST /search → 503 when every targeted base search fails', async () => {

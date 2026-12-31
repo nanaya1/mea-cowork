@@ -12,10 +12,10 @@ export function deferWindowReveal(window: BrowserWindow): () => void {
 }
 
 /**
- * Require this process to be the primary Cherry Studio instance.
+ * Require this process to be the primary 雪浪工匠 instance.
  *
  * Claims Electron's single-instance lock via `app.requestSingleInstanceLock()`.
- * If another Cherry Studio process already holds the lock, this function
+ * If another 雪浪工匠 process already holds the lock, this function
  * logs the outcome, calls `application.quit()` to let the shared quit
  * machinery run, and then calls `process.exit(0)` as a belt-and-suspenders
  * terminator in case the Electron `quit` path is slow or blocked. Callers
@@ -37,7 +37,7 @@ export function deferWindowReveal(window: BrowserWindow): () => void {
  *     cannot copy/commit the same `temp.user_data_relocation`.
  *   - Does not depend on any lifecycle-managed service: `application.quit()`
  *     is the container's own top-level method, identical in spirit to
- *     how v2MigrationGate uses it on its fatal branches.
+ *     how legacyUpgradeGate uses it on its fatal branches.
  *
  * See core/preboot/README.md for the preboot membership criteria.
  */
@@ -65,7 +65,7 @@ export function requireSingleInstance(): void {
     return
   }
 
-  logger.info('Another Cherry Studio instance already holds the single-instance lock; exiting')
+  logger.info('Another 雪浪工匠 instance already holds the single-instance lock; exiting')
   application.quit()
   process.exit(0)
 }

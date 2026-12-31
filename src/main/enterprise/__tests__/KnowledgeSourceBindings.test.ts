@@ -25,8 +25,8 @@ it('分享和取消在真实外键约束下迁移助手与智能体引用，保�
   dbh.db
     .insert(knowledgeBaseTable)
     .values([
-      { id: 'local', name: '本机', status: 'completed', chunkSize: 1000, chunkOverlap: 100 },
-      { id: 'restored', name: '恢复', status: 'completed', chunkSize: 1000, chunkOverlap: 100 }
+      { id: 'local', orderKey: 'a0', name: '本机', status: 'completed', chunkSize: 1000, chunkOverlap: 100 },
+      { id: 'restored', orderKey: 'a1', name: '恢复', status: 'completed', chunkSize: 1000, chunkOverlap: 100 }
     ])
     .run()
   dbh.db

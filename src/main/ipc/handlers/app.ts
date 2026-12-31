@@ -6,28 +6,38 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 import { getProfileLaunchContext } from '@main/core/profiles'
+import { WindowType } from '@main/core/window/types'
 import { cacheCleanupService } from '@main/services/cacheCleanup'
-import { requestDataReset, requestV1Remigration } from '@main/services/dataReset'
+import { requestDataReset } from '@main/services/dataReset'
 import { inspectDataRootRelocationTarget, requestDataRootRelocation } from '@main/services/dataRootRelocation'
 import { requestDeviceDataReset } from '@main/services/profileDataReset'
+import { regionService } from '@main/services/RegionService'
 import {
   inspectUserDataRelocationTarget,
   RelocationValidationError,
   requestUserDataRelocation
 } from '@main/services/userDataRelocation'
+import { getAndroidDownloadUrl } from '@main/utils/mobileAppDownload'
 import { handleZoomFactor } from '@main/utils/zoom'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { appRequestSchemas } from '@shared/ipc/schemas/app'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
 export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
+  'app.mobile.get_android_download_url': async () => getAndroidDownloadUrl(() => regionService.getCountry()),
+  'app.client_update': async (input, { senderId }) => {
+    const manager = application.get('WindowManager')
+    const sender = senderId && manager.getWindow(senderId)
+    if (!sender || !manager.getWindowsByType(WindowType.Main).includes(sender)) throw Error('Main window required')
+    return (await import('@main/services/ClientUpdateService')).clientUpdateService.run(input)
+  },
   'app.get_info': async () => ({
     version: app.getVersion(),
     isPackaged: app.isPackaged,
     appPath: application.getPath('app.root'),
     homePath: application.getPath('sys.home'),
     notesPath: application.getPath('feature.notes.data'),
-    configPath: application.getPath('cherry.config'),
+    configPath: application.getPath('meacowork.config'),
     appDataPath: application.getPath('app.userdata'),
     resourcesPath: application.getPath('app.root.resources'),
     logsPath: loggerService.getLogsDir(),
@@ -98,11 +108,12 @@ export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
     if (!context) throw new IpcError('PROFILE_CONTEXT_REQUIRED', 'device reset requires an active profile')
     await requestDeviceDataReset(context)
   },
-  'app.migration_v2.rerun': async () => requestV1Remigration(),
   'app.updater.check_for_update': async () => {
     await application.get('AppUpdaterService').checkForUpdates()
   },
   'app.updater.release_notes.get': async () => application.get('AppUpdaterService').getReleaseHistory(),
+  'app.updater.upgrade_notes.get': async ({ targetVersion }) =>
+    application.get('AppUpdaterService').getUpgradeReleaseNotes(targetVersion),
   'app.updater.quit_and_install': async () => {
     application.get('AppUpdaterService').quitAndInstall()
   }

@@ -1,4 +1,5 @@
 import { caseDefinition } from '../../../scripts/cherry-regression-test/cases'
+import { KNOWLEDGE_MARKER } from '../../../scripts/e2e/fixtureMarkers'
 import { customAssistantName, ensureCustomAssistant } from './assistants'
 import { expect, test } from './fixture'
 import { EMBEDDING_PROVIDER, ensureEmbeddingProvider, ensureKnowledgeBase, knowledgeName } from './knowledge'
@@ -20,7 +21,7 @@ test(...caseDefinition('K-01'), async ({ app, mainWindow }) => {
       .getByRole('button', { name: /Search|Test|Send/ })
       .last()
       .click()
-    await expect(page.getByRole('dialog').last()).toContainText('CHERRY_KNOWLEDGE_58597', { timeout: 2 * 60_000 })
+    await expect(page.getByRole('dialog').last()).toContainText(KNOWLEDGE_MARKER, { timeout: 2 * 60_000 })
   })
 
   await test.step('Restart and verify the knowledge base persists', async () => {
@@ -59,7 +60,7 @@ test(...caseDefinition('K-01'), async ({ app, mainWindow }) => {
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
     }
-    const marker = page.getByText('CHERRY_KNOWLEDGE_58597', { exact: false }).last()
+    const marker = page.getByText(KNOWLEDGE_MARKER, { exact: false }).last()
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await sendQuestion()
       const visible = await marker

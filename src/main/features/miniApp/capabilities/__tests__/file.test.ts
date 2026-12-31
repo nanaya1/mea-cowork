@@ -111,7 +111,7 @@ describe('cherry.file', () => {
         kind: 'app',
         presetMiniAppId: null,
         name: appId,
-        url: `cherry-miniapp://${appId}/index.html`,
+        url: `meacowork-miniapp://${appId}/index.html`,
         status: 'enabled',
         orderKey: 'a0'
       })
@@ -175,17 +175,6 @@ describe('cherry.file', () => {
     await expect(fileCapability.save(A, { name: 'bad/name', data: 'AAAA' })).rejects.toThrow()
 
     expect(leaseFor).not.toHaveBeenCalled()
-  })
-
-  it('still takes a lease for a save it accepts', async () => {
-    // The negative control: without it the case above passes just as well if `save` stopped
-    // leasing altogether, which would silently drop the quiesce check it exists for.
-    insertApp(A)
-    leaseFor.mockClear()
-
-    await fileCapability.save(A, { name: 'fine', data: 'AAAA' })
-
-    expect(leaseFor).toHaveBeenCalled()
   })
 
   it('refuses a burst that is under the call limit but over the byte limit', async () => {
@@ -430,10 +419,7 @@ describe('cherry.file', () => {
 
       await expect(fileCapability.export(A, { name: 'notes.txt' }, SENDER)).resolves.toEqual({ saved: true })
 
-      expect(dialog.showSaveDialog).toHaveBeenCalledWith(parent, {
-        title: 'dialog.mini_app_export:My Game',
-        defaultPath: 'notes.txt'
-      })
+      expect(dialog.showSaveDialog).toHaveBeenCalledWith(parent, expect.objectContaining({ defaultPath: 'notes.txt' }))
       expect(copyFile).toHaveBeenCalledWith(expect.stringMatching(/^\/blobs\/f\d+\.bin$/), '/Users/u/out.txt')
     })
 

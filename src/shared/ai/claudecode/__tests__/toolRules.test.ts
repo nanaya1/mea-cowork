@@ -4,8 +4,7 @@ import {
   buildClaudeMcpToolName,
   type ClaudeToolDescriptor,
   matchesClaudeToolRule,
-  resolveClaudeToolAccess,
-  resolveClaudeToolInvocationAccess
+  resolveClaudeToolAccess
 } from '../toolRules'
 
 describe('Claude Code tool rules', () => {
@@ -49,6 +48,22 @@ describe('Claude Code tool rules', () => {
     expect(matchesClaudeToolRule('mcp__other__searchDocs', mcpSearch)).toBe(false)
   })
 
+  it('matches legacy server-name rules for the renamed builtin-tools server', () => {
+    const builtinSearch: ClaudeToolDescriptor = {
+      ...mcpSearch,
+      id: buildClaudeMcpToolName('meacowork-tools', 'web_search'),
+      name: 'web_search',
+      sourceId: 'builtin',
+      sourceName: 'meacowork-tools',
+      sourceToolName: 'web_search'
+    }
+    expect(matchesClaudeToolRule('mcp__meacowork-tools__web_search', builtinSearch)).toBe(true)
+    // Persisted rules from before the cherry-tools → meacowork-tools rename still match.
+    expect(matchesClaudeToolRule('mcp__cherry-tools__web_search', builtinSearch)).toBe(true)
+    expect(matchesClaudeToolRule('mcp__cherry-tools__*', builtinSearch)).toBe(true)
+    expect(matchesClaudeToolRule('mcp__other__web_search', builtinSearch)).toBe(false)
+  })
+
   it('lets source force-prompt override mode defaults', () => {
     expect(
       resolveClaudeToolAccess({ ...read, sourceApproval: 'prompt' }, { permissionMode: 'bypassPermissions' }).approval
@@ -66,28 +81,5 @@ describe('Claude Code tool rules', () => {
     expect(resolveClaudeToolAccess(read, { permissionMode: 'auto' }).approval).toBe('auto')
     expect(resolveClaudeToolAccess(edit, { permissionMode: 'auto' }).approval).toBe('prompt')
     expect(resolveClaudeToolAccess(webSearch, { permissionMode: 'auto' }).approval).toBe('prompt')
-  })
-
-  it('applies invocation-level acceptEdits Bash defaults', () => {
-    const bash: ClaudeToolDescriptor = {
-      id: 'Bash',
-      name: 'Bash',
-      origin: 'builtin'
-    }
-
-    expect(
-      resolveClaudeToolInvocationAccess(
-        bash,
-        { permissionMode: 'acceptEdits' },
-        { toolName: 'Bash', input: { command: 'mkdir tmp' } }
-      ).approval
-    ).toBe('auto')
-    expect(
-      resolveClaudeToolInvocationAccess(
-        bash,
-        { permissionMode: 'acceptEdits' },
-        { toolName: 'Bash', input: { command: 'curl example.com' } }
-      ).approval
-    ).toBe('prompt')
   })
 })

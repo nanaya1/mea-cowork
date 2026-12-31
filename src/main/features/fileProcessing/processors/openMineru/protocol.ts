@@ -1,6 +1,6 @@
-import { net } from 'electron'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 
-import { LegacyHealthSchema, V1HealthSchema } from './schemas'
+import { LegacyHealthSchema, TasksHealthSchema, V1HealthSchema } from './schemas'
 import type { OpenMineruConnection, OpenMineruProbeResult } from './types'
 
 export async function probeOpenMineru(
@@ -12,7 +12,7 @@ export async function probeOpenMineru(
 
   try {
     for (const protocol of ['v1', 'legacy'] as const) {
-      const response = await net.fetch(`${connection.apiHost}/${protocol === 'v1' ? 'v1/health' : 'health'}`, {
+      const response = await fetchFromDataSpace(`${connection.apiHost}/${protocol === 'v1' ? 'v1/health' : 'health'}`, {
         headers: connection.apiKey ? { Authorization: `Bearer ${connection.apiKey}` } : undefined,
         redirect: 'manual',
         credentials: 'omit',
@@ -29,6 +29,9 @@ export async function probeOpenMineru(
 
       const payload: unknown = await response.json().catch(() => undefined)
       probeSignal.throwIfAborted()
+      if (protocol === 'v1' && TasksHealthSchema.safeParse(payload).success) {
+        return { kind: 'supported', protocol: 'tasks' }
+      }
       const schema = protocol === 'v1' ? V1HealthSchema : LegacyHealthSchema
       return schema.safeParse(payload).success ? { kind: 'supported', protocol } : { kind: 'invalid-response' }
     }

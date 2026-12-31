@@ -53,6 +53,7 @@ function resolveLiveMainWindowId(): string | undefined {
  * reports ready via `navigation.protocol_dispatch_ready`.
  */
 const pendingTabAttachQueue: Tab[] = []
+let pendingNotificationId: string | undefined
 let isMainRendererReadyForTabAttach = false
 
 /**
@@ -66,6 +67,22 @@ export function markMainRendererReadyForTabAttach(senderId: string): void {
   if (application.get('WindowManager').getWindowType(senderId) !== WindowType.Main) return
   isMainRendererReadyForTabAttach = true
   flushPendingTabAttaches()
+  if (pendingNotificationId) {
+    const id = pendingNotificationId
+    pendingNotificationId = undefined
+    application.get('IpcApiService').send(senderId, 'notification.open', { id })
+  }
+}
+
+/** Release details must wait for the bell listener when the main renderer is cold or reloading. */
+export function openNotificationInMainWindow(id: string): void {
+  const windowId = resolveLiveMainWindowId()
+  if (windowId && isTabDeliveryReady(windowId)) {
+    application.get('IpcApiService').send(windowId, 'notification.open', { id })
+  } else {
+    pendingNotificationId = id
+  }
+  application.get('MainWindowService').showMainWindow()
 }
 
 /**
@@ -96,9 +113,8 @@ function flushPendingTabAttaches(): void {
  */
 function isTabDeliveryReady(windowId: string): boolean {
   if (!isMainRendererReadyForTabAttach) return false
-  const win = application.get('WindowManager').getWindow(windowId)
-  if (!win || win.isDestroyed()) return false
-  if (win.webContents.isLoadingMainFrame() || win.webContents.isCrashed()) {
+  const contents = application.get('WindowManager').getWindowContents(windowId)
+  if (!contents || contents.isLoadingMainFrame() || contents.isCrashed()) {
     isMainRendererReadyForTabAttach = false
     return false
   }

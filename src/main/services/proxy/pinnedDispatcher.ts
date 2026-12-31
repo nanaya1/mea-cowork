@@ -4,14 +4,16 @@ import { Agent, type Dispatcher, Pool, ProxyAgent } from 'undici'
 import type { ResolvedRemoteFetchUrl } from '@main/utils/remoteUrlSafety'
 
 import { ProxyBypassRuleMatcher } from './bypassRules'
-import { CHERRY_NODE_PROXY_BYPASS_RULES_ENV, CHERRY_NODE_PROXY_RULES_ENV, normalizeProxyBypassRules } from './proxyEnv'
+import { NODE_PROXY_BYPASS_RULES_ENV, NODE_PROXY_RULES_ENV, normalizeProxyBypassRules, proxyMarker } from './proxyEnv'
 import { normalizeProxyEndpoint } from './proxyRouting'
 
 /** Creates a request-owned dispatcher; the caller must destroy it after consuming the response. */
 export function createPinnedDispatcher(target: ResolvedRemoteFetchUrl): Dispatcher {
   const bypass = new ProxyBypassRuleMatcher()
-  bypass.updateByPassRules(normalizeProxyBypassRules(process.env[CHERRY_NODE_PROXY_BYPASS_RULES_ENV]))
-  const proxy = bypass.isByPass(target.url) ? null : normalizeProxyEndpoint(process.env[CHERRY_NODE_PROXY_RULES_ENV])
+  bypass.updateByPassRules(normalizeProxyBypassRules(proxyMarker(process.env, NODE_PROXY_BYPASS_RULES_ENV)))
+  const proxy = bypass.isByPass(target.url)
+    ? null
+    : normalizeProxyEndpoint(proxyMarker(process.env, NODE_PROXY_RULES_ENV))
 
   if (proxy?.kind === 'http') {
     const url = new URL(target.url)

@@ -1,12 +1,62 @@
+import { parse, stringify } from 'smol-toml'
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildCodexConfig,
   buildHermesEnvConfig,
   buildOpenCodeConfig,
   buildPiModelsConfig,
   buildPiSettingsConfig,
   buildQwenConfig
 } from '../builders'
+
+describe('buildCodexConfig token limits', () => {
+  const resolved = { baseUrl: 'https://example.test/v1', providerName: 'Example', model: 'large-model' }
+
+  it.each([1000000, 10000000, Number.MAX_SAFE_INTEGER])('writes metadata capacity %s losslessly', (capacity) => {
+    const existing = {
+      model_context_window: 800000,
+      model_auto_compact_token_limit: 900000,
+      user_key: 'keep',
+      model_providers: { user: { base_url: 'https://user.test' } }
+    }
+    const result = buildCodexConfig(existing, resolved, { contextWindow: capacity })
+    expect(parse(stringify(result)).model_context_window).toBe(capacity)
+    expect(result.model_auto_compact_token_limit).toBe(900000)
+    expect(result.user_key).toBe('keep')
+    expect(result.model_providers.user.base_url).toBe('https://user.test')
+    expect(existing.model_context_window).toBe(800000)
+  })
+
+  it.each([undefined, null, 0, -1, 1.5, '1000000', true, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    'falls back for invalid metadata %s',
+    (capacity) => {
+      const result = buildCodexConfig(
+        { model_context_window: 800000, model_auto_compact_token_limit: 900000 },
+        resolved,
+        { contextWindow: capacity }
+      )
+      expect(result.model_context_window).toBe(800000)
+      expect(result.model_auto_compact_token_limit).toBe(900000)
+      const fresh = buildCodexConfig({}, resolved, { contextWindow: capacity })
+      expect(fresh).not.toHaveProperty('model_context_window')
+      expect(fresh).not.toHaveProperty('model_auto_compact_token_limit')
+    }
+  )
+
+  it.each([0, -1, 1.5, '900000', true, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    'omits invalid existing limits %s independently',
+    (value) => {
+      const result = buildCodexConfig(
+        { model_context_window: value, model_auto_compact_token_limit: value },
+        resolved,
+        {}
+      )
+      expect(result).not.toHaveProperty('model_context_window')
+      expect(result).not.toHaveProperty('model_auto_compact_token_limit')
+    }
+  )
+})
 
 describe('buildOpenCodeConfig', () => {
   it('adds string provider headers', () => {
@@ -24,7 +74,7 @@ describe('buildOpenCodeConfig', () => {
       }
     )
 
-    expect(result.provider['cherry-DeepSeek'].options).toEqual({
+    expect(result.provider['meacowork-DeepSeek'].options).toEqual({
       apiKey: 'sk-test',
       baseURL: 'https://api.example.com/v1',
       headers: { 'X-Title': 'Cherry Studio' }
@@ -44,7 +94,7 @@ describe('buildOpenCodeConfig', () => {
       { contextWindow: 65536, maxOutputTokens: 8192 }
     )
 
-    expect(result.provider['cherry-DeepSeek'].models['deepseek-chat'].limit).toEqual({
+    expect(result.provider['meacowork-DeepSeek'].models['deepseek-chat'].limit).toEqual({
       context: 65536,
       output: 8192
     })
@@ -68,7 +118,7 @@ describe('buildQwenConfig', () => {
     expect(result.security).toEqual({ auth: { selectedType: 'openai' } })
     expect(Array.isArray(result.modelProviders)).toBe(false)
     expect(result.modelProviders.openai).toEqual([
-      { id: 'qwen-max', name: 'Qwen Max', baseUrl: 'https://example.com', envKey: 'CHERRY_QWEN_API_KEY' }
+      { id: 'qwen-max', name: 'Qwen Max', baseUrl: 'https://example.com', envKey: 'MEACOWORK_QWEN_API_KEY' }
     ])
   })
 
@@ -98,7 +148,7 @@ describe('Hermes config builders', () => {
       )
     ]).toEqual([
       ['USER_KEY', 'keep'],
-      ['CHERRY_HERMES_API_KEY', 'sk-secret']
+      ['MEACOWORK_HERMES_API_KEY', 'sk-secret']
     ])
   })
 })
@@ -123,7 +173,7 @@ describe('Pi config builders', () => {
         maxTokens: 8192,
         model: 'model-id',
         modelLabel: 'Model Label',
-        providerKey: 'cherry-example',
+        providerKey: 'meacowork-example',
         reasoning: true
       }
     )
@@ -132,7 +182,7 @@ describe('Pi config builders', () => {
       userTop: 'keep',
       providers: {
         user: { baseUrl: 'https://user.example' },
-        'cherry-example': {
+        'meacowork-example': {
           baseUrl: 'https://api.example.com/v1',
           api: 'openai-completions',
           apiKey: 'sk-test',
@@ -153,9 +203,9 @@ describe('Pi config builders', () => {
   })
 
   it('sets Pi defaults without dropping unrelated settings', () => {
-    expect(buildPiSettingsConfig({ theme: 'light' }, { providerKey: 'cherry-example', model: 'model-id' })).toEqual({
+    expect(buildPiSettingsConfig({ theme: 'light' }, { providerKey: 'meacowork-example', model: 'model-id' })).toEqual({
       theme: 'light',
-      defaultProvider: 'cherry-example',
+      defaultProvider: 'meacowork-example',
       defaultModel: 'model-id'
     })
   })

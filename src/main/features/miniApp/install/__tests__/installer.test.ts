@@ -129,7 +129,7 @@ describe('installMiniAppFromFile', () => {
     const app = await installMiniAppFromFile(await makePackage())
 
     expect(app).toMatchObject({ appId: APP_ID, kind: 'app', version: '1.0.0' })
-    expect(app.url).toBe(`cherry-miniapp://${APP_ID}/index.html`)
+    expect(app.url).toBe(`meacowork-miniapp://${APP_ID}/index.html`)
 
     const [install] = dbh.db.select().from(miniAppInstallationTable).all()
     expect(install).toMatchObject({ appId: APP_ID, version: '1.0.0', source: 'file' })
@@ -144,23 +144,15 @@ describe('installMiniAppFromFile', () => {
     ).toEqual(['storage.get', 'storage.set'])
   })
 
-  it('refuses a file package that claims the reserved namespace', async () => {
-    // Not "installs it without a badge": `appId` is the primary key, so one squatting
-    // install occupies the official id forever and the real package never gets in.
-    await expect(installMiniAppFromFile(await makePackage({ id: 'com.cherrystudio.miniapp.notes' }))).rejects.toThrow(
-      /reserved/i
-    )
-  })
-
-  it('accepts that same id from the builtin source', async () => {
-    // The control for the case above: it must fail on the PREFIX RULE, not on a
-    // malformed id. Without it a broken `makePackage` passes the negative for free.
-    const staging = await createStagingDir()
-    const manifest = await extractMiniAppArchive(await makePackage({ id: 'com.cherrystudio.miniapp.notes' }), staging)
-    await expect(installExtracted(manifest, staging, { source: 'builtin' })).resolves.toMatchObject({
-      appId: 'com.cherrystudio.miniapp.notes'
-    })
-  })
+  it.each(['com.meacowork.miniapp.notes', 'com.cherrystudio.miniapp.notes'])(
+    'accepts %s only as a builtin',
+    async (id) => {
+      await expect(installMiniAppFromFile(await makePackage({ id }))).rejects.toThrow(/reserved/i)
+      const staging = await createStagingDir()
+      const manifest = await extractMiniAppArchive(await makePackage({ id }), staging)
+      await expect(installExtracted(manifest, staging, { source: 'builtin' })).resolves.toMatchObject({ appId: id })
+    }
+  )
 
   it('refuses a builtin package outside the builtin prefix', async () => {
     const staging = await createStagingDir()
@@ -168,48 +160,26 @@ describe('installMiniAppFromFile', () => {
     await expect(installExtracted(manifest, staging, { source: 'builtin' })).rejects.toThrow(/must live under/i)
   })
 
-  it('refuses the reserved namespace when only the GLOBAL origin is official', async () => {
-    // The bypass: pair a dead official global address with an attacker CN mirror, and
-    // `sourceOrigin` still reads as official while the bytes came from the attacker.
+  it('has no trusted official distribution origin', () => {
+    expect(MINI_APP_OFFICIAL_ORIGINS).toEqual([])
+  })
+
+  it.each([
+    'com.meacowork.notes',
+    'com.cherrystudio.notes',
+    'com.meacowork.miniapp.notes',
+    'com.cherrystudio.miniapp.notes'
+  ])('rejects the former official origin for %s', async (id) => {
     const staging = await createStagingDir()
-    const manifest = await extractMiniAppArchive(await makePackage({ id: 'com.cherrystudio.miniapp.notes' }), staging)
+    const manifest = await extractMiniAppArchive(await makePackage({ id }), staging)
     await expect(
       installExtracted(manifest, staging, {
         source: 'url',
-        sourceUrl: `${MINI_APP_OFFICIAL_ORIGINS[0]}/notes/manifest.json`,
-        sourceOrigin: MINI_APP_OFFICIAL_ORIGINS[0],
-        sourceOriginCn: 'https://attacker.cn'
+        sourceUrl: 'https://cherryai.com/notes/manifest.json',
+        sourceOrigin: 'https://cherryai.com',
+        sourceOriginCn: id.includes('.miniapp.') ? 'https://mirror.example.com' : undefined
       })
     ).rejects.toThrow(/reserved/i)
-  })
-
-  it('accepts the reserved namespace when BOTH origins are official', async () => {
-    // The positive control. Without it the case above passes against an implementation
-    // that simply refuses every official-namespace url install.
-    const staging = await createStagingDir()
-    const manifest = await extractMiniAppArchive(await makePackage({ id: 'com.cherrystudio.miniapp.notes' }), staging)
-    await expect(
-      installExtracted(manifest, staging, {
-        source: 'url',
-        sourceUrl: `${MINI_APP_OFFICIAL_ORIGINS[0]}/notes/manifest.json`,
-        sourceOrigin: MINI_APP_OFFICIAL_ORIGINS[0],
-        sourceOriginCn: MINI_APP_OFFICIAL_ORIGINS.at(1) ?? MINI_APP_OFFICIAL_ORIGINS[0]
-      })
-    ).resolves.toMatchObject({ appId: 'com.cherrystudio.miniapp.notes' })
-  })
-
-  it('accepts the reserved namespace with only an official global origin pinned', async () => {
-    // No accelerator declared: "every pinned origin is official" must not read an absent
-    // mirror as a foreign one, or no official package could ship without a mirror.
-    const staging = await createStagingDir()
-    const manifest = await extractMiniAppArchive(await makePackage({ id: 'com.cherrystudio.miniapp.notes' }), staging)
-    await expect(
-      installExtracted(manifest, staging, {
-        source: 'url',
-        sourceUrl: `${MINI_APP_OFFICIAL_ORIGINS[0]}/notes/manifest.json`,
-        sourceOrigin: MINI_APP_OFFICIAL_ORIGINS[0]
-      })
-    ).resolves.toMatchObject({ appId: 'com.cherrystudio.miniapp.notes' })
   })
 
   it('grants every optional leaf by default, and only the ticked ones when told', async () => {

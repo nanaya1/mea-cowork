@@ -92,6 +92,7 @@ export function useResourceLibrary({
         name: a.name,
         description: a.description || '',
         avatar: a.emoji || '💬',
+        avatarSrc: a.avatarSrc,
         // Embedded by AssistantService.list through ModelService; null when the
         // bound model row was removed.
         model: a.modelName ?? undefined,
@@ -113,6 +114,7 @@ export function useResourceLibrary({
         name: a.name ?? '',
         description: getAgentDescriptionForDisplay(a, t),
         avatar: getAgentAvatarFromConfiguration(a.configuration),
+        avatarSrc: a.avatarSrc,
         model: a.modelName ?? undefined,
         createdAt: a.createdAt,
         updatedAt: a.updatedAt,
@@ -184,7 +186,12 @@ export function useResourceLibrary({
     if (!clientSideSkillSearch || !trimmedSearch) return items
     const query = trimmedSearch.toLocaleLowerCase()
     return items.filter((item) => {
-      const haystack = [item.name, item.description, ...(item.type === 'skill' ? item.raw.sourceTags : [])]
+      const haystack = [
+        item.name,
+        'name' in item.raw ? item.raw.name : '',
+        item.description,
+        ...('sourceTags' in item.raw ? item.raw.sourceTags : [])
+      ]
         .join(' ')
         .toLocaleLowerCase()
       return haystack.includes(query)

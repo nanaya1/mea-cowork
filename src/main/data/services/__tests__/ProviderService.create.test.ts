@@ -9,7 +9,7 @@ import { providerService } from '@data/services/ProviderService'
 import { ErrorCode } from '@shared/data/api/errors'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 
-// Stub the registry loader so the preset lookup returns a minimal CherryIN row
+// Stub the registry loader so the preset lookup returns a minimal MEA gateway row
 // (its gemini / OpenAI endpoints tagged `cherryin`) without reading the
 // shipped providers.json, whose path is mocked away in the test harness.
 vi.mock('@cherrystudio/provider-registry/node', () => {
@@ -17,7 +17,7 @@ vi.mock('@cherrystudio/provider-registry/node', () => {
     loadProviders() {
       return [
         {
-          id: 'cherryin',
+          id: 'xuelang',
           endpointConfigs: {
             'google-generate-content': { adapterFamily: 'cherryin', baseUrl: 'https://open.cherryin.net' },
             'openai-responses': { adapterFamily: 'cherryin', baseUrl: 'https://open.cherryin.net' },
@@ -50,7 +50,11 @@ describe('ProviderService.create — endpoint config overrides', () => {
     { providerId: 'github', presetProviderId: undefined },
     { providerId: 'github-copy', presetProviderId: 'github' },
     { providerId: 'yi', presetProviderId: undefined },
-    { providerId: 'yi-copy', presetProviderId: 'yi' }
+    { providerId: 'yi-copy', presetProviderId: 'yi' },
+    { providerId: 'hunyuan', presetProviderId: undefined },
+    { providerId: 'hunyuan-copy', presetProviderId: 'hunyuan' },
+    { providerId: 'tencent-cloud-ti', presetProviderId: undefined },
+    { providerId: 'tencent-cloud-ti-copy', presetProviderId: 'tencent-cloud-ti' }
   ])('rejects creation of a retired provider identity ($providerId)', ({ providerId, presetProviderId }) => {
     expect(() =>
       providerService.create({
@@ -61,25 +65,22 @@ describe('ProviderService.create — endpoint config overrides', () => {
     ).toThrowError(expect.objectContaining({ code: ErrorCode.INVALID_OPERATION }))
   })
 
-  it('resolves adapterFamily from the preset for a preset-derived instance (custom CherryIN host)', async () => {
-    // Mirrors the "add CherryIN instance" flow: user-entered baseUrls only, no
-    // adapterFamily. Without read-time resolution the gemini endpoint resolves
-    // to openai-compatible and image generation POSTs to /v1/images/generations.
+  it('resolves the shared adapter for a custom MEA gateway instance', async () => {
     const created = providerService.create({
       providerId: 'cherryin-express',
-      presetProviderId: 'cherryin',
+      presetProviderId: 'xuelang',
       name: 'CherryIn Express',
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
-        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://express-ent-admin.cherryin.ai' },
-        [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://express-ent-admin.cherryin.ai/v1beta' },
-        [ENDPOINT_TYPE.OPENAI_RESPONSES]: { baseUrl: 'https://express-ent-admin.cherryin.ai' }
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://relay.example' },
+        [ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]: { baseUrl: 'https://relay.example/v1beta' },
+        [ENDPOINT_TYPE.OPENAI_RESPONSES]: { baseUrl: 'https://relay.example' }
       }
     })
 
     // baseUrls are preserved; adapterFamily is derived.
     expect(created.endpointConfigs?.[ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]).toEqual({
-      baseUrl: 'https://express-ent-admin.cherryin.ai/v1beta',
+      baseUrl: 'https://relay.example/v1beta',
       adapterFamily: 'cherryin'
     })
     expect(created.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.adapterFamily).toBe('cherryin')
@@ -92,9 +93,38 @@ describe('ProviderService.create — endpoint config overrides', () => {
       .from(userProviderTable)
       .where(eq(userProviderTable.providerId, 'cherryin-express'))
     expect(row.endpointConfigs?.[ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]).toEqual({
-      baseUrl: 'https://express-ent-admin.cherryin.ai/v1beta'
+      baseUrl: 'https://relay.example/v1beta'
     })
     expect(row.defaultChatEndpoint).toBeNull()
+  })
+
+  it('rejects a blocked preset even with a new id', () => {
+    expect(() =>
+      providerService.create({ providerId: 'copy', name: 'Copy', presetProviderId: 'cherryin' })
+    ).toThrowError(expect.objectContaining({ code: ErrorCode.INVALID_OPERATION }))
+  })
+
+  it('keeps a legacy copy readable but rejects edits', async () => {
+    await dbh.db
+      .insert(userProviderTable)
+      .values({ providerId: 'old', presetProviderId: 'cherryin', name: 'Old', orderKey: 'a0' })
+    expect(() => providerService.update('old', { name: 'Changed' })).toThrowError(
+      expect.objectContaining({ code: ErrorCode.INVALID_OPERATION })
+    )
+    expect(providerService.getByProviderId('old').name).toBe('Old')
+  })
+
+  it('rejects blocked secondary endpoints on create and update without persisting the edit', () => {
+    const dto = { providerId: 'custom', name: 'Custom' }
+    const endpointConfigs = {
+      [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://example.com' },
+      [ENDPOINT_TYPE.OPENAI_RESPONSES]: { baseUrl: 'https://open.cherryin.net' }
+    }
+    const error = expect.objectContaining({ code: ErrorCode.INVALID_OPERATION })
+    expect(() => providerService.create({ ...dto, endpointConfigs })).toThrowError(error)
+    providerService.create(dto)
+    expect(() => providerService.update(dto.providerId, { name: 'Changed', endpointConfigs })).toThrowError(error)
+    expect(providerService.getByProviderId(dto.providerId).name).toBe(dto.name)
   })
 
   it('defaults endpoint families for a preset-less custom provider', async () => {

@@ -15,7 +15,7 @@ export function PrepareDiagnosticReportTool({ result }: { readonly result: Prepa
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success-subtle-foreground">
         <Check aria-hidden="true" size={16} strokeWidth={2} />
       </span>
-      <p className="min-w-0 flex-1 text-foreground text-sm">{t('agent.builtin.cherry_support.diagnostics.prepared')}</p>
+      <p className="min-w-0 flex-1 text-foreground text-sm">{t('settings.doctor.panel_descriptions.export')}</p>
       {openReport ? (
         <Button
           type="button"
@@ -24,7 +24,7 @@ export function PrepareDiagnosticReportTool({ result }: { readonly result: Prepa
           className="shrink-0"
           onClick={() => openReport(result.description)}>
           <FilePenLine aria-hidden="true" size={14} />
-          {t('agent.builtin.cherry_support.diagnostics.review')}
+          {t('settings.doctor.panels.export')}
         </Button>
       ) : null}
     </div>

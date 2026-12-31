@@ -16,7 +16,7 @@ import { loadInferenceEntries } from './inferenceEntryHarness'
  */
 const MODEL_REPO = 'test-org/test-embedding'
 const MODELSCOPE_REVISION = 'master'
-const NETWORK_TRIPWIRE = 'CHERRY_TEST_NETWORK_BLOCKED'
+const NETWORK_TRIPWIRE = 'MEACOWORK_TEST_NETWORK_BLOCKED'
 
 class BlockedDispatcher extends Dispatcher {
   override dispatch(): boolean {
@@ -112,7 +112,9 @@ describe('inference entry offline embedding', () => {
 
     const failure = await failureOf(embedding.embed({ modelDir, dtype: 'q8', texts: ['hello world'] }))
 
-    expect(failure).toContain(path.join(modelDir, 'onnx', 'model_quantized.onnx'))
+    expect(failure.replaceAll('\\', '/')).toContain(
+      path.join(modelDir, 'onnx', 'model_quantized.onnx').replaceAll('\\', '/')
+    )
     expect(failure).not.toContain(NETWORK_TRIPWIRE)
     expect(logs.join('\n')).not.toContain(NETWORK_TRIPWIRE)
   })
@@ -134,7 +136,9 @@ describe('inference entry offline embedding', () => {
 
     const failure = await failureOf(embedding.countTokens({ modelDir, dtype: 'q8', texts: ['hello'] }))
 
-    expect(failure).toContain(path.join(modelDir, 'onnx', 'model_quantized.onnx'))
+    expect(failure.replaceAll('\\', '/')).toContain(
+      path.join(modelDir, 'onnx', 'model_quantized.onnx').replaceAll('\\', '/')
+    )
     expect(failure).not.toContain(NETWORK_TRIPWIRE)
     expect(logs.join('\n')).not.toContain(NETWORK_TRIPWIRE)
   })

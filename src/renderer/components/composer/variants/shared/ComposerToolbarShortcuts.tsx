@@ -23,6 +23,8 @@ export interface ComposerToolbarCustomTool {
   label: string
   icon: ReactNode
   disabled?: boolean
+  /** When true, the pinned shortcut uses the same accent activation treatment as launcher tools. */
+  active?: boolean
   /** Places the tool first in the default customize-menu order while keeping it reorderable. */
   customizePlacement?: 'leading'
   /** Defaults to true for category shortcuts that need the unified panel. */
@@ -35,6 +37,13 @@ export interface ComposerToolbarCustomTool {
 interface ShortcutCandidate {
   id: string
   label: ReactNode | string
+  /**
+   * Text shown on the pinned-bar button when labels are enabled. Lives beside `label`
+   * so menu rows keep their stable name while a launcher reflects live state (e.g.
+   * the permission mode's current mode name).
+   */
+  toolbarLabel?: ReactNode | string
+  actionLabel: ReactNode | string
   icon: ReactNode
   customizePlacement?: 'leading'
   active: boolean
@@ -59,6 +68,8 @@ interface ShortcutCandidate {
 interface ComposerToolbarShortcutsProps {
   scope: ComposerToolScope
   pinnedIds: readonly string[]
+  /** Visible only in this composer, independent of the saved pin and customization order. */
+  temporaryId?: string
   onPinnedIdsChange: (next: string[]) => void
   onResetPinnedIds: () => void
   /** True when the pinned list already equals the default — disables the reset control. */
@@ -71,6 +82,8 @@ interface ComposerToolbarShortcutsProps {
   onlyPinnedIds?: readonly string[]
   hiddenPinnedIds?: readonly string[]
   showPinnedLabels?: boolean
+  /** Pinned ids that render a text label even when `showPinnedLabels` is off. */
+  labeledPinnedIds?: readonly string[]
   inputAdapter?: QuickPanelInputAdapter
   unifiedPanelControl?: ComposerUnifiedPanelControl
 }
@@ -125,6 +138,7 @@ const reconcileCustomizeOrder = (
 export const ComposerToolbarShortcuts = ({
   scope,
   pinnedIds,
+  temporaryId,
   onPinnedIdsChange,
   onResetPinnedIds,
   isDefault,
@@ -135,6 +149,7 @@ export const ComposerToolbarShortcuts = ({
   onlyPinnedIds,
   hiddenPinnedIds,
   showPinnedLabels = false,
+  labeledPinnedIds,
   inputAdapter,
   unifiedPanelControl
 }: ComposerToolbarShortcutsProps) => {
@@ -169,12 +184,14 @@ export const ComposerToolbarShortcuts = ({
       return {
         id: manifest.id,
         label: manifest.label,
+        actionLabel: manifest.label,
         icon: lastResolvedIconById.current.get(manifest.id) ?? manifest.icon,
         active: false,
         disabled: true,
         haspopup: opensPanel ? 'menu' : manifest.kind === 'dialog' ? 'dialog' : undefined,
         toggle: manifest.kind === 'command',
         resolved: false,
+        availableWithoutModel: manifest.availableWithoutModel,
         select: () => undefined
       }
     })
@@ -188,6 +205,8 @@ export const ComposerToolbarShortcuts = ({
       return {
         id: launcher.id,
         label,
+        toolbarLabel: launcher.label,
+        actionLabel: manifest?.kind === 'command' ? launcher.label : label,
         icon: launcher.icon,
         active: Boolean(launcher.active),
         disabled: Boolean(launcher.disabled) || (opensPanel && panelUnavailable),
@@ -196,6 +215,7 @@ export const ComposerToolbarShortcuts = ({
         haspopup: opensPanel ? 'menu' : kind === 'dialog' ? 'dialog' : undefined,
         toggle: kind === 'command',
         resolved: true,
+        availableWithoutModel: manifest?.availableWithoutModel,
         select: opensPanel
           ? () =>
               unifiedPanelControl?.open({
@@ -210,9 +230,10 @@ export const ComposerToolbarShortcuts = ({
       return {
         id: tool.id,
         label: tool.label,
+        actionLabel: tool.label,
         icon: tool.icon,
         customizePlacement: tool.customizePlacement,
-        active: false,
+        active: Boolean(tool.active),
         disabled: Boolean(tool.disabled) || (requiresPanel && panelUnavailable),
         haspopup: requiresPanel ? 'menu' : undefined,
         toggle: false,
@@ -244,10 +265,10 @@ export const ComposerToolbarShortcuts = ({
 
   // Unknown stale ids keep their row so reordering preserves them in the
   // preference; manifest-backed rows remain visible before runtime registration.
-  const pinnedRows = useMemo<CustomizeRow[]>(
-    () => pinnedIds.map((id) => ({ id, candidate: candidateById.get(id) })),
-    [candidateById, pinnedIds]
-  )
+  const pinnedRows = useMemo<CustomizeRow[]>(() => {
+    const ids = temporaryId && !pinnedIds.includes(temporaryId) ? [...pinnedIds, temporaryId] : pinnedIds
+    return ids.map((id) => ({ id, candidate: candidateById.get(id) }))
+  }, [candidateById, pinnedIds, temporaryId])
   const onlyPinnedIdSet = useMemo(() => (onlyPinnedIds ? new Set(onlyPinnedIds) : null), [onlyPinnedIds])
   const hiddenPinnedIdSet = useMemo(() => new Set(hiddenPinnedIds), [hiddenPinnedIds])
   const visiblePinnedRows = useMemo(
@@ -335,14 +356,21 @@ export const ComposerToolbarShortcuts = ({
     return {
       screenReaderInstructions: { draggable: t('chat.input.toolbar.drag.instructions') },
       announcements: {
-        onDragStart: ({ active }) => t('chat.input.toolbar.drag.picked_up', { name: nameOf(active.id) }),
-        onDragOver: ({ active, over }) =>
-          over ? t('chat.input.toolbar.drag.over', { name: nameOf(active.id), over: nameOf(over.id) }) : undefined,
-        onDragEnd: ({ active }) => t('chat.input.toolbar.drag.dropped', { name: nameOf(active.id) }),
-        onDragCancel: ({ active }) => t('chat.input.toolbar.drag.cancelled', { name: nameOf(active.id) })
+        onDragStart: ({ activeId }) => t('chat.input.toolbar.drag.picked_up', { name: nameOf(activeId) }),
+        onDragOver: ({ activeId, overId }) =>
+          overId !== null
+            ? t('chat.input.toolbar.drag.over', { name: nameOf(activeId), over: nameOf(overId) })
+            : undefined,
+        onDragEnd: ({ activeId }) => t('chat.input.toolbar.drag.dropped', { name: nameOf(activeId) }),
+        onDragCancel: ({ activeId }) => t('chat.input.toolbar.drag.cancelled', { name: nameOf(activeId) })
       }
     } satisfies ComponentProps<typeof ReorderableList<CustomizeRow>>['accessibility']
   }, [candidateById, t])
+
+  const showLabelsFor = useMemo(() => {
+    if (showPinnedLabels) return null
+    return labeledPinnedIds ? new Set(labeledPinnedIds) : null
+  }, [labeledPinnedIds, showPinnedLabels])
 
   return (
     <Popover open={customizeOpen} onOpenChange={onCustomizeOpenChange}>
@@ -355,21 +383,23 @@ export const ComposerToolbarShortcuts = ({
               shortcut.disabled && shortcut.disabledReason
                 ? shortcut.disabledReason
                 : (shortcut.tooltip ?? shortcut.label)
+            const showLabel = showPinnedLabels || (showLabelsFor?.has(shortcut.id) ?? false)
+            const buttonLabel = showLabel ? (shortcut.toolbarLabel ?? shortcut.label) : shortcut.label
             return (
               <Tooltip key={shortcut.id} content={tooltip} placement="top" isDisabled={blockedByMissingModel}>
                 <Button
                   type="button"
                   variant="ghost"
-                  size={showPinnedLabels ? 'sm' : 'icon-sm'}
+                  size={showLabel ? 'sm' : 'icon-sm'}
                   className={cn(
-                    showPinnedLabels
+                    showLabel
                       ? 'h-8 shrink-0 gap-1.5 rounded-lg border border-transparent bg-transparent px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-accent active:bg-accent disabled:bg-transparent disabled:text-foreground-disabled [&_svg]:text-muted-foreground hover:[&_svg]:text-foreground'
                       : COMPOSER_SEND_ACCESSORY_BUTTON_CLASS,
                     'disabled:pointer-events-none',
                     !shortcut.resolved && 'disabled:opacity-100',
                     shortcut.active && 'bg-accent'
                   )}
-                  aria-label={typeof shortcut.label === 'string' ? shortcut.label : undefined}
+                  aria-label={typeof shortcut.actionLabel === 'string' ? shortcut.actionLabel : undefined}
                   aria-haspopup={blockedByMissingModel ? undefined : shortcut.haspopup}
                   aria-pressed={
                     !blockedByMissingModel && shortcut.toggle && shortcut.resolved ? shortcut.active : undefined
@@ -380,7 +410,7 @@ export const ComposerToolbarShortcuts = ({
                   <span data-slot="composer-toolbar-icon" className={TOOLBAR_ICON_CLASS}>
                     {shortcut.icon}
                   </span>
-                  {showPinnedLabels ? <span className="max-w-40 truncate">{shortcut.label}</span> : null}
+                  {showLabel ? <span className="max-w-40 truncate">{buttonLabel}</span> : null}
                 </Button>
               </Tooltip>
             )
@@ -421,8 +451,6 @@ export const ComposerToolbarShortcuts = ({
                 <button
                   type="button"
                   ref={dragHandleProps?.ref}
-                  {...dragHandleProps?.attributes}
-                  {...dragHandleProps?.listeners}
                   data-dragging={dragging ? 'true' : 'false'}
                   aria-label={t('chat.input.toolbar.drag_handle', { name: label ?? '' })}
                   // touch-none: let the PointerSensor own touch gestures so a scroll doesn't

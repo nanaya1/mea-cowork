@@ -68,13 +68,15 @@ const DELIVERY: Record<string, Partial<Record<string, Delivery>>> = {
   // search_strategy to `agent_max` (provider-options), Responses appends the `web_extractor` tool via a
   // custom-fetch body transform (appendDashScopeWebExtractor) — the openai adapter drops unknown tool ids.
   dashscope: { 'web-search': { kind: 'provider-options' }, 'url-context': { kind: 'body-transform' } },
+  // web-search: enable_search body params on Chat (getWebSearchParams); the DeepSeek/GLM Responses
+  // lines ride the openai extension's bare web_search factory.
+  qwencloud: { 'web-search': { kind: 'provider-options' }, 'url-context': factories('anthropic') },
   // web_search marker via providerOptions, moved into `tools` by transformZhipuRequestBody.
   zhipu: { 'web-search': { kind: 'provider-options' } },
   // Formula-backed web-search tool injected by the moonshot extension factory.
   moonshot: { 'web-search': factories('moonshot') },
   'moonshot-global': { 'web-search': factories('moonshot') },
   poe: { 'web-search': { kind: 'provider-options' } },
-  cherryin: { 'web-search': { kind: 'gateway-mapped' }, 'url-context': { kind: 'gateway-mapped' } },
   'new-api': { 'web-search': { kind: 'gateway-mapped' }, 'url-context': { kind: 'gateway-mapped' } },
   // Native vendor endpoints behind `aihubmix.<vendor>` model provider strings.
   aihubmix: { 'web-search': { kind: 'gateway-mapped' }, 'url-context': { kind: 'gateway-mapped' } },
@@ -135,6 +137,12 @@ describe('registry serverTools declarations have a runtime delivery path', () =>
         endpointType: ENDPOINT_TYPE.ANTHROPIC_MESSAGES
       })
     ).toMatchObject({ webSearch: 'client' })
+  })
+
+  it('ships the enterprise gateway but no retired official presets', () => {
+    const ids = providers.map(({ id }) => id)
+    expect(ids).toContain('xuelang')
+    for (const id of ['cherryin', 'cherryai', 'cherryai-subscription']) expect(ids).not.toContain(id)
   })
 
   it('covers every declared (provider, tool) pair in the delivery table', () => {

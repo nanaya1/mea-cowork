@@ -42,6 +42,7 @@ export function projectRemoteKnowledgeBase(
 ): KnowledgeBaseListItem {
   return {
     id: base.id,
+    orderKey: base.id,
     name: base.name,
     groupId: null,
     dimensions: null,

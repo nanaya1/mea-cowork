@@ -1,19 +1,21 @@
 import fs from 'fs'
-import path from 'path'
 
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 
 import { application } from '@application'
+import { registerKnowledgeFunctions } from '@data/db/knowledgeFunctions'
 import { loggerService } from '@logger'
 import { DIAGNOSTICS_ENABLED, SLOW_THRESHOLD_MS } from '@main/core/diagnostics'
 import { BaseService, ErrorHandling, Injectable, Priority, ServicePhase } from '@main/core/lifecycle'
 import { Phase } from '@main/core/lifecycle'
+import { logFailure } from '@main/core/logger/logFailure'
 import { profileSwitchFence } from '@main/core/profiles'
+import { classifyDatabaseFailure } from '@main/data/failureFacts'
 
 import { applyMigrations } from './applyMigrations'
 import { checkpointTruncateAssert } from './restore/checkpoint'
-import { snapshotTo } from './restore/snapshot'
+import { snapshotReleasedEnterpriseDatabase, snapshotTo } from './restore/snapshot'
 import { seeders } from './seeding/seederRegistry'
 import { SeedRunner } from './seeding/SeedRunner'
 import type { DbOrTx, DbType } from './types'
@@ -40,25 +42,33 @@ const logger = loggerService.withContext('DbService')
 @Priority(10)
 @ErrorHandling('fail-fast')
 export class DbService extends BaseService {
-  private sqlite: Database.Database
-  private db: DbType
+  private sqlite!: Database.Database
+  private db!: DbType
   private pragmasConfigured = false
+  private initialized = false
 
-  constructor() {
-    super()
+  private openConnection(): void {
     try {
       this.ensureDatabaseIntegrity()
       // better-sqlite3 opens a bare filesystem path (not a file: URL) and keeps a single
       // persistent connection for the process lifetime, so the per-connection PRAGMAs set
       // once in configurePragmas() never need replaying.
       this.sqlite = new Database(application.getPath('app.database.file'))
+      registerKnowledgeFunctions(this.sqlite)
       this.db = drizzle({ client: this.sqlite, casing: 'snake_case' })
       if (DIAGNOSTICS_ENABLED) this.installSlowQueryProbe()
       logger.info('Database connection initialized', {
         dbPath: application.getPath('app.database.file')
       })
     } catch (error) {
-      logger.error('Failed to initialize database connection', error as Error)
+      logFailure(
+        logger,
+        'Failed to initialize database connection',
+        error,
+        'database.open',
+        classifyDatabaseFailure(error),
+        'error'
+      )
       throw new Error('Database initialization failed')
     }
   }
@@ -136,9 +146,11 @@ export class DbService extends BaseService {
    * Lifecycle: Initialize database with WAL mode, run migrations and seeds
    */
   protected onInit(): void {
+    this.openConnection()
     this.configurePragmas()
     this.migrateDb()
     new SeedRunner(this.db).runAll(seeders)
+    this.initialized = true
   }
 
   /**
@@ -165,7 +177,14 @@ export class DbService extends BaseService {
       this.pragmasConfigured = true
       logger.info('Database PRAGMAs configured (WAL, synchronous, foreign_keys, busy_timeout)')
     } catch (error) {
-      logger.warn('Failed to configure database PRAGMAs', error as Error)
+      logFailure(
+        logger,
+        'Failed to configure database PRAGMAs',
+        error,
+        'database.configure',
+        classifyDatabaseFailure(error),
+        'warn'
+      )
     }
   }
 
@@ -174,10 +193,22 @@ export class DbService extends BaseService {
    */
   private migrateDb(): void {
     try {
+      const snapshot = snapshotReleasedEnterpriseDatabase(
+        this.sqlite,
+        application.getPath('app.userdata', 'upgrade-backups')
+      )
+      if (snapshot) logger.info('Verified enterprise pre-upgrade database snapshot', { path: snapshot })
       applyMigrations(this.db, application.getPath('app.database.migrations'))
       logger.info('Database migration completed successfully')
     } catch (error) {
-      logger.error('Database migration failed', error as Error)
+      logFailure(
+        logger,
+        'Database migration failed',
+        error,
+        'database.migrate',
+        classifyDatabaseFailure(error),
+        'error'
+      )
       throw error
     }
   }
@@ -285,8 +316,12 @@ export class DbService extends BaseService {
    * commit the active pointer after an unclean database teardown.
    */
   public checkpointAndClose(): void {
-    checkpointTruncateAssert(this.sqlite)
-    this.sqlite.close()
+    if (!this.sqlite?.open) return
+    try {
+      if (this.initialized) checkpointTruncateAssert(this.sqlite)
+    } finally {
+      this.sqlite.close()
+    }
   }
 
   protected override onDestroy(): void {
@@ -295,32 +330,17 @@ export class DbService extends BaseService {
 
   /**
    * Ensure database file integrity before opening connection.
-   * Handles two scenarios that cause SQLITE_IOERR_SHORT_READ:
-   * 1. Main .db file is 0 bytes (corrupt) — remove so SQLite recreates it
-   * 2. Main .db file missing but orphaned -wal/-shm remain — SQLite attempts
-   *    WAL recovery against an empty file and fails
+   * Preserve an empty database or orphan recovery files for manual recovery.
    */
   private ensureDatabaseIntegrity(): void {
     const dbPath = application.getPath('app.database.file')
 
-    const dbExists = fs.existsSync(dbPath)
-
-    if (dbExists) {
-      const stats = fs.statSync(dbPath)
-      if (stats.size === 0) {
-        logger.warn('Database file is empty (0 bytes), removing')
-        fs.unlinkSync(dbPath)
-      } else {
-        return
-      }
+    if (fs.existsSync(dbPath)) {
+      if (fs.statSync(dbPath).size > 0) return
+      throw new Error('The existing database is empty. Restore or inspect the profile before starting.')
     }
-
-    for (const suffix of ['-wal', '-shm']) {
-      const auxPath = dbPath + suffix
-      if (fs.existsSync(auxPath)) {
-        logger.warn(`Removing orphaned auxiliary file: ${path.basename(auxPath)}`)
-        fs.unlinkSync(auxPath)
-      }
+    if (['-wal', '-shm', '-journal'].some((suffix) => fs.existsSync(dbPath + suffix))) {
+      throw new Error('Database recovery files exist without the main database. Preserve the profile for recovery.')
     }
   }
 }

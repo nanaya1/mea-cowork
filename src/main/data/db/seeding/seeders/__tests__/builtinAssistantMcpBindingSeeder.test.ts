@@ -7,7 +7,7 @@ import { appStateTable } from '@data/db/schemas/appState'
 import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { mcpServerTable } from '@data/db/schemas/mcpServer'
 import { BuiltinAssistantMcpBindingSeeder } from '@data/db/seeding/seeders/builtinAssistantMcpBindingSeeder'
-import { CherryAssistantSeeder } from '@data/db/seeding/seeders/cherryAssistantSeeder'
+import { BuiltinAssistantSeeder } from '@data/db/seeding/seeders/builtinAssistantSeeder'
 import { SeedRunner } from '@data/db/seeding/SeedRunner'
 import type { ISeeder } from '@data/db/types'
 
@@ -26,7 +26,7 @@ const testMcpSeeder: ISeeder = {
   }
 }
 
-const initialSeeders = () => [new CherryAssistantSeeder(), testMcpSeeder]
+const initialSeeders = () => [new BuiltinAssistantSeeder(), testMcpSeeder]
 
 describe('BuiltinAssistantMcpBindingSeeder', () => {
   const dbh = setupTestDatabase()
@@ -38,7 +38,10 @@ describe('BuiltinAssistantMcpBindingSeeder', () => {
       expect(dbh.db.select().from(agentMcpServerTable).all()).toEqual([])
       expect(dbh.db.select().from(appStateTable).all()).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ key: 'seed:cherryAssistant', value: { version: '5' } }),
+          expect.objectContaining({
+            key: 'seed:cherryAssistant',
+            value: { version: new BuiltinAssistantSeeder().version }
+          }),
           expect.objectContaining({ key: 'seed:testMcpRows', value: { version: '1' } })
         ])
       )

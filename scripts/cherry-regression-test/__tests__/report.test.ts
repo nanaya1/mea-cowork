@@ -48,17 +48,17 @@ describe('regression report gate', () => {
     )
 
     const markdown = renderMarkdown(run)
-    expect(markdown).toContain('# Cherry Studio End-to-End Regression Report')
+    expect(markdown).toContain('# End-to-End Regression Report')
     expect(markdown).toContain('> **Overall verdict: ⛔ Development tests blocked**')
     expect(markdown).toContain(
-      '| M-01 | Sign in to CherryIN and chat | ⛔ Blocked | Task did not finish before the final report | 0 |'
+      '| N-01 | Create and save a note | ⛔ Blocked | Task did not finish before the final report | 0 |'
     )
     expect(markdown).toContain('Task did not finish before the final report')
     expect(markdown).not.toMatch(/[\u3400-\u9fff]/)
     expect(renderJUnit(run)).not.toMatch(/[\u3400-\u9fff]/)
     expect(renderAggregateMarkdown(aggregateRuns([run]))).not.toMatch(/[\u3400-\u9fff]/)
     expect(renderJUnit(run)).toContain('<skipped message="Task did not finish before the final report"')
-    expect(renderJUnit(run)).toContain('classname="cherry-regression.executor" name="01-startup"><skipped')
+    expect(renderJUnit(run)).toContain('classname="meacowork-regression.executor" name="01-startup"><skipped')
   })
 
   it('keeps a missing branch matrix in the development verdict namespace', () => {
@@ -89,6 +89,7 @@ describe('regression report gate', () => {
       'Save failed | File is read-only'
     )
     const markdown = renderAggregateMarkdown(aggregateRuns([windows, macos]))
+    expect(markdown).toContain('# End-to-End Regression Summary')
     expect(markdown).toContain('| N-01 | Create and save a note | ✅ Passed | ❌ Failed |')
     expect(markdown).not.toContain('Note saved successfully')
     expect(markdown).not.toContain('Full results')
@@ -96,7 +97,7 @@ describe('regression report gate', () => {
     expect(markdown).toContain('`index.html`')
     expect(markdown).toContain('`evidence/macos`')
     expect(markdown).toContain('`evidence/windows`')
-    expect(markdown).not.toContain('| M-01 |')
+    expect(markdown).not.toContain('| APP-01 |')
     expect(renderAggregateMarkdown(aggregateRuns([macos]))).toContain(
       '| N-01 | Create and save a note | ✅ Passed | ⛔ Missing report |'
     )

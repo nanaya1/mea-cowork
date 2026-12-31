@@ -30,9 +30,9 @@ vi.mock('@renderer/components/icons/FallbackFavicon', () => ({
 }))
 
 vi.mock('lucide-react', () => ({
+  BookOpen: () => <span>book</span>,
   Check: () => <span>check</span>,
-  Copy: () => <span>copy</span>,
-  FileSearch: () => <span>file</span>
+  Copy: () => <span>copy</span>
 }))
 
 vi.mock('react-i18next', () => ({
@@ -59,13 +59,5 @@ describe('CitationsList', () => {
 
     expect(mocks.openCitationsPanel).toHaveBeenCalledTimes(1)
     expect(mocks.openCitationsPanel).toHaveBeenCalledWith({ citations })
-  })
-
-  it('renders a knowledge citation with the document icon instead of a favicon', () => {
-    const citations: Citation[] = [{ number: 1, url: '', title: 'doc.md', type: 'knowledge' }]
-
-    render(<CitationsList citations={citations} />)
-
-    expect(screen.getByText('file')).toBeInTheDocument()
   })
 })

@@ -13,6 +13,7 @@ import { useModelListSyncView } from './useModelListSyncView'
 
 interface ModelListSyncDrawerProps {
   open: boolean
+  bulkOnly?: boolean
   provider?: Provider
   allModels: Model[]
   localModels: readonly Model[]
@@ -33,6 +34,7 @@ interface ModelListSyncDrawerProps {
 
 export default function ModelListSyncDrawer({
   open,
+  bulkOnly = false,
   provider,
   allModels,
   localModels,
@@ -52,19 +54,20 @@ export default function ModelListSyncDrawer({
 }: ModelListSyncDrawerProps) {
   const { t } = useTranslation()
   const view = useModelListSyncView({ models: allModels, staleModelIds, resetKey: open })
+  const bulkModels = bulkOnly ? allModels : view.filteredModels
   const localModelIds = useMemo(() => new Set(localModels.map((model) => model.id)), [localModels])
   const removableModelIdSet = useMemo(() => new Set(removableModelIds), [removableModelIds])
   const defaultModelIdSet = useMemo(() => new Set(defaultModelIds), [defaultModelIds])
   const isAllFilteredInProvider = useMemo(
-    () => view.filteredModels.length > 0 && view.filteredModels.every((model) => localModelIds.has(model.id)),
-    [localModelIds, view.filteredModels]
+    () => bulkModels.length > 0 && bulkModels.every((model) => localModelIds.has(model.id)),
+    [localModelIds, bulkModels]
   )
   const removableFilteredModelIds = useMemo(
     () =>
-      view.filteredModels
+      bulkModels
         .filter((model) => localModelIds.has(model.id) && removableModelIdSet.has(model.id))
         .map((model) => model.id),
-    [localModelIds, removableModelIdSet, view.filteredModels]
+    [localModelIds, removableModelIdSet, bulkModels]
   )
   const busy = isLoading || isApplying
   const hasLoadError = Boolean(loadErrorMessage)

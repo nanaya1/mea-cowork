@@ -1,5 +1,3 @@
-import type { JSONValue } from 'ai'
-
 /**
  * Per-provider declaration of the NON-native vendor body params (the
  * `negative_prompt` / `quality` / … fields that ride in the request body).
@@ -14,6 +12,8 @@ import type { JSONValue } from 'ai'
  * {@link WireRegistration} (`dualOpenAI` / `passthrough`) + the adapter
  * (`buildVendorProviderOptions`).
  */
+import type { JSONValue } from 'ai'
+
 import type { CanonicalParamKey } from '@shared/data/types/model'
 
 import { normalizeAspectRatio } from '../../../utils/aiSdkNativeBindings'
@@ -58,13 +58,24 @@ export const DIFFUSION_WIRE_PROFILE: WireProfile = {
 }
 
 /**
- * OpenAI image family (gpt-image / dall-e / newapi / cherryin / azure / …).
+ * OpenAI image family (gpt-image / dall-e / meacowork / azure / …).
  * Reproduces `openaiImageBody` — the OpenAI image-body fields only; no `seed`
  * (OpenAI's own model rejects it, and aggregators that accept it keep their own
  * profile). Dual-keyed under `openai` + the provider id by the registry.
  */
 export const OPENAI_WIRE_PROFILE: WireProfile = {
-  forward: ['quality', 'background', 'moderation', 'style']
+  forward: ['quality', 'background', 'moderation', 'style', 'complexity'],
+  fields: {
+    outputFormat: { to: 'outputFormat' },
+    frameCount: {
+      contribute: (value, all): Record<string, JSONValue> =>
+        all.outputFormat === 'gif' ? { frameCount: value as JSONValue } : {}
+    },
+    frameDurationMs: {
+      contribute: (value, all): Record<string, JSONValue> =>
+        all.outputFormat === 'gif' ? { frameDurationMs: value as JSONValue } : {}
+    }
+  }
 }
 
 /**
@@ -241,15 +252,20 @@ export const WIRE_REGISTRY: Record<string, WireRegistration> = {
   // passthrough: CherryIn's own Google-image wrapper (@cherrystudio/ai-sdk-provider)
   // reads raw camelCase personGeneration/imageResolution off this key — those aren't
   // OPENAI_WIRE_PROFILE fields, so without passthrough they're silently dropped.
-  cherryin: { profile: OPENAI_WIRE_PROFILE, dualOpenAI: true, passthrough: true },
-  // The provider resolver upgrades cherryin's default chat endpoint to this variant
-  // (provider/config.ts), so 'cherryin-chat' — not 'cherryin' — is the id AiService
+  meacowork: { profile: OPENAI_WIRE_PROFILE, dualOpenAI: true, passthrough: true },
+  // The provider resolver upgrades meacowork's default chat endpoint to this variant
+  // (provider/config.ts), so 'meacowork-chat' — not 'meacowork' — is the id AiService
   // actually looks up for the common image-generation path. But the wrapper above
-  // reads providerOptions['cherryin'] (its own fixed internal key, independent of
-  // our providerId variant), so deliver under 'cherryin' here too — mirroring
+  // reads providerOptions['meacowork'] (its own fixed internal key, independent of
+  // our providerId variant), so deliver under 'meacowork' here too — mirroring
   // google-vertex → vertex below.
-  'cherryin-chat': { profile: OPENAI_WIRE_PROFILE, dualOpenAI: true, key: 'cherryin', passthrough: true },
-  newapi: { profile: OPENAI_WIRE_PROFILE, dualOpenAI: true },
+  'meacowork-chat': { profile: OPENAI_WIRE_PROFILE, dualOpenAI: true, key: 'meacowork', passthrough: true },
+  newapi: {
+    profile: {
+      forward: [...(OPENAI_WIRE_PROFILE.forward ?? []), ...(DIFFUSION_WIRE_PROFILE.forward ?? [])]
+    },
+    passthrough: true
+  },
   google: { profile: GOOGLE_WIRE_PROFILE },
   // Vertex reuses the google body but delivers under `vertex` (the key the
   // @ai-sdk/google-vertex image model reads), NOT the `google-vertex` provider id.

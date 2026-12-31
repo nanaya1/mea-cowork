@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import type * as NodePath from 'node:path'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import {
+  dedupePathSegments,
   getBinaryIsolatedHomeEnv,
   getBinarySearchDirs,
   getBinaryShimsDir,
@@ -9,20 +12,24 @@ import {
   mergePathSuffixes
 } from '../binaryEnv'
 
-// Real `node:path` (posix on CI) — the dedup's canonicalization runs against
-// the actual normalize()/delimiter, not an identity stub. Windows case-folding
-// is covered separately in binaryEnv.windows.test.ts.
+// These fixtures model a POSIX tool installation independently of the host OS.
+vi.mock('path', async () => {
+  const actual = await vi.importActual<typeof NodePath>('node:path')
+  return { ...actual.posix, default: actual.posix }
+})
+
+vi.mock('@main/core/platform', () => ({ isWin: false, isLinux: true, isMac: false, isDev: false, isPortable: false }))
 
 describe('getBinarySearchDirs', () => {
   it('exposes the mise shims directory without relying on search order', () => {
     expect(getBinaryShimsDir()).toBe('/mock/feature.binary.data/shims')
   })
 
-  it('returns the mise shims dir before the bundled cherry.bin dir', () => {
-    // Shims must precede cherry.bin so a user-installed copy shadows the bundled
+  it('returns the mise shims dir before the bundled meacowork.bin dir', () => {
+    // Shims must precede meacowork.bin so a user-installed copy shadows the bundled
     // one — the same ordering getBinaryPath() and shellEnv.ts rely on. The global
-    // '@application' mock resolves 'feature.binary.data' and 'cherry.bin'.
-    expect(getBinarySearchDirs()).toEqual(['/mock/feature.binary.data/shims', '/mock/cherry.bin'])
+    // '@application' mock resolves 'feature.binary.data' and 'meacowork.bin'.
+    expect(getBinarySearchDirs()).toEqual(['/mock/feature.binary.data/shims', '/mock/meacowork.bin'])
   })
 })
 
@@ -47,6 +54,14 @@ describe('mergeBinaryExecutionEnv', () => {
 
     expect(PATH.split(':')).toEqual([shims, '/opt/mise/bin', '/usr/bin'])
   })
+
+  it('collapses a trailing-separator spelling of the same directory', () => {
+    // posix normalize keeps a trailing slash, so `/usr/bin/` and `/usr/bin`
+    // canonicalize differently although they name one directory.
+    const { PATH } = mergeBinaryExecutionEnv({ PATH: '/usr/bin:/usr/bin/' })
+
+    expect(PATH.split(':')).toEqual([shims, '/usr/bin'])
+  })
 })
 
 describe('mergePathPrefixes', () => {
@@ -57,18 +72,18 @@ describe('mergePathPrefixes', () => {
         MISE_DATA_DIR: '/user/mise',
         CUSTOM: 'preserved'
       },
-      ['/mock/cherry.bin']
+      ['/mock/meacowork.bin']
     )
 
-    expect(env.PATH.split(':')).toEqual(['/mock/cherry.bin', '/user/mise/shims', '/usr/bin'])
+    expect(env.PATH.split(':')).toEqual(['/mock/meacowork.bin', '/user/mise/shims', '/usr/bin'])
     expect(env).toMatchObject({ MISE_DATA_DIR: '/user/mise', CUSTOM: 'preserved' })
     expect(env.MISE_CONFIG_DIR).toBeUndefined()
   })
 
   it('can append a fallback without replacing caller PATH precedence', () => {
-    const env = mergePathSuffixes({ PATH: '/user/mise/shims:/usr/bin' }, ['/mock/cherry.bin'])
+    const env = mergePathSuffixes({ PATH: '/user/mise/shims:/usr/bin' }, ['/mock/meacowork.bin'])
 
-    expect(env.PATH.split(':')).toEqual(['/user/mise/shims', '/usr/bin', '/mock/cherry.bin'])
+    expect(env.PATH.split(':')).toEqual(['/user/mise/shims', '/usr/bin', '/mock/meacowork.bin'])
   })
 })
 
@@ -81,5 +96,15 @@ describe('getBinaryIsolatedHomeEnv', () => {
     expect(env['HOME']).toBe('/mock/feature.binary.data/home')
     expect(env['LOCALAPPDATA']).toBeUndefined()
     expect(env['APPDATA']).toBeUndefined()
+  })
+})
+
+describe('dedupePathSegments', () => {
+  it('keeps a POSIX path ending in a literal backslash distinct from its slash-stripped sibling', () => {
+    // A backslash is an ordinary filename character on POSIX, so `/usr/bin\`
+    // names a real, distinct directory and must not be collapsed into `/usr/bin`
+    // by the trailing-separator rule (only `/` is a POSIX separator).
+    const result = dedupePathSegments(['/usr/bin', '/usr/bin\\', '/usr/bin/'])
+    expect(result).toEqual(['/usr/bin', '/usr/bin\\'])
   })
 })

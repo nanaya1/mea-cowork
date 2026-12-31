@@ -1,4 +1,5 @@
 import { caseDefinition } from '../../../scripts/cherry-regression-test/cases'
+import { REGRESSION_NOTE_TITLE } from '../../../scripts/e2e/fixtureMarkers'
 import { expect, test } from './fixture'
 import { dismissOnboarding, openLaunchpad, openLaunchpadApp, selectSidebarApp } from './navigation'
 
@@ -24,11 +25,11 @@ test(...caseDefinition('N-01'), async ({ app, mainWindow }) => {
 
   const notesView = page.locator('[data-ui="notes.view"]')
   await expect(notesView).toBeVisible()
-  const existing = page.getByText('Cherry Regression Note 31415', { exact: true })
+  const existing = page.getByText(REGRESSION_NOTE_TITLE, { exact: true })
   if (!(await existing.isVisible().catch(() => false))) {
     await notesView.getByRole('button', { name: 'Create a new note', exact: true }).click()
     const title = notesView.locator('input')
-    await title.fill('Cherry Regression Note 31415')
+    await title.fill(REGRESSION_NOTE_TITLE)
     await title.press('Enter')
     const editor = page.locator('[data-ui="notes.editor"] [contenteditable="true"]')
     await expect(editor).toBeVisible({ timeout: 60_000 })
@@ -39,7 +40,7 @@ test(...caseDefinition('N-01'), async ({ app, mainWindow }) => {
   await selectSidebarApp(page, 'Chat')
   await openLaunchpad(page)
   await page.locator('button').filter({ hasText: 'Notes' }).last().click()
-  await page.getByText('Cherry Regression Note 31415', { exact: true }).click()
+  await page.getByText(REGRESSION_NOTE_TITLE, { exact: true }).click()
   await expect(page.locator('[data-ui="notes.view"]')).toContainText('NOTE_AUTOSAVE_PASS_27182')
 
   page = await app.restart('authenticated')
@@ -47,6 +48,6 @@ test(...caseDefinition('N-01'), async ({ app, mainWindow }) => {
   const notesTab = page.getByRole('button', { name: 'Notes', exact: true })
   if (await notesTab.isVisible().catch(() => false)) await notesTab.click()
   else await openLaunchpadApp(page, 'Notes')
-  await page.getByText('Cherry Regression Note 31415', { exact: true }).click()
+  await page.getByText(REGRESSION_NOTE_TITLE, { exact: true }).click()
   await expect(page.locator('[data-ui="notes.view"]')).toContainText('NOTE_AUTOSAVE_PASS_27182')
 })

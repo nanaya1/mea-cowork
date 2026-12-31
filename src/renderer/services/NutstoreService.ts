@@ -1,9 +1,9 @@
-import { type CreateDirectoryOptions } from 'webdav'
-
 /**
  * @deprecated v2 replacement pending. Like BackupService, this currently uses the retained v1
  * compatibility engine for real archives.
  */
+import { type CreateDirectoryOptions } from 'webdav'
+
 import { preferenceService } from '@data/PreferenceService'
 import { loggerService } from '@logger'
 import i18n from '@renderer/i18n/resolver'
@@ -132,7 +132,7 @@ export async function restoreFromNutstore(fileName?: string) {
     throw new Error('Nutstore credentials are unavailable')
   }
 
-  await window.api.backup.restoreFromWebdav({ ...config, fileName })
+  if ((await window.api.backup.restoreFromWebdav({ ...config, fileName })) === false) return
   logger.info('[Nutstore] Backup restore staged, app will restart')
 }
 

@@ -1,11 +1,15 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type * as CherrystudioUI from '@cherrystudio/ui'
+import type * as Platform from '@renderer/utils/platform'
 import type { MiniApp as MiniAppType } from '@shared/data/types/miniApp'
 
-vi.mock('@cherrystudio/ui', () => ({
+vi.mock('@cherrystudio/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof CherrystudioUI>()),
   Button: ({ children, ...props }: { children?: ReactNode }) => (
     <button type="button" {...props}>
       {children}
@@ -19,19 +23,23 @@ vi.mock('@renderer/hooks/useMiniApps', () => ({
 }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request: vi.fn() } }))
 vi.mock('@renderer/services/toast', () => ({ toast: { error: vi.fn() } }))
-vi.mock('@renderer/utils/platform', () => ({ isDev: true }))
+vi.mock('@renderer/utils/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof Platform>()),
+  isDev: true
+}))
 vi.mock('@logger', () => ({
   loggerService: { withContext: () => ({ debug: vi.fn(), warn: vi.fn(), error: vi.fn() }) }
 }))
 // The panel has its own suite; here it only needs to show which app it was opened for.
 vi.mock('@renderer/components/MiniApp/MiniAppDetailPanel', () => ({
-  default: ({ appId, onClose }: { appId: string; onClose?: () => void }) => (
-    <div role="dialog" aria-label="mini-app-detail" data-app-id={appId}>
-      <button type="button" onClick={onClose}>
-        close-detail
-      </button>
-    </div>
-  )
+  default: ({ appId, open, onClose }: { appId: string; open: boolean; onClose?: () => void }) =>
+    open ? (
+      <div role="dialog" aria-label="mini-app-detail" data-app-id={appId}>
+        <button type="button" onClick={onClose}>
+          close-detail
+        </button>
+      </div>
+    ) : null
 }))
 
 import MinimalToolbar from '../MinimalToolbar'
@@ -40,11 +48,11 @@ const localApp = {
   appId: 'com.example.game',
   kind: 'app',
   name: 'Game',
-  url: 'cherry-miniapp://com.example.game/index.html'
+  url: 'meacowork-miniapp://com.example.game/index.html'
 } as unknown as MiniAppType
 const site = { appId: 'google', kind: 'site', name: 'Google', url: 'https://google.com' } as unknown as MiniAppType
 
-const renderToolbar = (app: MiniAppType) =>
+const renderToolbar = (app: MiniAppType, onRestart = vi.fn()) =>
   render(
     <MinimalToolbar
       app={app}
@@ -53,6 +61,7 @@ const renderToolbar = (app: MiniAppType) =>
       currentUrl={null}
       isWebviewReady
       onReload={vi.fn()}
+      onRestart={onRestart}
       onOpenDevTools={vi.fn()}
       splitMode="open"
       onSplit={vi.fn()}
@@ -62,6 +71,20 @@ const renderToolbar = (app: MiniAppType) =>
 afterEach(cleanup)
 
 describe('MinimalToolbar', () => {
+  it('does not expose the split action in the application toolbar', () => {
+    renderToolbar(site)
+    expect(screen.queryByRole('button', { name: /split view|分屏|分割/i })).not.toBeInTheDocument()
+  })
+
+  it('keeps the restart application action connected to the existing restart handler', async () => {
+    const user = userEvent.setup()
+    const onRestart = vi.fn()
+    renderToolbar(site, onRestart)
+    await user.click(screen.getByRole('button', { name: /more|更多/i }))
+    await user.click(screen.getByRole('menuitem', { name: /restart|重启应用/i }))
+    expect(onRestart).toHaveBeenCalledTimes(1)
+  })
+
   it('does not schedule attachment polling while no concrete webview exists', () => {
     vi.useFakeTimers()
     try {
@@ -85,11 +108,16 @@ describe('MinimalToolbar', () => {
     expect(screen.queryByRole('button', { name: /view details|查看详情/i })).toBeNull()
   })
 
-  it('offers the open-link-external switch to sites only', () => {
-    // A local app can open nothing outside itself: the switch would describe a policy
-    // the guest never gets.
+  it('offers the open-links preference only to ordinary sites', () => {
     renderToolbar(localApp)
     expect(screen.queryByRole('button', { name: /open links|打开链接/i })).toBeNull()
+
+    cleanup()
+    renderToolbar({ ...site, appId: 'toolbox-demo' })
+    expect(screen.queryByRole('button', { name: /open links|打开链接/i })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /open in browser|在浏览器中打开|在外部浏览器中打开/i })
+    ).not.toBeInTheDocument()
 
     cleanup()
     renderToolbar(site)
@@ -103,13 +131,5 @@ describe('MinimalToolbar', () => {
     cleanup()
     renderToolbar(site)
     expect(screen.getByRole('textbox')).toBeInTheDocument()
-  })
-
-  it('shows DevTools for local apps and sites alike', () => {
-    renderToolbar(localApp)
-    expect(screen.getByRole('button', { name: /developer tools|开发者工具/i })).toBeInTheDocument()
-    cleanup()
-    renderToolbar(site)
-    expect(screen.getByRole('button', { name: /developer tools|开发者工具/i })).toBeInTheDocument()
   })
 })

@@ -56,7 +56,7 @@ export const WithoutClearButton: Story = {
 export const Disabled: Story = {
   render: () => (
     <div className="w-80">
-      <SearchInput value="cherry studio" disabled onChange={() => {}} onClear={() => {}} clearLabel="Clear search" />
+      <SearchInput value="雪浪工匠" disabled onChange={() => {}} onClear={() => {}} clearLabel="Clear search" />
     </div>
   )
 }

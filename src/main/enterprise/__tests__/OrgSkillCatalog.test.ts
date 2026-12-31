@@ -12,7 +12,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import AdmZip from 'adm-zip'
+import JSZip from 'jszip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
@@ -123,9 +123,9 @@ describe('OrgSkillCatalog C1/C2/C4', () => {
   })
 
   it.each(['', 'same/'])('Java ZIP %s布局按稳定键安装并记录实际摘要，上报失败不回滚', async (prefix) => {
-    const zip = new AdmZip()
-    zip.addFile(`${prefix}SKILL.md`, Buffer.from('---\nname: same\n---\n内容'))
-    const bytes = zip.toBuffer()
+    const zip = new JSZip()
+    zip.file(`${prefix}SKILL.md`, Buffer.from('---\nname: same\n---\n内容'))
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' })
     const hash = createHash('sha256').update(bytes).digest('hex')
     authMock.acquireLease.mockReturnValue({
       generation: 1,
@@ -167,14 +167,14 @@ describe('OrgSkillCatalog C1/C2/C4', () => {
   })
 
   it.each(['hash', 'multiple', 'layout', 'stale'])('Java ZIP 拒绝%s错误且不创建安装记录', async (failure) => {
-    const zip = new AdmZip()
-    zip.addFile('SKILL.md', Buffer.from('---\nname: same\n---\n内容'))
-    if (failure === 'multiple') zip.addFile('other/SKILL.md', Buffer.from('---\nname: other\n---'))
+    const zip = new JSZip()
+    zip.file('SKILL.md', Buffer.from('---\nname: same\n---\n内容'))
+    if (failure === 'multiple') zip.file('other/SKILL.md', Buffer.from('---\nname: other\n---'))
     if (failure === 'layout') {
-      zip.deleteFile('SKILL.md')
-      zip.addFile('wrong/SKILL.md', Buffer.from('内容'))
+      zip.remove('SKILL.md')
+      zip.file('wrong/SKILL.md', Buffer.from('内容'))
     }
-    const bytes = zip.toBuffer()
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' })
     const hash = createHash('sha256').update(bytes).digest('hex')
     authMock.acquireLease.mockReturnValue({
       generation: 1,
@@ -702,7 +702,7 @@ describe('OrgSkillCatalog C1/C2/C4', () => {
     await expect(
       (catalog as unknown as { downloadWithHash: (i: unknown, d: string) => Promise<void> }).downloadWithHash(
         makeItem('grouped', 'hash'),
-        '/tmp/grouped.zip'
+        join(tempRoot, 'grouped.zip')
       )
     ).rejects.toThrow('未登录')
     expect(fetchMock).not.toHaveBeenCalled()
@@ -721,7 +721,7 @@ describe('OrgSkillCatalog C1/C2/C4', () => {
     await expect(
       (catalog as unknown as { downloadWithHash: (i: unknown, d: string) => Promise<void> }).downloadWithHash(
         { ...makeItem('grouped', 'hash'), downloadUrl: 'https://evil.example/steal' },
-        '/tmp/grouped.zip'
+        join(tempRoot, 'grouped.zip')
       )
     ).rejects.toThrow('下载地址无效')
     expect(fetchMock).not.toHaveBeenCalled()
@@ -749,7 +749,7 @@ describe('OrgSkillCatalog C1/C2/C4', () => {
 
     await (catalog as unknown as { downloadWithHash: (i: unknown, d: string) => Promise<void> }).downloadWithHash(
       { ...makeItem('grouped', hash), downloadUrl: '/api/library-items/1/download?format=binary' },
-      '/tmp/grouped.zip'
+      join(tempRoot, 'grouped.zip')
     )
     expect(fetchMock.mock.calls[0][1].headers.authorization).toBe('Bearer group-token')
     vi.unstubAllGlobals()

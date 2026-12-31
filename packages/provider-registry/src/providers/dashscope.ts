@@ -1,7 +1,18 @@
 import type { ImageModeDef, ReasoningSupport } from '../schemas/model'
 import type { ProviderModelOverride } from '../schemas/provider-models'
 import type { ReasoningWireProfile } from '../schemas/reasoningWire'
-import { defineProvider } from './types'
+import { fixedSamplingParameterSupport } from './parameterSupports'
+import {
+  effortChatWire,
+  highMaxSupport,
+  kimiK3Support,
+  qwen38ChatWire,
+  qwen38PreviewChatWire,
+  qwen38PreviewSupport,
+  qwen38Support,
+  qwenChatWire
+} from './qwenFamily'
+import { defineProvider, type ProviderModelOffer } from './types'
 import { EFFORT, modeWire } from './wires'
 
 const webSearchModelPrefixes = [
@@ -26,12 +37,7 @@ const webSearchModelPrefixes = [
   'deepseek-v3-2',
   'deepseek-v3-1',
   'deepseek-r1',
-  'deepseek-v3',
-  'kimi-k2',
-  'kimi-k3',
-  'kimi-latest',
-  'glm-4',
-  'glm-5'
+  'deepseek-v3'
 ]
 
 // Web-extractor (help.aliyun.com/zh/model-studio/web-extractor) is served for the Qwen Max/Plus/Flash
@@ -88,23 +94,52 @@ const qwenImage3Mode: ImageModeDef = {
 
 const qwenImage3ImageGeneration = { modes: { edit: qwenImage3Mode, generate: qwenImage3Mode } }
 
-const qwenChatWire: ReasoningWireProfile = {
-  off: { operations: [{ target: 'enable_thinking', value: { source: 'literal', value: false } }] },
-  auto: {
-    operations: [
-      { target: 'enable_thinking', value: { source: 'literal', value: true } },
-      { target: 'thinking_budget', value: { source: 'budget' } }
-    ],
-    budget: { missing: { type: 'omit-value' } }
+/** Z-Image Turbo uses the sync multimodal endpoint and accepts text-only input. */
+const zImageTurboMode: ImageModeDef = {
+  supports: {
+    promptExtend: { default: false, type: 'switch' },
+    seed: { type: 'text' },
+    size: {
+      default: '1024x1536',
+      options: [
+        '1024x1024',
+        '832x1248',
+        '1248x832',
+        '864x1152',
+        '1152x864',
+        '720x1280',
+        '1280x720',
+        '576x1344',
+        '1344x576'
+      ],
+      render: 'chips',
+      type: 'enum'
+    }
   },
-  effort: {
-    operations: [
-      { target: 'enable_thinking', value: { source: 'literal', value: true } },
-      { target: 'thinking_budget', value: { source: 'budget' } }
-    ],
-    budget: { missing: { type: 'omit-value' } }
-  }
+  vendorTransport: { endpoint: '/api/v1/services/aigc/multimodal-generation/generation', isSync: true }
 }
+
+const zImageTurboImageGeneration = { modes: { generate: zImageTurboMode } }
+
+/** qwen-image-2.1-pro uses the same sync multimodal endpoint with a narrower parameter set. */
+const qwenImage21Mode: ImageModeDef = {
+  supports: {
+    addWatermark: { default: false, type: 'switch' },
+    numImages: { default: 1, max: 6, min: 1, type: 'range' },
+    promptExtend: { default: true, type: 'switch' },
+    seed: { type: 'text' },
+    size: {
+      default: 'auto',
+      options: ['auto', '1328x1328', '1664x928', '928x1664', '1472x1140', '1140x1472'],
+      render: 'chips',
+      type: 'enum'
+    },
+    thinkingMode: { type: 'switch' }
+  },
+  vendorTransport: { endpoint: '/api/v1/services/aigc/multimodal-generation/generation', isSync: true }
+}
+
+const qwenImage21ImageGeneration = { modes: { edit: qwenImage21Mode, generate: qwenImage21Mode } }
 
 const responsesEffortWire = modeWire(
   'reasoningEffort',
@@ -120,7 +155,7 @@ const responsesEffortWire = modeWire(
  * pinning a lower tier, so leaving reasoning unset doesn't silently weaken it. The chat contract keeps
  * qwen's native toggle + thinking_budget.
  *
- * `xhigh`/`max` are only served by 华北2（北京）and 新加坡; this provider's baseUrl is the Beijing host.
+ * `xhigh`/`max` are only served by 华北2（北京）and 新加坡; this provider's baseUrl is the mainland gateway.
  */
 const qwenResponsesSupport: ReasoningSupport = {
   controls: [
@@ -137,45 +172,6 @@ const qwenResponsesThinkingOnlySupport: ReasoningSupport = {
   supportedEfforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 }
 
-const qwen38Support: ReasoningSupport = {
-  controls: [{ kind: 'effort', values: ['none', 'low', 'medium', 'xhigh'], default: 'xhigh' }],
-  defaultEffort: 'xhigh',
-  supportedEfforts: ['none', 'low', 'medium', 'xhigh'],
-  // NOT a budget knob — Qwen3.8 has no `thinking_budget` (the parameter's model
-  // list stops at Qwen3.7), which is why `controls` carries effort only. The
-  // limits exist so the API gateway can reverse a caller-supplied `budget_tokens`
-  // into the nearest effort tier (`nearestEffortForBudget`).
-  thinkingTokenLimits: { min: 0, max: 262_144 }
-}
-
-/** `qwen3.8-max-preview` serves thinking mode only — no `'none'` tier, so reasoning cannot be disabled. */
-const qwen38PreviewSupport: ReasoningSupport = {
-  ...qwen38Support,
-  controls: [{ kind: 'effort', values: ['low', 'medium', 'xhigh'], default: 'xhigh' }],
-  supportedEfforts: ['low', 'medium', 'xhigh']
-}
-
-const highMaxSupport: ReasoningSupport = {
-  controls: [{ kind: 'effort', values: ['none', 'high', 'max'], default: 'high' }],
-  defaultEffort: 'high',
-  supportedEfforts: ['none', 'high', 'max']
-}
-
-const kimiK3Support: ReasoningSupport = {
-  controls: [{ kind: 'effort', values: ['none', 'max'], default: 'max' }],
-  defaultEffort: 'max',
-  supportedEfforts: ['none', 'max']
-}
-
-const effortChatWire: ReasoningWireProfile = {
-  off: { operations: [{ target: 'enable_thinking', value: { source: 'literal', value: false } }] },
-  effort: { operations: [{ target: 'reasoning_effort', value: { source: 'effort' } }] }
-}
-
-const qwen38ChatWire: ReasoningWireProfile = modeWire('reasoning_effort', { off: 'none', effort: EFFORT })
-
-// Preview variants omit the off mode entirely: thinking is always on there.
-const qwen38PreviewChatWire: ReasoningWireProfile = modeWire('reasoning_effort', { effort: EFFORT })
 const qwen38PreviewResponsesWire: ReasoningWireProfile = modeWire(
   'reasoningEffort',
   { auto: EFFORT, effort: EFFORT },
@@ -242,12 +238,8 @@ const responsesModels = new Set([
   'qwen3.8-max-preview'
 ])
 
-/**
- * Dual-endpoint SKUs whose built-in search only works on Chat Completions. Bailian serves the Responses
- * `web_search` tool for the Qwen3.x line only ("Responses API 仅支持 Qwen3.7 Max系列、Qwen3.6、Qwen3.5、
- * qwen3-max"), while these aliases search via `enable_search` on Chat. Order Chat first so the default
- * endpoint is the one where their search actually works; Responses stays selectable.
- */
+// These Qwen aliases serve search through Chat's `enable_search`, so Chat leads.
+// Responses stays selectable for inference; see `servesResponsesWebSearch` in src/main/ai/utils/websearch.ts.
 const chatWebSearchOnlyModels = new Set(['qwen-plus', 'qwen-flash', 'qwen-plus-character'])
 
 /**
@@ -261,23 +253,23 @@ const chatWebSearchOnlyModels = new Set(['qwen-plus', 'qwen-flash', 'qwen-plus-c
  * model availability — see `chatWebSearchOnlyModels` and `servesResponsesWebSearch` in
  * `src/main/ai/utils/websearch.ts`. Everything else inherits the safe chat default.
  */
-const endpointPin = (modelId: string): Partial<ProviderModelOverride> =>
+const endpointPin = (modelId: string): Pick<ProviderModelOverride, 'endpointTypes'> =>
   chatWebSearchOnlyModels.has(modelId)
     ? { endpointTypes: ['openai-chat-completions', 'openai-responses'] }
     : responsesModels.has(modelId)
       ? { endpointTypes: ['openai-responses', 'openai-chat-completions'] }
       : {}
 
-const qwenReasoningOverrides: Partial<ProviderModelOverride>[] = qwenChatModels.map((modelId) => ({
-  modelId,
-  ...endpointPin(modelId),
+const qwenReasoningOverrides: ProviderModelOffer[] = qwenChatModels.map((apiModelId) => ({
+  apiModelId,
+  ...endpointPin(apiModelId),
   reasoningContracts: {
     'openai-chat-completions': { wire: qwenChatWire },
     'openai-responses': { support: qwenResponsesSupport, wire: responsesEffortWire }
   }
 }))
 
-const endpointReasoningOverrides: Partial<ProviderModelOverride>[] = [
+const endpointReasoningOverrides: ProviderModelOffer[] = [
   ...qwenReasoningOverrides,
   {
     apiModelId: 'qwen3.8-flash',
@@ -310,7 +302,7 @@ const endpointReasoningOverrides: Partial<ProviderModelOverride>[] = [
     }
   },
   {
-    modelId: 'minimax-m3',
+    apiModelId: 'minimax-m3',
     ...endpointPin('minimax-m3'),
     reasoningContracts: {
       'openai-chat-completions': {
@@ -319,9 +311,9 @@ const endpointReasoningOverrides: Partial<ProviderModelOverride>[] = [
       }
     }
   },
-  ...['deepseek-v4-pro', 'deepseek-v4-flash', 'glm-5', 'glm-5.1', 'glm-5.2'].map((modelId) => ({
-    modelId,
-    ...endpointPin(modelId),
+  ...['deepseek-v4-pro', 'deepseek-v4-flash', 'glm-5', 'glm-5.1', 'glm-5.2'].map((apiModelId) => ({
+    apiModelId,
+    ...endpointPin(apiModelId),
     reasoningContracts: {
       'openai-chat-completions': { support: highMaxSupport, wire: effortChatWire }
     }
@@ -330,6 +322,8 @@ const endpointReasoningOverrides: Partial<ProviderModelOverride>[] = [
     apiModelId: 'kimi/kimi-k3',
     modelId: 'kimi-k3',
     ...endpointPin('kimi-k3'),
+    // Bailian forwards to Moonshot's backend, whose fixed sampling lock applies unchanged.
+    parameterSupport: fixedSamplingParameterSupport,
     reasoningContracts: {
       'openai-chat-completions': { support: kimiK3Support, wire: effortChatWire }
     }
@@ -340,16 +334,16 @@ const endpointReasoningOverrides: Partial<ProviderModelOverride>[] = [
   // (`qwen-flash-character` / `qwen3.5-ocr` are not in the catalog yet — skipped.)
   ...(
     [
-      { modelId: 'qwq-plus' },
-      { modelId: 'qwen-plus-character' },
-      { modelId: 'deepseek-r1' },
-      { modelId: 'deepseek-v3' },
+      { apiModelId: 'qwq-plus' },
+      { apiModelId: 'qwen-plus-character' },
+      { apiModelId: 'deepseek-r1' },
+      { apiModelId: 'deepseek-v3' },
       { apiModelId: 'deepseek-v3.2', modelId: 'deepseek-v3-2' },
       { apiModelId: 'deepseek-v3.1', modelId: 'deepseek-v3-1' },
       { apiModelId: 'Moonshot-Kimi-K2-Instruct', modelId: 'kimi-k2' },
       { apiModelId: 'MiniMax-M2.1', modelId: 'minimax-m2-1' }
-    ] satisfies Partial<ProviderModelOverride>[]
-  ).map((row) => ({ ...row, ...endpointPin(row.modelId) }))
+    ] satisfies ProviderModelOffer[]
+  ).map((row) => ({ ...row, ...endpointPin(row.modelId ?? row.apiModelId) }))
 ]
 
 export default defineProvider({
@@ -357,22 +351,26 @@ export default defineProvider({
   // Chat Completions stays the provider default: it is the fallback for every model that arrives without
   // `endpointTypes` (custom models, `/models` discoveries with no override), and Bailian serves it far
   // more widely than Responses. Responses is opted into per model via `endpointPin`.
-  name: 'Bailian',
+  // Rebranded to Qwen AI Platform (mainland China); the 'dashscope' id stays
+  // unchanged so existing users' keys and configs keep working (ref #18432).
+  name: 'Qianwen AI platform - CN',
   availableInEditions: ['global', 'cn'],
   defaultChatEndpoint: 'openai-chat-completions',
+  modelListSource: 'registry',
+  supplementModelsFromRegistry: true,
   endpointConfigs: {
     'anthropic-messages': {
       adapterFamily: 'anthropic',
-      baseUrl: 'https://dashscope.aliyuncs.com/apps/anthropic'
+      baseUrl: 'https://maas.qianwenaiapi.com/apps/anthropic'
     },
     'openai-chat-completions': {
       adapterFamily: 'openai-compatible',
-      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/',
+      baseUrl: 'https://maas.qianwenaiapi.com/compatible-mode/v1/',
       reasoningFormat: { type: 'openai-chat' }
     },
     'openai-responses': {
       adapterFamily: 'openai',
-      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/',
+      baseUrl: 'https://maas.qianwenaiapi.com/compatible-mode/v1/',
       reasoningFormat: { type: 'openai-responses' }
     }
   },
@@ -381,20 +379,49 @@ export default defineProvider({
       id: 'web-search',
       modelScope: 'model-dependent',
       modelIdPrefixes: webSearchModelPrefixes,
-      modelIds: ['minimax-m2-1']
+      modelIds: ['minimax-m2-1', 'glm-5-2', 'kimi-k3'],
+      endpointTypes: ['openai-chat-completions', 'openai-responses']
     },
     {
       id: 'url-context',
       modelScope: 'model-dependent',
-      modelIdPrefixes: webExtractorModelPrefixes
-    }
+      modelIdPrefixes: webExtractorModelPrefixes,
+      endpointTypes: ['openai-chat-completions', 'openai-responses']
+    },
+    // https://platform.qianwenai.com/docs/developer-guides/tool-calling/web-scraping
+    ...(['web-search', 'url-context'] as const).map((id) => ({
+      id,
+      modelScope: 'model-dependent' as const,
+      modelIdPrefixes: [
+        'qwen3-7-max',
+        'qwen3-7-plus',
+        'qwen3-7-flash',
+        'qwen3-6-plus',
+        'qwen3-6-flash',
+        'qwen3-5-plus',
+        'qwen3-5-flash'
+      ],
+      modelIds: [
+        'qwen3-8-max',
+        'qwen3-8-flash',
+        'qwen3-8-27b',
+        'qwen3-8-2-4t-a95b',
+        'deepseek-v4-pro',
+        'deepseek-v4-flash',
+        'deepseek-v4-1-flash',
+        'glm-5-2',
+        'kimi-k3'
+      ],
+      endpointTypes: ['anthropic-messages' as const]
+    }))
   ],
   metadata: {
     website: {
-      apiKey: 'https://bailian.console.aliyun.com/?tab=model#/api-key',
-      docs: 'https://help.aliyun.com/zh/model-studio/getting-started/',
-      models: 'https://bailian.console.aliyun.com/?tab=model#/model-market',
-      official: 'https://www.aliyun.com/product/bailian'
+      apiKey: 'https://platform.qianwenai.com/home/api-keys?utm_content=g_20000003252',
+      docs: 'https://platform.qianwenai.com/docs/developer-guides/getting-started/first-api-call',
+      models:
+        'https://platform.qianwenai.com/docs/developer-guides/getting-started/model-selection?utm_content=g_20000003253',
+      official: 'https://www.qianwenai.com/'
     }
   },
   overrides: [
@@ -422,6 +449,16 @@ export default defineProvider({
         }
       },
       modelId: 'qwen-image'
+    },
+    {
+      apiModelId: 'z-image-turbo',
+      imageGeneration: zImageTurboImageGeneration,
+      modelId: 'z-image-turbo'
+    },
+    {
+      apiModelId: 'qwen-image-2.1-pro',
+      imageGeneration: qwenImage21ImageGeneration,
+      modelId: 'qwen-image-2-1-pro'
     },
     {
       apiModelId: 'qwen-image-3.0',

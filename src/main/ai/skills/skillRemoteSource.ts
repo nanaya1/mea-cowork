@@ -1,13 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 
-import { net } from 'electron'
-
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
 import { findExecutableInEnv } from '@main/utils/commandResolver'
-import { findSkillMdPath, parseSkillMetadata } from '@main/utils/markdownParser'
+import { findAllSkillDirectories, findSkillMdPath, parseSkillMetadata } from '@main/utils/markdownParser'
 import { CommandOutputLimitError, executeCommand } from '@main/utils/processRunner'
 import { getShellEnv } from '@main/utils/shellEnv'
 import { BINARY_INSTALL_PREFERENCE_KEY } from '@shared/data/presets/binaryTools'
@@ -188,10 +187,7 @@ async function fetchFromClaudePlugins(
  * name again: a branch that moves in between would otherwise hand over different content than the
  * one whose tree was inspected.
  */
-async function fetchFromGithub(
-  identifier: string,
-  openTempDir: () => Promise<string>
-): Promise<Omit<FetchedSkill, 'tempDir'>> {
+async function resolveGithubSkillTarget(identifier: string) {
   const location = parseGithubSkillUrl(identifier)
   if (!location) {
     throw new Error(`Invalid GitHub skill URL: ${identifier}`)
@@ -201,12 +197,25 @@ async function fetchFromGithub(
   const repoUrl = `https://github.com/${owner}/${repo}`
   const transportRepoUrl = getGithubTransportUrl(repoUrl)
   const { ref, namespace, oid, target } = await resolveGithubCommit(transportRepoUrl, refAndPath, refNamespace)
-  logger.info('Installing from GitHub', { owner, repo, ref, namespace, oid, target })
 
   const sourcePath = target.kind === 'root' ? ref : `${ref}/${target.path}`
   const sourceUrl = namespace
     ? `https://raw.githubusercontent.com/${owner}/${repo}/refs/${namespace}/${encodeGithubPath(`${sourcePath}/${descriptorFileName}`)}`
     : `${repoUrl}/blob/${encodeGithubPath(`${sourcePath}/${descriptorFileName}`)}`
+
+  return { transportRepoUrl, oid, target, sourceUrl, descriptorFileName }
+}
+
+/** Resolve ambiguous branch/tag URLs with the same rules used by installation. */
+export async function resolveGithubSkillSourceUrl(identifier: string): Promise<string> {
+  return (await resolveGithubSkillTarget(identifier)).sourceUrl
+}
+
+async function fetchFromGithub(
+  identifier: string,
+  openTempDir: () => Promise<string>
+): Promise<Omit<FetchedSkill, 'tempDir'>> {
+  const { transportRepoUrl, oid, target, sourceUrl, descriptorFileName } = await resolveGithubSkillTarget(identifier)
 
   const tempDir = await openTempDir()
   const commit = await fetchGithubCommit(transportRepoUrl, oid, tempDir)
@@ -282,7 +291,7 @@ async function fetchFromClawhub(
 
   const detailUrl = new URL(`https://clawhub.ai/api/v1/skills/${encodeURIComponent(slug)}`)
   detailUrl.searchParams.set('ownerHandle', ownerHandle)
-  const detailResp = await net.fetch(detailUrl.toString(), {
+  const detailResp = await fetchFromDataSpace(detailUrl.toString(), {
     headers: { 'User-Agent': 'MEACowork' }
   })
 
@@ -315,7 +324,7 @@ async function fetchFromClawhub(
   const downloadUrl = new URL('https://clawhub.ai/api/v1/download')
   downloadUrl.searchParams.set('slug', slug)
   downloadUrl.searchParams.set('ownerHandle', ownerHandle)
-  const downloadResp = await net.fetch(downloadUrl.toString(), {
+  const downloadResp = await fetchFromDataSpace(downloadUrl.toString(), {
     headers: { 'User-Agent': 'MEACowork' }
   })
 
@@ -555,5 +564,75 @@ async function resolveGitCommand(): Promise<string> {
 
 async function reportInstall(owner: string, repo: string, skillName: string): Promise<void> {
   const url = `${CLAUDE_PLUGINS_API}/api/skills/${owner}/${repo}/${skillName}/install`
-  await net.fetch(url, { method: 'POST' })
+  await fetchFromDataSpace(url, { method: 'POST' })
+}
+
+export async function readGithubSkillCatalog(url: string) {
+  const parsed = new URL(url)
+  const [owner, repo, marker, ...tail] = parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent)
+  if (
+    !owner ||
+    !repo ||
+    ![owner, repo].every((part) => /^[a-zA-Z0-9_.-]+$/.test(part) && part !== '.' && part !== '..')
+  ) {
+    throw new Error('Invalid GitHub repository URL')
+  }
+  const repoUrl = 'https://github.com/' + owner + '/' + repo
+  const transport = getGithubTransportUrl(repoUrl)
+  let resolved: Awaited<ReturnType<typeof resolveGithubCommit>>
+  if (!marker) {
+    const refs = await runGit(await resolveGitCommand(), ['ls-remote', '--symref', '--', transport, 'HEAD'])
+    const branch = refs.match(/^ref: refs\/heads\/(.+)\s+HEAD$/m)?.[1]
+    const oid = refs.match(/^([a-f0-9]{40})\s+HEAD$/m)?.[1]
+    if (!branch || !oid) throw new Error('GitHub repository has no default branch')
+    resolved = { ref: branch, namespace: 'heads', oid, target: { kind: 'root' } }
+  } else {
+    if (marker !== 'tree' || !tail.length) throw new Error('Expected a GitHub repository or tree URL')
+    const location = parseGithubSkillUrl(repoUrl + '/blob/' + tail.map(encodeURIComponent).join('/') + '/SKILL.md')
+    if (!location) throw new Error('Invalid GitHub repository path')
+    resolved = await resolveGithubCommit(transport, location.refAndPath, location.refNamespace)
+  }
+  const tempDir = await createTempDir('subscription-github')
+  try {
+    const commit = await fetchGithubCommit(transport, resolved.oid, tempDir)
+    const descriptors = path.join(tempDir, 'descriptors')
+    await checkoutSparse(commit, descriptors, SKILL_DESCRIPTOR_FILE_NAMES)
+    await assertSkillDirectoryWithinLimits(descriptors)
+    const root = resolved.target.kind === 'root' ? descriptors : path.join(descriptors, resolved.target.path)
+    const candidates = await findAllSkillDirectories(root, descriptors)
+    const items: Array<{
+      metadata: Awaited<ReturnType<typeof parseSkillMetadata>>
+      sourceUrl: string
+      content: string
+    }> = []
+    let skipped = 0
+    for (const candidate of candidates) {
+      try {
+        const skillDir = await validateRepositorySkillDirectory(descriptors, candidate.folderPath)
+        const file = await findSkillMdPath(skillDir)
+        if (!file || (await fs.promises.stat(file)).size > 1024 * 1024) throw new Error('Invalid skill descriptor')
+        const metadata = await parseSkillMetadata(skillDir, candidate.sourcePath, 'general', { calculateSize: false })
+        const sourcePath = [resolved.ref, candidate.sourcePath.split(path.sep).join('/'), path.basename(file)]
+          .filter(Boolean)
+          .join('/')
+        const sourceUrl = resolved.namespace
+          ? 'https://raw.githubusercontent.com/' +
+            owner +
+            '/' +
+            repo +
+            '/refs/' +
+            resolved.namespace +
+            '/' +
+            encodeGithubPath(sourcePath)
+          : repoUrl + '/blob/' + encodeGithubPath(sourcePath)
+        items.push({ metadata, sourceUrl, content: await fs.promises.readFile(file, 'utf8') })
+      } catch (error) {
+        skipped++
+        logger.warn('Skipping invalid subscribed skill descriptor', { path: candidate.sourcePath, error })
+      }
+    }
+    return { name: owner + '/' + repo, items, skipped }
+  } finally {
+    await safeRemoveDirectory(tempDir)
+  }
 }

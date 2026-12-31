@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
-import { protocol } from 'electron'
+import { protocol, session } from 'electron'
+import parseRange from 'range-parser'
 
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isAppRendererUrl } from '@main/core/security/validateSender'
+import { getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
+import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 
-import { CHERRY_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
+import { MEACOWORK_MEDIA_SCHEME, MEDIA_KINDS, type MediaEntry, type MediaKind } from './types'
 
 const logger = loggerService.withContext('MediaProtocolService')
 
 /**
- * Serves in-memory binary media to renderer processes over `cherry-media://`.
+ * Serves in-memory binary media to renderer processes over `meacowork-media://`.
  *
  * Callers pair every `store()` with a `remove()` — nothing reclaims entries
  * automatically, by design. A single full-screen capture is tens of MB, so one
@@ -31,24 +35,54 @@ export class MediaProtocolService extends BaseService {
 
   protected async onInit(): Promise<void> {
     // `protocol.handle` requires an app-ready process, hence Phase.WhenReady.
-    protocol.handle(CHERRY_MEDIA_SCHEME, (request) => this.handleRequest(request))
-    this.registerDisposable(() => protocol.unhandle(CHERRY_MEDIA_SCHEME))
+    const scopedSession = getScopedDataSpaceSession()
+    this.registerMediaSession(protocol, session.defaultSession)
+    if (scopedSession && scopedSession !== session.defaultSession) {
+      this.registerMediaSession(scopedSession.protocol, scopedSession)
+    }
     this.registerDisposable(() => this.stores.clear())
-    logger.info('Media protocol handler registered', { scheme: CHERRY_MEDIA_SCHEME })
+    logger.info('Media protocol handler registered', { scheme: MEACOWORK_MEDIA_SCHEME })
+  }
+
+  private registerMediaSession(mediaProtocol: Electron.Protocol, browserSession: Electron.Session): void {
+    mediaProtocol.handle(MEACOWORK_MEDIA_SCHEME, (request) => this.handleRequest(request))
+    this.registerDisposable(() => mediaProtocol.unhandle(MEACOWORK_MEDIA_SCHEME))
+    browserSession.webRequest.onBeforeRequest(
+      { urls: [`${MEACOWORK_MEDIA_SCHEME}://*/*`, 'http://*/*', 'https://*/*'] },
+      (details, callback) => {
+        const url = new URL(details.url)
+        if (url.protocol !== `${MEACOWORK_MEDIA_SCHEME}:`) {
+          callback({ cancel: isBlockedCherryServiceUrl(details.url) })
+          return
+        }
+        const entry = this.stores.get(url.hostname as MediaKind)?.get(url.pathname.slice(1))
+        const access = entry?.access
+        callback({
+          cancel: Boolean(
+            access &&
+            (details.webContentsId !== access.webContentsId ||
+              !details.frame ||
+              details.frame !== details.frame.top ||
+              !isAppRendererUrl(details.frame.url))
+          )
+        })
+      }
+    )
+    this.registerDisposable(() => browserSession.webRequest.onBeforeRequest(null))
   }
 
   /**
    * Store a buffer and return its id. The caller owns the entry's lifetime and
    * must pair this with `remove()` — nothing reclaims it automatically.
    */
-  store(kind: MediaKind, data: Buffer, mimeType: string): string {
+  store(kind: MediaKind, data: Buffer, mimeType: string, access?: MediaEntry['access']): string {
     const id = randomUUID()
     let kindStore = this.stores.get(kind)
     if (!kindStore) {
       kindStore = new Map()
       this.stores.set(kind, kindStore)
     }
-    kindStore.set(id, { data, mimeType })
+    kindStore.set(id, { data, mimeType, access })
     return id
   }
 
@@ -59,10 +93,13 @@ export class MediaProtocolService extends BaseService {
 
   /** Build the URL a renderer loads to read a stored entry. */
   getUrl(kind: MediaKind, id: string): string {
-    return `${CHERRY_MEDIA_SCHEME}://${kind}/${id}`
+    return `${MEACOWORK_MEDIA_SCHEME}://${kind}/${id}`
   }
 
   private handleRequest(request: Request): Response {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
+    }
     const url = new URL(request.url)
     const kind = url.hostname
 
@@ -81,8 +118,36 @@ export class MediaProtocolService extends BaseService {
       return new Response('Not found', { status: 404 })
     }
 
-    return new Response(new Uint8Array(entry.data), {
-      headers: { 'Content-Type': entry.mimeType }
+    const headers = new Headers({
+      'Content-Type': entry.mimeType,
+      'Content-Length': String(entry.data.length),
+      'Cache-Control': 'no-store'
     })
+    let data = entry.data
+    let status = 200
+    if (kind === 'audio') {
+      headers.set('Accept-Ranges', 'bytes')
+      const range = request.headers.get('Range')
+      if (range && request.method === 'GET') {
+        const ranges = parseRange(data.length, range, { combine: true })
+        if (ranges === -1) {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              'Content-Range': `bytes */${data.length}`,
+              'Cache-Control': 'no-store'
+            }
+          })
+        }
+        if (Array.isArray(ranges) && ranges.type === 'bytes' && ranges.length === 1) {
+          const { start, end } = ranges[0]
+          headers.set('Content-Range', `bytes ${start}-${end}/${data.length}`)
+          data = data.subarray(start, end + 1)
+          headers.set('Content-Length', String(data.length))
+          status = 206
+        }
+      }
+    }
+    return new Response(request.method === 'HEAD' ? null : new Uint8Array(data), { status, headers })
   }
 }

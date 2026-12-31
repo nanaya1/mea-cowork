@@ -8,6 +8,8 @@ import type { AiGenerateRequest, AsInProcessChat } from '@main/ai/AiService'
 import { WindowType } from '@main/core/window/types'
 import { messageService } from '@main/data/services/MessageService'
 import { getAppLanguage } from '@main/i18n'
+// 停用：雪浪暂定模型已下线，自动命名无可用模型时直接跳过
+// import { XUELANG_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/xuelang'
 import type { Message, MessageData, UIMessage } from '@shared/data/types/message'
 import { parseUniqueModelId, type UniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { Topic } from '@shared/data/types/topic'
@@ -67,7 +69,10 @@ const DEFAULT_AGENT_SESSION_NAMES = new Set([
   'sans nom',
   'sin nombre',
   'fără nume',
-  'adsız'
+  'adsız',
+  'senza nome',
+  'bez nazwy',
+  'ไม่มีชื่อ'
 ])
 
 type StructuredMessage = {
@@ -420,6 +425,8 @@ export class TopicNamingService {
       logger.warn('Configured model is not usable for topic naming; skipping automatic naming', { configured })
     }
 
+    // 停用原雪浪暂定模型 fallback；该模型已下线，继续请求会触发 model not found
+    // return XUELANG_DEFAULT_UNIQUE_MODEL_ID
     return null
   }
 

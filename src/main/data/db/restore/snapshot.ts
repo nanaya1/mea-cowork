@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type Database from 'better-sqlite3'
+import Database from 'better-sqlite3'
+
+import { registerKnowledgeFunctions } from '../knowledgeFunctions'
 
 /**
  * Transaction-consistent copy of the database into a fresh file via
@@ -19,4 +21,39 @@ export function snapshotTo(sqlite: Database.Database, targetPath: string): void 
   }
   fs.mkdirSync(path.dirname(targetPath), { recursive: true })
   sqlite.prepare('VACUUM INTO ?').run(targetPath)
+}
+
+// The last migration shipped in meacowork-enterprise/v1.0.0 (0035_agent_session_model).
+const ENTERPRISE_V1_CURSOR = 1796022915568
+
+/** Save the released profile's WAL-consistent database before the first schema change. */
+export function snapshotReleasedEnterpriseDatabase(sqlite: Database.Database, backupRoot: string): string | undefined {
+  if (!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'").get()) {
+    return
+  }
+  const cursor = sqlite.prepare('SELECT MAX(created_at) FROM __drizzle_migrations').pluck().get()
+  if (cursor !== ENTERPRISE_V1_CURSOR) return
+
+  fs.mkdirSync(backupRoot, { recursive: true, mode: 0o700 })
+  const directory = fs.mkdtempSync(path.join(backupRoot, 'pre-upgrade-1.0.0-'))
+  const destination = path.join(directory, path.basename(sqlite.name))
+  try {
+    snapshotTo(sqlite, destination)
+    const saved = new Database(destination, { readonly: true, fileMustExist: true })
+    try {
+      registerKnowledgeFunctions(saved)
+      if (
+        saved.pragma('quick_check', { simple: true }) !== 'ok' ||
+        saved.prepare('SELECT MAX(created_at) FROM __drizzle_migrations').pluck().get() !== cursor
+      ) {
+        throw new Error('Enterprise pre-upgrade database snapshot failed verification')
+      }
+    } finally {
+      saved.close()
+    }
+  } catch (error) {
+    fs.rmSync(directory, { recursive: true, force: true })
+    throw error
+  }
+  return destination
 }

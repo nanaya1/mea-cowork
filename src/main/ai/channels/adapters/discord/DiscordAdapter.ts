@@ -1,6 +1,7 @@
-import { net } from 'electron'
 import WebSocket from 'ws'
 
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
+import { t } from '@main/i18n'
 import {
   downloadFileAsBase64,
   downloadImageAsBase64,
@@ -10,14 +11,19 @@ import {
 } from '@main/utils/downloadAsBase64'
 import { clampSurrogateBoundary } from '@shared/utils/text'
 
-import { ChannelAdapter, type ChannelAdapterConfig, type SendMessageOptions } from '../../ChannelAdapter'
+import {
+  ChannelAdapter,
+  type ChannelAdapterConfig,
+  type ChannelStreamErrorOptions,
+  type SendMessageOptions
+} from '../../ChannelAdapter'
 import { isSlashCommand, SLASH_COMMANDS } from '../../constants'
 import { FlushController } from '../../FlushController'
 import { splitMessage } from '../../utils'
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10'
 const DISCORD_MAX_LENGTH = 2000
-const USER_AGENT = 'DiscordBot (https://github.com/CherryHQ/cherry-studio, 1.0.0)'
+const USER_AGENT = 'DiscordBot (https://www.xuelangyun.com, 1.0.0)'
 
 // Discord Gateway Opcodes
 const OP_DISPATCH = 0
@@ -90,7 +96,7 @@ class DiscordStreamingController {
   }
 
   async onText(text: string): Promise<void> {
-    if (this._completed) return
+    if (this._completed || (!text && !this.messageId && !this.messageCreationPromise)) return
     this.currentText = text
     await this.ensureMessageCreated()
     if (this.messageId) {
@@ -188,9 +194,9 @@ class DiscordStreamingController {
   }
 
   private async performFlush(): Promise<void> {
-    if (!this.messageId || !this.currentText) return
+    if (!this.messageId) return
     try {
-      await this.editMessage(this.currentText)
+      await this.editMessage(this.currentText || t('common.channel_processing'))
     } catch {
       // Swallow flush errors — FlushController will reflush if needed
     }
@@ -269,7 +275,7 @@ class DiscordAdapter extends ChannelAdapter {
   // ─── Gateway Connection ───────────────────────────────────────
 
   private async getGatewayUrl(signal?: AbortSignal): Promise<string> {
-    const response = await net.fetch(`${DISCORD_API_BASE}/gateway/bot`, {
+    const response = await fetchFromDataSpace(`${DISCORD_API_BASE}/gateway/bot`, {
       headers: {
         Authorization: `Bot ${this.botToken}`,
         'User-Agent': USER_AGENT
@@ -428,8 +434,14 @@ class DiscordAdapter extends ChannelAdapter {
         intents,
         properties: {
           os: process.platform,
-          browser: 'cherry-studio',
-          device: 'cherry-studio'
+          browser: 'meacowork',
+          device: 'meacowork'
+        },
+        presence: {
+          since: null,
+          activities: [],
+          status: 'online',
+          afk: false
         }
       }
     })
@@ -663,7 +675,7 @@ class DiscordAdapter extends ChannelAdapter {
     content: string,
     ephemeral = false
   ): Promise<void> {
-    await net.fetch(`${DISCORD_API_BASE}/interactions/${interaction.id}/${interaction.token}/callback`, {
+    await fetchFromDataSpace(`${DISCORD_API_BASE}/interactions/${interaction.id}/${interaction.token}/callback`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -674,7 +686,7 @@ class DiscordAdapter extends ChannelAdapter {
   }
 
   private async ackInteraction(interaction: DiscordInteraction): Promise<void> {
-    await net.fetch(`${DISCORD_API_BASE}/interactions/${interaction.id}/${interaction.token}/callback`, {
+    await fetchFromDataSpace(`${DISCORD_API_BASE}/interactions/${interaction.id}/${interaction.token}/callback`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: INTERACTION_CALLBACK_DEFERRED_CHANNEL_MESSAGE })
@@ -733,11 +745,18 @@ class DiscordAdapter extends ChannelAdapter {
     }
   }
 
-  override async onStreamError(chatId: string, error: string): Promise<void> {
+  override async onStreamError(
+    chatId: string,
+    error: string,
+    _opts?: SendMessageOptions,
+    options?: ChannelStreamErrorOptions
+  ): Promise<boolean> {
     const controller = this.streamingControllers.get(chatId)
-    if (!controller) return
+    if (!controller) return false
     try {
-      await controller.error(error)
+      if (options?.suppressDelivery) controller.dispose()
+      else await controller.error(error)
+      return true
     } finally {
       this.streamingControllers.delete(chatId)
     }
@@ -749,7 +768,7 @@ class DiscordAdapter extends ChannelAdapter {
     url: string,
     options?: { method?: string; body?: Record<string, unknown> | Record<string, unknown>[] }
   ): Promise<Response> {
-    const response = await net.fetch(url, {
+    const response = await fetchFromDataSpace(url, {
       method: options?.method ?? 'GET',
       headers: {
         Authorization: `Bot ${this.botToken}`,

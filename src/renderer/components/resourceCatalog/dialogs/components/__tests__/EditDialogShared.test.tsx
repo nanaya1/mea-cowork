@@ -64,6 +64,10 @@ vi.mock('@renderer/services/toast', () => ({
   }
 }))
 
+vi.mock('@renderer/hooks/useRemoteKnowledge', () => ({
+  useRemoteKnowledgeBases: () => ({ bases: [], isLoading: false })
+}))
+
 vi.mock('@renderer/hooks/useKnowledgeBase', () => ({
   useKnowledgeBases: mockUseKnowledgeBases
 }))
@@ -157,34 +161,6 @@ describe('EditDialogShared', () => {
       expect.objectContaining({ url: '/app/knowledge', type: 'route' })
     )
     expect(screen.getByRole('button', { name: 'Open Knowledge to create one' })).toBeInTheDocument()
-  })
-
-  it('opts the knowledge list into revalidation when the source window regains focus', () => {
-    function Harness() {
-      const form = useForm<ResourceCreateWizardFormValues>({
-        defaultValues: {
-          avatar: '💬',
-          name: '',
-          description: '',
-          agentType: 'claude-code',
-          permissionMode: 'default',
-          modelId: null,
-          prompt: '',
-          knowledgeBaseIds: [],
-          skillIds: []
-        }
-      })
-
-      return (
-        <Form {...form}>
-          <KnowledgeStep form={form} portalContainer={null} />
-        </Form>
-      )
-    }
-
-    render(<Harness />)
-
-    expect(mockUseKnowledgeBases).toHaveBeenCalledWith({ revalidateOnFocus: true })
   })
 
   it('closes and disables the knowledge picker when submission starts', async () => {

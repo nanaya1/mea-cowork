@@ -1,10 +1,34 @@
 import React from 'react'
 
-import { Divider as SettingDivider } from '@cherrystudio/ui'
+import { Divider as SettingDivider, HelpTooltip, PageHeader, ScrollArea } from '@cherrystudio/ui'
 import { cn } from '@renderer/utils/style'
 import type { ThemeMode } from '@shared/data/preference/preferenceTypes'
 
 export { SettingDivider }
+
+export const SettingsPageHeader = ({
+  title,
+  help,
+  action,
+  className
+}: {
+  title: React.ReactNode
+  help?: React.ReactNode
+  action?: React.ReactNode
+  className?: string
+}) => (
+  <div className={cn('mb-4 flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-3', className)}>
+    <div className="flex min-w-0 items-center gap-1.5">
+      <PageHeader
+        title={title}
+        className="m-0 min-w-0 shrink p-0"
+        titleClassName="flex items-center gap-2 text-[15px] leading-6 font-semibold"
+      />
+      {help && <HelpTooltip content={help} />}
+    </div>
+    {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+  </div>
+)
 
 export const SettingContainer = ({
   className,
@@ -18,27 +42,26 @@ export const SettingContainer = ({
   />
 )
 
-// Canonical settings page container — mirrors the model service (Provider Settings) detail column:
-// outer p-6 + inner mx-auto max-w-3xl. Use for "simple right-content" settings pages.
-// Pages with their own internal split layout (Data / Integration / MCP / Channels)
-// keep SettingContainer instead.
+// Shared settings content column; pages with internal split layouts own their containers.
 export const SettingsContentColumn = ({
   className,
   innerClassName,
   theme,
   children,
+  viewportProps,
+  contentProps,
   ...rest
-}: React.ComponentPropsWithoutRef<'div'> & { theme?: ThemeMode; innerClassName?: string }) => (
-  <div
-    data-theme-mode={theme}
-    className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto p-6 [&::-webkit-scrollbar]:hidden', className)}
+}: React.ComponentPropsWithoutRef<typeof ScrollArea> & { theme?: ThemeMode; innerClassName?: string }) => (
+  <ScrollArea
+    className={cn('min-h-0 min-w-0 flex-1', className)}
+    viewportProps={{ ...viewportProps, 'data-theme-mode': theme }}
+    contentProps={{ ...contentProps, className: cn('p-6', contentProps?.className) }}
     {...rest}>
-    <div className={cn('mx-auto w-full max-w-3xl', innerClassName)}>{children}</div>
-  </div>
+    <div className={cn('mx-auto w-full max-w-5xl shrink-0', innerClassName)}>{children}</div>
+  </ScrollArea>
 )
 
-// Body variant for pages that handle their own Scrollbar (e.g. ShortcutSettings).
-// Renders the same two-layer structure (outer p-6, inner mx-auto max-w-3xl) without owning the scroll.
+// Non-scrolling counterpart for pages that own their scroll boundary.
 export const SettingsContentBody = ({
   className,
   innerClassName,
@@ -46,8 +69,41 @@ export const SettingsContentBody = ({
   ...rest
 }: React.ComponentPropsWithoutRef<'div'> & { innerClassName?: string }) => (
   <div className={cn('flex min-h-full w-full flex-col p-6', className)} {...rest}>
-    <div className={cn('mx-auto w-full max-w-3xl', innerClassName)}>{children}</div>
+    <div className={cn('mx-auto w-full max-w-5xl', innerClassName)}>{children}</div>
   </div>
+)
+
+export const SettingsCapabilitySection = ({
+  icon,
+  title,
+  description,
+  children,
+  className,
+  stickyHeader = false
+}: {
+  icon: React.ReactNode
+  title: React.ReactNode
+  description?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+  stickyHeader?: boolean
+}) => (
+  <section className={cn('border-b border-border-subtle pb-8 first:pt-1 last:border-b-0 last:pb-0', className)}>
+    <header
+      className={cn(
+        'flex items-center gap-3',
+        stickyHeader && 'sticky top-0 z-10 -mx-6 bg-background/95 px-6 py-2 backdrop-blur-sm'
+      )}>
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <h2 className="flex min-h-8 items-center text-base font-semibold text-foreground">{title}</h2>
+        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      </div>
+    </header>
+    <div className="mt-4">{children}</div>
+  </section>
 )
 
 export const SettingTitle = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
@@ -75,7 +131,7 @@ export const SettingRow = ({ className, ...props }: React.ComponentPropsWithoutR
 
 export const SettingRowTitle = ({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) => (
   <div
-    className={cn('flex min-w-0 flex-wrap items-center text-sm leading-4.5 text-foreground', className)}
+    className={cn('flex min-w-0 flex-wrap items-center gap-1.5 text-sm leading-4.5 text-foreground', className)}
     {...props}
   />
 )

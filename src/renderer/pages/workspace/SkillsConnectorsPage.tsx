@@ -20,15 +20,20 @@ import { useOrgAccountSession } from '@renderer/hooks/useOrgAccountSession'
 
 interface SkillsConnectorsPageProps {
   connectorView: (search: string) => ReactNode
+  initialTab?: 'skill' | 'connector'
   connectorActions?: ReactNode
 }
 
 const discoveryTabClassName =
   'h-8 rounded-md px-2.5 py-0 text-xs after:hidden hover:bg-muted data-[state=active]:bg-muted'
 
-export default function SkillsConnectorsPage({ connectorView, connectorActions }: SkillsConnectorsPageProps) {
+export default function SkillsConnectorsPage({
+  connectorView,
+  connectorActions,
+  initialTab
+}: SkillsConnectorsPageProps) {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState('skill')
+  const [activeTab, setActiveTab] = useState<string>(initialTab ?? 'skill')
   const [skillView, setSkillView] = useState('discover')
   const { status: accountStatus } = useOrgAccountSession()
   // MEA:enterprise-java-resources 仅恢复Java公共目录，不恢复其他市场。

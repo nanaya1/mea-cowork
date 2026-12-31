@@ -1,6 +1,5 @@
 // import { createHash } from 'node:crypto'
 import { randomBytes } from 'node:crypto'
-
 // import { session as electronSession, shell } from 'electron'
 // import { shell } from 'electron'
 
@@ -20,10 +19,10 @@ import {
 } from '@main/core/profiles'
 import { runAuthSessionOperation, getProfileAuthSession } from '@main/core/profiles'
 
+import { JavaAuthClient } from './JavaAuthClient'
 // import { OrgApiClient, ORG_AUTH_MODE, OFFICIAL_API_BASE_URL, ORG_SERVER_BASE_URL } from './OrgApiClient'
 import { OrgApiClient, ORG_AUTH_MODE, ORG_SERVER_BASE_URL } from './OrgApiClient'
 import type { OrgCredentialStore, OrgSession } from './OrgCredentialStore'
-import { JavaAuthClient } from './JavaAuthClient'
 import { createStartupCurrentUserTransport } from './orgCurrentUserTransport'
 // import { orgStateStore } from './OrgStateStore'
 import { ProfileAuthBroker } from './ProfileAuthBroker'

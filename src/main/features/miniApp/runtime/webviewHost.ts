@@ -1,6 +1,8 @@
 import { app, webContents } from 'electron'
 
 import { application } from '@application'
+import { getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
+import { MINI_APP_SCHEME } from '@shared/types/miniAppManifest'
 
 import { installNavigationPolicy } from './navigation'
 import { installWebRtcPolicy } from './network'
@@ -20,7 +22,7 @@ export function applyMiniAppWebviewPolicy(
   if (!isMiniAppPartition(params.partition)) return
 
   const appId = miniAppIdOfPartition(params.partition)
-  if (!params.src.startsWith(`cherry-miniapp://${appId}/`)) {
+  if (!params.src.startsWith(`${MINI_APP_SCHEME}://${appId}/`)) {
     event.preventDefault()
     return
   }
@@ -88,6 +90,8 @@ export function installMiniAppWebviewHost(hostContents: Electron.WebContents): v
       return
     }
     // Imposed here, never accepted from the renderer.
+    const scopedSession = getScopedDataSpaceSession(params.partition)
+    if (scopedSession) webPreferences.session = scopedSession
     applyMiniAppWebviewPolicy(event, webPreferences, params, runtime.bridgePreloadPath)
   })
 

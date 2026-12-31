@@ -1,4 +1,4 @@
-import { CHERRY_PROVIDER_PREFIX } from './constants'
+import { CLI_PROVIDER_PREFIXES, QWEN_ENV_KEYS } from './constants'
 import {
   applyManagedJsonSettings,
   applyManagedTomlSettings,
@@ -38,7 +38,7 @@ export function buildCodexOwnLoginConfig(
     }
   }
   if (next.model_providers && typeof next.model_providers === 'object') {
-    next.model_providers = omitKeysByPrefix(next.model_providers as Record<string, any>, CHERRY_PROVIDER_PREFIX)
+    next.model_providers = omitKeysByPrefix(next.model_providers as Record<string, any>, ...CLI_PROVIDER_PREFIXES)
   }
   if (blob.disableResponseStorage === true) next.disable_response_storage = true
   if (isCodexPermissionMode(blob.permissionMode)) {
@@ -72,7 +72,8 @@ export function buildGeminiOwnLoginSettings(
 export function buildQwenOwnLoginConfig(existing: Record<string, any>, blob: Record<string, any>): Record<string, any> {
   const next: Record<string, any> = { ...existing }
   if (next.env && typeof next.env === 'object') {
-    next.env = omitKeysByPrefix(next.env as Record<string, any>, 'CHERRY_')
+    next.env = { ...asRecord(next.env) }
+    for (const key of QWEN_ENV_KEYS) delete next.env[key]
   }
   if (Array.isArray(next.modelProviders?.openai)) {
     const filtered = next.modelProviders.openai.filter((model: any) => !isCherryManagedModel(model))
@@ -88,7 +89,7 @@ export function buildKimiOwnLoginConfig(existing: Record<string, any>, blob: Rec
   const next: Record<string, any> = { ...existing }
   for (const table of ['providers', 'models'] as const) {
     if (next[table] && typeof next[table] === 'object') {
-      next[table] = omitKeysByPrefix(next[table] as Record<string, any>, CHERRY_PROVIDER_PREFIX)
+      next[table] = omitKeysByPrefix(next[table] as Record<string, any>, ...CLI_PROVIDER_PREFIXES)
     }
   }
   applyManagedTomlSettings(next, blob)

@@ -12,8 +12,5 @@ declare global {
     readonly version: string
   }>
 
-  interface ImportMetaEnv {
-    readonly RENDERER_VITE_AIHUBMIX_SECRET: string
-    readonly RENDERER_VITE_PPIO_APP_SECRET: string
-  }
+  interface ImportMetaEnv {}
 }

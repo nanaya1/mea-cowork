@@ -1,5 +1,4 @@
-import type { DidNavigateInPageEvent, DidStartNavigationEvent, WebviewTag } from 'electron'
-import type { DidNavigateEvent } from 'electron'
+import type { DidStartNavigationEvent, WebviewTag } from 'electron'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -63,7 +62,6 @@ const MiniAppWebview = memo(
     kind,
     onSetRefCallback,
     onLoadedCallback,
-    onNavigateCallback,
     onFocusChange
   }: {
     appid: string
@@ -71,7 +69,6 @@ const MiniAppWebview = memo(
     kind: MiniAppKind
     onSetRefCallback: (appid: string, element: WebviewTag | null) => void
     onLoadedCallback: (appid: string) => void
-    onNavigateCallback: (appid: string, url: string) => void
     /** Reported to the pool, which owns the `webview.focused` context key for all panes. */
     onFocusChange?: (appid: string, focused: boolean) => void
   }) => {
@@ -119,13 +116,6 @@ const MiniAppWebview = memo(
       },
       [clearLoadTimer]
     )
-    const handleNavigate = useCallback(
-      (event: DidNavigateEvent | DidNavigateInPageEvent) => {
-        if ('isMainFrame' in event && !event.isMainFrame) return
-        onNavigateCallback(appid, event.url)
-      },
-      [appid, onNavigateCallback]
-    )
     const handleFocusChange = useCallback((focused: boolean) => onFocusChange?.(appid, focused), [appid, onFocusChange])
 
     // Print / save-as-HTML for the guest page. Not renderer commands — they act on
@@ -167,6 +157,7 @@ const MiniAppWebview = memo(
       return () => window.removeEventListener('keydown', handleShortcut)
     }, [appid, t])
 
+    const toolbox = kind === 'site' && appid.startsWith('toolbox-')
     const WebviewStyle: React.CSSProperties = {
       width: '100%',
       height: '100%',
@@ -192,13 +183,18 @@ const MiniAppWebview = memo(
         onReadyToShow={handleReady}
         onDidFinishLoad={handleLoaded}
         onDidStartNavigation={handleStartNavigation}
-        onDidNavigate={handleNavigate}
         onFocusChange={handleFocusChange}
         elementAttributes={{ 'data-mini-app-id': appid }}
-        allowPopups={kind === 'site'}
-        openLinksExternal={kind === 'site' ? openLinkExternal : undefined}
+        allowPopups={kind === 'site' && !toolbox}
+        openLinksExternal={kind === 'site' && !toolbox ? openLinkExternal : undefined}
         style={WebviewStyle}
-        partition={kind === 'app' ? `persist:miniapp:${appid}` : 'persist:webview'}
+        partition={
+          toolbox
+            ? 'toolbox:' + appid.slice('toolbox-'.length)
+            : kind === 'app'
+              ? `persist:miniapp:${appid}`
+              : 'persist:webview'
+        }
         userAgent={
           kind === 'site' && appid === 'google'
             ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)  Safari/537.36'
@@ -210,5 +206,7 @@ const MiniAppWebview = memo(
 )
 
 export default function WebviewContainer(props: ComponentProps<typeof MiniAppWebview>) {
-  return <MiniAppWebview key={`${props.kind}:${props.appid}`} {...props} />
+  // MEA:toolbox-product-cards 新的登录回调必须在新容器中加载，确保每次回调地址变化都重新执行登录脚本。
+  const launchKey = props.kind === 'site' && props.appid.startsWith('toolbox-') ? props.url : ''
+  return <MiniAppWebview key={`${props.kind}:${props.appid}:${launchKey}`} {...props} />
 }

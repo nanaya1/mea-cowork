@@ -9,15 +9,17 @@ import * as z from 'zod'
 import { MINI_APP_MAX_INPUT_BYTES, MINI_APP_MAX_MESSAGES } from './miniAppQuota'
 
 /** Reserved package-root directory; the runtime serves host assets there. */
-export const MINI_APP_RESERVED_DIR = '__cherry'
+export const MINI_APP_RESERVED_DIR = '__meacowork'
+// MEA:mini-app-protocol Older packages still link to the original host stylesheet.
+export const MINI_APP_RESERVED_DIRS: readonly string[] = [MINI_APP_RESERVED_DIR, '__cherry']
 
 /**
  * The custom scheme. Lives here rather than in `protocol.ts` because the installer
- * builds `cherry-miniapp://<id>/<entry>` URLs long before the protocol handler
+ * builds `meacowork-miniapp://<id>/<entry>` URLs long before the protocol handler
  * exists, and the renderer matches on it too — putting it in the handler module
  * forces earlier tasks to import a later one.
  */
-export const MINI_APP_SCHEME = 'cherry-miniapp'
+export const MINI_APP_SCHEME = 'meacowork-miniapp'
 
 /**
  * Every bridge method and how it is gated. THE single source — the manifest schema,
@@ -160,33 +162,14 @@ export const MiniAppIdSchema = z
   .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/, 'invalid mini app id')
   .refine((id) => !WINDOWS_RESERVED.has(id.split('.')[0]), 'id starts with a Windows reserved device name')
 
-/**
- * The official namespace. `com.cherrystudio.*` as a whole is reserved; official mini
- * apps live under `com.cherrystudio.miniapp.*`.
- *
- * The prefix is NOT enforced here. This schema has no idea where the package came
- * from, and it is also reused to parse journal filenames and uninstall arguments —
- * rejecting the prefix at this layer would make a LEGITIMATE builtin app's journal
- * unparseable. The installer applies the rule once it knows the `source`.
- */
-export const MINI_APP_OFFICIAL_ID_PREFIX = 'com.cherrystudio.'
-export const MINI_APP_BUILTIN_ID_PREFIX = 'com.cherrystudio.miniapp.'
+// Reserve the entire namespace. Only bundled apps can use the legacy IDs.
+export const MINI_APP_OFFICIAL_ID_PREFIX = 'com.meacowork.'
+export const MINI_APP_BUILTIN_ID_PREFIX = 'com.meacowork.miniapp.'
+export const MINI_APP_LEGACY_OFFICIAL_ID_PREFIX = 'com.cherrystudio.'
+export const MINI_APP_LEGACY_BUILTIN_ID_PREFIX = 'com.cherrystudio.miniapp.'
 
-/**
- * Origins whose packages may claim the official namespace.
- *
- * SINGLE-TENANT ORIGINS ONLY. An origin is scheme + host + port with no path
- * (RFC 6454), so a shared host puts every other tenant inside the trust boundary and
- * the "an update may not change its origin" rule then protects nothing — same origin,
- * different author. `https://github.com/CherryHQ/` cannot be an entry for that reason,
- * and separately because fetching anything downloadable from github.com redirects
- * (raw./objects.githubusercontent.com) while this design uses `redirect: 'error'`.
- * A per-org GitHub Pages subdomain would qualify; a shared host needs a signed
- * package, which is deliberately out of scope.
- *
- * Compile-time constant on purpose: a trust anchor the user can edit is not one.
- */
-export const MINI_APP_OFFICIAL_ORIGINS = ['https://cherryai.com'] as const
+// Keep official web installs disabled until a dedicated distribution origin exists.
+export const MINI_APP_OFFICIAL_ORIGINS: readonly string[] = Object.freeze([])
 
 // Defined in `miniAppQuota` (no zod/semver) so the guest preload stays small; re-exported
 // here so every existing consumer keeps its import path.
@@ -200,10 +183,7 @@ const PackageRelativePathSchema = z
   .min(1)
   .refine((p) => !p.startsWith('/') && !p.includes('\\'), 'must be a package-relative POSIX path')
   .refine((p) => !p.split('/').includes('..'), 'must not traverse outside the package')
-  .refine(
-    (p) => p.split('/')[0] !== MINI_APP_RESERVED_DIR,
-    `must not use the reserved '${MINI_APP_RESERVED_DIR}' directory`
-  )
+  .refine((p) => !MINI_APP_RESERVED_DIRS.includes(p.split('/')[0]), 'must not use a reserved host directory')
 
 /**
  * A user-visible manifest string: one value for every locale, or a per-locale table.

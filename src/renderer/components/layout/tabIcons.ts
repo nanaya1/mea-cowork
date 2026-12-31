@@ -1,6 +1,8 @@
 import {
+  Bell,
+  BookOpen,
   Code,
-  FileSearch,
+  Clock,
   Folder,
   Globe,
   Languages,
@@ -12,10 +14,12 @@ import {
   Rocket,
   ScanSearch,
   Settings,
-  Sparkles
+  Sparkles,
+  Store
 } from 'lucide-react'
 
 import type { Tab } from '@renderer/hooks/tab'
+import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 
 export type IconComponent = React.FC<{ size?: number; strokeWidth?: number; className?: string }>
 
@@ -25,22 +29,25 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
   '/app/chat': MessageCircle,
   '/app/browser': Globe,
   '/app/agents': MousePointerClick,
+  '/app/scheduled-tasks': Clock,
   '/app/paintings': Palette,
+  '/app/marketplace': Store,
   '/app/translate': Languages,
   '/app/mini-app': LayoutGrid,
   '/app/launchpad': Rocket,
-  '/app/knowledge': FileSearch,
+  '/app/knowledge': BookOpen,
   '/app/file-preview': ScanSearch,
   '/app/files': Folder,
   '/app/code': Code,
   '/app/notes': NotepadText,
+  '/app/notifications': Bell,
   '/app/release-notes': Sparkles,
   '/settings': Settings
 }
 
 export function getTabIcon(tab: Tab): IconComponent {
   if (tab.type === 'webview') return Globe
-  const pathname = new URL(tab.url, 'https://www.cherry-ai.com/').pathname
+  const pathname = parseAppRouteUrl(tab.url)?.pathname ?? '/'
   const segments = pathname.split('/').filter(Boolean)
   const key = segments[0] === 'app' && segments.length >= 2 ? '/app/' + segments[1] : '/' + (segments[0] || '')
   return ROUTE_ICONS[key] || MessageCircle

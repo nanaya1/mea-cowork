@@ -1,6 +1,8 @@
 import { loggerService } from '@logger'
 import { DIAGNOSTICS_ENABLED, SLOW_THRESHOLD_MS } from '@main/core/diagnostics'
+import { logFailure } from '@main/core/logger/logFailure'
 import { isDev } from '@main/core/platform'
+import { classifyDataApiFailure } from '@main/data/failureFacts'
 import type { RequestContext as ErrorRequestContext } from '@shared/data/api/errors'
 import { DataApiError, DataApiErrorFactory, toDataApiError } from '@shared/data/api/errors'
 import type { ApiImplementation } from '@shared/data/api/types'
@@ -31,24 +33,10 @@ export class ApiServer {
   }
 
   /**
-   * Initialize singleton instance with handlers
+   * Create an instance with handlers
    */
   public static initialize(handlers: ApiImplementation): ApiServer {
-    if (ApiServer.instance) {
-      throw new Error('ApiServer already initialized')
-    }
-    ApiServer.instance = new ApiServer(handlers)
-    return ApiServer.instance
-  }
-
-  /**
-   * Get singleton instance
-   */
-  public static getInstance(): ApiServer {
-    if (!ApiServer.instance) {
-      throw new Error('ApiServer not initialized. Call initialize() first.')
-    }
-    return ApiServer.instance
+    return new ApiServer(handlers)
   }
 
   /**
@@ -126,10 +114,16 @@ export class ApiServer {
 
       return requestContext.response
     } catch (error) {
-      logger.error(`Request handling failed: ${method} ${path}`, error as Error)
-
       // Convert to DataApiError and serialize for IPC
       const apiError = error instanceof DataApiError ? error : toDataApiError(error, `${method} ${path}`)
+      logFailure(
+        logger,
+        `Request handling failed: ${method} ${path}`,
+        error,
+        'data.request',
+        classifyDataApiFailure(error, apiError)
+      )
+      apiError.reportingHandled = true
 
       const duration = DATA_API_TIMING_ENABLED ? performance.now() - perfStart : undefined
       return {
@@ -188,7 +182,7 @@ export class ApiServer {
   // function, including for greedy captures. Path params (IDs) in this project
   // are raw strings — keeping them untouched acts as implicit validation and
   // preserves embedded `/`, `::`, `%`, etc. verbatim. See also the docs at
-  // docs/references/data/api-design-guidelines.md § "Greedy Tail Parameters".
+  // docs/dev/references/data/api-design-guidelines.md § "Greedy Tail Parameters".
   private extractPathParams(pattern: string, path: string): Record<string, string> | null {
     const patternParts = pattern.split('/')
     const pathParts = path.split('/')
@@ -282,32 +276,27 @@ export class ApiServer {
     const { request, response } = context
     const { handler, params } = handlerMatch
 
-    try {
-      // Prepare handler parameters
-      const handlerParams = {
-        params,
-        query: request.params, // URL query parameters
-        body: request.body
-      }
+    // Prepare handler parameters
+    const handlerParams = {
+      params,
+      query: request.params, // URL query parameters
+      body: request.body
+    }
 
-      // Execute handler
-      const result = await handler(handlerParams)
+    // Execute handler
+    const result = await handler(handlerParams)
 
-      // Check if result is custom status format { data, status }
-      if (isCustomStatusResult(result)) {
-        response.data = result.data
-        response.status = result.status
-      } else {
-        // Set response data
-        if (result !== undefined) {
-          response.data = result
-        }
-        // Infer status code based on HTTP method
-        response.status = this.inferStatusCode(context.method!, result)
+    // Check if result is custom status format { data, status }
+    if (isCustomStatusResult(result)) {
+      response.data = result.data
+      response.status = result.status
+    } else {
+      // Set response data
+      if (result !== undefined) {
+        response.data = result
       }
-    } catch (error) {
-      logger.error('Handler execution failed', error as Error)
-      throw error
+      // Infer status code based on HTTP method
+      response.status = this.inferStatusCode(context.method!, result)
     }
   }
 

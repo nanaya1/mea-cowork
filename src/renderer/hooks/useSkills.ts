@@ -4,6 +4,7 @@ import useSWR, { useSWRConfig } from 'swr'
 
 import { useDataChange, useInvalidateCache, useQuery } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
+import { useSkillHubDescriptions } from '@renderer/hooks/useSkillHubDescriptions'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { searchSkills } from '@renderer/utils/skillSearch'
@@ -14,6 +15,7 @@ import type {
   SkillCatalogEntry,
   SkillResult,
   SkillSearchResult,
+  SkillSearchSource,
   SystemSkillCandidate
 } from '@shared/types/skill'
 
@@ -69,7 +71,8 @@ export function useSkillCatalog(search?: string, enabled = true) {
   const refetch = useCallback(() => {
     void mutate()
   }, [mutate])
-  return { data: data ?? [], error, isLoading, isRefreshing: isValidating, refetch }
+  const skills = useSkillHubDescriptions(data ?? [])
+  return { data: skills, error, isLoading, isRefreshing: isValidating, refetch }
 }
 
 async function refreshSkillsBestEffort(invalidate: ReturnType<typeof useInvalidateSkills>): Promise<void> {
@@ -141,7 +144,7 @@ export function useInstalledSkills(agentId?: string, options: { enabled?: boolea
   }, [refetch])
 
   return {
-    skills: data ?? (EMPTY_SKILLS as InstalledSkill[]),
+    skills: useSkillHubDescriptions(data ?? (EMPTY_SKILLS as InstalledSkill[])),
     loading: isLoading,
     refreshing: isRefreshing,
     error: error?.message ?? null,
@@ -340,39 +343,42 @@ export function useSystemSkills(enabled = true) {
 /**
  * Hook for searching skills across all 3 registries.
  */
-export function useSkillSearch() {
+export function useSkillSearch(source?: SkillSearchSource) {
   const [results, setResults] = useState<SkillSearchResult[]>([])
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef(0)
 
-  const search = useCallback(async (query: string) => {
-    const requestId = ++abortRef.current
+  const search = useCallback(
+    async (query: string) => {
+      const requestId = ++abortRef.current
 
-    if (!query.trim()) {
-      setResults([])
-      setSearching(false)
-      return
-    }
-
-    setSearching(true)
-    setError(null)
-
-    try {
-      const data = await searchSkills(query)
-      if (requestId === abortRef.current) {
-        setResults(data)
-      }
-    } catch (err) {
-      if (requestId === abortRef.current) {
-        setError(err instanceof Error ? err.message : 'Search failed')
-      }
-    } finally {
-      if (requestId === abortRef.current) {
+      if (!query.trim()) {
+        setResults([])
         setSearching(false)
+        return
       }
-    }
-  }, [])
+
+      setSearching(true)
+      setError(null)
+
+      try {
+        const data = await searchSkills(query, source)
+        if (requestId === abortRef.current) {
+          setResults(data)
+        }
+      } catch (err) {
+        if (requestId === abortRef.current) {
+          setError(err instanceof Error ? err.message : 'Search failed')
+        }
+      } finally {
+        if (requestId === abortRef.current) {
+          setSearching(false)
+        }
+      }
+    },
+    [source]
+  )
 
   const clear = useCallback(() => {
     abortRef.current++

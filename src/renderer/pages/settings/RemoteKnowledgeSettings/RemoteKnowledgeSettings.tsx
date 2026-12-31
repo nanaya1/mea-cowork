@@ -1,9 +1,9 @@
-import { Database, Plus } from 'lucide-react'
+import { Plus, TextSearch } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, ConfirmDialog, EmptyState, Spinner } from '@cherrystudio/ui'
-import Scrollbar from '@renderer/components/Scrollbar'
+import { ScrollArea } from '@cherrystudio/ui'
 import {
   SettingDivider,
   SettingGroup,
@@ -55,13 +55,13 @@ export function RemoteKnowledgeSettings() {
   }
 
   return (
-    <Scrollbar className="flex flex-1 flex-col" style={{ height: 'calc(100vh - var(--navbar-height))' }}>
+    <ScrollArea className="flex flex-1 flex-col" style={{ height: 'calc(100vh - var(--navbar-height))' }}>
       <SettingsContentBody>
         <SettingGroup>
           <div className="flex items-start justify-between gap-4 pb-1">
             <div className="min-w-0">
               <SettingTitle className="justify-start gap-2">
-                <Database className="size-4" />
+                <TextSearch className="size-4" />
                 {t('settings.remoteKnowledge.title')}
               </SettingTitle>
               <p className="mt-1.5 mb-0 text-xs text-muted-foreground">{t('settings.remoteKnowledge.description')}</p>
@@ -77,12 +77,7 @@ export function RemoteKnowledgeSettings() {
           <SettingDivider className="m-0 mt-2" />
           {error && <p className="my-3 text-xs text-destructive">{error.message}</p>}
           {services.length === 0 ? (
-            <EmptyState
-              compact
-              preset="no-resource"
-              className="py-8"
-              description={t('settings.remoteKnowledge.empty')}
-            />
+            <EmptyState compact className="py-8" description={t('settings.remoteKnowledge.empty')} />
           ) : (
             <div className="flex flex-col">
               {services.map((service) => (
@@ -124,7 +119,7 @@ export function RemoteKnowledgeSettings() {
           setDeleteTarget(undefined)
         }}
       />
-    </Scrollbar>
+    </ScrollArea>
   )
 }
 

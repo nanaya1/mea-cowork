@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
     downloadProgress: 0,
     available: false,
     ignore: false,
-    manualCheck: false
+    manualCheck: false,
+    lastErrorKey: null
   },
   request: vi.fn(),
   toastError: vi.fn(),
@@ -269,7 +270,7 @@ describe('useDoctorController', () => {
 
     await act(async () => result.current.executeAction('install-native-modules', { kind: 'report' }))
 
-    expect(result.current.session.activePanel).toBe('report')
+    expect(result.current.session.activePanel).toBe('export')
     expect(result.current.session.descriptionDraft).toBe('confirmed safe description')
     expect(mocks.request.mock.calls.some(([route]) => String(route).startsWith('diagnostics.bundle.'))).toBe(false)
   })

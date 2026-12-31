@@ -21,7 +21,7 @@ import {
   MINI_APP_MAX_ICON_BYTES,
   MINI_APP_MAX_MANIFEST_BYTES,
   MINI_APP_MAX_PACKAGE_BYTES,
-  MINI_APP_RESERVED_DIR,
+  MINI_APP_RESERVED_DIRS,
   type MiniAppManifest,
   MiniAppManifestSchema
 } from '@shared/types/miniAppManifest'
@@ -87,8 +87,9 @@ async function assertTreeContained(root: string): Promise<void> {
  */
 export async function assertExtractedTree(root: string, manifest: MiniAppManifest): Promise<void> {
   await assertTreeContained(root)
-  if (fs.existsSync(path.join(root, MINI_APP_RESERVED_DIR))) {
-    throw new Error(`Package must not contain the reserved '${MINI_APP_RESERVED_DIR}' directory`)
+  const reserved = MINI_APP_RESERVED_DIRS.find((dir) => fs.existsSync(path.join(root, dir)))
+  if (reserved) {
+    throw new Error(`Package must not contain the reserved '${reserved}' directory`)
   }
   // `isFile`, not existence: a DIRECTORY named `index.html` satisfies `existsSync`,
   // installs cleanly, and 404s at first open. Symlinks were rejected above, so `stat`.
@@ -157,8 +158,9 @@ async function scanArchive(zip: StreamZip.StreamZipAsync): Promise<{ prefix: str
   const prefix = resolvePrefix(names)
   for (const name of names) {
     const rel = prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name
-    if (rel.split('/')[0] === MINI_APP_RESERVED_DIR) {
-      throw new Error(`Package must not contain the reserved '${MINI_APP_RESERVED_DIR}' directory`)
+    const reserved = rel.split('/')[0]
+    if (MINI_APP_RESERVED_DIRS.includes(reserved)) {
+      throw new Error(`Package must not contain the reserved '${reserved}' directory`)
     }
   }
 

@@ -1,18 +1,24 @@
 import { existsSync, promises as fs } from 'fs'
 
-import { app, dialog, session, webContents } from 'electron'
+import { app, dialog, webContents } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { getDataSpaceSession, getScopedDataSpaceSession } from '@main/core/window/dataSpaceSession'
+import { getWindowRenderer } from '@main/core/window/MainWindowContent'
 import { getAppLanguage, t } from '@main/i18n'
+import { webviewUserAgent } from '@main/utils/webviewUserAgent'
 import type { WindowId } from '@shared/ipc/types'
 import type { WebviewAnnotation, WebviewAnnotationTarget } from '@shared/types/webviewAnnotation'
+import { isBlockedCherryServiceUrl } from '@shared/utils/cherryServiceUrl'
 import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 import { isSafeExternalUrl } from '../../utils/externalUrlSafety'
 import { exportAnnotationDocument } from './annotationExport'
 import { AnnotationSession } from './AnnotationSession'
+import { HiddenGuestFreezer } from './HiddenGuestFreezer'
+import { RemoteDebuggingMonitor } from './RemoteDebuggingMonitor'
 
 const logger = loggerService.withContext('WebviewService')
 /** The one session site mini apps share; every other partition belongs to a policy this service must not touch. */
@@ -26,7 +32,7 @@ const ANNOTATION_PARTITIONS = [
 ] as const
 
 const isAnnotationCapableSession = (guestSession: Electron.Session) =>
-  ANNOTATION_PARTITIONS.some((partition) => guestSession === session.fromPartition(partition))
+  ANNOTATION_PARTITIONS.some((partition) => guestSession === getDataSpaceSession(partition))
 
 interface ExportAnnotationsInput {
   webviewId: number
@@ -44,7 +50,12 @@ interface ExportAnnotationsInput {
  * `setWindowOpenHandler` replaces whatever was installed before it.
  */
 function configureOpenLinkExternal(webview: Electron.WebContents, isExternal: boolean) {
-  webview.setWindowOpenHandler(({ url }) => {
+  webview.setWindowOpenHandler(({ url, disposition }) => {
+    // Keep popup windows in the guest session so auth cookies and opener callbacks survive.
+    if (disposition === 'new-window' && (url.startsWith('http:') || url.startsWith('https:'))) {
+      return { action: 'allow' }
+    }
+
     if (isExternal || application.get('PreferenceService').get('app.browser.open_links_in_browser')) {
       if (isSafeExternalUrl(url)) {
         void application
@@ -71,13 +82,20 @@ function configureOpenLinkExternal(webview: Electron.WebContents, isExternal: bo
 export class WebviewService extends BaseService {
   private readonly preloadBindings = new Map<Electron.WebContents, () => void>()
   private readonly annotationSessions = new Map<number, AnnotationSession>()
+  private debuggingMonitor?: RemoteDebuggingMonitor
+  private debuggingRevision = 0
+  private readonly debuggingTargets = new Map<string, number>()
+  private readonly hiddenGuests = new HiddenGuestFreezer((guest) => this.isGuestDebugging(guest.id))
 
   protected async onInit() {
     this.initSessionUserAgent()
     this.initWebviews()
+    this.initDebuggingMonitor()
   }
 
   protected async onStop() {
+    this.debuggingMonitor?.stop()
+    this.hiddenGuests.dispose()
     const annotationSessions = [...this.annotationSessions.values()]
     for (const annotationSession of annotationSessions) annotationSession.dispose()
     await Promise.all(annotationSessions.map((annotationSession) => annotationSession.waitForIdle()))
@@ -86,21 +104,88 @@ export class WebviewService extends BaseService {
     this.annotationSessions.clear()
   }
 
+  private initDebuggingMonitor() {
+    if (!app.commandLine.hasSwitch('remote-debugging-port')) return
+    const monitor = new RemoteDebuggingMonitor(
+      async () => {
+        const configuredPort = Number(app.commandLine.getSwitchValue('remote-debugging-port'))
+        if (Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort < 65535) return configuredPort
+        const activePort = Number(
+          (await fs.readFile(application.getPath('app.userdata', 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0]
+        )
+        if (!Number.isInteger(activePort) || activePort < 1 || activePort > 65535) {
+          throw new Error('Remote debugging port is not available')
+        }
+        return activePort
+      },
+      (targetId, attached) => {
+        const revision = ++this.debuggingRevision
+        const previousOwner = this.debuggingTargets.get(targetId)
+        const guest = webContents.fromDevToolsTargetId(targetId)
+        const owner =
+          previousOwner ?? (guest && !guest.isDestroyed() && guest.getType() === 'webview' ? guest.id : undefined)
+        if (!attached) this.debuggingTargets.delete(targetId)
+        if (owner === undefined) return
+        if (attached) this.debuggingTargets.set(targetId, owner)
+        application.get('IpcApiService').broadcast('webview.debugging.changed', {
+          webviewId: owner,
+          attached: this.isGuestDebugging(owner),
+          revision
+        })
+      }
+    )
+    this.debuggingMonitor = monitor
+    this.registerDisposable(() => {
+      monitor.stop()
+      if (this.debuggingMonitor === monitor) this.debuggingMonitor = undefined
+    })
+    monitor.start()
+  }
+
+  getDebuggingState(webviewId: number, senderId: WindowId | null) {
+    const guest = this.requireOwnedGuest(webviewId, senderId)
+    return {
+      attached: this.isGuestDebugging(guest.id),
+      revision: this.debuggingRevision
+    }
+  }
+
+  private isGuestDebugging(webviewId: number): boolean {
+    for (const targetId of this.debuggingMonitor?.getAttachedTargetIds() ?? []) {
+      let owner = this.debuggingTargets.get(targetId)
+      if (owner === undefined) {
+        const guest = webContents.fromDevToolsTargetId(targetId)
+        if (guest && !guest.isDestroyed() && guest.getType() === 'webview') {
+          owner = guest.id
+          this.debuggingTargets.set(targetId, owner)
+        }
+      }
+      if (owner === webviewId) return true
+    }
+    return false
+  }
+
   /**
    * Initialize the useragent of the webview session.
-   * Removes CherryStudio and Electron from the useragent.
+   * Removes the current app and Electron product tokens.
    */
   private initSessionUserAgent() {
-    const wvSession = session.fromPartition(WEBVIEW_PARTITION)
+    const wvSession = getDataSpaceSession(WEBVIEW_PARTITION)
     const originUA = wvSession.getUserAgent()
-    const newUA = originUA.replace(/CherryStudio\/\S+\s/, '').replace(/Electron\/\S+\s/, '')
+    const newUA = webviewUserAgent(originUA, app.getName())
 
     wvSession.setUserAgent(newUA)
     wvSession.webRequest.onBeforeSendHeaders((details, cb) => {
+      if (isBlockedCherryServiceUrl(details.url)) {
+        cb({ cancel: true })
+        return
+      }
       const language = getAppLanguage()
+      // Only sign-in needs the native identity; application APIs must match the page UA.
+      const isGoogleSignIn = new URL(details.url).hostname === 'accounts.google.com'
       const headers = {
         ...details.requestHeaders,
-        'User-Agent': details.url.includes('google.com') ? originUA : newUA,
+        'User-Agent': isGoogleSignIn ? originUA : newUA,
         'Accept-Language': `${language}, en;q=0.9, *;q=0.5`
       }
       cb({ requestHeaders: headers })
@@ -140,6 +225,8 @@ export class WebviewService extends BaseService {
       // Local mini apps own a separate capability bridge and sandbox policy. Electron has
       // one preload slot, so writing here would silently replace that bridge.
       if (params.partition !== WEBVIEW_PARTITION) return
+      const scopedSession = getScopedDataSpaceSession(WEBVIEW_PARTITION)
+      if (scopedSession) webPreferences.session = scopedSession
       webPreferences.preload = preloadPath
       webPreferences.nodeIntegration = false
       webPreferences.nodeIntegrationInSubFrames = false
@@ -161,6 +248,14 @@ export class WebviewService extends BaseService {
   }
 
   private initializeWebview(contents: Electron.WebContents, announceIfLoaded = false) {
+    if (contents.isDestroyed()) return
+    // Apply before the webview-only guard so popup windows on these sessions are covered too.
+    if (
+      contents.session === getDataSpaceSession(WEBVIEW_PARTITION) ||
+      contents.session === getDataSpaceSession(getWebviewPartition(WebviewSecurityProfile.AgentBrowser))
+    ) {
+      contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
+    }
     if (contents.getType?.() !== 'webview' || !isAnnotationCapableSession(contents.session)) {
       return
     }
@@ -183,7 +278,8 @@ export class WebviewService extends BaseService {
 
     const hostWindow = senderId ? application.get('WindowManager').getWindow(senderId) : undefined
 
-    if (!hostWindow || guest.getType?.() !== 'webview' || guest.hostWebContents !== hostWindow.webContents) {
+    const host = getWindowRenderer(hostWindow)
+    if (!host || guest.getType?.() !== 'webview' || guest.hostWebContents !== host) {
       throw new Error('The caller does not own this webview')
     }
 
@@ -199,7 +295,7 @@ export class WebviewService extends BaseService {
   private findOwnedSiteWebview(webviewId: number, senderId: WindowId | null): Electron.WebContents | null {
     const guest = this.findOwnedGuest(webviewId, senderId)
     if (!guest) return null
-    if (guest.session !== session.fromPartition(WEBVIEW_PARTITION)) {
+    if (guest.session !== getDataSpaceSession(WEBVIEW_PARTITION)) {
       throw new Error('The caller does not own this webview')
     }
     return guest
@@ -235,6 +331,11 @@ export class WebviewService extends BaseService {
 
   setSpellCheckerEnabled(webviewId: number, isEnable: boolean, senderId: WindowId | null): void {
     this.findOwnedGuest(webviewId, senderId)?.session.setSpellCheckerEnabled(isEnable)
+  }
+
+  setGuestVisible(webviewId: number, visible: boolean, senderId: WindowId | null): void {
+    const guest = this.findOwnedGuest(webviewId, senderId)
+    if (guest) this.hiddenGuests.setVisible(guest, visible)
   }
 
   setOpenLinkExternal(webviewId: number, isExternal: boolean, senderId: WindowId | null): void {

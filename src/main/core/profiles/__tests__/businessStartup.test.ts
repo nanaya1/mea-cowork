@@ -89,12 +89,15 @@ vi.mock('@main/core/preboot/profileIsolationRuntime', () => ({
   beginProfileBootAttempt: mocks.begin,
   markProfileBootSuccessful: mocks.mark
 }))
-vi.mock('@main/core/preboot/backupRestoreGate', () => ({ runBackupRestoreGate: vi.fn() }))
+vi.mock('@main/core/preboot/backupRestoreGate', () => ({
+  blockUnfinishedReleasedRestore: vi.fn().mockResolvedValue(false),
+  runBackupRestoreGate: vi.fn()
+}))
 vi.mock('@main/core/preboot/brandDataFileMigration', () => ({
   BrandDataFileMigrationError: class extends Error {},
   migrateBrandDataFiles: mocks.migrateBrandDataFiles
 }))
-vi.mock('@main/core/preboot/v2MigrationGate', () => ({ runV2MigrationGate: mocks.migration }))
+vi.mock('@main/core/preboot/legacyUpgradeGate', () => ({ checkEnterpriseProfileForUpgrade: mocks.migration }))
 vi.mock('@main/core/application/serviceRegistry', () => {
   mocks.loadServiceRegistry()
   return { getServiceListForProfileMode: () => [], serviceList: [] }

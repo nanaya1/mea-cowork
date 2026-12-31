@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-export const WEBVIEW_ANNOTATION_BRIDGE_CHANNEL = 'cherry:webview-annotation'
+export const WEBVIEW_ANNOTATION_BRIDGE_CHANNEL = 'meacowork:webview-annotation'
 export const WEBVIEW_SHADOW_SELECTOR_SEPARATOR = ' >>> '
 
 export const WEBVIEW_ANNOTATION_LIMITS = {

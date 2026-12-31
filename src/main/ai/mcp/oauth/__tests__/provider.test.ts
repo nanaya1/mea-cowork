@@ -1,10 +1,24 @@
 import fs from 'fs/promises'
+import http from 'http'
+import type { AddressInfo } from 'node:net'
 import os from 'os'
 import path from 'path'
 
-import type { OAuthClientInformation, OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
-import { shell } from 'electron'
+import {
+  Client,
+  IssuerMismatchError,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
+  type OAuthDiscoveryState,
+  type StoredOAuthClientInformation,
+  type StoredOAuthTokens
+} from '@modelcontextprotocol/client'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { CallBackServer } from '../callback'
+
+vi.mock('open', () => ({ default: vi.fn() }))
 
 // The provider constructor reads application.getPath('feature.mcp.oauth'); the
 // unified mock supplies a deterministic path so construction never touches Electron.
@@ -13,14 +27,35 @@ vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   return mockApplicationFactory({})
 })
-
-// 防止回归测试在旧实现上真正拉起系统浏览器。
-vi.mock('open', () => ({ default: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('electron', () => ({
+  app: { getLocale: () => 'en-US' },
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (value: string) => Buffer.from(value),
+    decryptString: (value: Buffer) => value.toString()
+  }
+}))
 
 const { McpOAuthClientProvider } = await import('../provider')
 
-const CLIENT_INFO = { client_id: 'cid', client_secret: 'csecret' } as OAuthClientInformation
-const TOKENS = { access_token: 'at', token_type: 'Bearer', refresh_token: 'rt' } as OAuthTokens
+const CLIENT_INFO = { client_id: 'cid', client_secret: 'csecret' } as StoredOAuthClientInformation
+const TOKENS = { access_token: 'at', token_type: 'Bearer', refresh_token: 'rt' } as StoredOAuthTokens
+
+describe('McpOAuthClientProvider.clientMetadata', () => {
+  it('uses the product display name with the existing repository and redirect URLs', () => {
+    const provider = new McpOAuthClientProvider({ serverUrlHash: 'metadata' })
+    expect(provider.clientMetadata).toMatchObject({
+      client_name: '雪浪工匠',
+      client_uri: 'https://github.com/nanaya1/mea-cowork',
+      redirect_uris: ['http://127.0.0.1:12346/oauth/callback']
+    })
+  })
+
+  it('preserves an explicit client name', () => {
+    const provider = new McpOAuthClientProvider({ serverUrlHash: 'custom', clientName: 'Custom Client' })
+    expect(provider.clientMetadata.client_name).toBe('Custom Client')
+  })
+})
 
 describe('McpOAuthClientProvider.invalidateCredentials', () => {
   let configDir: string
@@ -107,14 +142,84 @@ describe('McpOAuthClientProvider.invalidateCredentials', () => {
     expect(await provider.codeVerifier()).toBe('verifier-xyz')
   })
 
-  it('ignores an unknown scope without touching stored credentials', async () => {
-    await seedRegisteredClient('https://auth.example.com')
-    const provider = makeProvider()
-    await provider.invalidateCredentials('bogus' as 'all')
+  it.each(['tokens', 'client'] as const)(
+    'invalidates %s for the authorization flow issuer rather than the last saved issuer',
+    async (scope) => {
+      const provider = makeProvider()
+      const current = { issuer: 'https://current.example.com' }
+      const other = { issuer: 'https://other.example.com' }
+      for (const ctx of [current, other]) {
+        await provider.saveClientInformation({ client_id: ctx.issuer }, ctx)
+        await provider.saveTokens({ access_token: ctx.issuer, token_type: 'Bearer' }, ctx)
+      }
+      await provider.withAuthorizationFlow(async () => {
+        await provider.saveDiscoveryState({
+          authorizationServerUrl: `${current.issuer}/`,
+          authorizationServerMetadata: {
+            issuer: current.issuer,
+            authorization_endpoint: `${current.issuer}/authorize`,
+            token_endpoint: `${current.issuer}/token`,
+            response_types_supported: ['code']
+          }
+        })
+        await provider.invalidateCredentials(scope)
+      })
 
-    expect(await provider.tokens()).toMatchObject({ access_token: 'at' })
-    expect(await provider.clientInformation()).toMatchObject({ client_id: 'cid' })
-    expect(await provider.codeVerifier()).toBe('verifier-xyz')
+      const reader = makeProvider()
+      expect(await reader.clientInformation(other)).toEqual({ client_id: other.issuer })
+      expect(await reader.tokens(other)).toMatchObject({ access_token: other.issuer })
+      expect(await reader.clientInformation(current)).toEqual(
+        scope === 'client' ? undefined : { client_id: current.issuer }
+      )
+      expect(await reader.tokens(current)).toEqual(
+        scope === 'tokens' ? undefined : { access_token: current.issuer, token_type: 'Bearer' }
+      )
+    }
+  )
+
+  it('binds overlapping browser redirects to separate state and PKCE verifiers', async () => {
+    const sessions: CallBackServer[] = []
+    async function start(id: string) {
+      const provider = new McpOAuthClientProvider({ serverUrlHash: id, configDir })
+      const state = await provider.state()
+      await provider.saveCodeVerifier('verifier-' + id)
+      let session: CallBackServer | undefined
+      provider.prepareAuthorization = async (registeredState) => {
+        session = new CallBackServer({ port: 0, path: '/oauth/callback', state: registeredState })
+        sessions.push(session)
+        await session.getServer
+      }
+      await provider.redirectToAuthorization(new URL('https://example.com/authorize?state=' + state))
+      if (!session) throw new Error('Missing callback session')
+      const { port } = (await session.getServer).address() as AddressInfo
+      return { provider, session, url: `http://127.0.0.1:${port}/oauth/callback?state=${state}&code=${id}` }
+    }
+    try {
+      const [a, b] = await Promise.all([start('first'), start('second')])
+      expect(await a.session.getServer).toBe(await b.session.getServer)
+      for (const { url } of [b, a]) {
+        const response = await fetch(url)
+        await response.text()
+        expect(response.status).toBe(200)
+      }
+      for (const { provider, session } of [a, b]) {
+        const params = await session.waitForAuthCallback(1000)
+        await provider.validateCallbackState(params)
+        expect(await provider.codeVerifier()).toBe('verifier-' + params.get('code'))
+      }
+    } finally {
+      await Promise.all(sessions.map((session) => session.close()))
+    }
+  })
+
+  it('rejects a callback with a mismatched state and consumes the saved state', async () => {
+    const provider = makeProvider()
+    const state = await provider.state()
+
+    await expect(provider.validateCallbackState(new URLSearchParams({ state: `${state}-wrong` }))).rejects.toThrow(
+      /state mismatch/
+    )
+    await expect(provider.validateCallbackState(new URLSearchParams({ state }))).rejects.toThrow(/state mismatch/)
   })
 })
 
@@ -132,17 +237,21 @@ describe('McpOAuthClientProvider.saveDiscoveryState', () => {
     await fs.rm(configDir, { recursive: true, force: true })
   })
 
-  it('clears the stale client when the authorization server has changed', async () => {
+  it('keeps credentials isolated when the authorization server changes', async () => {
     const seed = makeProvider()
-    await seed.saveDiscoveryState({ authorizationServerUrl: 'https://old-auth.example.com' })
-    await seed.saveClientInformation(CLIENT_INFO)
-    await seed.saveTokens(TOKENS)
+    const oldIssuer = { issuer: 'https://old-auth.example.com' }
+    const newIssuer = { issuer: 'https://new-auth.example.com' }
+    await seed.saveDiscoveryState({ authorizationServerUrl: oldIssuer.issuer })
+    await seed.saveClientInformation(CLIENT_INFO, oldIssuer)
+    await seed.saveTokens(TOKENS, oldIssuer)
 
     const provider = makeProvider()
-    await provider.saveDiscoveryState({ authorizationServerUrl: 'https://new-auth.example.com' })
+    await provider.saveDiscoveryState({ authorizationServerUrl: newIssuer.issuer })
 
-    expect(await provider.clientInformation()).toBeUndefined()
-    expect(await provider.tokens()).toBeUndefined()
+    expect(await provider.clientInformation(newIssuer)).toBeUndefined()
+    expect(await provider.tokens(newIssuer)).toBeUndefined()
+    expect(await provider.clientInformation(oldIssuer)).toEqual(CLIENT_INFO)
+    expect(await provider.tokens(oldIssuer)).toEqual(TOKENS)
   })
 
   it('keeps the client when the authorization server is unchanged', async () => {
@@ -169,74 +278,205 @@ describe('McpOAuthClientProvider.saveDiscoveryState', () => {
     expect(await provider.clientInformation()).toMatchObject({ client_id: 'cid' })
     expect(await provider.tokens()).toMatchObject({ access_token: 'at' })
   })
+
+  it.each(['issuer', 'endpoints'] as const)(
+    'rediscovers changed %s on a challenge and pins the callback to the redirect issuer',
+    async (change) => {
+      const serverUrl = 'https://resource.example.com/mcp'
+      const oldIssuer = 'https://old-auth.example.com'
+      const issuer = change === 'issuer' ? 'https://new-auth.example.com' : oldIssuer
+      const oldMetadataUrl = 'https://resource.example.com/old-metadata'
+      const resourceMetadataUrl = change === 'issuer' ? 'https://resource.example.com/new-metadata' : oldMetadataUrl
+      const metadata = (authIssuer: string, version: string) => ({
+        issuer: authIssuer,
+        authorization_endpoint: `${authIssuer}/${version}/authorize`,
+        token_endpoint: `${authIssuer}/${version}/token`,
+        registration_endpoint: `${authIssuer}/${version}/register`,
+        response_types_supported: ['code'],
+        code_challenge_methods_supported: ['S256'],
+        token_endpoint_auth_methods_supported: ['none'],
+        authorization_response_iss_parameter_supported: true
+      })
+      const oldDiscovery: OAuthDiscoveryState = {
+        authorizationServerUrl: oldIssuer,
+        resourceMetadataUrl: oldMetadataUrl,
+        resourceMetadata: { resource: serverUrl, authorization_servers: [oldIssuer] },
+        authorizationServerMetadata: metadata(oldIssuer, 'old')
+      }
+      const seed = makeProvider()
+      await seed.saveDiscoveryState(oldDiscovery)
+      await seed.saveClientInformation({ client_id: 'old-client', issuer: oldIssuer }, { issuer: oldIssuer })
+      await seed.saveTokens(
+        { access_token: 'old-token', token_type: 'Bearer', issuer: oldIssuer },
+        { issuer: oldIssuer }
+      )
+
+      const provider = makeProvider()
+      const redirect = vi.spyOn(provider, 'redirectToAuthorization').mockResolvedValue()
+      const requests: string[] = []
+      const tokenRequests: URLSearchParams[] = []
+      let callbackPending = false
+      let endpointVersion = 'new'
+      const transport = new StreamableHTTPClientTransport(new URL(serverUrl), {
+        authProvider: provider,
+        fetch: async (input, init) => {
+          const url = input.toString()
+          requests.push(url)
+          if (url === serverUrl) {
+            if (new Headers(init?.headers).get('authorization') === 'Bearer renewed-token') {
+              return Response.json({ jsonrpc: '2.0', id: 1, result: {} })
+            }
+            return new Response(null, {
+              status: 401,
+              headers: { 'WWW-Authenticate': `Bearer resource_metadata="${resourceMetadataUrl}"` }
+            })
+          }
+          if (url === metadata(issuer, endpointVersion).token_endpoint) {
+            tokenRequests.push(new URLSearchParams(String(init?.body)))
+            return Response.json({ access_token: 'renewed-token', token_type: 'Bearer', refresh_token: 'new-refresh' })
+          }
+          if (callbackPending) throw new Error(`Callback unexpectedly rediscovered ${url}`)
+          if (url === resourceMetadataUrl) {
+            return Response.json({ resource: serverUrl, authorization_servers: [issuer] })
+          }
+          if (url === `${issuer}/.well-known/oauth-authorization-server`) {
+            return Response.json(metadata(issuer, endpointVersion))
+          }
+          if (url === `${issuer}/new/register`) {
+            return Response.json({ ...provider.clientMetadata, client_id: 'new-client' })
+          }
+          throw new Error(`Unexpected OAuth request: ${url}`)
+        }
+      })
+
+      await expect(
+        provider.withAuthorizationFlow(() => transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' }))
+      ).rejects.toBeInstanceOf(UnauthorizedError)
+      expect(redirect.mock.calls[0]?.[0].toString()).toContain(`${issuer}/new/authorize`)
+      expect(requests).toContain(resourceMetadataUrl)
+      if (change === 'issuer') {
+        expect(await provider.tokens({ issuer })).toBeUndefined()
+        expect(await provider.clientInformation({ issuer: oldIssuer })).toMatchObject({ client_id: 'old-client' })
+      }
+
+      // Another challenge cannot overwrite an in-flight redirect's persisted binding.
+      await provider.withAuthorizationFlow(() => provider.saveDiscoveryState(oldDiscovery))
+      callbackPending = true
+      await expect(
+        provider.withAuthorizationCallback(() =>
+          transport.finishAuth(
+            new URLSearchParams({ code: 'authorization-code', iss: 'https://wrong-issuer.example.com' })
+          )
+        )
+      ).rejects.toBeInstanceOf(IssuerMismatchError)
+      expect(tokenRequests).toHaveLength(0)
+      await provider.withAuthorizationCallback(() =>
+        transport.finishAuth(new URLSearchParams({ code: 'authorization-code', iss: issuer }))
+      )
+      expect(tokenRequests[0]?.get('client_id')).toBe(change === 'issuer' ? 'new-client' : 'old-client')
+      expect(tokenRequests[0]?.get('grant_type')).toBe('authorization_code')
+      expect(await provider.tokens({ issuer })).toMatchObject({ access_token: 'renewed-token', issuer })
+
+      // A later refresh needs no window, and rediscovers endpoints at the same issuer.
+      callbackPending = false
+      endpointVersion = 'latest'
+      await provider.saveTokens(
+        { access_token: 'expired-token', token_type: 'Bearer', refresh_token: 'new-refresh', issuer },
+        { issuer }
+      )
+      await provider.withAuthorizationFlow(() => transport.send({ jsonrpc: '2.0', id: 1, method: 'ping' }))
+      expect(tokenRequests[1]?.get('grant_type')).toBe('refresh_token')
+      expect(requests).toContain(metadata(issuer, 'latest').token_endpoint)
+      expect(redirect).toHaveBeenCalledTimes(1)
+      await transport.close()
+    }
+  )
 })
 
-describe('McpOAuthClientProvider.state', () => {
-  it('generates a fresh base64url state for every authorization attempt', async () => {
-    const configDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oauth-state-test-'))
-    try {
-      const provider = new McpOAuthClientProvider({ serverUrlHash: 'hash-state', configDir })
-      const first = provider.state()
-      const second = provider.state()
+describe('upgrade from credentials saved before issuer stamping', () => {
+  let configDir: string
+  let server: http.Server
+  let base: string
+  const tokenRequests: URLSearchParams[] = []
 
-      expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/)
-      expect(second).toMatch(/^[A-Za-z0-9_-]{43}$/)
-      expect(second).not.toBe(first)
-      expect(provider.currentAuthorizationState).toBe(second)
-    } finally {
-      await fs.rm(configDir, { recursive: true, force: true })
-    }
-  })
-})
-
-describe('McpOAuthClientProvider.redirectToAuthorization', () => {
-  beforeEach(() => {
-    vi.mocked(shell.openExternal).mockReset().mockResolvedValue(undefined)
-  })
-
-  it('waits for the system browser launch result and preserves OAuth parameters', async () => {
-    const provider = new McpOAuthClientProvider({ serverUrlHash: 'browser-launch' })
-    let release!: () => void
-    const launch = new Promise<void>((resolve) => {
-      release = resolve
+  beforeEach(async () => {
+    configDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mcp-oauth-upgrade-'))
+    tokenRequests.length = 0
+    const mcp = createMcpHandler(() => new McpServer({ name: 'fixture', version: '1' }), { legacy: 'stateless' })
+    server = http.createServer(async (req, res) => {
+      const url = new URL(req.url!, base)
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      const body = Buffer.concat(chunks).toString()
+      const json = (status: number, value: unknown, headers: Record<string, string> = {}): void => {
+        res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(value))
+      }
+      if (url.pathname.startsWith('/.well-known/oauth-protected-resource'))
+        return json(200, { resource: `${base}/mcp`, authorization_servers: [base] })
+      if (url.pathname === '/.well-known/oauth-authorization-server')
+        return json(200, {
+          issuer: base,
+          authorization_endpoint: `${base}/authorize`,
+          token_endpoint: `${base}/token`,
+          response_types_supported: ['code'],
+          grant_types_supported: ['authorization_code', 'refresh_token'],
+          token_endpoint_auth_methods_supported: ['none'],
+          code_challenge_methods_supported: ['S256']
+        })
+      if (url.pathname === '/token') {
+        const params = new URLSearchParams(body)
+        tokenRequests.push(params)
+        if (params.get('grant_type') !== 'refresh_token' || params.get('refresh_token') !== 'old-refresh')
+          return json(400, { error: 'invalid_grant' })
+        return json(200, {
+          access_token: 'new-access',
+          token_type: 'Bearer',
+          refresh_token: 'new-refresh',
+          expires_in: 3600
+        })
+      }
+      if (req.headers.authorization !== 'Bearer new-access')
+        return json(
+          401,
+          { error: 'invalid_token' },
+          {
+            'www-authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`
+          }
+        )
+      const response = await mcp.fetch(
+        new Request(url, { method: req.method, headers: req.headers as HeadersInit, body: body || undefined })
+      )
+      res
+        .writeHead(response.status, Object.fromEntries(response.headers))
+        .end(Buffer.from(await response.arrayBuffer()))
     })
-    let launchedUrl: URL | undefined
-    vi.mocked(shell.openExternal).mockImplementation(async (url) => {
-      launchedUrl = new URL(url)
-      await launch
-    })
-    provider.prepareAuthorization = async () => undefined
-    const authorizationUrl = new URL('http://10.0.0.1:8082/oauth2/authorize')
-    authorizationUrl.search = new URLSearchParams({
-      state: provider.state(),
-      redirect_uri: provider.redirectUrl,
-      code_challenge: 'synthetic-pkce-challenge',
-      scope: 'mcp:knowledge:read',
-      resource: 'http://10.0.0.1:8007/mcp'
-    }).toString()
-    let settled = false
-    const pending = provider.redirectToAuthorization(authorizationUrl).then(() => {
-      settled = true
-    })
-    try {
-      await vi.waitFor(() => expect(launchedUrl).toBeDefined())
-      expect(settled).toBe(false)
-      expect(launchedUrl?.href).toBe(authorizationUrl.href)
-    } finally {
-      release()
-      await pending
-    }
-    expect(settled).toBe(true)
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
   })
 
-  it('rejects immediately when the operating system cannot open the browser', async () => {
-    const provider = new McpOAuthClientProvider({ serverUrlHash: 'browser-failure' })
-    provider.prepareAuthorization = async () => undefined
-    const launchError = new Error('No browser association')
-    vi.mocked(shell.openExternal).mockRejectedValueOnce(launchError)
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await fs.rm(configDir, { recursive: true, force: true })
+  })
 
-    await expect(provider.redirectToAuthorization(new URL('https://auth.example.com/authorize'))).rejects.toBe(
-      launchError
+  it('renews an expired pre-upgrade token silently instead of asking the user to sign in again', async () => {
+    await fs.writeFile(
+      path.join(configDir, 'upgrade_oauth.json'),
+      JSON.stringify({
+        clientInfo: { client_id: 'old-client' },
+        tokens: { access_token: 'old-access', refresh_token: 'old-refresh', token_type: 'Bearer' },
+        lastUpdated: 1
+      })
     )
+    const provider = new McpOAuthClientProvider({ serverUrlHash: 'upgrade', configDir })
+    const redirect = vi.spyOn(provider, 'redirectToAuthorization')
+    const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode: 'legacy' } })
+
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { authProvider: provider }))
+    await client.close()
+
+    expect(redirect).not.toHaveBeenCalled()
+    expect(tokenRequests.map((params) => params.get('client_id'))).toEqual(['old-client'])
+    await expect(provider.tokens({ issuer: base })).resolves.toMatchObject({ access_token: 'new-access', issuer: base })
   })
 })

@@ -160,7 +160,7 @@ const EmojiPickerContent: FC<EmojiPickerProps> = ({ onEmojiClick }) => {
       <EmojiPickerReact
         autoFocusSearch
         categories={categories}
-        className="cherry-emoji-picker-react"
+        className="meacowork-emoji-picker-react"
         emojiData={emojiData}
         emojiStyle={EmojiStyle.NATIVE}
         emojiVersion={emojiVersion}

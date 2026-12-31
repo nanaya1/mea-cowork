@@ -7,7 +7,7 @@ module.exports = async function createChinaEditionConfig({ packageMetadata }) {
     extends: './electron-builder.yml',
     appId: 'com.meacowork.enterprise.cn',
     extraMetadata: {
-      cherryEdition: CHINA_EDITION
+      meaEdition: CHINA_EDITION
     },
     // 企业发布地址未配置时不生成更新源，禁止回落到个人版。
     // publish: { provider: 'generic', url: 'https://releases.cherry-ai.com' }
@@ -15,6 +15,7 @@ module.exports = async function createChinaEditionConfig({ packageMetadata }) {
       ? {
           provider: 'generic',
           url: process.env.MEA_ENTERPRISE_UPDATE_URL,
+          useMultipleRangeRequest: false,
           channel: getReleaseChannel(version, CHINA_EDITION)
         }
       : null

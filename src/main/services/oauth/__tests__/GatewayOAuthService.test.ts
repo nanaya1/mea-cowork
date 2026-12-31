@@ -27,11 +27,12 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { CherryInOAuthService } from '../CherryInOAuthService'
+import { GatewayOAuthService } from '../GatewayOAuthService'
 
-// The gateway service is the shared CherryIN REST layer over the OAuth runtime.
-describe('CherryInOAuthService (gateway provider)', () => {
-  let service: CherryInOAuthService
+// The gateway service is one implementation behind per-provider hosts: xuelang
+// must drive the runtime with ITS provider id and only ITS own host.
+describe('GatewayOAuthService (gateway providers)', () => {
+  let service: GatewayOAuthService
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -45,10 +46,10 @@ describe('CherryInOAuthService (gateway provider)', () => {
       statusText: 'OK',
       json: async () => ({ success: true, data: { quota: 500000, used_quota: 0 } })
     })
-    service = new CherryInOAuthService()
+    service = new GatewayOAuthService()
   })
 
-  it('prefers available_balance over legacy quota', async () => {
+  it('prefers xuelang available_balance over legacy quota', async () => {
     netMocks.fetch.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -56,19 +57,61 @@ describe('CherryInOAuthService (gateway provider)', () => {
       json: async () => ({ success: true, data: { available_balance: 12.5, quota: 500000, used_quota: 0 } })
     })
 
-    const result = await service.getBalance('https://open.cherryin.ai')
+    const result = await service.getBalance('https://api.xuelanglm.com', 'xuelang')
 
     expect(result.balance).toBe(12.5)
   })
 
-  it('defaults to the cherryin provider id for legacy callers', async () => {
-    await service.getBalance('https://open.cherryin.ai')
+  it('fetches balance for xuelang under the xuelang provider id and host', async () => {
+    const result = await service.getBalance('https://api.xuelanglm.com', 'xuelang')
 
+    expect(result.balance).toBe(1)
     expect(runtimeMocks.authenticatedFetch).toHaveBeenCalledWith(
-      'cherryin',
+      'xuelang',
       expect.any(Function),
       expect.any(Function),
-      expect.anything()
+      expect.objectContaining({ context: { apiHost: 'https://api.xuelanglm.com' } })
     )
+    expect(netMocks.fetch).toHaveBeenCalledWith('https://api.xuelanglm.com/api/v1/oauth/balance', expect.anything())
+  })
+
+  it('includes the xuelang client id when revoking the session', async () => {
+    runtimeMocks.getValidAccessToken.mockResolvedValue({ accessToken: 'xuelang-token' })
+    netMocks.fetch.mockResolvedValue({ ok: true, status: 200, statusText: 'OK' })
+
+    await service.logout('https://api.xuelanglm.com', 'xuelang')
+
+    expect(netMocks.fetch).toHaveBeenCalledWith(
+      'https://api.xuelanglm.com/oauth2/revoke',
+      expect.objectContaining({
+        body: 'token=xuelang-token&token_type_hint=access_token&client_id=2a348c87-bae1-4756-a62f-b2e97200fd6d'
+      })
+    )
+  })
+
+  it('rejects a cherryin host used against the xuelang allowlist', async () => {
+    await expect(service.getBalance('https://open.cherryin.ai', 'xuelang')).rejects.toThrow(
+      'MEA Cowork 已禁用该模型服务'
+    )
+    await expect(service.logout('https://open.cherryin.ai', 'xuelang')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+  })
+
+  it('rejects the disabled provider even when given the Xuelang host', async () => {
+    const host = 'https://api.xuelanglm.com'
+    // @ts-expect-error Retired provider must not be available to typed callers either.
+    await expect(service.getToken(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    // @ts-expect-error Reject stale clients at the runtime boundary.
+    await expect(service.getBalance(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    // @ts-expect-error Reject stale clients at the runtime boundary.
+    await expect(service.logout(host, 'cherryin')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    expect(runtimeMocks.getValidAccessToken).not.toHaveBeenCalled()
+    expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
+    expect(runtimeMocks.logout).not.toHaveBeenCalled()
+  })
+
+  it('rejects calls without a provider before accessing the gateway', async () => {
+    // @ts-expect-error Runtime callers must also supply a provider ID.
+    await expect(service.getBalance('https://api.xuelanglm.com')).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+    expect(runtimeMocks.authenticatedFetch).not.toHaveBeenCalled()
   })
 })

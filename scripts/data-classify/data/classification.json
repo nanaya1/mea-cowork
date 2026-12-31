@@ -487,7 +487,7 @@
         {
           "originalKey": "nutstorePath",
           "type": "string",
-          "defaultValue": "/cherry-studio",
+          "defaultValue": "/meacowork",
           "status": "classified",
           "category": "preferences",
           "targetKey": "data.backup.nutstore.path"
@@ -803,6 +803,13 @@
               "id": "copy",
               "isBuiltIn": true,
               "name": "selection.action.builtin.copy"
+            },
+            {
+              "enabled": true,
+              "icon": "bot",
+              "id": "ask-agent",
+              "isBuiltIn": true,
+              "name": "selection.action.builtin.ask_agent"
             },
             {
               "enabled": false,
@@ -1462,7 +1469,7 @@
         {
           "originalKey": "webdavPath",
           "type": "string",
-          "defaultValue": "/cherry-studio",
+          "defaultValue": "/meacowork",
           "status": "classified",
           "category": "preferences",
           "targetKey": "data.backup.webdav.path"

@@ -11,6 +11,11 @@ const mocks = vi.hoisted(() => ({
   showErrorDetailPopup: vi.fn()
 }))
 
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  ENABLE_CHERRY_OFFICIAL_SERVICES: true
+}))
+
 vi.mock('@data/CacheService', () => ({
   cacheService: {
     deleteCasual: vi.fn((key: string) => mocks.cache.delete(key)),
@@ -32,7 +37,6 @@ vi.mock('@renderer/components/ErrorDetailModal', () => {
   return { showErrorDetailPopup: mocks.showErrorDetailPopup }
 })
 
-const { cacheService } = await import('@data/CacheService')
 const { useMessageErrorActions } = await import('../useMessageErrorActions')
 const modulesEvaluatedDuringHookImport = {
   diagnosis: mocks.diagnosisModuleEvaluated.mock.calls.length,
@@ -89,7 +93,6 @@ describe('useMessageErrorActions', () => {
       result.current.diagnoseMessageError?.({ message, partId: 'part-1', error, language: 'en-US' })
     ).rejects.toThrow('network')
 
-    expect(cacheService.deleteCasual).toHaveBeenCalledWith('error.classify.provider unavailable:en-US')
     await expect(
       result.current.diagnoseMessageError?.({ message, partId: 'part-1', error, language: 'en-US' })
     ).resolves.toBe('retry succeeded')

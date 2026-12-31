@@ -9,7 +9,7 @@ import KnowledgeInspectionNavigator from '../KnowledgeInspectionNavigator'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('@renderer/ipc', () => ({ ipcApi: { request } }))
-vi.mock('@renderer/components/FilePreview/plugins/pdf/PdfFilePreview', () => ({
+vi.mock('@renderer/components/FilePreview/EnterpriseDocumentPreview', () => ({
   default: ({ fileName }: { fileName: string }) => <div>PDF: {fileName}</div>
 }))
 vi.unmock('@cherrystudio/ui')

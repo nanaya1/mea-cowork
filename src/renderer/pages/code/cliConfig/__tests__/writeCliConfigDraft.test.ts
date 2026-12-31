@@ -1,3 +1,4 @@
+import { parse as parseToml } from 'smol-toml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parse as parseYaml } from 'yaml'
 
@@ -184,12 +185,12 @@ describe('writeCliConfigDraft', () => {
         provider: 'custom',
         default: 'hermes-3',
         base_url: 'https://api.deepseek.com/v1',
-        api_key: '${CHERRY_HERMES_API_KEY}',
+        api_key: '${MEACOWORK_HERMES_API_KEY}',
         api_mode: 'chat_completions'
       }
     })
     expect(config.content).not.toContain('sk-secret')
-    expect(env.content).toContain('CHERRY_HERMES_API_KEY=sk-secret')
+    expect(env.content).toContain('MEACOWORK_HERMES_API_KEY=sk-secret')
   })
 
   it('preserves user-owned YAML presentation while updating the Hermes model', async () => {
@@ -223,7 +224,7 @@ describe('writeCliConfigDraft', () => {
     expect(parseYaml(config.content).model).toMatchObject({
       provider: 'custom',
       default: 'hermes-3',
-      api_key: '${CHERRY_HERMES_API_KEY}'
+      api_key: '${MEACOWORK_HERMES_API_KEY}'
     })
   })
 
@@ -242,7 +243,7 @@ describe('writeCliConfigDraft', () => {
     if (!config || typeof config.content !== 'string') throw new Error('Expected Hermes config')
     expect(parseYaml(config.content)).toMatchObject({
       telemetry: false,
-      model: { provider: 'custom', default: 'hermes-3', api_key: '${CHERRY_HERMES_API_KEY}' }
+      model: { provider: 'custom', default: 'hermes-3', api_key: '${MEACOWORK_HERMES_API_KEY}' }
     })
     expect(config.content).toContain('# user-owned comment')
   })
@@ -279,14 +280,14 @@ describe('writeCliConfigDraft', () => {
       if (!config || typeof config.content !== 'string') throw new Error('Expected MiniMax config file')
       expect(parseYaml(config.content)).toEqual({
         custom_provider: {
-          'cherry-DeepSeek': {
+          'meacowork-DeepSeek': {
             api: 'openai-completions',
             name: 'DeepSeek',
             options: { apiKey: 'sk-secret', baseURL: 'https://api.deepseek.com/v1' },
             models: { 'deepseek-chat': {} }
           }
         },
-        defaultModel: 'custom_provider:cherry-DeepSeek/deepseek-chat'
+        defaultModel: 'custom_provider:meacowork-DeepSeek/deepseek-chat'
       })
     })
 
@@ -302,7 +303,7 @@ describe('writeCliConfigDraft', () => {
       const files = vi.mocked(mocks.request).mock.calls.at(-1)?.[1].files as CliConfigWriteFile[]
       const config = files[0]
       if (!config || typeof config.content !== 'string') throw new Error('Expected MiniMax config file')
-      expect(parseYaml(config.content).custom_provider['cherry-Anthropic'].api).toBe('anthropic-messages')
+      expect(parseYaml(config.content).custom_provider['meacowork-Anthropic'].api).toBe('anthropic-messages')
     })
 
     it('preserves user-owned YAML presentation and replaces a stale Cherry provider', async () => {
@@ -328,16 +329,16 @@ describe('writeCliConfigDraft', () => {
       expect(config.content).toContain('permissionMode: default # keep inline comment')
       const parsed = parseYaml(config.content)
       expect(parsed.custom_provider['cherry-old']).toBeUndefined()
-      expect(parsed.custom_provider['cherry-DeepSeek'].options.baseURL).toBe('https://api.deepseek.com/v1')
+      expect(parsed.custom_provider['meacowork-DeepSeek'].options.baseURL).toBe('https://api.deepseek.com/v1')
     })
 
     it('strips every stale Cherry provider on write, whatever its position', async () => {
-      // `cherry-DeepSeek` sits BEFORE another stale key so an early-stopping
+      // `meacowork-DeepSeek` sits BEFORE another stale key so an early-stopping
       // sweep (one that halts at the incoming key) would leave `cherry-older`
       // behind — the ordering bug this regression guards against.
       existing[minimaxConfigPath] = [
         'custom_provider:',
-        '  cherry-DeepSeek:',
+        '  meacowork-DeepSeek:',
         '    options: { apiKey: stale, baseURL: https://stale.example }',
         '  cherry-older:',
         '    options: { apiKey: stale2, baseURL: https://older.example }',
@@ -357,7 +358,7 @@ describe('writeCliConfigDraft', () => {
       const config = files[0]
       if (!config || typeof config.content !== 'string') throw new Error('Expected MiniMax config file')
       const parsed = parseYaml(config.content)
-      expect(Object.keys(parsed.custom_provider)).toEqual(['user-relay', 'cherry-DeepSeek'])
+      expect(Object.keys(parsed.custom_provider)).toEqual(['user-relay', 'meacowork-DeepSeek'])
     })
 
     it('round-trips the connection through extract and update without drift', async () => {
@@ -436,8 +437,8 @@ describe('writeCliConfigDraft', () => {
         }
       } as Provider
       mockGet({
-        '/providers/cherryin': () => versionedCherryinProvider,
-        '/providers/cherryin/api-keys': () => ({ keys: [enabledKey] }),
+        '/providers/xuelang': () => versionedCherryinProvider,
+        '/providers/xuelang/api-keys': () => ({ keys: [enabledKey] }),
         '/models/': () => null
       })
 
@@ -523,11 +524,11 @@ describe('writeCliConfigDraft', () => {
       const config = files[0]
       if (!config || typeof config.content !== 'string') throw new Error('Expected MiniMax config file')
       const parsed = parseYaml(config.content)
-      expect(parsed.custom_provider['cherry-Ollama']).toMatchObject({
+      expect(parsed.custom_provider['meacowork-Ollama']).toMatchObject({
         api: 'anthropic-messages',
         options: { apiKey: 'ollama', baseURL: 'http://localhost:11434' }
       })
-      expect(parsed.defaultModel).toBe('custom_provider:cherry-Ollama/llama3')
+      expect(parsed.defaultModel).toBe('custom_provider:meacowork-Ollama/llama3')
     })
 
     it('omits ANTHROPIC_MODEL for detailed Claude model config', async () => {
@@ -737,6 +738,67 @@ describe('writeCliConfigDraft', () => {
   describe('codex (~/.codex/config.toml + auth.json)', () => {
     const findWrite = (suffix: string) => writes.find((w) => w.path.endsWith(suffix))
 
+    it('writes selected model capacity with the direct Responses connection', async () => {
+      mockGet({
+        '/providers/deepseek': () => codexProvider,
+        '/providers/deepseek/api-keys': () => ({ keys: [enabledKey] }),
+        '/models/': () => ({ id: 'deepseek::large-model', contextWindow: 1000000 })
+      })
+      await writeCliConfigDraft({ cliTool: CodeCli.OPENAI_CODEX, modelId: 'deepseek::large-model' })
+      const config = parseToml(findWrite('config.toml')!.content) as Record<string, any>
+      expect(config.model_context_window).toBe(1000000)
+      expect(config.model).toBe('large-model')
+      expect(config.model_provider).toBe('meacowork-DeepSeek')
+      expect(config.model_providers['meacowork-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
+      expect(JSON.parse(findWrite('auth.json')!.content).OPENAI_API_KEY).toBe('sk-secret')
+    })
+
+    it.each(['null', 'missing', 'rejected', 'fresh'])('preserves existing limits when metadata is %s', async (kind) => {
+      if (kind !== 'fresh')
+        existing['/resolved~/.codex/config.toml'] =
+          'model_context_window = 1000000\nmodel_auto_compact_token_limit = 900000\n'
+      mockGet({
+        '/providers/deepseek': () => codexProvider,
+        '/providers/deepseek/api-keys': () => ({ keys: [enabledKey] }),
+        '/models/': () => {
+          if (kind === 'rejected') throw new Error('unavailable')
+          return kind === 'missing' ? { id: 'deepseek::large-model' } : null
+        }
+      })
+      await writeCliConfigDraft({ cliTool: CodeCli.OPENAI_CODEX, modelId: 'deepseek::large-model' })
+      const config = parseToml(findWrite('config.toml')!.content) as Record<string, any>
+      expect(config.model).toBe('large-model')
+      if (kind === 'fresh') {
+        expect(config).not.toHaveProperty('model_context_window')
+        expect(config).not.toHaveProperty('model_auto_compact_token_limit')
+      } else {
+        expect(config.model_context_window).toBe(1000000)
+        expect(config.model_auto_compact_token_limit).toBe(900000)
+      }
+    })
+
+    it('submits supplied direct-provider drafts verbatim despite different metadata', async () => {
+      mockGet({
+        '/providers/deepseek': () => codexProvider,
+        '/providers/deepseek/api-keys': () => ({ keys: [enabledKey] }),
+        '/models/': () => ({ id: 'deepseek::large-model', contextWindow: 1000000 })
+      })
+      const content = 'model_context_window = 800000\nuser_key = "keep"\n'
+      const files = [
+        { target: 'codex-config' as const, label: '', path: '', language: 'toml' as const, content },
+        {
+          target: 'codex-auth' as const,
+          label: '',
+          path: '',
+          language: 'json' as const,
+          content: '{"OPENAI_API_KEY":"custom"}'
+        }
+      ]
+      await writeCliConfigDraft({ cliTool: CodeCli.OPENAI_CODEX, modelId: 'deepseek::large-model', files })
+      expect(findWrite('config.toml')!.content).toBe(content)
+      expect(findWrite('auth.json')!.content).toBe(files[1].content)
+    })
+
     it('writes both auth.json (OPENAI_API_KEY) and config.toml with wire_api = responses', async () => {
       mockGet({
         '/providers/deepseek': () => codexProvider,
@@ -757,14 +819,14 @@ describe('writeCliConfigDraft', () => {
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(tomlWrite!.content) as Record<string, any>
       expect(parsed.model).toBe('deepseek-chat')
-      expect(parsed.model_provider).toBe('cherry-DeepSeek')
-      expect(parsed.model_providers['cherry-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
-      expect(parsed.model_providers['cherry-DeepSeek'].requires_openai_auth).toBe(true)
+      expect(parsed.model_provider).toBe('meacowork-DeepSeek')
+      expect(parsed.model_providers['meacowork-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
+      expect(parsed.model_providers['meacowork-DeepSeek'].requires_openai_auth).toBe(true)
       // Codex rejects `wire_api = "chat"`; only the Responses API is supported.
-      expect(parsed.model_providers['cherry-DeepSeek'].wire_api).toBe('responses')
+      expect(parsed.model_providers['meacowork-DeepSeek'].wire_api).toBe('responses')
       // key lives in auth.json now, not as a bearer token
-      expect(parsed.model_providers['cherry-DeepSeek']).not.toHaveProperty('experimental_bearer_token')
-      expect(parsed.model_providers['cherry-DeepSeek'].name).toBe('DeepSeek')
+      expect(parsed.model_providers['meacowork-DeepSeek']).not.toHaveProperty('experimental_bearer_token')
+      expect(parsed.model_providers['meacowork-DeepSeek'].name).toBe('DeepSeek')
       // goal mode is off by default → no features block
       expect(parsed).not.toHaveProperty('features')
 
@@ -824,7 +886,7 @@ describe('writeCliConfigDraft', () => {
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(findWrite('config.toml')!.content) as Record<string, any>
       expect(parsed.features).toEqual({ goals: true })
-      expect(parsed.model_providers['cherry-DeepSeek'].name).toBe('OpenAI')
+      expect(parsed.model_providers['meacowork-DeepSeek'].name).toBe('OpenAI')
       expect(parsed.approval_policy).toBe('on-request')
       expect(parsed.sandbox_mode).toBe('workspace-write')
       expect(parsed.model_reasoning_effort).toBe('high')
@@ -871,7 +933,7 @@ describe('writeCliConfigDraft', () => {
       expect(parsed).not.toHaveProperty('sandbox_mode')
       expect(parsed).not.toHaveProperty('default_permissions')
       expect(parsed).not.toHaveProperty('model_reasoning_effort')
-      expect(parsed.model_providers['cherry-DeepSeek'].name).toBe('DeepSeek')
+      expect(parsed.model_providers['meacowork-DeepSeek'].name).toBe('DeepSeek')
     })
 
     // Regression: Codex treats a model_providers[...].name of exactly "OpenAI" as a signal
@@ -889,7 +951,7 @@ describe('writeCliConfigDraft', () => {
 
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(findWrite('config.toml')!.content) as Record<string, any>
-      expect(parsed.model_providers['cherry-OpenAI'].name).toBe('OpenAI (Cherry)')
+      expect(parsed.model_providers['meacowork-OpenAI'].name).toBe('OpenAI (雪浪工匠)')
     })
 
     it('writes the literal "OpenAI" name when remote compaction is actually on', async () => {
@@ -908,7 +970,7 @@ describe('writeCliConfigDraft', () => {
 
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(findWrite('config.toml')!.content) as Record<string, any>
-      expect(parsed.model_providers['cherry-OpenAI'].name).toBe('OpenAI')
+      expect(parsed.model_providers['meacowork-OpenAI'].name).toBe('OpenAI')
     })
 
     it('uses the responses endpoint even when a chat-completions endpoint is also present', async () => {
@@ -929,8 +991,8 @@ describe('writeCliConfigDraft', () => {
 
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(findWrite('config.toml')!.content) as Record<string, any>
-      expect(parsed.model_providers['cherry-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
-      expect(parsed.model_providers['cherry-DeepSeek'].wire_api).toBe('responses')
+      expect(parsed.model_providers['meacowork-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
+      expect(parsed.model_providers['meacowork-DeepSeek'].wire_api).toBe('responses')
     })
 
     it('throws when the provider has no Responses API endpoint', async () => {
@@ -960,7 +1022,7 @@ describe('writeCliConfigDraft', () => {
 
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(findWrite('config.toml')!.content) as Record<string, any>
-      expect(parsed.model_providers['cherry-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
+      expect(parsed.model_providers['meacowork-DeepSeek'].base_url).toBe('https://api.deepseek.com/v1')
     })
   })
 
@@ -986,7 +1048,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(opencodeWrite().content)
-      const provider = parsed.provider['cherry-DeepSeek']
+      const provider = parsed.provider['meacowork-DeepSeek']
       expect(provider.npm).toBe('@ai-sdk/openai-compatible')
       expect(provider.options.apiKey).toBe('sk-secret')
       expect(provider.options.baseURL).toBe('https://api.deepseek.com/v1')
@@ -996,7 +1058,7 @@ describe('writeCliConfigDraft', () => {
       expect(model).not.toHaveProperty('limit')
       // Top-level default-model selector — OpenCode's launch reads the model from here
       // (no --model flag), so it must reference the exact provider key + model key above.
-      expect(parsed.model).toBe('cherry-DeepSeek/deepseek-chat')
+      expect(parsed.model).toBe('meacowork-DeepSeek/deepseek-chat')
     })
 
     it('forwards provider headers to OpenCode options', async () => {
@@ -1017,7 +1079,7 @@ describe('writeCliConfigDraft', () => {
         modelId: 'deepseek::deepseek-chat'
       })
 
-      const options = JSON.parse(opencodeWrite().content).provider['cherry-DeepSeek'].options
+      const options = JSON.parse(opencodeWrite().content).provider['meacowork-DeepSeek'].options
       expect(options.headers).toEqual({
         'HTTP-Referer': 'https://cherry-ai.com',
         'X-Title': 'Cherry Studio'
@@ -1036,7 +1098,7 @@ describe('writeCliConfigDraft', () => {
         modelId: 'deepseek::deepseek-chat'
       })
 
-      expect(JSON.parse(opencodeWrite().content).provider['cherry-DeepSeek'].models['deepseek-chat'].limit).toEqual({
+      expect(JSON.parse(opencodeWrite().content).provider['meacowork-DeepSeek'].models['deepseek-chat'].limit).toEqual({
         context: 65536,
         output: 8192
       })
@@ -1056,7 +1118,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(opencodeWrite().content)
-      const provider = parsed.provider['cherry-Anthropic']
+      const provider = parsed.provider['meacowork-Anthropic']
       expect(provider.options.baseURL).toBe('https://api.anthropic.com/v1')
       const model = provider.models['claude-sonnet-4-5']
       expect(model.reasoning).toBe(true)
@@ -1076,7 +1138,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(opencodeWrite().content)
-      const provider = parsed.provider['cherry-Ollama']
+      const provider = parsed.provider['meacowork-Ollama']
       expect(provider.npm).toBe('@ai-sdk/anthropic')
       expect(provider.options.apiKey).toBe('ollama')
       expect(provider.options.baseURL).toBe('http://localhost:11434/v1')
@@ -1096,7 +1158,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(opencodeWrite().content)
-      const model = parsed.provider['cherry-DeepSeek'].models['deepseek-chat']
+      const model = parsed.provider['meacowork-DeepSeek'].models['deepseek-chat']
       expect(model.reasoning).toBe(true)
       expect(model.options.reasoningEffort).toBe('medium')
       // Non-gateway mode also prefers the record's display name over the raw model id.
@@ -1120,7 +1182,7 @@ describe('writeCliConfigDraft', () => {
       await writeCliConfigDraft({ cliTool: CodeCli.OPEN_CODE, modelId: 'deepseek::deepseek-chat' })
 
       const parsed = JSON.parse(opencodeWrite().content)
-      expect(parsed.provider['cherry-DeepSeek'].options.baseURL).toBe('https://api.deepseek.com/v1')
+      expect(parsed.provider['meacowork-DeepSeek'].options.baseURL).toBe('https://api.deepseek.com/v1')
     })
 
     it('uses the model endpoint type and matching baseURL for mixed providers', async () => {
@@ -1142,7 +1204,7 @@ describe('writeCliConfigDraft', () => {
 
       await writeCliConfigDraft({ cliTool: CodeCli.OPEN_CODE, modelId: 'mixed::gpt-compatible' })
 
-      const provider = JSON.parse(opencodeWrite().content).provider['cherry-Mixed']
+      const provider = JSON.parse(opencodeWrite().content).provider['meacowork-Mixed']
       expect(provider.npm).toBe('@ai-sdk/openai-compatible')
       expect(provider.options.baseURL).toBe('https://chat.example.com/v1')
     })
@@ -1221,8 +1283,8 @@ describe('writeCliConfigDraft', () => {
 
     it('resolves a CherryIN-style aggregator base URL from its default chat endpoint', async () => {
       mockGet({
-        '/providers/cherryin': () => cherryinProvider,
-        '/providers/cherryin/api-keys': () => ({ keys: [enabledKey] }),
+        '/providers/xuelang': () => cherryinProvider,
+        '/providers/xuelang/api-keys': () => ({ keys: [enabledKey] }),
         '/models/': () => null
       })
 
@@ -1336,7 +1398,7 @@ describe('writeCliConfigDraft', () => {
         id: 'deepseek-chat',
         name: 'DeepSeek Chat',
         baseUrl: 'https://api.deepseek.com/v1',
-        envKey: 'CHERRY_QWEN_API_KEY'
+        envKey: 'MEACOWORK_QWEN_API_KEY'
       })
     })
 
@@ -1385,7 +1447,7 @@ describe('writeCliConfigDraft', () => {
 
       const { parse: parseToml } = await import('smol-toml')
       const parsed = parseToml(written!.content) as Record<string, any>
-      expect(parsed.default_model).toBe('cherry-DeepSeek')
+      expect(parsed.default_model).toBe('meacowork-DeepSeek')
       expect(parsed.default_permission_mode).toBe('auto')
       expect(parsed.default_plan_mode).toBe(true)
       expect(parsed.telemetry).toBe(false)
@@ -1393,7 +1455,7 @@ describe('writeCliConfigDraft', () => {
       expect(parsed.loop_control).toBeUndefined()
       expect(parsed.background).toEqual({ keep_alive_on_exit: true })
       expect(parsed.experimental).toEqual({ micro_compaction: true })
-      expect(parsed.models['cherry-DeepSeek'].max_context_size).toBe(65536)
+      expect(parsed.models['meacowork-DeepSeek'].max_context_size).toBe(65536)
     })
 
     it('preserves a field Cherry has no UI for instead of silently deleting it', async () => {
@@ -1468,7 +1530,7 @@ describe('writeCliConfigDraft', () => {
       expect(parsed.env.ANTHROPIC_MODEL).toBe('deepseek:deepseek-reasoner')
     })
 
-    it('names the OpenCode provider "cherry-gateway" (not the localized-title-sanitized "cherry-Cherry-")', async () => {
+    it('names the OpenCode provider "meacowork-gateway" (not the localized-title-sanitized "meacowork-Cherry-")', async () => {
       mockGet({ '/models/': () => ({ id: 'deepseek-chat', name: 'DeepSeek Chat' }) })
 
       await writeCliConfigDraft({
@@ -1478,7 +1540,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(writes.find((w) => w.path.endsWith('opencode.json'))!.content)
-      const provider = parsed.provider['cherry-gateway']
+      const provider = parsed.provider['meacowork-gateway']
       expect(provider).toBeTruthy()
       expect(provider.options.baseURL).toBe(`${GATEWAY_BASE_URL}/v1`)
       expect(provider.options.apiKey).toBe('cs-sk-gateway')
@@ -1486,8 +1548,8 @@ describe('writeCliConfigDraft', () => {
       // carries the display name instead of the opaque gateway id.
       expect(provider.models['deepseek:deepseek-chat'].name).toBe('DeepSeek Chat')
       // The gateway-addressed model id contains ":" and OpenCode splits the selector at the
-      // FIRST "/", so this exact string resolves to provider "cherry-gateway" + that model key.
-      expect(parsed.model).toBe('cherry-gateway/deepseek:deepseek-chat')
+      // FIRST "/", so this exact string resolves to provider "meacowork-gateway" + that model key.
+      expect(parsed.model).toBe('meacowork-gateway/deepseek:deepseek-chat')
     })
 
     it('falls back to the bare model id as the OpenCode display name when the record has none', async () => {
@@ -1500,10 +1562,60 @@ describe('writeCliConfigDraft', () => {
       })
 
       const parsed = JSON.parse(writes.find((w) => w.path.endsWith('opencode.json'))!.content)
-      expect(parsed.provider['cherry-gateway'].models['deepseek:deepseek-chat'].name).toBe('deepseek-chat')
+      expect(parsed.provider['meacowork-gateway'].models['deepseek:deepseek-chat'].name).toBe('deepseek-chat')
     })
 
-    it('writes the gateway URL + key + gateway-addressed model for codex under the "cherry-gateway" key', async () => {
+    it('rebuilds supplied Codex drafts with model capacity and preserves compaction', async () => {
+      mockGet({
+        '/models/': () => ({ id: 'deepseek::large-model', apiModelId: 'large-api-model', contextWindow: 1000000 })
+      })
+      const files = [
+        {
+          target: 'codex-config' as const,
+          label: '',
+          path: '',
+          language: 'toml' as const,
+          content: 'model_context_window = 800000\nmodel_auto_compact_token_limit = 900000\nuser_key = "keep"\n'
+        },
+        {
+          target: 'codex-auth' as const,
+          label: '',
+          path: '',
+          language: 'json' as const,
+          content: '{"OPENAI_API_KEY":"stale"}'
+        }
+      ]
+      await writeCliConfigDraft({ cliTool: CodeCli.OPENAI_CODEX, modelId: 'deepseek::large-model', gateway, files })
+      const config = parseToml(writes.find((w) => w.path.endsWith('config.toml'))!.content) as Record<string, any>
+      expect(config.model_context_window).toBe(1000000)
+      expect(config.model_auto_compact_token_limit).toBe(900000)
+      expect(config.user_key).toBe('keep')
+      expect(config.model).toBe('deepseek:large-api-model')
+      expect(config.model_provider).toBe('meacowork-gateway')
+      expect(config.model_providers['meacowork-gateway'].base_url).toBe(`${GATEWAY_BASE_URL}/v1`)
+      expect(JSON.parse(writes.find((w) => w.path.endsWith('auth.json'))!.content).OPENAI_API_KEY).toBe('cs-sk-gateway')
+    })
+
+    it.each(['null', 'missing', 'rejected'])(
+      'preserves Codex limits through gateway when metadata is %s',
+      async (kind) => {
+        existing['/resolved~/.codex/config.toml'] =
+          'model_context_window = 1000000\nmodel_auto_compact_token_limit = 900000\n'
+        mockGet({
+          '/models/': () => {
+            if (kind === 'rejected') throw new Error('unavailable')
+            return kind === 'missing' ? { id: 'deepseek::large-model' } : null
+          }
+        })
+        await writeCliConfigDraft({ cliTool: CodeCli.OPENAI_CODEX, modelId: 'deepseek::large-model', gateway })
+        const config = parseToml(writes.find((w) => w.path.endsWith('config.toml'))!.content) as Record<string, any>
+        expect(config.model).toBe('deepseek:large-model')
+        expect(config.model_context_window).toBe(1000000)
+        expect(config.model_auto_compact_token_limit).toBe(900000)
+      }
+    )
+
+    it('writes the gateway URL + key + gateway-addressed model for codex under the "meacowork-gateway" key', async () => {
       mockGet({ '/models/': () => ({ id: 'deepseek-chat' }) })
 
       await writeCliConfigDraft({
@@ -1517,8 +1629,8 @@ describe('writeCliConfigDraft', () => {
       const authWrite = writes.find((w) => w.path.endsWith('auth.json'))!
       const parsed = parseToml(tomlWrite.content) as Record<string, any>
       expect(parsed.model).toBe('deepseek:deepseek-chat')
-      expect(parsed.model_provider).toBe('cherry-gateway')
-      expect(parsed.model_providers['cherry-gateway'].base_url).toBe(`${GATEWAY_BASE_URL}/v1`)
+      expect(parsed.model_provider).toBe('meacowork-gateway')
+      expect(parsed.model_providers['meacowork-gateway'].base_url).toBe(`${GATEWAY_BASE_URL}/v1`)
       expect(JSON.parse(authWrite.content).OPENAI_API_KEY).toBe('cs-sk-gateway')
     })
 
@@ -1564,7 +1676,7 @@ describe('writeCliConfigDraft', () => {
       })
 
       const models = JSON.parse(writes.find((w) => w.path.endsWith('models.json'))!.content)
-      expect(models.providers['cherry-gateway']).toMatchObject({
+      expect(models.providers['meacowork-gateway']).toMatchObject({
         baseUrl: `${GATEWAY_BASE_URL}/v1`,
         api: 'openai-completions',
         apiKey: 'cs-sk-gateway',
@@ -1572,7 +1684,7 @@ describe('writeCliConfigDraft', () => {
       })
       const settings = JSON.parse(writes.find((w) => w.path.endsWith('settings.json'))!.content)
       expect(settings).toMatchObject({
-        defaultProvider: 'cherry-gateway',
+        defaultProvider: 'meacowork-gateway',
         defaultModel: 'deepseek:deepseek-chat'
       })
       expect(dataApiService.get).not.toHaveBeenCalledWith('/providers/deepseek')

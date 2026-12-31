@@ -60,7 +60,7 @@ describe('applyMiniAppWebviewPolicy', () => {
     // exercises the refusal path instead of the happy path this case is named for.
     const { event, webPreferences } = run({
       partition: 'persist:miniapp:com.example.a',
-      src: 'cherry-miniapp://com.example.a/index.html'
+      src: 'meacowork-miniapp://com.example.a/index.html'
     })
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(webPreferences).toMatchObject({
@@ -74,6 +74,14 @@ describe('applyMiniAppWebviewPolicy', () => {
     })
   })
 
+  it('rejects direct attachment using the retired scheme', () => {
+    const { event } = run({
+      partition: 'persist:miniapp:com.example.a',
+      src: 'cherry-miniapp://com.example.a/index.html'
+    })
+    expect(event.preventDefault).toHaveBeenCalled()
+  })
+
   it('blocks a mini app webview pointing at the open web', () => {
     expect(
       run({ partition: 'persist:miniapp:com.example.a', src: 'https://evil.com' }).event.preventDefault
@@ -84,7 +92,7 @@ describe('applyMiniAppWebviewPolicy', () => {
     expect(
       run({
         partition: 'persist:miniapp:com.example.a',
-        src: 'cherry-miniapp://com.example.b/index.html'
+        src: 'meacowork-miniapp://com.example.b/index.html'
       }).event.preventDefault
     ).toHaveBeenCalled()
   })
@@ -96,7 +104,7 @@ describe('applyMiniAppWebviewPolicy', () => {
       expect(
         run({
           partition: 'persist:miniapp:com.example.a',
-          src: 'cherry-miniapp://com.example.a/index.html',
+          src: 'meacowork-miniapp://com.example.a/index.html',
           preload
         }).event.preventDefault
       ).toHaveBeenCalled()
@@ -112,7 +120,7 @@ describe('applyMiniAppWebviewPolicy', () => {
       expect(
         run({
           partition: 'persist:miniapp:com.example.a',
-          src: 'cherry-miniapp://com.example.a/index.html',
+          src: 'meacowork-miniapp://com.example.a/index.html',
           [attr]: 'webviewTag'
         }).event.preventDefault
       ).toHaveBeenCalled()
@@ -144,7 +152,7 @@ function installOnHost() {
 }
 
 const APP = 'com.example.a'
-const attachParams = { partition: `persist:miniapp:${APP}`, src: `cherry-miniapp://${APP}/index.html` }
+const attachParams = { partition: `persist:miniapp:${APP}`, src: `meacowork-miniapp://${APP}/index.html` }
 
 describe('installMiniAppWebviewHost', () => {
   beforeEach(() => {

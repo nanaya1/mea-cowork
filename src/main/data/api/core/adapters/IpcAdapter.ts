@@ -4,6 +4,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import type { Disposable } from '@main/core/lifecycle'
 import { profileSwitchFence } from '@main/core/profiles'
+import { trackDataSpaceRequest } from '@main/core/security/dataSpaceSenders'
 import { validateSender } from '@main/core/security/validateSender'
 import { DataApiError, DataApiErrorFactory, ErrorCode, toDataApiError } from '@shared/data/api/errors'
 import type { DataRequest, DataResponse } from '@shared/data/api/types'
@@ -76,7 +77,7 @@ export class IpcAdapter implements Disposable {
             )
           }
         }
-        const response = await this.apiServer.handleRequest(request)
+        const response = await trackDataSpaceRequest(() => this.apiServer.handleRequest(request))
         this.assertBusinessAccess()
 
         return response

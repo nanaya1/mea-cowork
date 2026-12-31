@@ -6,7 +6,7 @@ const APP = 'com.example.mygame'
 
 describe('shouldAllowNavigation', () => {
   it('allows navigation inside the app origin', () => {
-    expect(shouldAllowNavigation(`cherry-miniapp://${APP}/page2.html`, APP)).toBe(true)
+    expect(shouldAllowNavigation(`meacowork-miniapp://${APP}/page2.html`, APP)).toBe(true)
   })
 
   it('blocks navigation to the open web', () => {
@@ -14,7 +14,7 @@ describe('shouldAllowNavigation', () => {
   })
 
   it('blocks navigation to another app origin', () => {
-    expect(shouldAllowNavigation('cherry-miniapp://com.example.other/index.html', APP)).toBe(false)
+    expect(shouldAllowNavigation('meacowork-miniapp://com.example.other/index.html', APP)).toBe(false)
   })
 
   it('blocks file and javascript urls', () => {
@@ -48,7 +48,7 @@ describe('installNavigationPolicy', () => {
     installNavigationPolicy(contents as never, APP)
     const event = { preventDefault: vi.fn() }
 
-    contents.handlers.get('will-navigate')?.(event, `cherry-miniapp://${APP}/page2.html`)
+    contents.handlers.get('will-navigate')?.(event, `meacowork-miniapp://${APP}/page2.html`)
 
     expect(event.preventDefault).not.toHaveBeenCalled()
   })

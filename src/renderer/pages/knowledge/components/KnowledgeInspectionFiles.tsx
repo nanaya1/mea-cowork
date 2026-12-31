@@ -2,9 +2,8 @@ import { ArrowLeft } from 'lucide-react'
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { FilePreviewLayout } from '@cherrystudio/file-preview/react'
 import { Button } from '@cherrystudio/ui'
-// eslint-disable-next-line barrel/closed -- Keep PDF.js out of the list's initial bundle.
-import { FilePreviewLayout } from '@renderer/components/FilePreview/FilePreviewLayout'
 import { ipcApi } from '@renderer/ipc'
 import { type KnowledgeItem, KnowledgeRelativePathSchema } from '@shared/data/types/knowledge'
 import type { InspectionFile } from '@shared/data/types/knowledgeInspection'
@@ -22,7 +21,7 @@ const noSelection = new Set<string>()
 const noop = () => undefined
 const remoteDisplayPath = KnowledgeRelativePathSchema.parse('document')
 // eslint-disable-next-line barrel/closed -- Load PDF.js only when opening an original preview.
-const PdfFilePreview = lazy(() => import('@renderer/components/FilePreview/plugins/pdf/PdfFilePreview'))
+const PdfFilePreview = lazy(() => import('@renderer/components/FilePreview/EnterpriseDocumentPreview'))
 
 function toRow(baseId: string, file: InspectionFile): KnowledgeItem {
   const meta = { id: file.id, baseId, createdAt: '', updatedAt: file.updateTime ?? '' }

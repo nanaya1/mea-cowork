@@ -32,7 +32,7 @@ export function shouldAllowRequest(url: string, appId: string): boolean {
   // `devtools:` itself — it is a privileged scheme, not web-accessible — so admitting it
   // opens nothing to the page; refusing it leaves the DevTools window blank.
   if (parsed.protocol === 'devtools:') return true
-  // Not `startsWith`: `cherry-miniapp://com.example.a.evil` shares the prefix.
+  // Not `startsWith`: `meacowork-miniapp://com.example.a.evil` shares the prefix.
   return parsed.protocol === `${MINI_APP_SCHEME}:` && parsed.host === appId
 }
 
@@ -93,7 +93,7 @@ export async function installNetworkPolicy(session: Electron.Session, appId: str
 /**
  * Cuts WebRTC's UDP path — **half** the WebRTC story, never used alone.
  *
- * Measured (design §8; `docs/references/mini-app/probes.md`, probe 1): with this
+ * Measured (design §8; `docs/dev/references/mini-app/probes.md`, probe 1): with this
  * policy and `setProxy({ mode: 'direct' })`, a guest declaring NO network still opened
  * TCP to an undeclared host and sent a 196-byte STUN Allocate. The policy means "UDP
  * only through a proxy"; TCP on the public interface is explicitly allowed, and Electron

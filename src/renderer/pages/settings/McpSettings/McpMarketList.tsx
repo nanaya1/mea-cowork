@@ -1,3 +1,7 @@
+// [enterprise] 疑似废弃视图（2026-12-15 排查）：当前分支无任何运行时 import（/settings/mcp/builtin
+// 路由已重定向到 /app/skills-connectors 连接器 tab）。按注释保留规则暂不删除；
+// 确认废弃后可清理。其网格断点（560/840/1120 @container/mcp-discover）已由
+// resourceCatalog/CatalogCard.tsx 的 catalogGridClass 作为唯一事实源接管。
 import { ExternalLink } from 'lucide-react'
 import type React from 'react'
 import type { FC, ReactNode } from 'react'

@@ -1,17 +1,16 @@
 import dayjs from 'dayjs'
-import { Check, ExternalLink, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
+import { Check, FolderOpen, Loader2, RefreshCw } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type FileStat } from 'webdav'
 
-import { Button, Input, RowFlex, Switch, WarnTooltip } from '@cherrystudio/ui'
+import { Button, Input, RowFlex, Switch, WarnTooltip, HelpTooltip } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
 import Selector from '@renderer/components/Selector'
 import {
   SettingDivider,
   SettingGroup,
-  SettingHelpText,
   SettingRow,
   SettingRowTitle,
   SettingTitle
@@ -19,9 +18,9 @@ import {
 import { WebdavBackupManager } from '@renderer/components/WebdavBackupManager'
 import { useWebdavBackupModal, WebdavBackupModal } from '@renderer/components/WebdavModals'
 import { useBackupSyncState } from '@renderer/hooks/useBackupSyncState'
-import { useNutstoreSso } from '@renderer/hooks/useNutstoreSso'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { useTimer } from '@renderer/hooks/useTimer'
+import { settingsControlClasses } from '@renderer/pages/settings/settingsStyles'
 import {
   backupToNutstore,
   checkConnection,
@@ -30,7 +29,6 @@ import {
 } from '@renderer/services/NutstoreService'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
-import { openExternalWebsite } from '@renderer/services/website'
 import { NUTSTORE_HOST } from '@shared/utils/nutstore'
 
 import NutstorePathPopup from './NutstorePathPopup'
@@ -58,21 +56,7 @@ const NutstoreSettings: FC = () => {
   // const [syncInterval, setSyncInterval] = useState<number>(nutstoreSyncInterval)
   const [backupManagerVisible, setBackupManagerVisible] = useState(false)
 
-  const nutstoreSsoHandler = useNutstoreSso()
   const { setTimeoutTimer } = useTimer()
-
-  const handleClickNutstoreSSO = useCallback(async () => {
-    const ssoUrl = await window.api.nutstore.getSSOUrl()
-    void openExternalWebsite(ssoUrl)
-    const nutstoreToken = await nutstoreSsoHandler()
-
-    if (!nutstoreToken) {
-      toast.error(t('settings.data.nutstore.login.failed'))
-      return
-    }
-
-    void setNutstoreToken(nutstoreToken)
-  }, [nutstoreSsoHandler, setNutstoreToken, t])
 
   useEffect(() => {
     async function decryptTokenEffect() {
@@ -83,7 +67,8 @@ const NutstoreSettings: FC = () => {
           setNutstoreUsername(decrypted.username)
           setNutstorePass(decrypted.access_token)
           if (!nutstorePath) {
-            void setNutstorePath('/cherry-studio')
+            // void setNutstorePath('/cherry-studio')
+            void setNutstorePath('/meacowork')
             // setStoragePath('/cherry-studio')
           }
         }
@@ -221,7 +206,7 @@ const NutstoreSettings: FC = () => {
         <SettingRowTitle>
           {isLogin ? t('settings.data.nutstore.isLogin') : t('settings.data.nutstore.notLogin')}
         </SettingRowTitle>
-        {isLogin ? (
+        {isLogin && (
           <RowFlex className="items-center justify-between gap-1.25">
             <Button
               variant={nsConnected ? 'ghost' : 'outline'}
@@ -239,11 +224,6 @@ const NutstoreSettings: FC = () => {
               {t('settings.data.nutstore.logout.button')}
             </Button>
           </RowFlex>
-        ) : (
-          <Button onClick={handleClickNutstoreSSO} variant="outline">
-            {t('settings.data.nutstore.login.button')}
-            <ExternalLink size={13} />
-          </Button>
         )}
       </SettingRow>
       <SettingDivider />
@@ -253,14 +233,13 @@ const NutstoreSettings: FC = () => {
             <SettingRowTitle>{t('settings.data.nutstore.username')}</SettingRowTitle>
             <span className="text-foreground-tertiary">{nutstoreUsername}</span>
           </SettingRow>
-
           <SettingDivider />
           <SettingRow>
             <SettingRowTitle>{t('settings.data.nutstore.path.label')}</SettingRowTitle>
-            <RowFlex className="justify-between gap-1">
+            <RowFlex className={`${settingsControlClasses.text} items-center gap-2`}>
               <Input
                 placeholder={t('settings.data.nutstore.path.placeholder')}
-                style={{ width: 250 }}
+                className="min-w-0 flex-1"
                 value={nutstorePath}
                 onChange={(e) => {
                   void setNutstorePath(e.target.value)
@@ -274,7 +253,7 @@ const NutstoreSettings: FC = () => {
           <SettingDivider />
           <SettingRow>
             <SettingRowTitle>{t('settings.general.backup.title')}</SettingRowTitle>
-            <RowFlex className="justify-between gap-1.25">
+            <RowFlex className="flex-wrap items-center justify-end gap-2">
               <Button onClick={showBackupModal} disabled={backuping} variant="outline">
                 {t('settings.data.nutstore.backup.button')}
               </Button>
@@ -334,14 +313,14 @@ const NutstoreSettings: FC = () => {
           </SettingRow>
           <SettingDivider />
           <SettingRow>
-            <SettingRowTitle>{t('settings.data.backup.skip_file_data_title')}</SettingRowTitle>
+            <SettingRowTitle className="flex items-center gap-1.5">
+              {t('settings.data.backup.skip_file_data_title')}{' '}
+              <HelpTooltip content={t('settings.data.backup.skip_file_data_help')} />
+            </SettingRowTitle>
             <Switch
               checked={nutstoreSkipBackupFile}
               onCheckedChange={(value) => void setNutstoreSkipBackupFile(value)}
             />
-          </SettingRow>
-          <SettingRow>
-            <SettingHelpText>{t('settings.data.backup.skip_file_data_help')}</SettingHelpText>
           </SettingRow>
         </>
       )}
@@ -358,7 +337,6 @@ const NutstoreSettings: FC = () => {
             filenamePlaceholder: t('settings.data.nutstore.backup.modal.filename.placeholder')
           }}
         />
-
         <WebdavBackupManager
           visible={backupManagerVisible}
           onClose={closeBackupManager}

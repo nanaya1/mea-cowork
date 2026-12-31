@@ -9,6 +9,8 @@
  * Helper constants must be primitives; put helper objects in a separate file.
  */
 
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -17,7 +19,8 @@ import { app } from 'electron'
 import { loggerService } from '@logger'
 import { isMac, isWin } from '@main/core/platform'
 
-import { CHERRY_HOME } from './constants'
+import { CHERRY_HOME, MEACOWORK_HOME } from './constants'
+import { DATABASE_FILENAME } from './databaseNames'
 
 const logger = loggerService.withContext('PathRegistry')
 
@@ -33,8 +36,8 @@ function getUserSystemPath(name: UserSystemPathName, fallback: string): string {
 }
 
 /**
- * Build the frozen path registry. Called once during preboot (after
- * `app.setPath('userData', ...)`, before `app.whenReady()`).
+ * Build a frozen path snapshot. Preboot uses the configured Electron paths.
+ * An explicit data space derives its paths without changing Electron globals.
  *
  * Every value must be resolvable in preboot — only sync Electron APIs,
  * `process.resourcesPath`, and Node built-ins. No service dependencies.
@@ -43,7 +46,6 @@ function getUserSystemPath(name: UserSystemPathName, fallback: string): string {
  * this function directly (reserved for Application.ts and tests).
  */
 export function buildPathRegistry() {
-  // Intermediate vars (primitives only — no object literals in this file).
   const sysHome = os.homedir()
   const appUserData = app.getPath('userData')
   const appUserDataData = path.join(appUserData, 'Data')
@@ -63,14 +65,18 @@ export function buildPathRegistry() {
   const appExtraResources = process.resourcesPath
   // `resources/` inside asar (bundled assets) — distinct from appExtraResources
   const appRootResources = path.join(app.getAppPath(), 'resources')
+  const voiceHelperFilename = process.platform === 'win32' ? 'meacowork-system-speech.exe' : 'meacowork-system-speech'
 
   return Object.freeze({
-    // -- A. cherry.* — CHERRY_HOME infrastructure --
+    // -- A. meacowork.* — MEACOWORK_HOME infrastructure --
     'cherry.home': CHERRY_HOME,
     'cherry.bin': path.join(CHERRY_HOME, 'bin'),
     'cherry.config': path.join(CHERRY_HOME, 'config'),
+    'meacowork.home': MEACOWORK_HOME,
+    'meacowork.bin': path.join(MEACOWORK_HOME, 'bin'),
+    'meacowork.config': path.join(MEACOWORK_HOME, 'config'),
 
-    // -- B. sys.* — OS directories (prefer app.* or cherry.* for Cherry-owned paths) --
+    // -- B. sys.* — OS directories (prefer app.* or meacowork.* for app-owned paths) --
     'sys.home': sysHome,
     'sys.temp': sysTemp, // OS-wide; prefer app.temp for Cherry-specific temp
     'sys.downloads': getUserSystemPath('downloads', path.join(sysHome, 'Downloads')),
@@ -87,6 +93,7 @@ export function buildPathRegistry() {
     'app.root.resources.binaries': path.join(appRootResources, 'binaries'),
     'app.utility_process': path.join(app.getAppPath(), 'out', 'utility-process'), // utility-process entry bundles
     'app.exe_file': app.getPath('exe'),
+    'app.portable_executable': process.env.PORTABLE_EXECUTABLE_FILE || '',
     'app.install': path.dirname(app.getPath('exe')), // directory containing the executable
     'app.logs': appLogs,
     'app.crash_dumps': app.getPath('crashDumps'),
@@ -97,16 +104,48 @@ export function buildPathRegistry() {
     'app.temp': appTemp, // Cherry-specific temp under sys.temp
     'app.userdata': appUserData, // Electron per-app data dir (Cherry-owned)
     'app.userdata.data': appUserDataData,
-    // 'app.database.file': path.join(appUserDataData, 'cherrystudio.sqlite'),
-    'app.database.file': path.join(appUserDataData, 'meacowork.sqlite'),
+    'app.database.file': path.join(appUserDataData, DATABASE_FILENAME),
     // Dev: relative to __dirname; packaged: shipped via extraResources
     'app.database.migrations': app.isPackaged
       ? path.join(appExtraResources, 'migrations/sqlite-drizzle')
       : path.join(__dirname, '../../migrations/sqlite-drizzle'),
 
     // -- D. feature.* — grouped by feature, physical location is irrelevant --
+    'feature.external_app.native_file': path.join(
+      appRootResources,
+      'binaries',
+      `${process.platform}-${process.arch}`,
+      'external-app.node'
+    ),
+
+    'feature.selection.native_panel_file': path.join(
+      appRootResources,
+      'binaries',
+      `darwin-${process.arch}`,
+      'selection-panel.node'
+    ),
 
     'feature.remote_access.identity_file': path.join(appUserDataRuntime, 'remote-identity.enc'),
+    // Plaintext fallback (0600) used only when no OS key store is available
+    'feature.remote_access.plain_identity_file': path.join(appUserDataRuntime, 'remote-identity.key'),
+
+    get 'feature.computer_use.runtime'() {
+      const name =
+        process.platform === 'darwin'
+          ? app.isPackaged
+            ? 'MEA Cowork Computer Use.app'
+            : 'Cherry Computer Use.app'
+          : process.platform === 'win32'
+            ? 'open-computer-use.exe'
+            : 'open-computer-use'
+      if (app.isPackaged) return path.join(appExtraResources, 'computer-use', name)
+      // Resolve on demand so an absent optional native package cannot prevent application startup.
+      const sdkEntry = createRequire(path.join(app.getAppPath(), 'package.json')).resolve('@cherrystudio/computer-use')
+      const nativeManifest = createRequire(sdkEntry).resolve(
+        `@cherrystudio/computer-use-${process.platform}-${process.arch}/package.json`
+      )
+      return path.join(path.dirname(nativeManifest), 'runtime', name)
+    },
 
     // Provider registry data (models.json, providers.json, etc.)
     'feature.provider_registry.data': app.isPackaged
@@ -123,16 +162,34 @@ export function buildPathRegistry() {
     // Local embedding model cache (transformers.js HF cache root, downloaded on first use)
     'feature.embedding.models': path.join(appUserDataRuntime, 'models', 'qwen3-embedding'),
 
+    'feature.claude_code.binary': path.join(appUserDataToolchain, 'claude-agent-sdk'),
+
     // onnxruntime-node native binary (napi addon + shared lib), downloaded on first
     // use of local embedding or local OCR — see ai/localModel's shared artifacts.
     'feature.onnxruntime.binary': path.join(appUserDataToolchain, 'onnxruntime'),
 
+    // sherpa-onnx native binding and its private onnxruntime, downloaded on demand.
+    'feature.sherpa_onnx.binary': path.join(appUserDataToolchain, 'sherpa-onnx'),
+
+    // ASR model files, downloaded on demand.
+    'feature.asr.qwen3': path.join(appUserDataRuntime, 'models', 'qwen3-asr-1.7b-8bit'),
+    'feature.asr.funasr': path.join(appUserDataRuntime, 'models', 'funasr-nano'),
+    'feature.mlx.binary': path.join(appUserDataToolchain, 'mlx-node'),
+    'feature.tts.qwen3': path.join(appUserDataRuntime, 'models', 'qwen3-tts-0.6b-customvoice-8bit'),
+    'feature.tts.kokoro': path.join(appUserDataRuntime, 'models', 'kokoro-multi-lang-v1.1'),
+
     // BabelDOC runtime cache (layout model, fonts, CMap/tiktoken assets)
     'feature.pdf_translation.babeldoc': path.join(appUserDataRuntime, 'models', 'babeldoc'),
 
-    'feature.pdfjs.cmaps': path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'cmaps'),
-    'feature.pdfjs.standard_fonts': path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'standard_fonts'),
-    'feature.pdfjs.wasm': path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'wasm'),
+    'feature.pdfjs.cmaps': app.isPackaged
+      ? path.join(appExtraResources, 'pdfjs', 'cmaps')
+      : path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'cmaps'),
+    'feature.pdfjs.wasm': app.isPackaged
+      ? path.join(appExtraResources, 'pdfjs', 'wasm')
+      : path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'wasm'),
+    'feature.pdfjs.standard_fonts': app.isPackaged
+      ? path.join(appExtraResources, 'pdfjs', 'standard_fonts')
+      : path.join(app.getAppPath(), 'node_modules', 'pdfjs-dist', 'standard_fonts'),
 
     // BinaryManager (tool manager)
     'feature.binary.data': appUserDataToolchainMise,
@@ -140,6 +197,13 @@ export function buildPathRegistry() {
     // naming a Python runtime there is what makes mise fetch its own from
     // GitHub releases (see binaryManager/pythonRuntime.ts).
     'feature.binary.data.uv_python': path.join(appUserDataToolchainMise, 'uv-python'),
+    // Outside feature.binary.data: install XDG_CACHE_HOME inherits macOS userData's space, as do uv's sdist build dirs.
+    'feature.binary.data.uv_cache': path.join(
+      MEACOWORK_HOME,
+      'cache',
+      'uv',
+      createHash('sha256').update(path.resolve(appUserData)).digest('hex')
+    ),
     // Windows-only: %LOCALAPPDATA%/%APPDATA% relocated into the isolated install
     // home so mise's aqua signature verification resolves its cache/config dirs
     // without reading the user's real values (see getBinaryIsolatedHomeEnv).
@@ -192,12 +256,13 @@ export function buildPathRegistry() {
     'feature.trace': path.join(appUserDataRuntime, 'trace'),
 
     // OVMS (OpenVINO Model Server)
-    'feature.ovms': path.join(CHERRY_HOME, 'ovms'),
-    'feature.ovms.ovms': path.join(CHERRY_HOME, 'ovms', 'ovms'),
-    'feature.ovms.patch': path.join(CHERRY_HOME, 'ovms', 'patch'),
-    'feature.ovms.ovocr': path.join(CHERRY_HOME, 'ovms', 'ovocr'),
+    'feature.ovms': path.join(MEACOWORK_HOME, 'ovms'),
+    'feature.ovms.ovms': path.join(MEACOWORK_HOME, 'ovms', 'ovms'),
+    'feature.ovms.patch': path.join(MEACOWORK_HOME, 'ovms', 'patch'),
+    'feature.ovms.ovocr': path.join(MEACOWORK_HOME, 'ovms', 'ovocr'),
 
     // Agents
+    'feature.agents.command_parser_assets': path.join(app.getAppPath(), 'out', 'main', 'assets', 'command-parsers'),
     'feature.code_cli.skills.builtin': path.join(appRootResources, 'code-cli-skills'), // conditional Code Mate skill templates (read-only)
     'feature.agents.skills.builtin': path.join(appRootResources, 'skills'), // bundled skill templates (read-only)
     'feature.agents.skills.catalog': path.join(appRootResources, 'skill-catalog', 'v1'), // bundled MEA skill catalog
@@ -213,10 +278,8 @@ export function buildPathRegistry() {
     // pi resume tokens persist the pi session id, never a filesystem path.
     'feature.agents.pi.root': path.join(appUserDataData, 'Agents', '.pi'), // Cherry-owned pi coding-agent home; passed explicitly as agentDir
     'feature.agents.pi.sessions': path.join(appUserDataData, 'Agents', '.pi', 'sessions'), // Passed explicitly as sessionDir
-    // NOTE(app-managed-dirs): dsh dirs are new in this PR and freely relocatable —
-    // dsh resume tokens persist the session id, never a filesystem path.
-    'feature.agents.dsh.root': path.join(appUserDataData, 'Agents', '.dsh'), // Cherry-owned dsh home (DSH_HOME) + per-connection compositions
-    'feature.agents.dsh.sessions': path.join(appUserDataData, 'Agents', '.dsh', 'sessions'), // JSONL session-persistence root
+    'feature.agents.outputs': path.join(appUserDataData, 'Agents', '.outputs'),
+    'feature.agents.durable.stores': path.join(appUserDataData, 'Agents', '.durable'),
     'feature.agents.data': path.join(appUserDataData, 'Agents'), // per-agent identity + memory data
     'feature.agents.forks': path.join(appUserDataData, 'Agents', '.forks'), // owned fork snapshots; retained for Pi lineage
     'feature.agents.system_workspaces': path.join(appUserDataData, 'Agents', 'system'), // app-owned session workspaces
@@ -224,7 +287,7 @@ export function buildPathRegistry() {
     'feature.agents.assistant.manifest.file': path.join(
       appRootResources,
       'builtin-agents',
-      'cherry-assistant',
+      'meacowork-assistant',
       'product-manifest.json'
     ),
 
@@ -255,6 +318,7 @@ export function buildPathRegistry() {
     'feature.ocr.paddleocr': path.join(appUserDataRuntime, 'models', 'pp-ocrv6'),
 
     // Version log
+    'feature.legacy_upgrade.cache': path.join(MEACOWORK_HOME, 'cache', 'legacy-upgrade'),
     'feature.version_log.file': path.join(appUserData, 'version.log'),
 
     // Backup restore promotion — the journal sidecar is owned by
@@ -266,6 +330,7 @@ export function buildPathRegistry() {
     // durable (see restoreJournal.ts). Never relocate the two independently.
     'feature.backup.restore.file': path.join(appUserDataData, 'restore-journal.json'),
     'feature.backup.restore.staging': path.join(appUserData, 'restore-staging'),
+    'feature.backup.restore.session': path.join(appUserData, 'restore-session'),
 
     // Stored in the profile it authorizes for reset.
     'feature.data_reset.marker_file': path.join(appUserData, 'data-reset.pending.json'),
@@ -282,18 +347,38 @@ export function buildPathRegistry() {
     'feature.mcp.resource_results.temp': path.join(appTemp, 'mcp-resource-results'),
     'feature.preprocess.temp': path.join(appTemp, 'preprocess'),
     'feature.pdf_translation.temp': path.join(appTemp, 'pdf-translation'),
-    'feature.lan_transfer.temp': path.join(appTemp, 'lan-transfer'),
+    'feature.files.intakes': path.join(appUserDataData, 'FileIntakes'),
+    'feature.voice.temp': path.join(
+      appTemp,
+      'voice',
+      createHash('sha256').update(path.resolve(appUserData)).digest('hex')
+    ),
+    'feature.voice.helper_file': app.isPackaged
+      ? process.platform === 'darwin'
+        ? path.join(appExtraResources, '..', 'Helpers', voiceHelperFilename)
+        : path.join(appExtraResources, 'system-speech', voiceHelperFilename)
+      : path.join(
+          app.getAppPath(),
+          'native',
+          'system-speech',
+          'dist',
+          'native',
+          `${process.platform}-${process.arch}`,
+          voiceHelperFilename
+        ),
     // FileManager's `withTempCopy` escape hatch parent dir; each call mkdtemps a
     // unique sub-directory under here.
     'feature.files.tempcopy.temp': path.join(appTemp, 'files-tempcopy'),
 
     // -- E. v1.* — old-version data, cleanup-only and never auto-created --
-    'v1.trace': path.join(CHERRY_HOME, 'trace'),
-    'v1.cli.install': path.join(CHERRY_HOME, 'install'),
+    'v1.trace': path.join(MEACOWORK_HOME, 'trace'),
+    'v1.cli.install': path.join(MEACOWORK_HOME, 'install'),
     'v1.database.file': path.join(appUserData, 'cherrystudio.sqlite'),
+    'v1.home_config_file': path.join(MEACOWORK_HOME, 'config', 'config.json'),
     'v1.agents.claude': path.join(appUserData, '.claude'),
 
     // -- F. external.* — third-party tool paths (Cherry reads/writes, does NOT own) --
+    'external.agents.skills': path.join(sysHome, '.agents', 'skills'),
     'external.claude.config': path.join(sysHome, '.claude'),
     'external.browser.chrome': isMac
       ? path.join(sysHome, 'Library/Application Support/Google/Chrome')
@@ -341,6 +426,7 @@ export function buildPathRegistry() {
     'external.openclaw.config': path.join(sysHome, '.meacowork-enterprise-openclaw'),
     'external.deepseek_harness.config': path.join(sysHome, '.dsh'),
     'external.pi.settings_file': path.join(sysHome, '.pi', 'agent', 'settings.json'),
+    'external.grok.version_file': path.join(sysHome, '.grok', 'version.json'),
     'external.hermes.default_home': isWin
       ? path.join(process.env.LOCALAPPDATA?.trim() || path.join(sysHome, 'AppData', 'Local'), 'hermes')
       : path.join(sysHome, '.hermes'),
@@ -377,6 +463,9 @@ type NoEnsureEntry = PathKey | `${TopNamespace}.`
  * Type-checked — typos or stale keys fail at compile time.
  */
 const NO_ENSURE = [
+  'feature.agents.command_parser_assets',
+  'feature.agents.pi.sessions',
+  'feature.agents.durable.stores',
   // Namespace prefixes
   'sys.',
   'external.',
@@ -386,21 +475,28 @@ const NO_ENSURE = [
   'app.install',
   'app.exe_file',
   'app.extra_resources',
+  'feature.voice.helper_file',
+  'feature.external_app.native_file',
   'app.root.resources',
   'app.root.resources.scripts',
   'app.root.resources.binaries',
+  'feature.selection.native_panel_file',
   'app.utility_process',
   'app.session.webview',
+  'feature.backup.restore.session',
   'app.database.migrations',
   'feature.provider_registry.data',
+  'feature.computer_use.runtime',
   'feature.pdfjs.cmaps',
   'feature.pdfjs.standard_fonts',
+  'feature.pdfjs.wasm',
   'feature.webview.preload_file',
   'feature.code_cli.skills.builtin',
   'feature.agents.builtin',
   'feature.agents.assistant.manifest.file',
   'feature.agents.skills.builtin',
   'feature.mini_app.builtin',
+  'feature.binary.data.uv_cache',
   // AgentSessionService stores this path through DataApi. The runtime creates
   // the concrete session directory later, keeping database writes filesystem-free.
   'feature.agents.system_workspaces',

@@ -1,14 +1,14 @@
 import path from 'node:path'
 
-import { net } from 'electron'
 import { isNil, partial } from 'es-toolkit/compat'
 import { XMLParser } from 'fast-xml-parser'
 import { type FileStat } from 'webdav'
 
 import { loggerService } from '@logger'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { NUTSTORE_HOST } from '@shared/utils/nutstore'
 
-import { createOAuthUrl, decryptSecret } from './sso/lib/index.mjs'
+import { decryptSecret } from './sso/lib/index.mjs'
 
 const logger = loggerService.withContext('NutstoreService')
 
@@ -36,12 +36,7 @@ interface WebDAVResponse {
   }
 }
 
-export async function getNutstoreSSOUrl() {
-  return await createOAuthUrl({
-    app: 'cherrystudio'
-  })
-}
-
+// MEA:nutstore-legacy Keep the original app identifier only for previously issued tokens.
 export async function decryptToken(token: string) {
   try {
     const decrypted = await decryptSecret({
@@ -64,7 +59,7 @@ export async function getDirectoryContents(token: string, target: string): Promi
   let currentUrl = `${NUTSTORE_HOST}${target}`
 
   while (true) {
-    const response = await net.fetch(currentUrl, {
+    const response = await fetchFromDataSpace(currentUrl, {
       method: 'PROPFIND',
       headers: {
         Authorization: `Basic ${token}`,

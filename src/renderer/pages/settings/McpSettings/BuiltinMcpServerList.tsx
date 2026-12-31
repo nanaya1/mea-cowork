@@ -1,5 +1,9 @@
+// [enterprise] 疑似废弃视图（2026-12-15 排查）：当前分支无任何运行时 import（/settings/mcp/builtin
+// 路由已重定向到 /app/skills-connectors 连接器 tab）。按注释保留规则暂不删除；
+// 确认废弃后可清理。其网格断点（560/840/1120 @container/mcp-discover）已由
+// resourceCatalog/CatalogCard.tsx 的 catalogGridClass 作为唯一事实源接管。
 import { Check, Download, LoaderCircle, Plug } from 'lucide-react'
-import type { FC } from 'react'
+import type { FC, ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,37 +14,31 @@ import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { getBuiltInMcpServerDescriptionLabelKey } from '@renderer/i18n/label'
 import { toast } from '@renderer/services/toast'
 import { cn } from '@renderer/utils/style'
-// import { PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
-import { VISIBLE_PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
+import { PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
 import { isBrowserMcpServer } from '@shared/utils/mcp'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
-import { ConnectorInstalledMark } from './ConnectorInstalledMark'
-import { QVERIS_API_KEY_REGISTRATION_URL } from './QVerisApiKeyGuide'
 import { toCreateMcpServerDto } from './utils'
 
 interface BuiltinMcpServerListProps {
   variant?: 'settings' | 'catalog'
+  toolbarStart?: ReactNode
 }
 
-const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settings' }) => {
+const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settings', toolbarStart }) => {
   const { t } = useTranslation()
   const { addMcpServer, mcpServers } = useMcpServers()
   const [searchText, setSearchText] = useState('')
   const [filter, setFilter] = useState<'installed' | 'uninstalled'>('uninstalled')
   const [installingServer, setInstallingServer] = useState<string | null>(null)
 
-  const isCatalog = variant === 'catalog'
   const filteredServers = useMemo(() => {
     const keyword = searchText.trim().toLowerCase()
 
-    // return PRESET_MCP_SERVERS.filter((server) => {
-    return VISIBLE_PRESET_MCP_SERVERS.filter((server) => {
+    return PRESET_MCP_SERVERS.filter((server) => {
       // MEA：需要配置（shouldConfig）的内置服务器暂时隐藏，配置流程完善后删除此行恢复
       if (server.shouldConfig) return false
 
       if (isBrowserMcpServer(server)) return false
-      if (isCatalog) return true
       const isInstalled = mcpServers.some((existingServer) => existingServer.name === server.name)
 
       if (filter === 'installed' && !isInstalled) return false
@@ -51,25 +49,43 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
       const description = t(getBuiltInMcpServerDescriptionLabelKey(server.name)).toLowerCase()
       return server.name.toLowerCase().includes(keyword) || description.includes(keyword)
     }).sort((a, b) => Number(Boolean(a.shouldConfig)) - Number(Boolean(b.shouldConfig)))
-  }, [filter, isCatalog, mcpServers, searchText, t])
+  }, [filter, mcpServers, searchText, t])
+
+  const isCatalog = variant === 'catalog'
 
   return (
     <div className="mb-5">
-      {!isCatalog && (
-        <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-1">
-            <SettingTitle className="m-0">{t('settings.mcp.builtinServers')}</SettingTitle>
-            <CollapsibleSearchBar
-              onSearch={setSearchText}
-              placeholder={t('settings.mcp.search.placeholder')}
-              tooltip={t('settings.mcp.search.tooltip')}
-              maxWidth={200}
-              style={{ borderRadius: 16 }}
-            />
-          </div>
-          <ServerFilter value={filter} onValueChange={setFilter} />
-        </div>
-      )}
+      <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
+        {isCatalog ? (
+          <>
+            {toolbarStart}
+            <div className="flex min-w-0 items-center gap-2">
+              <CollapsibleSearchBar
+                onSearch={setSearchText}
+                placeholder={t('settings.mcp.search.placeholder')}
+                tooltip={t('settings.mcp.search.tooltip')}
+                maxWidth={240}
+                style={{ borderRadius: 16 }}
+              />
+              <ServerFilter value={filter} onValueChange={setFilter} />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex min-w-0 items-center gap-1">
+              <SettingTitle className="m-0">{t('settings.mcp.builtinServers')}</SettingTitle>
+              <CollapsibleSearchBar
+                onSearch={setSearchText}
+                placeholder={t('settings.mcp.search.placeholder')}
+                tooltip={t('settings.mcp.search.tooltip')}
+                maxWidth={200}
+                style={{ borderRadius: 16 }}
+              />
+            </div>
+            <ServerFilter value={filter} onValueChange={setFilter} />
+          </>
+        )}
+      </div>
 
       <div
         className={cn(
@@ -124,15 +140,6 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
                           {server.reference}
                         </a>
                       )}
-                      {server.name === BuiltinMcpServerNames.qveris && (
-                        <a
-                          href={QVERIS_API_KEY_REGISTRATION_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="wrap-break-word mt-2 block text-link hover:underline">
-                          {t('settings.mcp.qveris.get_api_key')}
-                        </a>
-                      )}
                     </div>
                   </PopoverContent>
                 </Popover>
@@ -142,13 +149,11 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
                   'flex shrink-0 items-center justify-end gap-1',
                   isCatalog ? 'absolute top-3.5 right-3' : 'ml-3 min-w-21.5 self-center'
                 )}>
-                {isInstalled && isCatalog ? (
-                  <ConnectorInstalledMark label={t('settings.skills.installed')} />
-                ) : isInstalled ? (
+                {isInstalled ? (
                   <div
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-lg px-2 text-muted-foreground text-xs',
-                      'h-7 min-w-21.5 justify-center'
+                      isCatalog ? 'h-7' : 'h-7 min-w-21.5 justify-center'
                     )}>
                     <Check size={13} className="text-success" />
                     {t('settings.skills.installed')}
@@ -159,7 +164,9 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
                     variant="ghost"
                     size="icon-sm"
                     disabled={installingServer === server.name}
-                    aria-label={t('settings.skills.install')}
+                    aria-label={
+                      installingServer === server.name ? t('settings.skills.installed') : t('settings.skills.install')
+                    }
                     className="size-7 rounded-md text-muted-foreground shadow-none hover:bg-muted hover:text-foreground hover:shadow-none"
                     onClick={async () => {
                       if (installingServer) return

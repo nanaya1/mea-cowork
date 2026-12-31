@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import path from 'node:path'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -81,7 +82,7 @@ describe('Application.getPath', () => {
 
     it('joins a single-segment filename to the registered path', () => {
       // node:path.join is mocked in main.setup.ts to use '/' separator
-      expect(app.getPath('feature.files.data', 'valid.txt')).toBe('/mock/userData/Data/Files/valid.txt')
+      expect(app.getPath('feature.files.data', 'valid.txt')).toBe(path.normalize('/mock/userData/Data/Files/valid.txt'))
     })
   })
 

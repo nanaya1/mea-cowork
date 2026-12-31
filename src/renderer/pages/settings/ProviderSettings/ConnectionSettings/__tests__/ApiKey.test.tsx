@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +10,11 @@ const useProviderApiKeysMock = vi.fn()
 const useProviderMetaMock = vi.fn()
 const useAuthenticationApiKeyMock = vi.fn()
 const deleteApiKeyMock = vi.fn()
-const copyApiKeyToClipboardMock = vi.fn()
+const useCoworkManagedProviderMock = vi.fn()
+
+vi.mock('../../hooks/useCoworkManagedProvider', () => ({
+  useCoworkManagedProvider: () => useCoworkManagedProviderMock()
+}))
 
 vi.mock('@cherrystudio/ui', () => ({
   Button: ({ children, type = 'button', ...props }: any) => (
@@ -33,10 +37,6 @@ vi.mock('@renderer/services/toast', () => ({
   toast: { error: vi.fn() }
 }))
 
-vi.mock('../copyApiKeyToClipboard', () => ({
-  copyApiKeyToClipboard: (...args: any[]) => copyApiKeyToClipboardMock(...args)
-}))
-
 vi.mock('../../hooks/providerSetting/useProviderMeta', () => ({
   useProviderMeta: (...args: any[]) => useProviderMetaMock(...args)
 }))
@@ -49,8 +49,13 @@ vi.mock('../ProviderApiKeyListDrawer', () => ({
   default: ({ open }: any) => (open ? <div role="dialog" aria-label="settings.provider.api.key.list.title" /> : null)
 }))
 
-vi.mock('../../ModelList', () => ({
-  ProviderModelCheck: () => <button type="button" aria-label="settings.models.check.button_caption" />
+const openModelCheck = vi.fn()
+vi.mock('../../ModelList', async () => ({
+  ProviderModelCheck: (await import('../../ModelList/ProviderModelCheck')).default
+}))
+vi.mock('../../ModelList/ModelCheckDialog', () => ({ default: () => null }))
+vi.mock('../../ModelList/modelListHealthContext', () => ({
+  useModelListHealthRun: () => ({ models: [{ id: 'xuelang::assigned' }], isModelChecking: false, openModelCheck })
 }))
 
 vi.mock('react-i18next', () => ({
@@ -62,6 +67,7 @@ vi.mock('react-i18next', () => ({
 describe('ApiKey', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useCoworkManagedProviderMock.mockReturnValue(false)
     useProviderMock.mockReturnValue({
       provider: { id: 'openai', name: 'OpenAI', authOptional: false },
       deleteApiKey: deleteApiKeyMock,
@@ -79,6 +85,38 @@ describe('ApiKey', () => {
       hasPendingSync: false,
       commitInputApiKeyNow: vi.fn()
     })
+  })
+
+  it('preserves the masked Xuelang key returned by the main process', () => {
+    useCoworkManagedProviderMock.mockReturnValue(true)
+    useProviderApiKeysMock.mockReturnValue({
+      data: { keys: [{ id: 'cowork:9:42', key: 'sk****9aa9', isEnabled: true }] }
+    })
+    render(<ApiKey providerId="xuelang" />)
+    expect(screen.getByText('sk****9aa9')).toBeInTheDocument()
+  })
+
+  it('shows the masked key in the shared field without managed key actions', () => {
+    useCoworkManagedProviderMock.mockReturnValue(true)
+    useProviderApiKeysMock.mockReturnValue({
+      data: { keys: [{ id: 'key-1', key: '123456789012345678901234', isEnabled: true }] }
+    })
+    render(<ApiKey providerId="xuelang" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'settings.models.check.button_caption' }))
+    expect(openModelCheck).toHaveBeenCalledOnce()
+
+    fireEvent.click(screen.getByText('12****1234'))
+    expect(screen.getByRole('dialog', { name: 'settings.provider.api.key.list.title' })).toBeInTheDocument()
+    expect(screen.queryByText('123456789012345678901234')).not.toBeInTheDocument()
+    for (const name of [
+      'settings.provider.api_key.show_key',
+      'settings.provider.api_key.copy',
+      'common.edit',
+      'common.delete'
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
   })
 
   it('shows setup and key-management actions when a required key is missing', async () => {
@@ -112,11 +150,8 @@ describe('ApiKey', () => {
     expect(maskedKey).toBeInTheDocument()
     expect(screen.queryByText('123456789012345678901234')).not.toBeInTheDocument()
     const keyListButtons = screen.getAllByRole('button', { name: 'settings.provider.api.key.list.title' })
-    const keyAreaButton = maskedKey.closest('button')
     const keyManagementButton = keyListButtons[1]
 
-    expect(keyAreaButton).toBe(keyListButtons[0])
-    expect(keyListButtons).toHaveLength(2)
     expect(keyManagementButton).toHaveAttribute('aria-haspopup', 'dialog')
     expect(keyManagementButton).toHaveAttribute('aria-expanded', 'false')
 
@@ -142,8 +177,10 @@ describe('ApiKey', () => {
 
     render(<ApiKey providerId="openai" onOpenApiSetup={onOpenApiSetup} />)
 
-    await user.click(screen.getByRole('button', { name: 'settings.provider.api_key.copy' }))
-    expect(copyApiKeyToClipboardMock).toHaveBeenCalledWith('sk-visible-action', expect.any(Function))
+    const copyButton = screen.getByRole('button', { name: 'settings.provider.api_key.copy' })
+    await user.click(copyButton)
+    expect(await navigator.clipboard.readText()).toBe('sk-visible-action')
+    await waitFor(() => expect(copyButton.querySelector('.lucide-check')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'common.edit' }))
     expect(onOpenApiSetup).toHaveBeenCalledTimes(1)
@@ -178,16 +215,5 @@ describe('ApiKey', () => {
 
     expect(screen.getByText('••••••••')).toBeInTheDocument()
     expect(screen.queryByText('short')).not.toBeInTheDocument()
-  })
-
-  it('keeps the existing inline key field for providers with optional authentication', () => {
-    useProviderMock.mockReturnValue({
-      provider: { id: 'ollama', name: 'Ollama', authOptional: true }
-    })
-
-    render(<ApiKey providerId="ollama" />)
-
-    expect(screen.getByPlaceholderText('settings.provider.api_key.placeholder')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'settings.provider.api_setup.add_key' })).not.toBeInTheDocument()
   })
 })

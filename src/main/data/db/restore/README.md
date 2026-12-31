@@ -3,6 +3,14 @@
 Offline-merge + preboot-promotion primitives for the backup restore flow.
 The backup pipeline imports backup rows into a detached `work.sqlite` (a `VACUUM INTO` copy of live), stages file resources, writes a `staged` journal, and relaunches; the preboot promotion gate then swaps `work.sqlite` in by atomic rename during the zero-connection window. The live DB is never written during a restore.
 
+Before Sentry initialization or asynchronous preboot work, active restores redirect Chromium's `sessionData` to a temporary directory under `feature.backup.restore.session`. This prevents session initialization from opening `Local Storage` while promotion replaces it. The isolated launch consumes the terminal journal and relaunches without bootstrapping; the next normal launch cleans up the temporary session and opens the restored profile. An unresolved journal stops the isolated launch rather than triggering an automatic relaunch loop.
+
+## Enterprise v1.0.0 upgrades
+
+An enterprise restore journal in `staged` or `promoting` state whose work database ends at or before migration 0035 must be finished by the site's v1.0.0 build. The enterprise startup check reads the selected profile's journal before reset, file migration, or restore promotion. The original database, staging tree, and journal stay available to v1.0.0. An unreadable journal requires inspection before startup.
+
+Before migrating a database at the released 0035 cursor, the main database service saves a verified SQLite snapshot under `upgrade-backups/pre-upgrade-1.0.0-*/` in that same profile's userData. This snapshot includes committed WAL content and excludes external files and Chromium storage. Resuming on the upgraded cursor skips snapshot creation. The shipped enterprise backup archive identifier is `Cherry Studio`, with the version 8 profile metadata binding the archive to its owner.
+
 **No barrel** — consumers deep-import specific files (same convention as `src/main/core/preboot/`).
 
 ## Modules
@@ -30,6 +38,7 @@ staged ──gate passed──▶ promoting ──▶ completed (work promoted, 
 - `promoting` — set by the preboot gate; `step` is the write-ahead marker (see `PROMOTION_STEP_ORDER`; ordering comparisons MUST use `indexOf` on that table, never string comparison).
 - Markers are recovery hints, not ground truth: around the commit boundary the gate decides from filesystem reality (`work` / `live` / `aside` existence) — a landed commit rename with a lagging or unwritable marker resumes forward, an interrupted revert (cleared aside) finishes the revert.
 - Terminal states (`completed` / `failed` / `expired`) remain durable through the stranded-DB safety check, then the preboot gate logs and removes them before database boot continues.
+- A rejected promoted DB is parked as `restore-staging/<restoreId>/failed.sqlite` until rollback completes, then removed with the staging tree. Historical `work-failed-<UUID>.sqlite` files in the userData root are included in orphaned-data cleanup only when no restore journal remains; deletion rechecks the journal and excludes directories and symbolic links.
 
 ## Ownership
 

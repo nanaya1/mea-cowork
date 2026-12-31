@@ -9,10 +9,10 @@ import { ensureRunDirectories, getRunPaths } from '../paths'
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }))
 
 it('installs Windows releases without exposing GitHub credentials to the installer', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-installer-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-installer-'))
   const paths = getRunPaths(directory)
   ensureRunDirectories(paths)
-  const executable = join(paths.installed, 'Cherry Studio.exe')
+  const executable = join(paths.installed, 'MEA Cowork.exe')
   writeFileSync(executable, '')
   for (const key of ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'gh_token']) {
     vi.stubEnv(key, 'test-token')
@@ -32,6 +32,21 @@ it('installs Windows releases without exposing GitHub credentials to the install
     expect(process.env.GH_TOKEN).toBe('test-token')
   } finally {
     vi.unstubAllEnvs()
+    vi.resetAllMocks()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('reports a missing MEA Cowork executable after Windows installation', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-installer-'))
+  try {
+    const paths = getRunPaths(directory)
+    ensureRunDirectories(paths)
+    writeFileSync(join(paths.installed, 'uninstall.exe'), '')
+    expect(() => installReleaseArtifact(paths, 'windows', join(paths.artifacts, 'setup.exe'), 'test-sha')).toThrow(
+      'Installed MEA Cowork executable was not found'
+    )
+  } finally {
     vi.resetAllMocks()
     rmSync(directory, { recursive: true, force: true })
   }

@@ -479,6 +479,7 @@ const createKnowledgeBase = (overrides: Partial<KnowledgeBaseListItem> = {}): Kn
   id: '',
   name: '',
   itemCount: 0,
+  orderKey: 'a0',
   groupId: null,
   dimensions: 1536,
   embeddingModelId: null,
@@ -555,9 +556,16 @@ describe('BaseNavigator', () => {
 
   it('跨端本人分享行位于分组内，复用菜单并保持云端点击入口', () => {
     const onSelect = vi.fn()
-    render(<BaseNavigator {...baseProps} bases={[]} groups={[createGroup()]} remoteRows={[
-      { id: 'orgkb:remote', name: 'Remote', groupId: 'group-1', selected: true, onSelect, tag: '已分享' }
-    ]} />)
+    render(
+      <BaseNavigator
+        {...baseProps}
+        bases={[]}
+        groups={[createGroup()]}
+        remoteRows={[
+          { id: 'orgkb:remote', name: 'Remote', groupId: 'group-1', selected: true, onSelect, tag: '已分享' }
+        ]}
+      />
+    )
     const row = screen.getByRole('button', { name: 'Remote' }).parentElement!
     expect(row.closest('[data-slot="accordion-content"]')).not.toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remote' }))

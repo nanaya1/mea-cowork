@@ -9,6 +9,7 @@ import { languageNativeNameMap } from '@shared/utils/languages'
 
 /** Path under which OpenAPI docs (UI) and the JSON spec (`${OPENAPI_PATH}/json`) are served. */
 export const OPENAPI_PATH = '/openapi' as const
+export const API_TITLE = '雪浪工匠 API'
 
 /**
  * Pinned rather than `@latest`: the language switcher below is inserted into
@@ -50,7 +51,7 @@ export const DOC_TAGS = {
   openai: 'OpenAI API',
   anthropic: 'Anthropic API',
   gemini: 'Gemini API',
-  cherry: 'MEA Cowork'
+  cherry: '雪浪工匠'
 } as const
 
 /**
@@ -146,7 +147,7 @@ export function buildOpenApiDocument(app: AnyElysia, lang: LanguageVarious, serv
   return {
     openapi: '3.0.3',
     info: {
-      title: 'MEA Cowork API',
+      title: API_TITLE,
       version: '1.0.0',
       description: t('apiGateway.docs.description', undefined, lang)
     },
@@ -269,7 +270,7 @@ const DOCS_CSS = `<style>
 export function renderDocsPage(lang: LanguageVarious, specUrl: string): string {
   const html = ScalarRender(
     {
-      title: 'MEA Cowork API',
+      title: API_TITLE,
       version: '1.0.0',
       description: t('apiGateway.docs.description', undefined, lang)
     },

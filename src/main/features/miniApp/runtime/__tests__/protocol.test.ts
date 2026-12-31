@@ -19,7 +19,7 @@ beforeEach(() => {
   fs.mkdirSync(root, { recursive: true })
   fs.writeFileSync(path.join(root, 'index.html'), '<h1>hi</h1>')
   fs.writeFileSync(path.join(work, 'outside', 'secret.txt'), 'SECRET')
-  // The handler reads `/__cherry/theme.css` from an assets dir; point it at a fixture.
+  // The handler reads `/__meacowork/theme.css` from an assets dir; point it at a fixture.
   const assets = path.join(work, 'assets')
   fs.mkdirSync(assets, { recursive: true })
   fs.writeFileSync(path.join(assets, 'miniAppTheme.css'), ':root { --cs-bg: #fff; }')
@@ -41,12 +41,12 @@ describe('mini app protocol handler', () => {
     fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(4 * 1024 * 1024))
 
     for (let i = 0; i < 12; i++) {
-      const res = await get(`cherry-miniapp://${APP_ID}/big.bin`)
+      const res = await get(`meacowork-miniapp://${APP_ID}/big.bin`)
       await res.body!.cancel()
     }
 
     // Still serving: if slots leaked, this would never resolve.
-    await expect(get(`cherry-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
+    await expect(get(`meacowork-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
   })
 
   it("lets an app saturate only its own read slots, never a neighbour's", async () => {
@@ -60,9 +60,9 @@ describe('mini app protocol handler', () => {
 
     // Every active slot held and none consumed: the hog's own next read would queue.
     const held: Response[] = []
-    for (let i = 0; i < 8; i++) held.push(await hog(new Request(`cherry-miniapp://${HOG}/big.bin`)))
+    for (let i = 0; i < 8; i++) held.push(await hog(new Request(`meacowork-miniapp://${HOG}/big.bin`)))
 
-    await expect(get(`cherry-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
+    await expect(get(`meacowork-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
 
     for (const res of held) await res.body!.cancel()
   })
@@ -70,10 +70,10 @@ describe('mini app protocol handler', () => {
   it('releases the read slot when the file cannot be opened', async () => {
     const open = vi.spyOn(fs.promises, 'open').mockRejectedValueOnce(new Error('EMFILE'))
 
-    await expect(get(`cherry-miniapp://${APP_ID}/index.html`)).rejects.toThrow('EMFILE')
+    await expect(get(`meacowork-miniapp://${APP_ID}/index.html`)).rejects.toThrow('EMFILE')
     open.mockRestore()
 
-    await expect(get(`cherry-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
+    await expect(get(`meacowork-miniapp://${APP_ID}/index.html`)).resolves.toMatchObject({ status: 200 })
   })
 
   it('streams a large file instead of buffering it', async () => {
@@ -82,7 +82,7 @@ describe('mini app protocol handler', () => {
     const readFile = vi.spyOn(fs.promises, 'readFile')
     fs.writeFileSync(path.join(root, 'big.bin'), Buffer.alloc(1024 * 1024))
 
-    const res = await get(`cherry-miniapp://${APP_ID}/big.bin`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/big.bin`)
 
     expect(res.headers.get('content-length')).toBe(String(1024 * 1024))
     expect(readFile).not.toHaveBeenCalled()
@@ -91,21 +91,21 @@ describe('mini app protocol handler', () => {
   })
 
   it('serves a package file', async () => {
-    const res = await get(`cherry-miniapp://${APP_ID}/index.html`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/index.html`)
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/html')
     expect(await res.text()).toBe('<h1>hi</h1>')
   })
 
   it('serves index.html for a bare root request', async () => {
-    expect(await (await get(`cherry-miniapp://${APP_ID}/`)).text()).toBe('<h1>hi</h1>')
+    expect(await (await get(`meacowork-miniapp://${APP_ID}/`)).text()).toBe('<h1>hi</h1>')
   })
 
   it('sends the sandboxing CSP on the HTML document itself', async () => {
     // The storage/WebRTC probes proved the sandbox on THIS header, not on
     // `webRequest.onHeadersReceived`; without it the guest keeps a real origin and
     // native localStorage/IndexedDB bypass cherry.storage entirely.
-    const res = await get(`cherry-miniapp://${APP_ID}/index.html`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/index.html`)
     const csp = res.headers.get('content-security-policy')
     expect(csp).toContain('sandbox allow-scripts')
     expect(csp).toBe(buildMiniAppCsp())
@@ -115,37 +115,37 @@ describe('mini app protocol handler', () => {
     // Same-origin navigation is allowed, so `location = 'x.svg'` makes a scripted SVG
     // the top-level document — an unsandboxed one, if only `.html` carried the header.
     fs.writeFileSync(path.join(root, 'x.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>')
-    expect((await get(`cherry-miniapp://${APP_ID}/x.svg`)).headers.get('content-security-policy')).toBe(
+    expect((await get(`meacowork-miniapp://${APP_ID}/x.svg`)).headers.get('content-security-policy')).toBe(
       buildMiniAppCsp()
     )
-    expect((await get(`cherry-miniapp://${APP_ID}/missing`)).headers.get('content-security-policy')).toBe(
+    expect((await get(`meacowork-miniapp://${APP_ID}/missing`)).headers.get('content-security-policy')).toBe(
       buildMiniAppCsp()
     )
   })
 
   it('404s an unknown app', async () => {
-    expect((await get('cherry-miniapp://com.example.nope/index.html')).status).toBe(404)
+    expect((await get('meacowork-miniapp://com.example.nope/index.html')).status).toBe(404)
   })
 
   it('keeps the CORS header on error responses so the guest can observe the status', async () => {
     // Without it the sandboxed (opaque-origin) guest sees a TypeError instead of a 404.
-    const res = await get(`cherry-miniapp://${APP_ID}/missing.json`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/missing.json`)
     expect(res.status).toBe(404)
     expect(res.headers.get('access-control-allow-origin')).toBe('*')
   })
 
   it('blocks a symlink escaping the package root', async () => {
     fs.symlinkSync(path.join(work, 'outside', 'secret.txt'), path.join(root, 'escape.txt'))
-    const res = await get(`cherry-miniapp://${APP_ID}/escape.txt`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/escape.txt`)
     expect(res.status).toBe(403)
     expect(await res.text()).not.toContain('SECRET')
   })
 
   it.each([
-    ['encoded separators', `cherry-miniapp://${APP_ID}/x%2f..%2f..%2foutside/secret.txt`],
-    ['double-encoded separators', `cherry-miniapp://${APP_ID}/x%252f..%252f..%252foutside/secret.txt`],
-    ['a doubled leading slash', `cherry-miniapp://${APP_ID}//../outside/secret.txt`],
-    ['backslashes', `cherry-miniapp://${APP_ID}/x%5c..%5c..%5coutside/secret.txt`]
+    ['encoded separators', `meacowork-miniapp://${APP_ID}/x%2f..%2f..%2foutside/secret.txt`],
+    ['double-encoded separators', `meacowork-miniapp://${APP_ID}/x%252f..%252f..%252foutside/secret.txt`],
+    ['a doubled leading slash', `meacowork-miniapp://${APP_ID}//../outside/secret.txt`],
+    ['backslashes', `meacowork-miniapp://${APP_ID}/x%5c..%5c..%5coutside/secret.txt`]
   ])('blocks dot-dot traversal hidden behind %s', async (_label, url) => {
     // The URL parser folds a plain `/../`; these survive it and only `decodeURIComponent`
     // + realpath containment stand between them and a file outside the package.
@@ -163,24 +163,24 @@ describe('mini app protocol handler', () => {
     fs.writeFileSync(path.join(sibling, 'secret.txt'), 'SECRET')
     fs.symlinkSync(path.join(sibling, 'secret.txt'), path.join(root, 'near.txt'))
 
-    const res = await get(`cherry-miniapp://${APP_ID}/near.txt`)
+    const res = await get(`meacowork-miniapp://${APP_ID}/near.txt`)
 
     expect(res.status).toBe(403)
     expect(await res.text()).not.toContain('SECRET')
   })
 
-  it('serves the host theme from the reserved path', async () => {
-    const res = await get(`cherry-miniapp://${APP_ID}/__cherry/theme.css`)
+  it.each(['__meacowork', '__cherry'])('serves only the host theme under %s', async (dir) => {
+    fs.mkdirSync(path.join(root, dir))
+    fs.writeFileSync(path.join(root, dir, 'theme.css'), 'SHADOW')
+    fs.writeFileSync(path.join(root, dir, 'sneaky.txt'), 'SNEAKY')
+    const base = `meacowork-miniapp://${APP_ID}/${dir}`
+    const res = await get(`${base}/theme.css`)
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/css')
-  })
-
-  it('404s an unknown reserved path without falling through to disk', async () => {
-    fs.mkdirSync(path.join(root, '__cherry'), { recursive: true })
-    fs.writeFileSync(path.join(root, '__cherry', 'sneaky.txt'), 'SNEAKY')
-    const res = await get(`cherry-miniapp://${APP_ID}/__cherry/sneaky.txt`)
-    expect(res.status).toBe(404)
-    expect(await res.text()).not.toContain('SNEAKY')
+    expect(await res.text()).toBe(':root { --cs-bg: #fff; }')
+    const unknown = await get(`${base}/sneaky.txt`)
+    expect(unknown.status).toBe(404)
+    expect(await unknown.text()).not.toContain('SNEAKY')
   })
 })
 

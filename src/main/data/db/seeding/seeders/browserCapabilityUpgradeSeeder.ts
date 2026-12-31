@@ -12,13 +12,18 @@ import type { DbType, ISeeder } from '../../types'
 export class BrowserCapabilityUpgradeSeeder implements ISeeder {
   readonly name = 'browserCapabilityUpgrade'
   readonly description = 'Move legacy browser bindings to conversation browser capabilities'
-  readonly version = '1'
+  readonly version = '2'
 
   run(db: DbType): void {
     const servers = db
       .select()
       .from(mcpServerTable)
-      .where(and(eq(mcpServerTable.type, 'inMemory'), eq(mcpServerTable.name, BuiltinMcpServerNames.browser)))
+      .where(
+        and(
+          eq(mcpServerTable.type, 'inMemory'),
+          inArray(mcpServerTable.name, [BuiltinMcpServerNames.browser, '@cherry/browser'])
+        )
+      )
       .all()
     if (!servers.length) return
     const ids = servers.map((server) => server.id)

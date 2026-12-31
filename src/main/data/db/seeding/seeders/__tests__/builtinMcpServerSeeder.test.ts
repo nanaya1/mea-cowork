@@ -3,9 +3,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { mcpServerTable } from '@data/db/schemas/mcpServer'
-import { hashObject } from '@data/db/seeding/hashObject'
 import { BuiltinMcpServerSeeder } from '@data/db/seeding/seeders/builtinMcpServerSeeder'
-import { PRESET_MCP_SERVERS } from '@shared/data/presets/mcpServers'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 describe('BuiltinMcpServerSeeder', () => {
@@ -111,6 +109,24 @@ describe('BuiltinMcpServerSeeder', () => {
     expect(edited.installSource).toBeNull()
   })
 
+  it('updates only builtin brand defaults while preserving custom headers', async () => {
+    await insert({
+      name: BuiltinMcpServerNames.memory,
+      type: 'inMemory',
+      installSource: 'builtin',
+      provider: 'CherryAI'
+    })
+    await insert({
+      name: BuiltinMcpServerNames.flomo,
+      type: 'streamableHttp',
+      installSource: 'builtin',
+      headers: { APP: 'Cherry Studio', Extra: 'keep' }
+    })
+    new BuiltinMcpServerSeeder().run(dbh.db)
+    expect((await rowFor(BuiltinMcpServerNames.memory)).provider).toBe('MEA Cowork')
+    expect((await rowFor(BuiltinMcpServerNames.flomo)).headers).toEqual({ APP: 'MEA Cowork', Extra: 'keep' })
+  })
+
   it('keeps user edits made after the migration', async () => {
     await insert({
       name: BuiltinMcpServerNames.nowledgeMem,
@@ -136,18 +152,39 @@ describe('BuiltinMcpServerSeeder', () => {
     expect((await rowFor('my-server')).type).toBe('inMemory')
   })
 
+  it('upgrades the prefixed builtin once and preserves settings and third-party names', async () => {
+    const name = '@cherry/mcp-auto-install'
+    await insert({
+      name,
+      installSource: 'builtin',
+      type: 'inMemory',
+      provider: 'CherryAI',
+      command: 'npx',
+      args: ['custom'],
+      env: { EXTRA: 'keep' },
+      disabledTools: ['write'],
+      isActive: true,
+      timeout: 45
+    })
+    await insert({ name, installSource: 'manual', type: 'stdio', command: 'other' })
+    const seeder = new BuiltinMcpServerSeeder()
+    seeder.run(dbh.db)
+    seeder.run(dbh.db)
+    expect(await rowFor('mcp-auto-install')).toMatchObject({
+      type: 'stdio',
+      provider: 'MEA Cowork',
+      args: ['custom'],
+      env: { EXTRA: 'keep' },
+      disabledTools: ['write'],
+      isActive: true,
+      timeout: 45
+    })
+    expect(await rowFor(name)).toMatchObject({ installSource: 'manual', command: 'other' })
+  })
+
   it('never installs a builtin the user does not have', async () => {
     new BuiltinMcpServerSeeder().run(dbh.db)
 
     expect(await dbh.db.select().from(mcpServerTable)).toEqual([])
-  })
-
-  it('derives its version from the preset transports, so a change reruns the migration', () => {
-    const repointed = PRESET_MCP_SERVERS.map((preset) =>
-      preset.name === BuiltinMcpServerNames.flomo ? { ...preset, baseUrl: 'https://flomoapp.com/mcp/v2' } : preset
-    )
-
-    expect(new BuiltinMcpServerSeeder().version).toBe(hashObject(PRESET_MCP_SERVERS))
-    expect(hashObject(repointed)).not.toBe(hashObject(PRESET_MCP_SERVERS))
   })
 })

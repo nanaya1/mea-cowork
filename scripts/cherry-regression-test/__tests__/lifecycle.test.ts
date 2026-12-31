@@ -24,7 +24,7 @@ afterEach(() => {
 
 describe('owned application lifecycle', () => {
   it('reuses a live application when the requested profile already matches', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const record: AppRecord = {
@@ -59,7 +59,7 @@ describe('owned application lifecycle', () => {
   })
 
   it('force terminates the verified Windows process tree and waits for its CDP listener', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const runnerPid = 42_000
@@ -130,7 +130,7 @@ describe('owned application lifecycle', () => {
   })
 
   it('only terminates a replacement Windows Electron process owned by the recorded runner', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cherry-regression-lifecycle-'))
+    const directory = mkdtempSync(join(tmpdir(), 'meacowork-regression-lifecycle-'))
     const paths = getRunPaths(directory)
     ensureRunDirectories(paths)
     const runnerPid = 42_000

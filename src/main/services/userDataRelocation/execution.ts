@@ -9,18 +9,19 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { canonicalizeUserDataPath, getNormalizedExecutablePath } from '@main/core/preboot/userDataLocation'
 import { bootConfigService } from '@main/data/bootConfig'
+import { isPathInside } from '@main/utils/file'
 import type { RelocationProgress } from '@shared/types/userDataRelocation'
 
+import { retargetSkillExports } from './skillExports'
 import type { FailedRelocation, PendingRelocation, RelocationState } from './types'
 import {
   assertEffectiveSeparation,
   assertEmptyDirectory,
   assertRelocationPaths,
   assertUserDataRelocationRequest,
+  findRelocationArtifacts,
   invalid,
   isErrno,
-  isPathInside,
-  legacyRelocationArtifactPaths,
   normalizeForCompare,
   pathEntryExists,
   relocationArtifactPaths,
@@ -47,9 +48,8 @@ const logger = loggerService.withContext('UserDataRelocation')
 // and rollback delete a tree recursively only when the marker matches the
 // task ID, so user data that happens to sit at an artifact path is never
 // removed.
-// const RELOCATION_OWNER_MARKER = '.cherry-relocation-owner.json'
 const RELOCATION_OWNER_MARKER = '.meacowork-relocation-owner.json'
-const LEGACY_RELOCATION_OWNER_MARKER = '.cherry-relocation-owner.json'
+const OWNER_MARKERS = [RELOCATION_OWNER_MARKER, '.cherry-relocation-owner.json']
 // The copy lands in workPath/payload/, not in workPath itself: fsp.cp must be
 // the one to create its destination (see the cp call below), while the
 // recovery invariant needs the owner marker inside workPath before the first
@@ -60,13 +60,10 @@ const RELOCATION_PAYLOAD_DIRNAME = 'payload'
 // volume to the last byte would break the app that boots from it.
 const FREE_SPACE_SAFETY_FACTOR = 1.2
 
-// const relocationOwnerSchema = z.object({ kind: z.literal('cherry-studio-user-data-relocation'), taskId: z.string() })
+const RELOCATION_OWNER_KIND = 'meacowork-user-data-relocation'
+// Interrupted migrations may still carry the previous owner's marker.
 const relocationOwnerSchema = z.object({
-  kind: z.literal('meacowork-user-data-relocation'),
-  taskId: z.string()
-})
-const legacyRelocationOwnerSchema = z.object({
-  kind: z.literal('cherry-studio-user-data-relocation'),
+  kind: z.enum([RELOCATION_OWNER_KIND, 'cherry-studio-user-data-relocation']),
   taskId: z.string()
 })
 
@@ -76,25 +73,38 @@ const legacyRelocationOwnerSchema = z.object({
  * startup — the flow ends in a relaunch), 'skipped' when there is nothing
  * to do and startup continues.
  */
-export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
-  let relocation = readUserDataRelocationState()
-  if (!relocation) return 'skipped'
+export async function runUserDataRelocation(
+  requestedRelocation = readUserDataRelocationState()
+): Promise<'handled' | 'skipped'> {
+  if (!requestedRelocation) return 'skipped'
 
   // Only a pending copy isolates sessionData — the copy is what needs the
   // source tree quiescent. A switch never reads the source tree and a
   // failed-state launch just shows the error window, so neither may depend on
   // the temp filesystem: a broken environment must not block a pure pointer
   // switch or the error explanation.
-  if (relocation.status === 'pending' && relocation.copy) {
-    relocation = prepareIsolatedSessionData(relocation)
-  }
+  const relocation =
+    requestedRelocation.status === 'pending' && requestedRelocation.copy
+      ? prepareIsolatedSessionData(requestedRelocation)
+      : requestedRelocation
 
   await app.whenReady()
 
   let currentProgress: RelocationProgress | null = null
-  function restart() {
-    if (currentProgress?.stage === 'failed') clearRelocationState()
+  async function restart() {
+    if (currentProgress?.stage === 'failed') {
+      try {
+        if (relocation.copy) await recoverInterruptedCopy(relocation)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        persistFailedRelocation(relocation, message)
+        publish(makeProgress('failed', relocation, 0, 0, message))
+        return false
+      }
+      clearRelocationState()
+    }
     application.relaunch()
+    return true
   }
   const relocationWindow: UserDataRelocationWindow = openUserDataRelocationWindow({
     getProgress: () => currentProgress,
@@ -109,7 +119,7 @@ export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
 
   if (relocation.status === 'failed') {
     publish(makeProgress('failed', relocation, 0, 0, relocation.error))
-    if (relocationWindow.isUnavailable()) restart()
+    if (relocationWindow.isUnavailable()) await restart()
     return 'handled'
   }
 
@@ -125,7 +135,7 @@ export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
       to: relocation.to,
       copy: relocation.copy
     })
-    if (relocationWindow.isUnavailable() || !relocationWindow.hasWindow()) restart()
+    if (relocationWindow.isUnavailable() || !relocationWindow.hasWindow()) await restart()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     logger.error('userData relocation failed; keeping previous location', {
@@ -137,7 +147,7 @@ export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
     // failed, that failure is part of the message).
     persistFailedRelocation(relocation, message)
     publish(makeProgress('failed', relocation, 0, 0, message))
-    if (relocationWindow.isUnavailable() || !relocationWindow.hasWindow()) restart()
+    if (relocationWindow.isUnavailable() || !relocationWindow.hasWindow()) await restart()
   }
 
   return 'handled'
@@ -167,7 +177,7 @@ function prepareIsolatedSessionData(pending: PendingRelocation): RelocationState
   }
 }
 
-function persistFailedRelocation(pending: PendingRelocation, message: string): FailedRelocation {
+function persistFailedRelocation(pending: PendingRelocation | FailedRelocation, message: string): FailedRelocation {
   const failed: FailedRelocation = {
     status: 'failed',
     taskId: pending.taskId,
@@ -184,7 +194,9 @@ function persistFailedRelocation(pending: PendingRelocation, message: string): F
   return failed
 }
 
-function readUserDataRelocationState(): RelocationState | null {
+export function readUserDataRelocationState(
+  currentUserDataPath = application.getPath('app.userdata')
+): RelocationState | null {
   // Unpackaged dev runs use the suffixed dev userData and never execute
   // relocations (mirrors the request-side isPackaged gate in ipc/handlers).
   if (!app.isPackaged) return null
@@ -197,7 +209,6 @@ function readUserDataRelocationState(): RelocationState | null {
   // A request whose `from` is not the userData this launch resolved was
   // recorded under different conditions (executable moved, BootConfig copied
   // to another machine). Executing it would relocate the wrong tree — discard.
-  const currentUserDataPath = application.getPath('app.userdata')
   const currentUserData = normalizeForCompare(currentUserDataPath)
   if (normalizeForCompare(relocation.from) !== currentUserData) {
     logger.warn('Discarding stale userData relocation request', {
@@ -216,10 +227,6 @@ async function executeRelocation(
   commit: () => void
 ): Promise<void> {
   if (pending.copy) {
-    assertRelocationPaths(pending.from, pending.to, {
-      allowRelocationArtifacts: true,
-      taskId: pending.taskId
-    })
     await recoverInterruptedCopy(pending)
   }
   assertUserDataRelocationRequest(pending)
@@ -238,6 +245,7 @@ async function executeRelocation(
   const dataResetMarkerBasename = path.basename(application.getPath('feature.data_reset.marker_file'))
   let asideCreated = false
   let promoted = false
+  let restoreSkillExports: (() => Promise<void>) | undefined
 
   try {
     // The source scan can take minutes. Revalidate immediately before claiming
@@ -287,10 +295,7 @@ async function executeRelocation(
         // The reset marker is bound to the source profile.
         if (
           isSourceRootEntry &&
-          (name.startsWith('Singleton') ||
-            name === RELOCATION_OWNER_MARKER ||
-            name === LEGACY_RELOCATION_OWNER_MARKER ||
-            name === dataResetMarkerBasename)
+          (name.startsWith('Singleton') || OWNER_MARKERS.includes(name) || name === dataResetMarkerBasename)
         ) {
           return false
         }
@@ -351,8 +356,15 @@ async function executeRelocation(
     promoted = true
     await fsp.rm(path.join(workPath, RELOCATION_OWNER_MARKER), { force: true })
     await fsp.rmdir(workPath)
+    restoreSkillExports = await retargetSkillExports(pending.from, pending.to)
     commit()
   } catch (error) {
+    try {
+      if (restoreSkillExports) await restoreSkillExports()
+      else if (promoted) await retargetSkillExports(pending.to, pending.from)
+    } catch (recoveryError) {
+      throw new AggregateError([error, recoveryError], 'Failed to roll back relocated skill exports')
+    }
     const rollbackError = await rollbackCopy({
       target: pending.to,
       workPath,
@@ -417,20 +429,18 @@ function commitUserDataRelocation(targetPath: string): void {
  * Anything unowned is preserved and fails the relocation safely; without a
  * matching marker at most an empty directory is ever removed.
  */
-async function recoverInterruptedCopy(pending: PendingRelocation): Promise<void> {
+async function recoverInterruptedCopy(pending: PendingRelocation | FailedRelocation): Promise<void> {
   const target = pending.to
-  let { workPath, asidePath } = relocationArtifactPaths(target, pending.taskId)
-  if (!pathEntryExists(workPath) && !pathEntryExists(asidePath)) {
-    const legacyPaths = legacyRelocationArtifactPaths(target, pending.taskId)
-    if (pathEntryExists(legacyPaths.workPath) || pathEntryExists(legacyPaths.asidePath)) {
-      workPath = legacyPaths.workPath
-      asidePath = legacyPaths.asidePath
-    }
-  }
+  const { workPath, asidePath } =
+    findRelocationArtifacts(target, pending.taskId) ?? relocationArtifactPaths(target, pending.taskId)
   const hasWork = pathEntryExists(workPath)
   const hasAside = pathEntryExists(asidePath)
   const targetOwned = isOwnedByRelocation(target, pending.taskId)
   if (!hasWork && !hasAside && !targetOwned) return
+  assertRelocationPaths(pending.from, pending.to, {
+    allowRelocationArtifacts: true,
+    taskId: pending.taskId
+  })
 
   logger.warn('Recovering interrupted userData relocation copy', {
     taskId: pending.taskId,
@@ -439,7 +449,10 @@ async function recoverInterruptedCopy(pending: PendingRelocation): Promise<void>
     asidePath
   })
   if (hasWork) await removeOwnedRelocationTree(workPath, pending.taskId)
-  if (targetOwned) await fsp.rm(target, { recursive: true, force: true })
+  if (targetOwned) {
+    await retargetSkillExports(pending.to, pending.from)
+    await fsp.rm(target, { recursive: true, force: true })
+  }
 
   if (!hasAside) return
   assertEmptyDirectory(asidePath, 'relocation aside is no longer empty')
@@ -596,19 +609,16 @@ function makeProgress(
 async function writeRelocationOwner(directory: string, taskId: string): Promise<void> {
   await fsp.writeFile(
     path.join(directory, RELOCATION_OWNER_MARKER),
-    // JSON.stringify({ kind: 'cherry-studio-user-data-relocation', taskId })
-    JSON.stringify({ kind: 'meacowork-user-data-relocation', taskId })
+    JSON.stringify({ kind: RELOCATION_OWNER_KIND, taskId })
   )
 }
 
 function isOwnedByRelocation(directory: string, taskId?: string): boolean {
   if (!taskId || !pathEntryExists(directory)) return false
-  const marker = relocationOwnerSchema.safeParse(readJsonFile(path.join(directory, RELOCATION_OWNER_MARKER)))
-  if (marker.success && marker.data.taskId === taskId) return true
-  const legacyMarker = legacyRelocationOwnerSchema.safeParse(
-    readJsonFile(path.join(directory, LEGACY_RELOCATION_OWNER_MARKER))
-  )
-  return legacyMarker.success && legacyMarker.data.taskId === taskId
+  const markers = OWNER_MARKERS.filter((name) => pathEntryExists(path.join(directory, name)))
+  if (markers.length !== 1) return false
+  const marker = relocationOwnerSchema.safeParse(readJsonFile(path.join(directory, markers[0])))
+  return marker.success && marker.data.taskId === taskId
 }
 
 async function removeOwnedRelocationTree(directory: string, taskId: string): Promise<void> {

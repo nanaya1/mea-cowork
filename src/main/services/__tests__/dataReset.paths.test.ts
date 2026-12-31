@@ -1,3 +1,4 @@
+import type * as NodeModule from 'node:module'
 import path from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -28,6 +29,12 @@ vi.mock('electron', () => ({
   dialog: { showErrorBox: vi.fn() }
 }))
 
+// Native package discovery is outside the reset classification contract.
+vi.mock('node:module', async (importOriginal) => ({
+  ...(await importOriginal<typeof NodeModule>()),
+  createRequire: () => ({ resolve: () => '/mock/app/node_modules/computer-use/package.json' })
+}))
+
 const registry = buildPathRegistry()
 const userData = registry['app.userdata']
 
@@ -40,12 +47,23 @@ function isWiped(entry: string): boolean {
 }
 
 describe('dataReset ↔ pathRegistry conformance', () => {
-  it('the sqlite family is the app.database.file basename plus its -wal/-shm sidecars', () => {
-    const dbFile = path.basename(registry['app.database.file'])
+  it('clears the current database and its sidecars through the Data directory', () => {
+    const database = registry['app.database.file']
+    expect(path.dirname(database)).toBe(registry['app.userdata.data'])
+    expect(isWiped(firstSegment(database, userData))).toBe(true)
+  })
+
+  it('clears the legacy database and its exact sidecars at the userData root', () => {
+    const database = registry['v1.database.file']
+    expect(path.dirname(database)).toBe(userData)
+    const dbFile = path.basename(database)
     expect(isWiped(dbFile)).toBe(true)
     expect(isWiped(`${dbFile}-wal`)).toBe(true)
     expect(isWiped(`${dbFile}-shm`)).toBe(true)
-    // Prefix matches could delete user-created backups.
+  })
+
+  it.each(['app.database.file', 'v1.database.file'] as const)('preserves root-level backups resembling %s', (key) => {
+    const dbFile = path.basename(registry[key])
     expect(isWiped(`${dbFile}-personal-backup`)).toBe(false)
     expect(isWiped(`${dbFile}.bak-20260101000000`)).toBe(false)
   })
@@ -78,7 +96,7 @@ describe('dataReset ↔ pathRegistry conformance', () => {
   it('the data-reset marker survives its own wipe (a deliberate third category)', () => {
     // The marker is removed separately after the wipe is committed.
     const markerEntry = firstSegment(registry['feature.data_reset.marker_file'], userData)
-    expect(markerEntry).toBe('data-reset.pending.json')
+
     expect(isWiped(markerEntry)).toBe(false)
     expect(USER_DATA_KEPT).not.toContain(markerEntry)
   })

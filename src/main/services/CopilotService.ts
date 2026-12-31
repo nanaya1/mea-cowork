@@ -1,11 +1,14 @@
 import fs from 'fs'
 import path from 'path'
 
-import { net, safeStorage } from 'electron'
+import { safeStorage } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
+import { atomicWriteFile } from '@main/utils/file'
 import { mergeHeaders } from '@main/utils/http'
+import { AbsoluteFilePathSchema } from '@shared/types/file'
 
 const logger = loggerService.withContext('CopilotService')
 
@@ -127,7 +130,7 @@ class CopilotService {
    */
   public getUser = async (_: Electron.IpcMainInvokeEvent, token: string): Promise<UserResponse> => {
     try {
-      const response = await net.fetch(CONFIG.API_URLS.GITHUB_USER, {
+      const response = await fetchFromDataSpace(CONFIG.API_URLS.GITHUB_USER, {
         method: 'GET',
         headers: {
           Connection: 'keep-alive',
@@ -165,7 +168,7 @@ class CopilotService {
     try {
       const requestHeaders = authHeaders(headers)
 
-      const response = await net.fetch(CONFIG.API_URLS.GITHUB_DEVICE_CODE, {
+      const response = await fetchFromDataSpace(CONFIG.API_URLS.GITHUB_DEVICE_CODE, {
         method: 'POST',
         headers: requestHeaders,
         body: JSON.stringify({
@@ -201,7 +204,7 @@ class CopilotService {
       await this.delay(currentDelay)
 
       try {
-        const response = await net.fetch(CONFIG.API_URLS.GITHUB_ACCESS_TOKEN, {
+        const response = await fetchFromDataSpace(CONFIG.API_URLS.GITHUB_ACCESS_TOKEN, {
           method: 'POST',
           headers: requestHeaders,
           body: JSON.stringify({
@@ -247,7 +250,9 @@ class CopilotService {
         await fs.promises.mkdir(dir, { recursive: true })
       }
 
-      await fs.promises.writeFile(this.tokenFilePath, encryptedToken)
+      // A plain writeFile truncates first: a crash in between leaves an empty
+      // token file and forces the user through device authorization again.
+      await atomicWriteFile(AbsoluteFilePathSchema.parse(this.tokenFilePath), encryptedToken, { mode: 0o600 })
     } catch (error) {
       logger.error('Failed to save token:', error as Error)
       throw new CopilotServiceError('无法保存访问令牌', error)
@@ -267,7 +272,7 @@ class CopilotService {
       const encryptedToken = await fs.promises.readFile(this.tokenFilePath)
       const access_token = safeStorage.decryptString(Buffer.from(encryptedToken))
 
-      const response = await net.fetch(CONFIG.API_URLS.COPILOT_TOKEN, {
+      const response = await fetchFromDataSpace(CONFIG.API_URLS.COPILOT_TOKEN, {
         method: 'GET',
         headers: mergeHeaders(requestHeaders, { authorization: `token ${access_token}` })
       })

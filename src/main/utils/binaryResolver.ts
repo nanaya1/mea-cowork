@@ -9,7 +9,7 @@ import { getBinarySearchDirs } from './binaryEnv'
 /**
  * Resolution for Cherry-managed binaries — turns a tool name into the on-disk
  * path of the bundled-or-installed executable, searching the layout defined by
- * `binaryEnv.getBinarySearchDirs()` (mise shims first, then `cherry.bin`).
+ * `binaryEnv.getBinarySearchDirs()` (mise shims first, then `meacowork.bin`).
  */
 
 export function getBinaryName(name: string): string {
@@ -19,8 +19,8 @@ export function getBinaryName(name: string): string {
 export async function getBinaryPath(name?: string): Promise<string> {
   const searchDirs = getBinarySearchDirs()
   if (!name) {
-    // Legacy: no-arg returns the cherry.bin directory (extract target).
-    return application.getPath('cherry.bin')
+    // Legacy: no-arg returns the meacowork.bin directory (extract target).
+    return application.getPath('meacowork.bin')
   }
 
   const binaryName = getBinaryName(name)

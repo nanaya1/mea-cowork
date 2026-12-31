@@ -130,7 +130,7 @@ describe('AboutSettings diagnostics entry', () => {
     expect(updateSearch({ doctor: 'report', focusId: 'support' })).toEqual({ focusId: 'support' })
   })
 
-  it('keeps the manual update placeholder without exposing Cherry update controls or links', async () => {
+  it('opens the enterprise update dialog without exposing Cherry update controls or links', async () => {
     const user = userEvent.setup()
     await renderAboutSettings()
 
@@ -141,9 +141,11 @@ describe('AboutSettings diagnostics entry', () => {
     expect(screen.queryByText('settings.general.auto_check_update.title')).not.toBeInTheDocument()
     expect(screen.queryByText('settings.general.test_plan.title')).not.toBeInTheDocument()
 
+    const check = vi.fn()
+    window.addEventListener('mea-check-update', check, { once: true })
     await user.click(screen.getByRole('button', { name: 'settings.about.checkUpdate.label' }))
 
-    expect(mocks.showInfo).toHaveBeenCalledWith({ title: '敬请期待', icon: null })
+    expect(check).toHaveBeenCalledOnce()
     expect(mocks.request).not.toHaveBeenCalledWith('app.updater.check_for_update')
     expect(mocks.showDoctor).not.toHaveBeenCalled()
   })

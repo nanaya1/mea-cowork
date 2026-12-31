@@ -10,7 +10,7 @@ const { applicationMock, mainWindowServiceMock, windowManagerMock, ipcApiService
     getWindowsByType: vi.fn<() => unknown[]>(() => []),
     getWindowId: vi.fn(),
     getWindowType: vi.fn(),
-    getWindow: vi.fn(),
+    getWindowContents: vi.fn(),
     getInitData: vi.fn(),
     clearInitData: vi.fn()
   }
@@ -35,6 +35,7 @@ import {
   isAllowedRoute,
   markMainRendererReadyForTabAttach,
   openRouteInMainWindow,
+  openNotificationInMainWindow,
   openSettingsInMainWindow,
   openTabInMainWindow,
   resetMainRendererTabAttachDelivery
@@ -51,8 +52,20 @@ describe('mainWindowNavigation', () => {
     windowManagerMock.getWindowsByType.mockReturnValue([])
     windowManagerMock.getWindowId.mockReturnValue('main-1')
     windowManagerMock.getWindowType.mockReturnValue(WindowType.Main)
-    windowManagerMock.getWindow.mockReturnValue(aliveWindow)
+    windowManagerMock.getWindowContents.mockReturnValue(aliveWindow.webContents)
     windowManagerMock.getInitData.mockReturnValue(null)
+  })
+
+  it('delivers a release notification only after a cold main renderer has mounted its listeners', () => {
+    resetMainRendererTabAttachDelivery()
+    openNotificationInMainWindow('release-record')
+    expect(ipcApiServiceMock.send).not.toHaveBeenCalled()
+    windowManagerMock.getWindowsByType.mockReturnValue([aliveWindow])
+    markMainRendererReadyForTabAttach('main-1')
+    expect(ipcApiServiceMock.send).toHaveBeenCalledWith('main-1', 'notification.open', { id: 'release-record' })
+    ipcApiServiceMock.send.mockClear()
+    markMainRendererReadyForTabAttach('main-1')
+    expect(ipcApiServiceMock.send).not.toHaveBeenCalled()
   })
 
   afterEach(() => {
@@ -242,17 +255,14 @@ describe('mainWindowNavigation', () => {
     it('re-queues during a reload even when the ready flag is armed', () => {
       windowManagerMock.getWindowsByType.mockReturnValue([aliveWindow])
       markMainRendererReadyForTabAttach('main-1')
-      windowManagerMock.getWindow.mockReturnValue({
-        isDestroyed: () => false,
-        webContents: { isLoadingMainFrame: () => true, isCrashed: () => false }
-      })
+      windowManagerMock.getWindowContents.mockReturnValue({ isLoadingMainFrame: () => true, isCrashed: () => false })
 
       openTabInMainWindow(tab)
 
       // Sync backstop: window is live but its frame is reloading — no listener.
       expect(ipcApiServiceMock.send).not.toHaveBeenCalled()
       // Once the new frame mounts, its ready report flushes the re-queued tab.
-      windowManagerMock.getWindow.mockReturnValue(aliveWindow)
+      windowManagerMock.getWindowContents.mockReturnValue(aliveWindow.webContents)
       markMainRendererReadyForTabAttach('main-1')
       expect(ipcApiServiceMock.send).toHaveBeenCalledWith('main-1', 'tab.attached', tab)
     })

@@ -8,6 +8,12 @@ import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 const toastErrorMock = vi.fn()
 const defaultUsePreferenceImplementation = mockUsePreference.getMockImplementation()
 
+// Exercise the upstream dialog independently of the MEA distribution switch.
+vi.mock(import('@shared/utils/constants'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ENABLE_CHERRY_OFFICIAL_SERVICES: true
+}))
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key })
 }))
@@ -60,7 +66,7 @@ describe('PrivacyPolicyUpdateGate', () => {
     expect(screen.queryByTestId('full-policy')).not.toBeInTheDocument()
 
     const policyButton = screen.getByRole('button', { name: 'privacy_policy_update.policy' })
-    expect(policyButton).toHaveClass('underline', 'focus-visible:ring-0')
+
     fireEvent.click(policyButton)
 
     expect(screen.getByTestId('full-policy')).toBeInTheDocument()

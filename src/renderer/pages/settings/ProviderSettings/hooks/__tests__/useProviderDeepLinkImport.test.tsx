@@ -14,7 +14,8 @@ const popupShowMock = vi.fn()
 
 vi.mock('@renderer/hooks/useProvider', () => ({
   useProviders: () => ({
-    createProvider: createProviderMock
+    createProvider: createProviderMock,
+    providers: [{ id: 'legacy-provider', presetProviderId: 'cherryin' }]
   }),
   useProviderActions: () => ({
     updateProviderById: updateProviderByIdMock
@@ -43,6 +44,43 @@ describe('useProviderDeepLinkImport', () => {
     createProviderMock.mockResolvedValue({ id: 'openai' })
     updateProviderByIdMock.mockResolvedValue(undefined)
     addApiKeyTriggerMock.mockResolvedValue(undefined)
+  })
+
+  it.each(['cherryin', 'legacy-provider'])('ignores an import link for hidden provider %s', (id) => {
+    const onSelectProvider = vi.fn()
+
+    renderHook(() =>
+      useProviderDeepLinkImport(
+        JSON.stringify({ id, apiKey: 'fake-key', baseUrl: 'https://example.com' }),
+        onSelectProvider
+      )
+    )
+
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/provider', replace: true })
+    expect(popupShowMock).not.toHaveBeenCalled()
+    expect(createProviderMock).not.toHaveBeenCalled()
+    expect(updateProviderByIdMock).not.toHaveBeenCalled()
+    expect(addApiKeyTriggerMock).not.toHaveBeenCalled()
+    expect(onSelectProvider).not.toHaveBeenCalled()
+  })
+
+  it('rejects a blocked URL on an unrelated id before showing the import dialog', () => {
+    const data = { id: 'custom', apiKey: 'fake-key', baseUrl: 'https://open.cherryin.net' }
+    renderHook(() => useProviderDeepLinkImport(JSON.stringify(data), vi.fn()))
+    expect(popupShowMock).not.toHaveBeenCalled()
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/settings/provider', replace: true })
+  })
+
+  it('checks the final address before saving a provider or key', async () => {
+    const data = { id: 'custom', apiKey: 'fake-key', baseUrl: 'https://example.com' }
+    popupShowMock.mockResolvedValueOnce({
+      updatedProvider: { ...data, apiHost: 'https://open.cherryin.dev' },
+      isNew: true
+    })
+    renderHook(() => useProviderDeepLinkImport(JSON.stringify(data), vi.fn()))
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    expect(createProviderMock).not.toHaveBeenCalled()
+    expect(addApiKeyTriggerMock).not.toHaveBeenCalled()
   })
 
   it('creates a provider, posts the API key, and navigates for a valid deep link', async () => {

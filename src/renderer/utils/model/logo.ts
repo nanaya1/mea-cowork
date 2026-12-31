@@ -1,6 +1,7 @@
 import type { IconRef } from '@cherrystudio/ui/icons'
-import { resolveIconRef, resolveModelIconRef } from '@cherrystudio/ui/icons'
+import { resolveIconRef, resolveModelIconRef, resolveProviderIconRef } from '@cherrystudio/ui/icons'
 import { getLowerBaseModelName } from '@renderer/utils/naming'
+import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
 
 type LogoModel = {
@@ -28,8 +29,9 @@ export function getModelLogoRef(model: LogoModel | undefined | null, providerId?
   const id = getLowerBaseModelName(rawId ?? '')
   const name = model.name ? getLowerBaseModelName(model.name) : ''
   const pid = providerId ?? model.providerId ?? model.provider
-  if (pid) {
-    return resolveIconRef(id, pid) ?? resolveIconRef(name, pid)
-  }
-  return resolveModelIconRef(id) ?? resolveModelIconRef(name)
+  const icon = pid
+    ? (resolveIconRef(id, pid) ?? resolveIconRef(name, pid))
+    : (resolveModelIconRef(id) ?? resolveModelIconRef(name))
+  // MEA:provider-branding Use the Xuelang avatar when neither model nor provider has an icon.
+  return icon ?? resolveProviderIconRef(XUELANG_PROVIDER_ID)
 }

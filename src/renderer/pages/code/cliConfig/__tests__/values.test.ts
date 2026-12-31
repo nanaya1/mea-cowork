@@ -25,7 +25,7 @@ describe('safeCreateUniqueModelId', () => {
 })
 
 describe('cliProviderKeyName', () => {
-  it('uses the fixed "gateway" name for the synthetic gateway (→ clean cherry-gateway key)', () => {
+  it('uses the fixed "gateway" name for the synthetic gateway (→ clean meacowork-gateway key)', () => {
     // The card title "统一网关" is fully non-ASCII and would otherwise sanitize to an empty/garbled key.
     expect(cliProviderKeyName({ id: CLI_API_GATEWAY_PROVIDER_ID, name: '统一网关' })).toBe('gateway')
   })

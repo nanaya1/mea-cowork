@@ -1,4 +1,4 @@
-import { rcompare as compareSemverDescending } from 'semver'
+import { rcompare as compareSemverDescending, valid } from 'semver'
 
 const RELEASE_NOTE_MARKERS = {
   english: '<!--LANG:en-->',
@@ -7,6 +7,10 @@ const RELEASE_NOTE_MARKERS = {
 } as const
 
 const STABLE_RELEASE_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+
+export function isStableReleaseVersion(version: string): boolean {
+  return STABLE_RELEASE_VERSION_PATTERN.test(version) && valid(version) !== null
+}
 
 export type ReleaseNotesEntry = {
   releaseNotes: string
@@ -28,8 +32,8 @@ export function parseReleaseHistory(source: string): ReleaseNotesEntry[] {
     throw new Error('release-history.json must contain valid JSON')
   }
 
-  if (!Array.isArray(value) || value.length === 0) {
-    throw new Error('release-history.json must contain a non-empty array')
+  if (!Array.isArray(value)) {
+    throw new Error('release-history.json must contain an array')
   }
 
   const versions = new Set<string>()
@@ -63,6 +67,7 @@ export function mergeReleaseNotes(
   current: ReleaseNotesEntry,
   history: readonly ReleaseNotesEntry[]
 ): ReleaseNotesEntry[] {
+  if (!current.releaseNotes.trim()) return [...history]
   return [current, ...history.filter(({ version }) => version !== current.version)]
 }
 
@@ -77,6 +82,7 @@ export function mergeReleaseHistory(
 }
 
 export function validateCurrentReleaseHistory(current: ReleaseNotesEntry, history: readonly ReleaseNotesEntry[]): void {
+  if (history.length === 0 && !current.releaseNotes.trim()) return
   if (!STABLE_RELEASE_VERSION_PATTERN.test(current.version)) return
 
   if (!history.some(({ version }) => version === current.version)) {

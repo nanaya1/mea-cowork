@@ -1,7 +1,6 @@
-import { net } from 'electron'
-
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 
 const logger = loggerService.withContext('RegionService')
 
@@ -43,10 +42,14 @@ class RegionService {
   }
 
   /** True only when the egress country is successfully detected as China. */
+  async detectIsInChina(signal?: AbortSignal): Promise<boolean> {
+    const country = await this.getDetectedCountry(signal)
+    return country.toLowerCase() === 'cn'
+  }
+
   async isInChina(signal?: AbortSignal): Promise<boolean> {
     try {
-      const country = await this.getDetectedCountry(signal)
-      return country.toLowerCase() === 'cn'
+      return await this.detectIsInChina(signal)
     } catch {
       signal?.throwIfAborted()
       return false
@@ -107,7 +110,7 @@ class RegionService {
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
 
     try {
-      const response = await net.fetch('https://api.ipinfo.io/lite/me?token=5aa4105b40adbc', {
+      const response = await fetchFromDataSpace('https://api.ipinfo.io/lite/me?token=5aa4105b40adbc', {
         signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
       })
 

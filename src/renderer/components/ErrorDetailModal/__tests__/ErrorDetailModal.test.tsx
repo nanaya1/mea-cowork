@@ -1,3 +1,4 @@
+import { MockUseDataApiUtils } from '@test-mocks/renderer/useDataApi'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
@@ -25,7 +26,13 @@ const aiDiagnosis: DiagnosisResult = {
 const providerError = {
   name: 'ProviderError',
   message: 'failed',
-  stack: 'private stack',
+  stack: 'private stack'
+} satisfies SerializedError
+
+const upstreamServerError = {
+  name: 'AI_APICallError',
+  message: 'Service Unavailable',
+  stack: null,
   statusCode: 503
 } satisfies SerializedError
 
@@ -89,6 +96,7 @@ const skippedResult: DoctorCheckResult = {
 const chatSubject = { kind: 'chat' as const, providerId: 'deepseek', modelId: 'deepseek-v4-flash' }
 
 const mocks = vi.hoisted(() => ({
+  agentState: undefined as unknown,
   cacheReady: true,
   diagnoseError: vi.fn(),
   doctorState: { status: 'idle' } as DoctorState,
@@ -105,7 +113,7 @@ const translations: Record<string, string> = {
   'common.retry': 'Retry',
   'error.detail': 'Error Details',
   'error.diagnosis.view_details': 'View Details',
-  'error.diagnostic_report.action': 'Report a problem',
+  'settings.doctor.panels.export': 'Export diagnostic bundle',
   'error.diagnostic_report.location': 'Location',
   'error.diagnostic_report.locations.home': 'Home conversation',
   'error.diagnostic_report.locations.work': 'Work conversation',
@@ -135,6 +143,7 @@ const translations: Record<string, string> = {
   'settings.doctor.actions.run_network': 'Full check',
   'settings.doctor.actions.run_basic': 'Quick basic checks',
   'settings.doctor.actions.rerun': 'Run checks again',
+  'settings.doctor.agent.title': 'AI consultation',
   'settings.doctor.checks.config-boot-config-valid.detail.invalid_keys':
     'Some startup settings are not recognized or valid.',
   'settings.doctor.checks.config-boot-config-valid.title': 'Startup configuration',
@@ -162,7 +171,7 @@ const translations: Record<string, string> = {
   'settings.doctor.evidence.local_details': 'Local details',
   'settings.doctor.evidence.local_only': 'Local only',
   'settings.doctor.fixes.repair_boot_config': 'Repair startup configuration',
-  'settings.doctor.messages.relaunch_required': 'Restart Cherry Studio to apply the repair.',
+  'settings.doctor.messages.relaunch_required': 'Restart 雪浪工匠 to apply the repair.',
   'settings.doctor.status.fail': 'Failed',
   'settings.doctor.status.pass': 'Passed',
   'settings.doctor.status.pending': 'Pending',
@@ -185,7 +194,7 @@ vi.mock('@data/CacheService', () => ({
 }))
 
 vi.mock('@data/hooks/useCache', () => ({
-  useSharedCacheValue: () => mocks.doctorState
+  useSharedCacheValue: (key: string) => (key.startsWith('doctor.agent.') ? mocks.agentState : mocks.doctorState)
 }))
 
 vi.mock('@logger', () => ({
@@ -202,7 +211,8 @@ vi.mock('@renderer/hooks/useAppUpdateState', () => ({
       downloadProgress: 0,
       available: false,
       ignore: false,
-      manualCheck: false
+      manualCheck: false,
+      lastErrorKey: null
     }
   })
 }))
@@ -309,6 +319,7 @@ describe('ErrorDetailContent diagnostics', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.agentState = undefined
     mocks.cacheReady = true
     mocks.doctorState = { status: 'idle' }
     mocks.diagnoseError.mockResolvedValue(aiDiagnosis)
@@ -357,7 +368,7 @@ describe('ErrorDetailContent diagnostics', () => {
     expect(screen.queryByText('gpt-5')).not.toBeInTheDocument()
     expect(screen.queryByText('503')).not.toBeInTheDocument()
     expect(screen.queryByText('private stack')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Copy' }))
     expect(writeText).toHaveBeenCalledWith(
@@ -442,7 +453,7 @@ describe('ErrorDetailContent diagnostics', () => {
     await user.click(repair)
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument())
-    const reportProblem = screen.getByRole('button', { name: 'Report a problem' })
+    const reportProblem = screen.getByRole('button', { name: 'Export diagnostic bundle' })
     expect(reportProblem).toBeDisabled()
     await user.click(reportProblem)
     expect(popupService.getSnapshot()[0]?.open).toBe(true)
@@ -456,7 +467,7 @@ describe('ErrorDetailContent diagnostics', () => {
 
     await act(async () => resolveFix({ status: 'requires_relaunch' }))
 
-    expect(await screen.findByText('Restart Cherry Studio to apply the repair.')).toBeInTheDocument()
+    expect(await screen.findByText('Restart 雪浪工匠 to apply the repair.')).toBeInTheDocument()
     const result = screen.getByRole('region', { name: 'Diagnostic result' })
     expect(result).toHaveTextContent('Fixed: Startup configuration; needs attention: 1 item.')
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
@@ -748,7 +759,7 @@ describe('ErrorDetailContent diagnostics', () => {
     })
 
     expect(screen.getByRole('region', { name: 'Diagnostic result' })).toBeInTheDocument()
-    const reportProblem = screen.getByRole('button', { name: 'Report a problem' })
+    const reportProblem = screen.getByRole('button', { name: 'Export diagnostic bundle' })
     expect(screen.queryByRole('group', { name: 'Error Details' })).not.toBeInTheDocument()
     await user.click(reportProblem)
 
@@ -758,6 +769,96 @@ describe('ErrorDetailContent diagnostics', () => {
     expect(description).not.toContain('private Doctor evidence')
     expect(description).not.toContain('private stack')
     expect(mocks.diagnoseError).not.toHaveBeenCalled()
+  })
+
+  it('hides the report action for configured upstream 5xx errors', () => {
+    renderErrorDetailContent({
+      diagnosticReport: { location: 'home' },
+      error: upstreamServerError,
+      onOpenDiagnosticReport: vi.fn()
+    })
+
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
+  })
+
+  it('hides the direct 503 report but still opens AI consultation and its report handoff', async () => {
+    const user = userEvent.setup()
+    const onOpenDiagnosticReport = vi.fn()
+    MockUseDataApiUtils.mockQueryData('/models', [])
+    mocks.agentState = {
+      status: 'completed',
+      runId: 'agent-run-1',
+      scope: 'global',
+      reportRunId: 'report-1',
+      sessionId: 'session-1',
+      modelId: 'openai::gpt-5',
+      startedAt: '2026-10-12T00:00:00.000Z',
+      text: '',
+      toolCalls: [],
+      proposals: [],
+      changes: []
+    }
+    renderErrorDetailContent({
+      diagnosticReport: { location: 'home' },
+      error: upstreamServerError,
+      onOpenDiagnosticReport
+    })
+
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'AI consultation' }))
+
+    const consultation = await screen.findByRole('dialog', { name: /AI consultation/ })
+    await user.click(within(consultation).getByRole('button', { name: 'Export diagnostic bundle' }))
+
+    expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
+    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Error message: AI_APICallError: Service Unavailable')
+    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
+  })
+
+  it('shows neither report nor AI consultation for a 503 error without a diagnostic subject', () => {
+    renderErrorDetailContent({
+      subject: undefined,
+      diagnosticReport: { location: 'home' },
+      error: upstreamServerError,
+      onOpenDiagnosticReport: vi.fn()
+    })
+
+    expect(screen.queryByRole('button', { name: 'Export diagnostic bundle' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'AI consultation' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['insufficient balance', { name: 'ProviderError', message: 'insufficient_balance', stack: null, statusCode: 402 }],
+    ['unknown', { name: 'ProviderError', message: 'something unexplained happened', stack: null }],
+    ['message-only service unavailable', { name: 'ProviderError', message: 'Service Unavailable', stack: null }]
+  ] as const)('keeps the report action for %s errors and opens review', async (_label, error) => {
+    const user = userEvent.setup()
+    const onOpenDiagnosticReport = vi.fn()
+
+    renderErrorDetailContent({
+      diagnosticReport: { location: 'home' },
+      error,
+      onOpenDiagnosticReport
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
+    expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
+    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
+  })
+
+  it('keeps the report handoff when the error is missing', async () => {
+    const user = userEvent.setup()
+    const onOpenDiagnosticReport = vi.fn()
+
+    renderErrorDetailContent({
+      diagnosticReport: { location: 'home' },
+      onOpenDiagnosticReport
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
+    expect(onOpenDiagnosticReport).toHaveBeenCalledOnce()
+    expect(onOpenDiagnosticReport.mock.calls[0][0]).toContain('Location: Home conversation')
+    expect(onOpenDiagnosticReport.mock.calls[0][0]).not.toContain('Error message:')
   })
 
   it('waits for error details to finish closing before opening report review', async () => {
@@ -771,7 +872,7 @@ describe('ErrorDetailContent diagnostics', () => {
         error: providerError
       })
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Export diagnostic bundle' }))
     await act(async () => {})
 
     expect(mocks.showDoctor).not.toHaveBeenCalled()

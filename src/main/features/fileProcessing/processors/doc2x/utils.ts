@@ -1,11 +1,11 @@
 import { createReadStream } from 'node:fs'
 
-import { net } from 'electron'
-
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { sanitizeRemoteUrl } from '@main/utils/remoteUrlSafety'
 
 import type {
   Doc2xExportStatusResponse,
+  Doc2xFormulaLevel,
   Doc2xParseStatusResponse,
   PreparedDoc2xQueryContext,
   PreparedDoc2xStartContext
@@ -18,7 +18,7 @@ export async function createUploadTask(context: PreparedDoc2xStartContext): Prom
 }> {
   const endpoint = `${context.apiHost}/api/v2/parse/preupload`
 
-  const response = await net.fetch(endpoint, {
+  const response = await fetchFromDataSpace(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -56,7 +56,7 @@ export async function uploadFile(
   const fileStream = createReadStream(filePath)
 
   try {
-    const response = await net.fetch(safeUploadUrl, {
+    const response = await fetchFromDataSpace(safeUploadUrl, {
       method: 'PUT',
       body: fileStream as any,
       duplex: 'half',
@@ -78,7 +78,7 @@ export async function getParseStatus(
   context: PreparedDoc2xQueryContext
 ): Promise<Doc2xParseStatusResponse> {
   const endpoint = `${context.apiHost}/api/v2/parse/status?uid=${providerTaskId}`
-  const response = await net.fetch(endpoint, {
+  const response = await fetchFromDataSpace(endpoint, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${context.apiKey}`,
@@ -97,10 +97,16 @@ export async function getParseStatus(
 
 export async function triggerExportTask(
   providerTaskId: string,
-  context: PreparedDoc2xQueryContext
+  context: PreparedDoc2xQueryContext,
+  options: {
+    modelVersion?: string
+    formulaLevel?: Doc2xFormulaLevel
+    mergeCrossPageForms?: boolean
+  } = {}
 ): Promise<Doc2xExportStatusResponse> {
   const endpoint = `${context.apiHost}/api/v2/convert/parse`
-  const response = await net.fetch(endpoint, {
+  const isV3Model = options.modelVersion === 'v3-2026'
+  const response = await fetchFromDataSpace(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -111,7 +117,12 @@ export async function triggerExportTask(
       uid: providerTaskId,
       to: 'md',
       formula_mode: 'normal',
-      formula_level: 0
+      ...(isV3Model
+        ? {
+            formula_level: options.formulaLevel ?? 0,
+            merge_cross_page_forms: options.mergeCrossPageForms ?? false
+          }
+        : {})
     }),
     signal: context.signal
   })
@@ -129,7 +140,7 @@ export async function getExportResult(
   context: PreparedDoc2xQueryContext
 ): Promise<Doc2xExportStatusResponse> {
   const endpoint = `${context.apiHost}/api/v2/convert/parse/result?uid=${providerTaskId}`
-  const response = await net.fetch(endpoint, {
+  const response = await fetchFromDataSpace(endpoint, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${context.apiKey}`,

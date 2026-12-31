@@ -82,7 +82,7 @@ vi.mock('@renderer/hooks/useMcpRuntimeStatus', () => ({
 vi.mock('@renderer/hooks/useTheme', () => ({ useTheme: () => ({ theme: 'light' }) }))
 
 vi.mock('@renderer/components/CollapsibleSearchBar', () => ({ default: () => null }))
-vi.mock('@renderer/components/Scrollbar', () => ({ default: ({ children }: { children: ReactNode }) => children }))
+
 vi.mock('@renderer/components/SettingsPrimitives', () => ({
   SettingContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SettingDivider: () => <hr />,
@@ -139,6 +139,15 @@ describe('McpSettings', () => {
       isLoading: false,
       updateMcpServer: mocks.updateMcpServer
     }))
+  })
+
+  it('asks for trust in the connector dialog without navigating or enabling on cancellation', async () => {
+    currentSearch = {}
+    render(<McpSettings serverId={currentServer.id} autoEnable onClose={vi.fn()} />)
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledTimes(1))
+    expect(mocks.confirm.mock.calls[0][0].content.props.server).toEqual(currentServer)
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(mocks.updateMcpServer).not.toHaveBeenCalled()
   })
 
   it('consumes protocol auto-enable and shows the run confirmation once without enabling when canceled', async () => {
@@ -243,6 +252,17 @@ describe('McpSettings', () => {
 
     await user.click(screen.getByRole('button', { name: 'Copy logs' }))
     expect(clipboardWriteText).toHaveBeenCalledWith(formatMcpLogs([...logs, liveLog]))
+  })
+
+  it('places server instructions immediately after resources', () => {
+    currentSearch = {}
+    currentServer = { ...currentServer, isActive: true }
+    render(<McpSettings />)
+
+    const tabs = screen.getAllByRole('radio')
+    const resources = screen.getByRole('radio', { name: 'settings.mcp.tabs.resources' })
+    const instructions = screen.getByRole('radio', { name: 'settings.mcp.instructions.title' })
+    expect(tabs.indexOf(instructions)).toBe(tabs.indexOf(resources) + 1)
   })
 
   it('defers tools/prompts/resources fetches until the matching tab is first opened', async () => {

@@ -49,6 +49,7 @@ import { assertHttps, fetchIcon, fetchManifest, fetchPackage, mirrorOrder } from
 import { applyPackagedIcon, assertSupportedIconBytes } from './icon'
 import {
   assertIconMatchesDigest,
+  assertOfficialNamespace,
   copyTreeToStaging,
   createStagingDir,
   hashTree,
@@ -475,6 +476,8 @@ async function runUpdateCheck(appId: string, builtinRoot?: string): Promise<Upda
   if (row.source !== 'url' || !row.sourceUrl || !row.sourceOrigin) {
     throw new Error(`Mini app ${appId} has no pinned update origin and cannot check for updates online`)
   }
+  // Revalidate pins saved by older hosts before contacting either mirror.
+  assertOfficialNamespace(appId, 'url', row.sourceOrigin, row.sourceOriginCn ?? undefined)
   const endpoints = updateEndpointsOf(row)
   const pinned = pinnedOrigins(row)
   const remote = await fetchManifest(await mirrorOrder(endpoints.url, endpoints.urlCn))
@@ -897,6 +900,7 @@ export async function previewMiniAppUrl(manifestUrl: string): Promise<{
   // manifest itself carries the pair every later fetch chooses between.
   const { url: resolvedUrl, manifest } = await fetchManifestAt(manifestUrl)
   const origins = declaredOrigins(manifest)
+  assertOfficialNamespace(manifest.id, 'url', origins[0], origins[1])
   // The host that served the manifest must be one the manifest declares, or a host merely
   // relaying someone else's manifest could pin an official-looking origin.
   if (!origins.includes(new URL(resolvedUrl).origin)) {

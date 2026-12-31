@@ -4,7 +4,7 @@ import { createExecutor } from '@cherrystudio/ai-core'
 import { extensionRegistry } from '@cherrystudio/ai-core/provider'
 import {
   applyReasoningModelMaxTokensConversion,
-  createCherryIn,
+  createMeaGateway,
   isOpenAIReasoningModelId
 } from '@cherrystudio/ai-sdk-provider'
 import { CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
@@ -250,7 +250,7 @@ describe('wire-body regression through real construction paths', () => {
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
         [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-          baseUrl: 'https://express-ent-admin.cherryin.net/v1'
+          baseUrl: 'https://gateway.example.com/v1'
         }
       }
     })
@@ -273,9 +273,7 @@ describe('wire-body regression through real construction paths', () => {
     await languageModel.doGenerate({ prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] })
 
     const request = fetchSpy.mock.calls[0][0]
-    expect(request instanceof Request ? request.url : String(request)).toBe(
-      'https://express-ent-admin.cherryin.net/v1/responses'
-    )
+    expect(request instanceof Request ? request.url : String(request)).toBe('https://gateway.example.com/v1/responses')
   })
 
   it('NewAPI createNewApi path rewrites max_tokens on the wire', async () => {
@@ -298,10 +296,10 @@ describe('wire-body regression through real construction paths', () => {
     expect(body.max_tokens).toBeUndefined()
   })
 
-  it('CherryIn createCherryIn path rewrites max_tokens on the wire', async () => {
+  it('MEA createMeaGateway path rewrites max_tokens on the wire', async () => {
     const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
-    const provider = createCherryIn({
-      baseURL: 'https://open.cherryin.net/v1',
+    const provider = createMeaGateway({
+      baseURL: 'https://gateway.example/v1',
       apiKey: 'sk-test',
       fetch: fetchSpy,
       endpointType: 'openai'
@@ -318,7 +316,7 @@ describe('wire-body regression through real construction paths', () => {
     expect(body.max_tokens).toBeUndefined()
   })
 
-  it('CherryAI path (own providerSettings builder) rewrites max_tokens on the wire', async () => {
+  it('blocks retired provider IDs even for a custom endpoint', async () => {
     const provider = makeProvider({
       id: CHERRYAI_PROVIDER_ID,
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -328,6 +326,21 @@ describe('wire-body regression through real construction paths', () => {
     })
     const model = makeModel({ apiModelId: 'gpt-5', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
 
+    await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+  })
+
+  it('rewrites max_tokens on the wire for a custom GPT-5 provider', async () => {
+    const provider = makeProvider({
+      id: 'custom-gpt',
+      defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      endpointConfigs: {
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
+          baseUrl: 'https://gateway.example.com/v1',
+          adapterFamily: 'openai-compatible'
+        }
+      }
+    })
+    const model = makeModel({ apiModelId: 'gpt-5', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
     const config = await providerToAiSdkConfig(provider, model)
     expect(config.providerId).toBe('openai-compatible')
 

@@ -1,4 +1,4 @@
-import { Edit3, FilePlus, FileSearch, Folder, FolderOpen, Sparkles, Star, StarOff, UploadIcon } from 'lucide-react'
+import { BookOpen, Edit3, FilePlus, Folder, FolderOpen, Sparkles, Star, StarOff, UploadIcon } from 'lucide-react'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -9,7 +9,7 @@ import DeleteIcon from '@renderer/components/icons/DeleteIcon'
 import { ipcApi } from '@renderer/ipc'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
-import type { NotesTreeNode } from '@renderer/types/note'
+import type { NotesTreeNode, RenameNote } from '@renderer/types/note'
 
 const logger = loggerService.withContext('UseNotesMenu')
 
@@ -17,7 +17,7 @@ interface UseNotesMenuProps {
   renamingNodeIds: Set<string>
   onCreateNote: (name: string, targetFolderId?: string) => void
   onCreateFolder: (name: string, targetFolderId?: string) => void
-  onRenameNode: (nodeId: string, newName: string) => void
+  onRenameNode: RenameNote
   onToggleStar: (nodeId: string) => void
   onDeleteNode: (nodeId: string) => void
   onSelectNode: (node: NotesTreeNode) => void
@@ -195,7 +195,7 @@ export const useNotesMenu = ({
             type: 'item',
             id: 'notes.export-knowledge',
             label: t('notes.export_knowledge'),
-            icon: <FileSearch size={14} />,
+            icon: <BookOpen size={14} />,
             onSelect: () => void handleExportKnowledge(node)
           }
         )

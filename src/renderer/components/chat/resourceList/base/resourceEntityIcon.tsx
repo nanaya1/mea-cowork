@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next'
-import { Bot, Check } from 'lucide-react'
+import { Bot, Check, MessageCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 // import { EmojiIcon } from '@cherrystudio/ui'
+import { AssistantAvatarImage } from '@renderer/components/Avatar/AssistantAvatarImage'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
 import type { ActionDescriptor, ResolvedAction } from '@renderer/components/chat/actions/actionTypes'
 // import { getAgentAvatarFromConfiguration } from '@renderer/utils/agent'
@@ -35,21 +36,26 @@ function buildModelAvatarModel(uniqueModelId: unknown, modelName: string | null 
 const RESOURCE_ICON_SIZE = 24
 const RESOURCE_GLYPH_SIZE = 14
 
+function renderResourceTypeIcon(icon: typeof Bot, size: number, glyphSize: number) {
+  const Icon = icon
+  return (
+    <span
+      className="flex items-center justify-center rounded-full bg-background-subtle"
+      style={{ width: size, height: size }}>
+      <Icon size={glyphSize} />
+    </span>
+  )
+}
+
 function renderFallbackAssistantIcon(
   // emoji: string | null | undefined,
   _emoji: string | null | undefined,
   size: number,
   glyphSize: number
 ) {
-  // MEA 隐藏 assistant Emoji，统一使用 Bot fallback；恢复时可重新启用 EmojiIcon 分支。
+  // MEA 隐藏 assistant Emoji，统一使用资源中心类型图标；恢复时可重新启用 EmojiIcon 分支。
   // return emoji ? <EmojiIcon emoji={emoji} size={size} /> : ...
-  return (
-    <span
-      className="flex items-center justify-center rounded-full bg-background-subtle"
-      style={{ width: size, height: size }}>
-      <Bot size={glyphSize} />
-    </span>
-  )
+  return renderResourceTypeIcon(MessageCircle, size, glyphSize)
 }
 
 /**
@@ -57,19 +63,29 @@ function renderFallbackAssistantIcon(
  */
 export function renderAssistantEntityIcon(
   iconType: AssistantIconType,
-  assistant: { emoji?: string | null; modelId?: string | null; modelName?: string | null },
+  assistant: { emoji?: string | null; avatarSrc?: string; modelId?: string | null; modelName?: string | null },
   fallbackModelId?: string | null,
   size: number = RESOURCE_ICON_SIZE,
   fallbackGlyphSize: number = RESOURCE_GLYPH_SIZE
 ) {
-  if (iconType === 'none') return undefined
+  // if (iconType === 'none') return undefined
+  // MEA 使用资源中心的助手类型图标，避免默认 emoji 残留。
+  if (iconType === 'none') return renderResourceTypeIcon(MessageCircle, size, fallbackGlyphSize)
 
   const modelAvatarModel = buildModelAvatarModel(assistant.modelId ?? fallbackModelId, assistant.modelName)
   if (iconType === 'model' && modelAvatarModel) {
     return <ModelAvatar model={modelAvatarModel} size={size} className="border border-border-subtle" />
   }
 
-  return renderFallbackAssistantIcon(assistant.emoji, size, fallbackGlyphSize)
+  return (
+    <AssistantAvatarImage
+      src={assistant.avatarSrc}
+      alt=""
+      size={size}
+      className="rounded-full object-cover"
+      fallback={renderFallbackAssistantIcon(assistant.emoji, size, fallbackGlyphSize)}
+    />
+  )
 }
 
 /**
@@ -77,18 +93,30 @@ export function renderAssistantEntityIcon(
  */
 export function renderAgentEntityIcon(
   iconType: AssistantIconType,
-  agent: { configuration?: AgentConfiguration; model?: string | null; modelName?: string | null } | undefined,
+  agent:
+    | { avatarSrc?: string; configuration?: AgentConfiguration; model?: string | null; modelName?: string | null }
+    | undefined,
   fallbackModelId?: string | null,
   size: number = RESOURCE_ICON_SIZE
 ) {
-  if (iconType === 'none') return undefined
+  // if (iconType === 'none') return undefined
+  // MEA 使用资源中心的智能体类型图标，避免默认 emoji 残留。
+  if (iconType === 'none') return renderResourceTypeIcon(Bot, size, RESOURCE_GLYPH_SIZE)
 
   const modelAvatarModel = buildModelAvatarModel(agent?.model ?? fallbackModelId, agent?.modelName)
   if (iconType === 'model' && modelAvatarModel) return <ModelAvatar model={modelAvatarModel} size={size} />
 
   // MEA 隐藏 agent Emoji，统一使用 Bot fallback；恢复时可重新启用原 EmojiIcon。
   // return <EmojiIcon emoji={getAgentAvatarFromConfiguration(agent?.configuration) || DEFAULT_ASSISTANT_EMOJI} size={size} />
-  return renderFallbackAssistantIcon(undefined, size, RESOURCE_GLYPH_SIZE)
+  return (
+    <AssistantAvatarImage
+      src={agent?.avatarSrc}
+      alt=""
+      size={size}
+      className="rounded-full object-cover"
+      fallback={renderResourceTypeIcon(Bot, size, RESOURCE_GLYPH_SIZE)}
+    />
+  )
 }
 
 export function buildResolvedIconTypeActions(

@@ -24,10 +24,8 @@ import {
   profileSwitchFence,
   type SwitchFenceState
 } from '@main/core/profiles'
-import { handleGuarded } from '@main/core/security/guardedIpc'
 import { bootConfigService } from '@main/data/bootConfig'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
-import { IpcChannel } from '@shared/IpcChannel'
 
 import type { ServiceRegistry } from './serviceRegistry'
 
@@ -49,7 +47,12 @@ interface QuitPreventionHold extends Disposable {
  * Main application class that orchestrates the entire application lifecycle
  * Manages services, windows, and Electron app events
  */
+type QuitGuard = () => boolean | Promise<boolean>
+
 export class Application {
+  private quitGuardsPending = false
+  private quitGuardsPassed = false
+  private readonly quitGuards = new Set<QuitGuard>()
   private static instance: Application | null = null
   private container: ServiceContainer
   private lifecycleManager: LifecycleManager
@@ -653,10 +656,37 @@ export class Application {
       if (!this.canQuit()) {
         event.preventDefault()
         this._isQuitting = false // Reset — quit was blocked, not actually quitting
+        this.quitGuardsPassed = false
         const reasons = [...this.quitPreventionHolds.values()].join(', ')
         logger.info(`Quit prevented: ${reasons}`)
         return
       }
+      if (!this._isQuitting && !this.quitGuardsPassed) {
+        if (this.quitGuardsPending) {
+          event.preventDefault()
+          return
+        }
+        this.quitGuardsPending = true
+        try {
+          const allowed = this.checkQuitGuards()
+          if (typeof allowed !== 'boolean') {
+            event.preventDefault()
+            void this.finishQuitGuards(allowed)
+            return
+          }
+          this.quitGuardsPending = false
+          if (!allowed) {
+            event.preventDefault()
+            return
+          }
+        } catch (error) {
+          this.quitGuardsPending = false
+          event.preventDefault()
+          logger.error('Failed to evaluate quit guards', error as Error)
+          return
+        }
+      }
+      this.quitGuardsPassed = false
       this._isQuitting = true
     })
 
@@ -684,38 +714,68 @@ export class Application {
   /**
    * Setup Electron app event handlers that require app.whenReady().
    */
+  private checkQuitGuards(guards = this.quitGuards.values()): boolean | Promise<boolean> {
+    for (const guard of guards) {
+      const allowed = guard()
+      if (typeof allowed !== 'boolean') {
+        return allowed.then(
+          (approved) =>
+            approved &&
+            this.quitGuards.has(guard) &&
+            !this._isQuitting &&
+            !this.isShuttingDown &&
+            this.checkQuitGuards(guards)
+        )
+      }
+      if (!allowed) return false
+    }
+    return true
+  }
+
+  private async finishQuitGuards(decision: Promise<boolean>): Promise<void> {
+    let allowed = false
+    try {
+      allowed = await decision
+    } catch (error) {
+      logger.error('Failed to evaluate quit guards', error as Error)
+    } finally {
+      this.quitGuardsPending = false
+    }
+    if (allowed && !this._isQuitting && !this.isShuttingDown) {
+      this.quitGuardsPassed = true
+      this.quit()
+    }
+  }
+
+  public registerQuitGuard(guard: QuitGuard): Disposable {
+    const registeredGuard = () => guard()
+    this.quitGuards.add(registeredGuard)
+    return { dispose: () => this.quitGuards.delete(registeredGuard) }
+  }
+
+  public async quitForInstalledUpdate(): Promise<void> {
+    if (this._isQuitting || this.isShuttingDown || this.quitGuardsPending || !this.canQuit()) return
+    this.quitGuardsPending = true
+    try {
+      if (!(await this.checkQuitGuards()) || this._isQuitting || this.isShuttingDown || !this.canQuit()) return
+      this.quitGuardsPassed = true
+      const restart = () => app.relaunch()
+      app.once('will-quit', restart)
+      setTimeout(() => app.removeListener('will-quit', restart), 30000).unref()
+      this.quit()
+    } catch (error) {
+      this.quitGuardsPassed = false
+      logger.error('Could not restart after update', error as Error)
+    } finally {
+      this.quitGuardsPending = false
+    }
+  }
+
   private setupElectronHandlers(): void {
     // Non-macOS: quit through standard before-quit → will-quit flow when all windows close
     app.on('window-all-closed', () => {
       if (!isMac && !this.returningToLogin) {
         this.quit()
-      }
-    })
-
-    // Register Application-scoped IPC handlers (quit, relaunch, preventQuit)
-    this.registerApplicationIpc()
-  }
-
-  /**
-   * Register IPC handlers for the Application_* scope.
-   * All application lifecycle operations exposed to renderer live here.
-   */
-  private registerApplicationIpc(): void {
-    handleGuarded(IpcChannel.Application_Relaunch, (_, options?: Electron.RelaunchOptions) => {
-      this.relaunch(options)
-    })
-
-    handleGuarded(IpcChannel.Application_PreventQuit, (_, reason: string): string => {
-      const hold = this.preventQuit(reason)
-      this.ipcQuitHolds.set(hold.id, hold)
-      return hold.id
-    })
-
-    handleGuarded(IpcChannel.Application_AllowQuit, (_, holdId: string) => {
-      const hold = this.ipcQuitHolds.get(holdId)
-      if (hold) {
-        hold.dispose()
-        this.ipcQuitHolds.delete(holdId)
       }
     })
   }
@@ -829,7 +889,8 @@ export class Application {
    * Graceful quit: set flag then trigger the Electron quit event chain.
    * before-quit checks preventQuit holds, then will-quit runs shutdown().
    */
-  public quit(): void {
+  public quit(reason: 'user' | 'system-shutdown' = 'user'): void {
+    if (reason === 'system-shutdown') this.quitGuardsPassed = true
     if (this._isQuitting) {
       // Re-kick app.quit(): if a prior quit stalled (e.g. a BrowserWindow close
       // handler preventDefault'd and broke the chain), this gives the user a
@@ -839,7 +900,6 @@ export class Application {
       return
     }
     logger.info('Quitting application...')
-    this._isQuitting = true
     app.quit()
   }
 

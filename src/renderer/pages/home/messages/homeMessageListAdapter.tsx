@@ -7,6 +7,7 @@ import { usePreference } from '@data/hooks/usePreference'
 import { loggerService } from '@logger'
 import { useMessageEditing } from '@renderer/components/chat/editing/MessageEditingContext'
 import { resolvePartFromParts } from '@renderer/components/chat/messages/blocks/MessagePartsContext'
+import { useMessageAuthorAvatarSources } from '@renderer/components/chat/messages/hooks/useMessageAuthorAvatarSources'
 import { useMessageListAdapterCapabilities } from '@renderer/components/chat/messages/hooks/useMessageListAdapterCapabilities'
 import {
   pickMessageHeaderActions,
@@ -52,7 +53,12 @@ import { isVisionModel } from '@renderer/utils/model'
 import { translateText } from '@renderer/utils/translate'
 import type { TranslateLangCode } from '@shared/data/preference/preferenceTypes'
 import type { CherryMessagePart, CherryUIMessage } from '@shared/data/types/message'
-import { createUniqueModelId, type Model as SharedModel, type UniqueModelId } from '@shared/data/types/model'
+import {
+  createUniqueModelId,
+  type Model as SharedModel,
+  type UniqueModelId,
+  UniqueModelIdSchema
+} from '@shared/data/types/model'
 import type { DoctorSubjectRef } from '@shared/types/doctor'
 import { isNonChatModel } from '@shared/utils/model'
 
@@ -83,6 +89,7 @@ interface HomeMessageListParams {
   hasOlder?: boolean
   selectAllPagination?: MessageListSelectAllPagination
   openCitationsPanel?: MessageListActions['openCitationsPanel']
+  addGeneratedImageToComposer?: MessageListActions['addGeneratedImageToComposer']
   imageActionConsumer?: 'capture'
   onBindRuntime?: MessageListActions['bindRuntime']
   onStartBranchDraft?: MessageListActions['startMessageBranch']
@@ -102,6 +109,7 @@ export function useHomeMessageListProviderValue({
   hasOlder = false,
   selectAllPagination,
   openCitationsPanel,
+  addGeneratedImageToComposer,
   imageActionConsumer,
   onBindRuntime,
   onStartBranchDraft,
@@ -476,11 +484,7 @@ export function useHomeMessageListProviderValue({
   )
 
   const openPath = useCallback((path: string) => {
-    return window.api.file.openPath(path)
-  }, [])
-
-  const showInFolder = useCallback((path: string) => {
-    return window.api.file.showInFolder(path)
+    return ipcApi.request('system.shell.open_path', path)
   }, [])
 
   const abortTool = useCallback(
@@ -600,7 +604,9 @@ export function useHomeMessageListProviderValue({
           return
         }
 
-        await translateText(sourceText, language, translationUpdater.onResponse, controller.signal)
+        const message = messagesRef.current.find(({ id }) => id === messageId)
+        const { data: modelId } = UniqueModelIdSchema.safeParse(message?.modelId)
+        await translateText(sourceText, language, translationUpdater.onResponse, controller.signal, { modelId })
         await translationUpdater.waitForPendingUpdates()
       } catch (error) {
         await translationUpdater?.waitForPendingUpdates()
@@ -661,7 +667,15 @@ export function useHomeMessageListProviderValue({
       if (!group || group.length < 2) return null
 
       const activeIndex = group.findIndex((message) => message.id === messageId)
-      return { group, activeIndex: activeIndex >= 0 ? activeIndex : 0 }
+      return {
+        group: group.map((message) => ({
+          id: message.id,
+          preview: getComposerTextFromParts(message.data.parts ?? [])
+            .replace(/\s+/g, ' ')
+            .trim()
+        })),
+        activeIndex: activeIndex >= 0 ? activeIndex : 0
+      }
     },
     [siblingsContext]
   )
@@ -842,6 +856,7 @@ export function useHomeMessageListProviderValue({
       bindMessageRuntime,
       bindMessageGroupRuntime,
       locateMessage,
+      addGeneratedImageToComposer: normalInteractionsEnabled ? addGeneratedImageToComposer : undefined,
       ...(canStartNewContext && { startNewContext }),
       saveCodeBlock,
       ...exportActions,
@@ -852,7 +867,6 @@ export function useHomeMessageListProviderValue({
       removeMessageErrorPart,
       openPath,
       openCitationsPanel,
-      showInFolder,
       abortTool,
       ...selectionController.actions,
       updateMessageUiState: messageUiStateCache.updateMessageUiState,
@@ -881,6 +895,7 @@ export function useHomeMessageListProviderValue({
       bindMessageRuntime,
       bindRuntime,
       canStartNewContext,
+      addGeneratedImageToComposer,
       copyBranchToNewTopic,
       getMessageDeleteAvailability,
       deleteMessage,
@@ -905,7 +920,6 @@ export function useHomeMessageListProviderValue({
       removeMessageErrorPart,
       saveCodeBlock,
       setActiveBranch,
-      showInFolder,
       startEditing,
       startMessageBranch,
       startNewContext,
@@ -916,14 +930,18 @@ export function useHomeMessageListProviderValue({
     ]
   )
 
+  const assistantAvatarSources = useMessageAuthorAvatarSources(messageItems, topic.id)
   const meta = useMemo<MessageListMeta>(
     () => ({
       selectionLayer: true,
       userProfile: headerCapabilities.userProfile,
-      assistantProfile: assistant ? { name: assistant.name, avatar: assistant.emoji } : undefined,
+      assistantProfile: assistant
+        ? { name: assistant.name, avatar: assistant.avatarSrc ?? assistant.emoji }
+        : undefined,
+      assistantAvatarSources,
       imageExportFileName: topic.name
     }),
-    [assistant, headerCapabilities.userProfile, topic.name]
+    [assistant, assistantAvatarSources, headerCapabilities.userProfile, topic.name]
   )
 
   return useMemo(() => ({ state, actions, meta }), [actions, meta, state])

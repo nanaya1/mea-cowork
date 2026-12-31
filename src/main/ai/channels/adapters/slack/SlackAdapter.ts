@@ -1,10 +1,16 @@
-import { net } from 'electron'
 import WebSocket from 'ws'
 
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
+import { t } from '@main/i18n'
 import { type FileAttachment, type ImageAttachment, MAX_FILE_SIZE_BYTES } from '@main/utils/downloadAsBase64'
 import { clampSurrogateBoundary } from '@shared/utils/text'
 
-import { ChannelAdapter, type ChannelAdapterConfig, type SendMessageOptions } from '../../ChannelAdapter'
+import {
+  ChannelAdapter,
+  type ChannelAdapterConfig,
+  type ChannelStreamErrorOptions,
+  type SendMessageOptions
+} from '../../ChannelAdapter'
 import { isSlashCommand } from '../../constants'
 import { FlushController } from '../../FlushController'
 import { splitMessage } from '../../utils'
@@ -82,7 +88,7 @@ class SlackStreamingController {
   }
 
   async onText(text: string): Promise<void> {
-    if (this._completed) return
+    if (this._completed || (!text && !this.messageTs && !this.messageCreationPromise)) return
     this.currentText = text
     await this.ensureMessageCreated()
     if (this.messageTs) {
@@ -180,9 +186,9 @@ class SlackStreamingController {
   }
 
   private async performFlush(): Promise<void> {
-    if (!this.messageTs || !this.currentText) return
+    if (!this.messageTs) return
     try {
-      await this.editMessage(this.currentText)
+      await this.editMessage(this.currentText || t('common.channel_processing'))
     } catch {
       // Swallow flush errors — FlushController will reflush if needed
     }
@@ -261,7 +267,7 @@ class SlackAdapter extends ChannelAdapter {
   }
 
   private async getSocketModeUrl(signal?: AbortSignal): Promise<string> {
-    const response = await net.fetch(`${SLACK_API_BASE}/apps.connections.open`, {
+    const response = await fetchFromDataSpace(`${SLACK_API_BASE}/apps.connections.open`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${this.appToken}`,
@@ -488,7 +494,7 @@ class SlackAdapter extends ChannelAdapter {
    */
   private async downloadSlackFile(url: string): Promise<ImageAttachment | null> {
     try {
-      const response = await net.fetch(url, {
+      const response = await fetchFromDataSpace(url, {
         headers: { Authorization: `Bearer ${this.botToken}` }
       })
       if (!response.ok) return null
@@ -506,7 +512,7 @@ class SlackAdapter extends ChannelAdapter {
 
   private async downloadSlackFileAsAttachment(url: string, filename: string): Promise<FileAttachment | null> {
     try {
-      const response = await net.fetch(url, {
+      const response = await fetchFromDataSpace(url, {
         headers: { Authorization: `Bearer ${this.botToken}` }
       })
       if (!response.ok) return null
@@ -593,12 +599,19 @@ class SlackAdapter extends ChannelAdapter {
     }
   }
 
-  override async onStreamError(chatId: string, error: string): Promise<void> {
+  override async onStreamError(
+    chatId: string,
+    error: string,
+    _opts?: SendMessageOptions,
+    options?: ChannelStreamErrorOptions
+  ): Promise<boolean> {
     const controller = this.streamingControllers.get(chatId)
-    if (!controller) return
+    if (!controller) return false
     try {
       await this.removeReaction(chatId)
-      await controller.error(error)
+      if (options?.suppressDelivery) controller.dispose()
+      else await controller.error(error)
+      return true
     } finally {
       this.streamingControllers.delete(chatId)
     }
@@ -629,7 +642,7 @@ class SlackAdapter extends ChannelAdapter {
   // ─── Slack Web API Helper ──────────────────────────────────
 
   private async apiRequest(method: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
-    const response = await net.fetch(`${SLACK_API_BASE}/${method}`, {
+    const response = await fetchFromDataSpace(`${SLACK_API_BASE}/${method}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${this.botToken}`,

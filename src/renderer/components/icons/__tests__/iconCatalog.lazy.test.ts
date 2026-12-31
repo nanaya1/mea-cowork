@@ -48,6 +48,23 @@ describe('icon catalog lazy boundary', () => {
   )
 
   it(
+    'uses the original Xuelang avatar only for models without a matching icon',
+    async () => {
+      const { getModelLogoRef } = await import('@renderer/utils/model')
+      const fallback = getModelLogoRef({ id: 'MEM-27B', name: 'MEM 27B', providerId: 'xuelang' })
+      expect(fallback).toMatchObject({ kind: 'provider', key: 'xuelang' })
+      for (const id of ['MEM-1.0', 'MEM-1.0-Flash', 'Chemellm_agent']) {
+        expect(getModelLogoRef({ id, name: id, providerId: 'custom' })).toEqual(fallback)
+      }
+      expect(getModelLogoRef({ id: 'unknown', name: 'Unknown' })).toEqual(fallback)
+      expect(getModelLogoRef({ id: 'unknown', name: 'Unknown', providerId: 'openai' })?.key).toBe('openai')
+      expect(getModelLogoRef({ id: 'Qwen3.8-27B', name: 'Qwen3.8 27B', providerId: 'custom' })?.key).toBe('qwen')
+      expect(getModelLogoRef(undefined)).toBeUndefined()
+    },
+    PROBE_TIMEOUT
+  )
+
+  it(
     'miniAppsLogo stays catalog-free',
     async () => {
       const { getMiniAppsLogoRef } = await import('@renderer/components/icons/miniAppsLogo')

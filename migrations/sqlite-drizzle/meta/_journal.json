@@ -252,6 +252,13 @@
       "when": 1796022915568,
       "tag": "0035_agent_session_model",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1797483103226,
+      "tag": "0036_enterprise_v2_2_3",
+      "breakpoints": true
     }
   ],
   "version": "7"

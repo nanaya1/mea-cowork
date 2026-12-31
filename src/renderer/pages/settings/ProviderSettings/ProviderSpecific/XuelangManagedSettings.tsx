@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, ButtonGroup, ButtonGroupItem, Spinner } from '@cherrystudio/ui'
-import Scrollbar from '@renderer/components/Scrollbar'
+import { ScrollArea } from '@cherrystudio/ui'
 import { useModelMutations, useModels } from '@renderer/hooks/useModel'
 import { useProviderApiKeys } from '@renderer/hooks/useProvider'
 import { ipcApi } from '@renderer/ipc'
@@ -77,7 +77,9 @@ export default function XuelangManagedSettings({ provider }: { provider: Provide
   }
 
   return (
-    <Scrollbar ref={setScrollElement} className={providerDetailColumnClasses.scrollStrip}>
+    <ScrollArea
+      className="min-h-0 flex-1"
+      viewportProps={{ ref: setScrollElement, className: providerDetailColumnClasses.scrollViewport }}>
       <div className={providerDetailColumnClasses.sectionStack}>
         <p className="text-sm text-muted-foreground">
           {zh ? '连接信息和模型由企业统一下发。' : 'Your organization manages connection details and models.'}
@@ -160,6 +162,6 @@ export default function XuelangManagedSettings({ provider }: { provider: Provide
           onClose={() => setSyncDrawerOpen(false)}
         />
       </div>
-    </Scrollbar>
+    </ScrollArea>
   )
 }

@@ -25,10 +25,6 @@ vi.mock('@cherrystudio/ui', async (importOriginal) => {
   }
 })
 
-vi.mock('@renderer/pages/settings/ProviderSettings/ProviderSpecific/CherryInSettings', () => ({
-  default: () => <div>cherry-in-settings</div>
-}))
-
 vi.mock('../../ConnectionSettings/ProviderCustomHeaderDrawer', () => ({
   default: ({ providerId, open }: any) =>
     open ? <div data-testid="request-config-drawer" data-provider={providerId} /> : null
@@ -126,12 +122,12 @@ describe('ApiHost', () => {
 
     render(<ApiHost providerId="openai" />)
 
-    fireEvent.click(screen.getByRole('button', { name: /^复制$|^Copy$/ }))
+    const copyButton = screen.getByRole('button', { name: /^复制$|^Copy$/ })
+    fireEvent.click(copyButton)
 
-    await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://api.example.com')
-      expect(toast.success).toHaveBeenCalled()
-    })
+    await waitFor(() => expect(copyButton.querySelector('.lucide-check')).toBeInTheDocument())
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://api.example.com')
+    expect(toast.success).not.toHaveBeenCalled()
     expect(screen.queryByTestId('request-config-drawer')).not.toBeInTheDocument()
   })
 

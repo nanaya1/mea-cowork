@@ -11,16 +11,40 @@ import { BaseService } from '@main/core/lifecycle'
 import { OAuthSignInCancelledError } from '../../errors'
 import { LoopbackCallbackTransport } from '../LoopbackCallbackTransport'
 import { OAuthRuntimeService } from '../OAuthRuntimeService'
+import { ProviderAuthConfigOAuthTokenStore } from '../OAuthTokenStore'
+import { PkceOAuthClient } from '../PkceOAuthClient'
 import type * as ProviderDefinitions from '../providerDefinitions'
 
 vi.mock('../providerDefinitions', async (importOriginal) => {
   const actual = await importOriginal<typeof ProviderDefinitions>()
-  const cherryin = actual.oauthProviderDefinitions.cherryin
+  const { createGatewayOAuthProvider } = await import('../providers/xuelang')
+  const gateway = createGatewayOAuthProvider('xuelang')
   return {
     ...actual,
     oauthProviderDefinitions: {
       ...actual.oauthProviderDefinitions,
-      cherryin: { ...cherryin, transport: { ...cherryin.transport, port: 0 } }
+      testGateway: {
+        ...gateway,
+        providerId: 'testGateway',
+        transport: {
+          type: 'loopback',
+          config: {
+            hosts: ['127.0.0.1'],
+            port: 0,
+            path: '/oauth/callback',
+            redirectUri: 'http://127.0.0.1/oauth/callback'
+          }
+        },
+        matchesSignInContext: (a: { apiHost?: string }, b: { apiHost?: string }) => a.apiHost === b.apiHost,
+        createClient: () =>
+          new PkceOAuthClient({
+            clientId: 'test',
+            authorizeUrl: 'https://gateway.example/oauth2/auth',
+            tokenUrl: 'https://gateway.example/oauth2/token',
+            redirectUri: 'http://127.0.0.1/oauth/callback',
+            scope: 'test'
+          })
+      }
     }
   }
 })
@@ -40,7 +64,7 @@ describe('OAuth login with a real callback server and token store', () => {
   beforeEach(() => {
     BaseService.resetInstances()
     service = new TestOAuthRuntimeService()
-    dbh.db.insert(userProviderTable).values({ providerId: 'cherryin', name: 'CherryIN', orderKey: 'a0' }).run()
+    dbh.db.insert(userProviderTable).values({ providerId: 'testGateway', name: 'test gateway', orderKey: 'a0' }).run()
     vi.mocked(shell.openExternal).mockReset().mockResolvedValue()
     vi.mocked(net.fetch)
       .mockReset()
@@ -72,13 +96,129 @@ describe('OAuth login with a real callback server and token store', () => {
     expect(response.status).toBe(200)
   }
 
+  it('isolates cancelled Xuelang exchanges from a newer attempt and rejects foreign cancellation', async () => {
+    dbh.db.insert(userProviderTable).values({ providerId: 'xuelang', name: '雪浪工匠', orderKey: 'a1' }).run()
+    let exchangeStarted!: () => void
+    const started = new Promise<void>((resolve) => {
+      exchangeStarted = resolve
+    })
+    let finishExchange!: (value: Response) => void
+    vi.mocked(net.fetch).mockImplementationOnce(() => {
+      exchangeStarted()
+      return new Promise<Response>((resolve) => {
+        finishExchange = resolve
+      })
+    })
+    const first = await service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'old' })
+    const callback = new URL('meacowork://oauth/callback')
+    callback.searchParams.set('state', first.state)
+    callback.searchParams.set('code', 'code')
+    const handling = service.handleDeepLinkCallback(callback)
+    await started
+    await service.cancelSignIn('window-b', 'xuelang', 'old')
+    await expect(service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'blocked' })).rejects.toThrow(
+      /in progress/
+    )
+    await service.cancelSignIn('window-a', 'xuelang', 'wrong')
+    await expect(service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'blocked' })).rejects.toThrow(
+      /in progress/
+    )
+    await service.cancelSignIn('window-a', 'xuelang', 'old')
+    const next = await service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'new' })
+    await service.cancelSignIn('window-a', 'xuelang', 'old')
+    await expect(service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'blocked-new' })).rejects.toThrow(
+      /in progress/
+    )
+    finishExchange(Response.json(tokenData))
+    await handling
+    expect(
+      dbh.db
+        .select()
+        .from(userProviderTable)
+        .all()
+        .find((row) => row.providerId === 'xuelang')?.authConfig
+    ).toBeNull()
+    const nextCallback = new URL(callback)
+    nextCallback.searchParams.set('state', next.state)
+    await service.handleDeepLinkCallback(nextCallback)
+    expect(
+      dbh.db
+        .select()
+        .from(userProviderTable)
+        .all()
+        .find((row) => row.providerId === 'xuelang')?.authConfig
+    ).toMatchObject({ accessToken: 'private-token' })
+  })
+
+  it('does not persist Xuelang tokens when cancellation happens during the store read', async () => {
+    dbh.db.insert(userProviderTable).values({ providerId: 'xuelang', name: '雪浪工匠', orderKey: 'a1' }).run()
+    const get = ProviderAuthConfigOAuthTokenStore.prototype.get
+    let release!: () => void
+    let entered!: () => void
+    const reading = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    vi.spyOn(ProviderAuthConfigOAuthTokenStore.prototype, 'get').mockImplementationOnce(
+      async function (this: ProviderAuthConfigOAuthTokenStore, id) {
+        entered()
+        await new Promise<void>((resolve) => {
+          release = resolve
+        })
+        return get.call(this, id)
+      }
+    )
+    const flow = await service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'persist' })
+    const callback = new URL(`meacowork://oauth/callback?state=${flow.state}&code=code`)
+    const handling = service.handleDeepLinkCallback(callback)
+    await reading
+    await service.cancelSignIn('window-a', 'xuelang', 'persist')
+    release()
+    await handling
+    expect(
+      dbh.db
+        .select()
+        .from(userProviderTable)
+        .all()
+        .find((row) => row.providerId === 'xuelang')?.authConfig
+    ).toBeNull()
+  })
+
+  it('expires a Xuelang exchange by the absolute deadline even before its timer runs', async () => {
+    dbh.db.insert(userProviderTable).values({ providerId: 'xuelang', name: '雪浪工匠', orderKey: 'a1' }).run()
+    let finish!: (value: typeof tokenData) => void
+    let entered!: () => void
+    const exchanging = new Promise<void>((resolve) => {
+      entered = resolve
+    })
+    vi.spyOn(PkceOAuthClient.prototype, 'exchangeCode').mockImplementationOnce(() => {
+      entered()
+      return new Promise((resolve) => {
+        finish = resolve
+      })
+    })
+    const flow = await service.startDeepLinkFlow('window-a', 'xuelang', { requestId: 'expires' })
+    const handling = service.handleDeepLinkCallback(new URL(`meacowork://oauth/callback?state=${flow.state}&code=code`))
+    await exchanging
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now + 600_000)
+    finish(tokenData)
+    await handling
+    expect(
+      dbh.db
+        .select()
+        .from(userProviderTable)
+        .all()
+        .find((row) => row.providerId === 'xuelang')?.authConfig
+    ).toBeNull()
+  })
+
   it('delivers API keys only to the initiating window and account information to observers', async () => {
-    const login = service.signIn('window-a', 'cherryin', 'owner')
+    const login = service.signIn('window-a', 'testGateway', 'owner')
     void login.catch(() => {})
-    const repeated = service.signIn('window-a', 'cherryin', 'repeated')
-    const observer = service.joinActiveSignIn('window-b', 'cherryin', 'observer')
+    const repeated = service.signIn('window-a', 'testGateway', 'repeated')
+    const observer = service.joinActiveSignIn('window-b', 'testGateway', 'observer')
     void observer.catch(() => {})
-    await expect(service.signIn('window-b', 'cherryin', 'other')).rejects.toThrow(/another window/)
+    await expect(service.signIn('window-b', 'testGateway', 'other')).rejects.toThrow(/another window/)
 
     await authorize()
 
@@ -91,13 +231,13 @@ describe('OAuth login with a real callback server and token store', () => {
     })
   })
 
-  it('rejects a second CherryIN login to a different server without interrupting the first', async () => {
-    const login = service.signIn('window-a', 'cherryin', 'owner', { apiHost: 'https://open.cherryin.ai' })
+  it('rejects a second test gateway login to a different server without interrupting the first', async () => {
+    const login = service.signIn('window-a', 'testGateway', 'owner', { apiHost: 'https://gateway.example' })
     void login.catch(() => {})
     await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
 
     await expect(
-      service.signIn('window-a', 'cherryin', 'other', { apiHost: 'https://open.cherryin.dev' })
+      service.signIn('window-a', 'testGateway', 'other', { apiHost: 'https://secondary.example' })
     ).rejects.toThrow(/another server/)
 
     await authorize()
@@ -105,9 +245,9 @@ describe('OAuth login with a real callback server and token store', () => {
   })
 
   it('rejects callers without a managed window before starting or observing a login', async () => {
-    await expect(service.signIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
-    await expect(service.joinActiveSignIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
-    await expect(service.cancelSignIn(null, 'cherryin', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.signIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.joinActiveSignIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
+    await expect(service.cancelSignIn(null, 'testGateway', 'unknown')).rejects.toThrow(/managed window/)
     expect(shell.openExternal).not.toHaveBeenCalled()
     expect(dbh.db.select().from(userProviderTable).get()?.authConfig).toBeNull()
   })
@@ -116,24 +256,26 @@ describe('OAuth login with a real callback server and token store', () => {
     'allows a registered %s to cancel without trusting another window’s request id',
     async (windowId) => {
       let outcome: unknown = 'pending'
-      const login = service.signIn('window-a', 'cherryin', 'owner').catch((error: unknown) => {
+      const login = service.signIn('window-a', 'testGateway', 'owner').catch((error: unknown) => {
         outcome = error
         return error
       })
       await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
-      await service.cancelSignIn('window-b', 'cherryin', 'owner')
+      await service.cancelSignIn('window-b', 'testGateway', 'owner')
       expect(outcome).toBe('pending')
 
-      const remounted = service.joinActiveSignIn('window-a', 'cherryin', 'remounted').catch((error: unknown) => error)
-      const observer = service.joinActiveSignIn('window-b', 'cherryin', 'owner').catch((error: unknown) => error)
-      await service.cancelSignIn(windowId, 'cherryin', windowId === 'window-a' ? 'remounted' : 'owner')
+      const remounted = service
+        .joinActiveSignIn('window-a', 'testGateway', 'remounted')
+        .catch((error: unknown) => error)
+      const observer = service.joinActiveSignIn('window-b', 'testGateway', 'owner').catch((error: unknown) => error)
+      await service.cancelSignIn(windowId, 'testGateway', windowId === 'window-a' ? 'remounted' : 'owner')
       for (const result of await Promise.all([login, remounted, observer])) {
         expect(result).toBeInstanceOf(OAuthSignInCancelledError)
       }
 
-      const retry = service.signIn('window-a', 'cherryin', 'retry')
+      const retry = service.signIn('window-a', 'testGateway', 'retry')
       void retry.catch(() => {})
-      await service.cancelSignIn('window-a', 'cherryin', 'owner')
+      await service.cancelSignIn('window-a', 'testGateway', 'owner')
       await authorize(1)
       await expect(retry).resolves.toEqual({ accountId: null, apiKeys: 'private-key' })
     }
@@ -144,9 +286,9 @@ describe('OAuth login with a real callback server and token store', () => {
     vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(staleTimeout.signal)
     const browserError = new Error('Browser launch failed')
     vi.mocked(shell.openExternal).mockRejectedValueOnce(browserError)
-    await expect(service.signIn('window-a', 'cherryin', 'failed')).rejects.toHaveProperty('cause', browserError)
+    await expect(service.signIn('window-a', 'testGateway', 'failed')).rejects.toHaveProperty('cause', browserError)
 
-    const retry = service.signIn('window-a', 'cherryin', 'retry')
+    const retry = service.signIn('window-a', 'testGateway', 'retry')
     void retry.catch(() => {})
     await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledTimes(2))
     staleTimeout.abort()
@@ -172,7 +314,7 @@ describe('OAuth login with a real callback server and token store', () => {
             signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
           })
       )
-    const login = service.signIn('window-a', 'cherryin', 'timeout')
+    const login = service.signIn('window-a', 'testGateway', 'timeout')
     void login.catch(() => {})
     await authorize()
     await vi.waitFor(() => expect(keyTimeout).toBeDefined())
@@ -185,7 +327,7 @@ describe('OAuth login with a real callback server and token store', () => {
       refreshToken: 'private-refresh'
     })
 
-    const retry = service.signIn('window-a', 'cherryin', 'retry')
+    const retry = service.signIn('window-a', 'testGateway', 'retry')
     void retry.catch(() => {})
     await authorize(1)
     await expect(retry).resolves.toEqual({ accountId: null, apiKeys: 'private-key' })

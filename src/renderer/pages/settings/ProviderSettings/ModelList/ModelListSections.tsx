@@ -29,6 +29,7 @@ const HealthAwareModelListItem: React.FC<HealthAwareModelListItemProps> = (props
 }
 
 interface ModelListSectionsProps {
+  readOnly?: boolean
   scrollElement?: HTMLDivElement | null
   provider?: Provider
   isLoading: boolean

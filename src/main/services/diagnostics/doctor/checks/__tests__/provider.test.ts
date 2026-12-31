@@ -4,23 +4,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
 
 const services = vi.hoisted(() => ({
+  isPersonalAccountSpace: vi.fn(() => false),
+  checkPersonalAccountCredential: vi.fn(),
+  getPersonalModelSyncStatus: vi.fn(),
   getByProviderId: vi.fn(),
   getByKey: vi.fn(),
-  getCherryCloudStatus: vi.fn(),
   edition: 'cn' as 'cn' | 'global'
 }))
 
-vi.mock('@application', async () => {
-  const { mockApplicationFactory } = await import('@test-mocks/main/application')
-  return mockApplicationFactory({
-    CherryCloudService: { isReady: true, getStatus: services.getCherryCloudStatus }
-  } as never)
-})
 vi.mock('@main/data/services/ProviderService', () => ({
   providerService: { getByProviderId: services.getByProviderId }
 }))
 vi.mock('@main/data/services/ModelService', () => ({ modelService: { getByKey: services.getByKey } }))
 vi.mock('@main/utils/appEdition', () => ({ getAppEdition: () => services.edition }))
+vi.mock('@main/core/preboot/userDataLocation', () => ({ isPersonalAccountSpace: services.isPersonalAccountSpace }))
+vi.mock('@main/enterprise/personalAccountRuntime', () => ({
+  checkPersonalAccountCredential: services.checkPersonalAccountCredential,
+  getPersonalModelSyncStatus: services.getPersonalModelSyncStatus
+}))
 
 const { cherryAccount, providerApiKey, providerModel } = await import('../provider')
 const signal = new AbortController().signal
@@ -42,15 +43,33 @@ function provider(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  services.isPersonalAccountSpace.mockReturnValue(false)
   MockMainPreferenceServiceUtils.resetMocks()
   MockMainPreferenceServiceUtils.setPreferenceValue('chat.default_model_id', 'openai::gpt-4o')
   services.getByProviderId.mockReturnValue(provider())
   services.getByKey.mockReturnValue({ id: 'openai::gpt-4o' })
-  services.getCherryCloudStatus.mockResolvedValue({ phase: 'signed-in', displayName: 'Cherry User' })
   services.edition = 'cn'
 })
 
 describe('provider-default-model', () => {
+  it.each([
+    ['expired', 'not_synced', 'cowork_expired'],
+    ['unavailable', 'not_synced', 'cowork_unavailable'],
+    ['valid', 'not_synced', 'cowork_not_synced'],
+    ['valid', 'preparing', 'cowork_not_synced'],
+    ['valid', 'preparing_timeout', 'cowork_sync_failed'],
+    ['valid', 'sync_failed', 'cowork_sync_failed'],
+    ['valid', 'no_models', 'cowork_no_models']
+  ])('reports %s / %s as %s for a managed provider', async (credential, sync, variant) => {
+    services.isPersonalAccountSpace.mockReturnValue(true)
+    services.checkPersonalAccountCredential.mockResolvedValue(credential)
+    services.getPersonalModelSyncStatus.mockReturnValue(sync)
+    services.getByProviderId.mockReturnValue(provider({ id: 'xuelang', isEnabled: false, apiKeys: [] }))
+
+    await expect(
+      providerModel.run({ ...ctx, subject: { providerId: 'xuelang', modelId: 'test' } })
+    ).resolves.toMatchObject({ detail: { variant } })
+  })
   it.each(['provider', 'model'] as const)(
     'does not mislabel a %s database failure as missing configuration',
     async (source) => {
@@ -125,6 +144,40 @@ describe('provider-api-key-present', () => {
     await expect(providerApiKey.run(global)).resolves.toEqual({ status: 'pass' })
   })
 
+  it('reports the retired provider as unavailable instead of assuming an app-issued key', async () => {
+    services.getByProviderId.mockReturnValue(
+      provider({ id: 'cherryai', name: 'CherryAI', authMethods: undefined, authOptional: undefined, apiKeys: [] })
+    )
+    await expect(providerApiKey.run({ ...ctx, subject: { providerId: 'cherryai' } })).resolves.toMatchObject({
+      status: 'fail',
+      detail: { variant: 'provider_unavailable' }
+    })
+  })
+
+  describe('for Cherry Cloud, which authenticates with the account session', () => {
+    const cloudSubject = { ...ctx, subject: { providerId: 'cherryai-subscription' } }
+    beforeEach(() => {
+      services.getByProviderId.mockReturnValue(
+        provider({
+          id: 'cherryai-subscription',
+          name: 'CherryAI',
+          authMethods: undefined,
+          authOptional: undefined,
+          apiKeys: []
+        })
+      )
+    })
+
+    it.each(['cn', 'global'] as const)('reports an unavailable provider in the %s edition', async (edition) => {
+      services.edition = edition
+      await expect(providerApiKey.run(cloudSubject)).resolves.toMatchObject({
+        status: 'fail',
+        attribution: 'user-fixable',
+        detail: { variant: 'provider_unavailable' }
+      })
+    })
+  })
+
   it('passes for providers whose authentication is optional', async () => {
     services.getByProviderId.mockReturnValue(provider({ authOptional: true, apiKeys: [] }))
     await expect(providerApiKey.run(global)).resolves.toEqual({ status: 'pass' })
@@ -182,29 +235,6 @@ describe('provider checks given a subject', () => {
   })
 })
 
-describe('provider-cherry-account', () => {
-  it('does not require an account where Cherry Cloud login is unavailable', async () => {
-    services.edition = 'global'
-    await expect(cherryAccount.run(ctx)).resolves.toEqual({ status: 'pass' })
-    expect(services.getCherryCloudStatus).not.toHaveBeenCalled()
-  })
-
-  it.each(['signed-in'] as const)('passes while the Cherry account is %s', async (phase) => {
-    services.getCherryCloudStatus.mockResolvedValue({
-      phase,
-      displayName: phase === 'signed-in' ? 'Cherry User' : null
-    })
-    await expect(cherryAccount.run(ctx)).resolves.toEqual({ status: 'pass' })
-  })
-
-  it('warns and links to sign-in when there is no valid Cherry account session', async () => {
-    services.getCherryCloudStatus.mockResolvedValue({ phase: 'signed-out', displayName: null })
-
-    await expect(cherryAccount.run(ctx)).resolves.toMatchObject({
-      status: 'warn',
-      attribution: 'user-fixable',
-      detail: { variant: 'signed_out' },
-      actions: []
-    })
-  })
+it('does not require a legacy cloud account', async () => {
+  await expect(cherryAccount.run(ctx)).resolves.toEqual({ status: 'pass' })
 })

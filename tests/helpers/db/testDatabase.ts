@@ -8,20 +8,24 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { afterAll, beforeAll, beforeEach } from 'vitest'
 
 import { applyMigrations } from '@data/db/applyMigrations'
+import { registerKnowledgeFunctions } from '@data/db/knowledgeFunctions'
 import { SeedRunner } from '@data/db/seeding/SeedRunner'
 import type { DbType, ISeeder } from '@data/db/types'
 
-import { resolveMigrationsPath } from './internal/migrationsPath'
+import { copyMigrationPrefix, resolveMigrationsPath } from './internal/migrationsPath'
 import { truncateAll } from './internal/truncate'
 
 export interface TestDatabaseOptions {
   /** Seeders to run after schema init. Default: none. */
   seeders?: ISeeder[]
+  /** Initialize from the real migration prefix strictly before this tag. */
+  beforeMigration?: string
 }
 
 export interface TestDatabaseHandle {
   /** Drizzle DB instance — same type as production `DbService.getDb()`. */
   readonly db: DbType
+  migrateForward(): void
   /**
    * Raw better-sqlite3 connection under the same DB — the native escape hatch
    * for SQL/PRAGMA a test needs to issue outside Drizzle (e.g. `sqlite.prepare(...).all()`,
@@ -68,6 +72,7 @@ export function setupTestDatabase(options: TestDatabaseOptions = {}): TestDataba
   let sqlite: Database.Database | null = null
   let db: DbType | null = null
   let tempDir: string | null = null
+  let forwardMigrations: string | undefined
 
   beforeAll(async () => {
     if (activeHarnessCount > 0) {
@@ -81,6 +86,7 @@ export function setupTestDatabase(options: TestDatabaseOptions = {}): TestDataba
     tempDir = mkdtempSync(join(tmpdir(), 'cs-test-db-'))
     const dbPath = join(tempDir, 'test.db')
     sqlite = new Database(dbPath)
+    registerKnowledgeFunctions(sqlite)
     db = drizzle({ client: sqlite, casing: 'snake_case' })
 
     // Per-connection PRAGMAs — better-sqlite3 keeps one connection, so set once.
@@ -88,7 +94,11 @@ export function setupTestDatabase(options: TestDatabaseOptions = {}): TestDataba
     sqlite.pragma('synchronous = NORMAL')
 
     // Same migration path as DbService.onInit(): migrations first, then custom SQL.
-    applyMigrations(db, resolveMigrationsPath())
+    const fixture = options.beforeMigration
+      ? copyMigrationPrefix(join(tempDir, 'migrations'), options.beforeMigration)
+      : undefined
+    forwardMigrations = fixture?.forward ?? resolveMigrationsPath()
+    applyMigrations(db, fixture?.initial ?? forwardMigrations)
 
     if (options.seeders?.length) {
       new SeedRunner(db).runAll(options.seeders)
@@ -135,6 +145,10 @@ export function setupTestDatabase(options: TestDatabaseOptions = {}): TestDataba
   })
 
   return {
+    migrateForward() {
+      if (!db || !forwardMigrations) throw new Error('Test database not initialised')
+      applyMigrations(db, forwardMigrations)
+    },
     get db(): DbType {
       if (!db) {
         throw new Error(

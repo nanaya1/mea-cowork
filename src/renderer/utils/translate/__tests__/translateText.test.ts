@@ -176,14 +176,16 @@ afterEach(() => {
 
 describe('translateText (main-driven streaming)', () => {
   describe('happy path', () => {
-    it('passes a translate:-prefixed streamId + text + langCode to main and accumulates chunks', async () => {
-      const promise = translateText('source', TARGET)
+    it('passes the message model fallback to main and accumulates chunks', async () => {
+      const chatFallback = { modelId: 'xuelang::mem' } as const
+      const promise = translateText('source', TARGET, undefined, undefined, chatFallback)
       await waitForOpen(mockRequest)
 
       expect(mockRequest).toHaveBeenCalledWith('translate.open', {
         streamId: expect.stringMatching(/^translate:/),
         text: 'source',
-        targetLangCode: 'en-us'
+        targetLangCode: 'en-us',
+        chatFallback
       })
       const openCallOrder = mockRequest.mock.invocationCallOrder[0]
       for (const subscribe of [mockAi.onStreamChunk, mockAi.onStreamDone, mockAi.onStreamError]) {
@@ -275,8 +277,8 @@ describe('translateText (main-driven streaming)', () => {
   })
 
   describe('main-side failure', () => {
-    it('rejects with the main error when translate.open throws (e.g. not configured)', async () => {
-      mockTranslateOpen.mockRejectedValueOnce(new Error('t(translate.error.not_configured)'))
+    it('localizes the missing-model error and removes stream listeners', async () => {
+      mockTranslateOpen.mockRejectedValueOnce(new Error('translate.error.not_configured'))
       await expect(translateText('source', TARGET)).rejects.toThrow('t(translate.error.not_configured)')
       expect(mockListeners).toEqual({ chunk: [], done: [], error: [] })
     })

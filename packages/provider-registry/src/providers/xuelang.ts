@@ -32,6 +32,12 @@ export default defineProvider({
     }
   },
   overrides: [
+    { apiModelId: 'MEM-1.0', modelId: 'mem-1-0', name: 'MEM-1.0' },
+    {
+      apiModelId: 'MEM-1.0-Flash',
+      modelId: 'mem-1-0-flash',
+      name: 'MEM-1.0-Flash'
+    },
     {
       apiModelId: 'Qwen3.8-27B',
       modelId: 'qwen3-8-27b',

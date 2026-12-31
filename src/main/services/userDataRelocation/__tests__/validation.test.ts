@@ -15,12 +15,16 @@ vi.mock('@application', () => ({
     getPath: (key: string, filename?: string) => {
       let root: unknown
       if (key === 'app.install') root = relocationState.installPath
-      else if (key === 'cherry.home') root = relocationState.cherryHome
+      else if (key === 'meacowork.home') root = relocationState.cherryHome
       else if (key in relocationState) root = relocationState[key]
       else root = path.join(String(relocationState.protectedRoot), key.replaceAll('.', '-'))
       return filename ? path.join(String(root), filename) : root
     }
   }
+}))
+vi.mock(import('@main/core/preboot/userDataLocation'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getPersonalDataRoot: () => String(relocationState['app.userdata'])
 }))
 vi.mock('@main/core/platform', () => ({
   isDev: false,
@@ -48,7 +52,7 @@ function makeRoot(): string {
 }
 
 // The barrel is the domain's public surface; inspect resolves `from` from the
-// mocked application.getPath('app.userdata') set per test in relocationState.
+// mocked getPersonalDataRoot() set per test in relocationState.
 async function loadDomain() {
   return import('../index')
 }
@@ -74,6 +78,17 @@ afterEach(() => {
 })
 
 describe('userDataRelocation validation', () => {
+  it.each(['SingletonLock', 'SingletonSocket'])('reports the product name for a target with %s', async (marker) => {
+    const source = makeRoot()
+    const target = makeRoot()
+    fs.writeFileSync(path.join(target, marker), 'owned')
+    const { assertRelocationPaths } = await import('../validation')
+
+    expect(() => assertRelocationPaths(source, target)).toThrow(
+      expect.objectContaining({ reason: 'target_in_use', message: expect.stringContaining('雪浪工匠') })
+    )
+  })
+
   it('rejects a missing target whose symlinked parent resolves inside the source', async () => {
     if (process.platform === 'win32') return
     const root = makeRoot()

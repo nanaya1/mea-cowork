@@ -25,6 +25,7 @@ import {
   type DeepSeekHarnessConfigReceipt,
   type DeepSeekHarnessMode,
   type DeepSeekHarnessProjection,
+  MANAGED_CREDENTIAL_REF_RE,
   resolveDeepSeekHarnessEndpoint,
   rollbackDeepSeekHarnessConfig,
   writeDeepSeekHarnessConfig
@@ -38,9 +39,8 @@ const FORCE_STOP_TIMEOUT_MS = 1000
 const OUTPUT_CAPTURE_LIMIT = 32 * 1024
 const DIAGNOSTIC_LIMIT = 2000
 const NO_KEY_PLACEHOLDER = 'no-key-required'
-const GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'
-const GATEWAY_CREDENTIAL_REF = 'CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY'
-const MANAGED_CREDENTIAL_ENV = /^CHERRY_STUDIO_CODEMATE_(?:[A-F0-9]{12}|GATEWAY)_API_KEY$/i
+const GATEWAY_ROUTE = 'meacowork-codemate-gateway'
+const GATEWAY_CREDENTIAL_REF = 'MEACOWORK_CODEMATE_GATEWAY_API_KEY'
 
 interface DeepSeekHarnessStartInput extends DeepSeekHarnessSettings {
   mode: DeepSeekHarnessMode
@@ -247,7 +247,7 @@ export class DeepSeekHarnessService extends BaseService {
         route: GATEWAY_ROUTE,
         credentialRef: GATEWAY_CREDENTIAL_REF,
         credentialValue,
-        displayName: 'MEA Cowork Unified Gateway',
+        displayName: '雪浪工匠统一网关',
         protocol: 'openai-completions',
         baseUrl: `${gatewayClientOrigin(host, port)}/v1`,
         model,
@@ -268,7 +268,7 @@ export class DeepSeekHarnessService extends BaseService {
       route,
       credentialRef,
       credentialValue: apiKey ?? NO_KEY_PLACEHOLDER,
-      displayName: `MEA Cowork: ${provider.name}`,
+      displayName: `雪浪工匠：${provider.name}`,
       protocol,
       baseUrl,
       model,
@@ -354,7 +354,7 @@ function sanitizeDiagnostic(value: string, secret?: string): string {
 
 function stripManagedCredentialEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   for (const name of Object.keys(env)) {
-    if (MANAGED_CREDENTIAL_ENV.test(name)) delete env[name]
+    if (MANAGED_CREDENTIAL_REF_RE.test(name)) delete env[name]
   }
   return env
 }
@@ -415,10 +415,23 @@ async function assertWebReady(url: string): Promise<void> {
   const readyUrl = new URL(url)
   const response = await fetch(readyUrl.toString(), { redirect: 'manual', signal: AbortSignal.timeout(5000) })
   await response.body?.cancel()
+  // RFC 9110 section 10.2.2 allows a relative Location reference; dsh >= 0.1.7-rc.2 emits "./"
+  // for the root request. Resolve the header instead of comparing it verbatim (#21132).
   const exchangedToken =
-    readyUrl.searchParams.has('token') && response.status === 303 && response.headers.get('location') === '/'
+    readyUrl.searchParams.has('token') &&
+    response.status === 303 &&
+    resolvesTo(response.headers.get('location'), readyUrl, '/')
   if (response.status !== 200 && !exchangedToken) {
     throw new Error(`DeepSeek Harness Web UI returned HTTP ${response.status}`)
+  }
+}
+
+function resolvesTo(location: string | null, baseUrl: URL, target: string): boolean {
+  if (!location) return false
+  try {
+    return new URL(location, baseUrl).href === new URL(target, baseUrl).href
+  } catch {
+    return false
   }
 }
 

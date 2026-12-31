@@ -99,7 +99,7 @@ async function recognizePage(
           .join('\n')
           .trim()
       } catch (error) {
-        if (!application.get('LocalModelService').isCapabilityReady('ocr')) {
+        if (!application.get('LocalModelService').isDefaultModelReady('ocr')) {
           throw error
         }
       }

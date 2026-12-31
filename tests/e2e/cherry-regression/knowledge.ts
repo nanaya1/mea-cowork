@@ -4,14 +4,15 @@ import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 import { chooseNativeFile } from '../../../scripts/cherry-regression-test/systemAutomation'
+import { EMBEDDING_PROVIDER, REGRESSION_KNOWLEDGE_NAME } from '../../../scripts/e2e/fixtureMarkers'
 import { selectVisibleModel, skipNewProviderModelSetup } from './models'
 import { selectSidebarApp } from './navigation'
 import type { RegressionApp } from './RegressionApp'
 import { openSettingsSection } from './settings'
 
-export const EMBEDDING_PROVIDER = 'Cherry Regression Embedding'
+export { EMBEDDING_PROVIDER }
 export function knowledgeName(app: RegressionApp): string {
-  return app.resourceName('Cherry Regression Knowledge 31415')
+  return app.resourceName(REGRESSION_KNOWLEDGE_NAME)
 }
 
 export async function ensureEmbeddingProvider(app: RegressionApp, page: Page): Promise<void> {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { McpServer } from '@shared/data/types/mcpServer'
+import { BuiltinMcpServerNames, LEGACY_MCP_AUTO_INSTALL_NAME } from '@shared/utils/mcp'
 
 import {
   buildMcpSchema,
@@ -33,6 +34,12 @@ const stdioFormValues = (overrides: Partial<McpFormValues> = {}): McpFormValues 
 })
 
 describe('toMcpServerFields', () => {
+  it('clears hidden transport fields when switching types', () => {
+    const values = stdioFormValues({ baseUrl: 'https://example.com/mcp', headers: 'X=1', args: 'old' })
+    expect(toMcpServerFields(values)).toMatchObject({ baseUrl: '', headers: {} })
+    expect(toMcpServerFields({ ...values, serverType: 'sse' })).toMatchObject({ command: '', args: [] })
+  })
+
   it('clears environment variables when the stdio env input is empty', () => {
     expect(toMcpServerFields(stdioFormValues()).env).toEqual({})
   })
@@ -92,23 +99,30 @@ describe('toMcpFormDefaultValues', () => {
   it('normalizes the legacy online-package built-in transport without guessing other missing types', () => {
     const server = {
       id: '7676dffa-53d7-4c35-abbb-e30cd9b27169',
-      name: '@cherry/mcp-auto-install',
+      name: LEGACY_MCP_AUTO_INSTALL_NAME,
       type: 'inMemory',
       command: 'npx',
       isActive: false
     } satisfies McpServer
 
-    expect(toMcpFormDefaultValues(server).serverType).toBe('stdio')
+    expect(toMcpFormDefaultValues(server)).toMatchObject({
+      name: BuiltinMcpServerNames.mcpAutoInstall,
+      serverType: 'stdio'
+    })
+    expect(toMcpFormDefaultValues({ ...server, installSource: 'manual', type: 'stdio' }).name).toBe(server.name)
   })
 })
 
 describe('resolveMcpConfigTransportType', () => {
-  it('exposes stdio configuration for the online-package built-in server', () => {
-    expect(resolveMcpConfigTransportType('inMemory', '@cherry/mcp-auto-install')).toBe('stdio')
-  })
+  it.each([BuiltinMcpServerNames.mcpAutoInstall, LEGACY_MCP_AUTO_INSTALL_NAME])(
+    'exposes stdio configuration for %s',
+    (name) => {
+      expect(resolveMcpConfigTransportType('inMemory', name)).toBe('stdio')
+    }
+  )
 
   it('keeps other built-in servers on the in-memory configuration', () => {
-    expect(resolveMcpConfigTransportType('inMemory', '@cherry/memory')).toBe('inMemory')
+    expect(resolveMcpConfigTransportType('inMemory', BuiltinMcpServerNames.memory)).toBe('inMemory')
   })
 })
 
@@ -116,7 +130,7 @@ describe('resolveMcpConfigInstallSource', () => {
   it('preserves the built-in identity of a legacy auto-install server', () => {
     expect(
       resolveMcpConfigInstallSource({
-        name: '@cherry/mcp-auto-install',
+        name: LEGACY_MCP_AUTO_INSTALL_NAME,
         type: 'inMemory'
       })
     ).toBe('builtin')
@@ -133,10 +147,10 @@ describe('resolveMcpConfigInstallSource', () => {
 })
 
 describe('buildMcpSchema', () => {
-  it('requires the command used by the online-package built-in server', () => {
+  it.each([BuiltinMcpServerNames.mcpAutoInstall, LEGACY_MCP_AUTO_INSTALL_NAME])('requires a command for %s', (name) => {
     const result = buildMcpSchema((key) => key).safeParse(
       stdioFormValues({
-        name: '@cherry/mcp-auto-install',
+        name,
         serverType: 'inMemory',
         command: ''
       })

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Accordion, EmptyState, Scrollbar } from '@cherrystudio/ui'
+import { Accordion, EmptyState, ScrollArea } from '@cherrystudio/ui'
 import { useSidebarShortcuts } from '@renderer/hooks/useSidebarShortcuts'
 import { createSidebarShortcutTarget, SIDEBAR_SHORTCUT_PROVIDER_IDS } from '@renderer/utils/sidebar'
 import type { KnowledgeBaseListItem } from '@shared/data/api/schemas/knowledges'
@@ -83,7 +83,7 @@ const BaseNavigatorContent = ({
   // `pt-1 pb-3` mirrors the assistant and agent rails' list padding — the top inset is
   // what separates the first row from the create action above it.
   return (
-    <Scrollbar className="min-h-0 flex-1 overflow-x-hidden pt-1 pb-3">
+    <ScrollArea className="min-h-0 flex-1 overflow-x-hidden pt-1 pb-3">
       <div data-knowledge-local-remote-rows={remoteRows?.length ? true : undefined} className="space-y-1">
         {groups.length === 0
           ? remoteRows?.map((row) => (
@@ -113,7 +113,7 @@ const BaseNavigatorContent = ({
       ) : (sections.length === 0 || (flatSection && flatSection.items.length === 0)) && !remoteRows?.length ? (
         // KnowledgePage normally owns the zero-base empty state; keep a defensive fallback
         // for a transient empty collection while navigator data changes.
-        <EmptyState preset="no-result" title={t('common.no_results')} compact className="h-full" />
+        <EmptyState title={t('common.no_results')} compact className="h-full" />
       ) : flatSection ? (
         <div className="space-y-1">
           {flatSection.items.map((base) => (
@@ -166,7 +166,7 @@ const BaseNavigatorContent = ({
           })}
         </Accordion>
       )}
-    </Scrollbar>
+    </ScrollArea>
   )
 }
 

@@ -1,6 +1,6 @@
 import { app } from 'electron'
 
-import { isLinux, isMac, isWin } from '@main/core/platform'
+import { isLinux, isLinuxWayland, isMac, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
 import { APP_NAME } from '@shared/utils/constants'
 
@@ -23,6 +23,12 @@ import { APP_NAME } from '@shared/utils/constants'
  *
  * See core/preboot/README.md for the preboot membership criteria.
  */
+/** KDE sessions get KWallet from Chromium's own detection; leave them alone. */
+function isKdeSession(): boolean {
+  const { XDG_CURRENT_DESKTOP = '', DESKTOP_SESSION = '', KDE_FULL_SESSION } = process.env
+  return Boolean(KDE_FULL_SESSION) || /kde/i.test(`${XDG_CURRENT_DESKTOP}:${DESKTOP_SESSION}`)
+}
+
 export function configureChromiumFlags(): void {
   // Keep macOS runtime labels readable while the executable and .app directory stay stable.
   if (isMac) app.setName(APP_NAME)
@@ -42,15 +48,21 @@ export function configureChromiumFlags(): void {
   // Linux Wayland: enable the xdg-desktop-portal global-shortcut backend so
   // globalShortcut.register() actually works under Wayland compositors.
   // https://www.electronjs.org/docs/latest/api/global-shortcut
-  if (isLinux && process.env.XDG_SESSION_TYPE === 'wayland') {
+  if (isLinuxWayland) {
     app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
   }
 
   // Linux (X11 and Wayland): set the window class/name so window managers
   // identify the app correctly in alt-tab switchers, docks, etc.
   if (isLinux) {
-    app.commandLine.appendSwitch('class', 'CherryStudio')
-    app.commandLine.appendSwitch('name', 'CherryStudio')
+    app.commandLine.appendSwitch('class', 'MEACowork')
+    app.commandLine.appendSwitch('name', 'MEACowork')
+  }
+
+  // Linux: Chromium uses plaintext key storage on desktops it doesn't recognise
+  // (Hyprland, Sway, i3…). Prefer libsecret there; it falls back if unavailable.
+  if (isLinux && !app.commandLine.hasSwitch('password-store') && !isKdeSession()) {
+    app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
   }
 
   // Unconditional Chromium feature flags:

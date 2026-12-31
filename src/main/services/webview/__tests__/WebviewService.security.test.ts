@@ -1,4 +1,5 @@
 import type * as FsModule from 'fs'
+import { resolve } from 'node:path'
 
 import { app, session } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,9 +25,10 @@ describe('the site webview preload', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     BaseService.resetInstances()
+    Object.assign(app, { getName: () => 'MEA Cowork' })
     Object.assign(session, {
       fromPartition: vi.fn(() => ({
-        getUserAgent: () => 'Mozilla/5.0 CherryStudio/1.0 Electron/30.0 Safari/537',
+        getUserAgent: () => 'Mozilla/5.0 MEACowork/1.0 Electron/30.0 Safari/537',
         setUserAgent: vi.fn(),
         webRequest: { onBeforeSendHeaders: vi.fn() }
       }))
@@ -46,7 +48,7 @@ describe('the site webview preload', () => {
 
     willAttach({}, webPreferences, { partition: 'persist:webview' })
 
-    expect(webPreferences.preload).toBe('/mock/feature.webview.preload_file')
+    expect(webPreferences.preload).toBe(resolve('/mock/feature.webview.preload_file'))
     expect(webPreferences.sandbox).toBe(true)
   })
 

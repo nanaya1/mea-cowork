@@ -7,9 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { application } from '@application'
 import { appStateTable } from '@data/db/schemas/appState'
 import { assistantTable } from '@data/db/schemas/assistant'
+import { preferenceTable } from '@data/db/schemas/preference'
+import { userModelTable } from '@data/db/schemas/userModel'
+import { userProviderTable } from '@data/db/schemas/userProvider'
 import { seeders } from '@data/db/seeding/seederRegistry'
 import { SeedRunner } from '@data/db/seeding/SeedRunner'
 import type { ISeeder } from '@data/db/types'
+import { CHERRYAI_PROVIDER_ID, CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 
 const BOOTSTRAP_MARKER_KEY = 'seedRunner:bootstrapCompleted'
 
@@ -186,5 +191,35 @@ describe('SeedRunner', () => {
 
     const assistants = await dbh.db.select().from(assistantTable)
     expect(assistants).toHaveLength(1)
+    const providers = dbh.db
+      .select()
+      .from(userProviderTable)
+      .all()
+      .map((row) => row.providerId)
+    expect(providers).toContain(XUELANG_PROVIDER_ID)
+    for (const id of [CHERRYAI_PROVIDER_ID, CHERRY_CLOUD_PROVIDER_ID]) {
+      expect(providers).not.toContain(id)
+      expect(dbh.db.select().from(userModelTable).where(eq(userModelTable.providerId, id)).all()).toEqual([])
+    }
+  })
+
+  it('seeds a fresh database before DbService is available', () => {
+    const get = vi.mocked(application.get).getMockImplementation()!
+    vi.mocked(application.get).withImplementation(
+      (name) => {
+        if (name === 'DbService') throw new Error('DbService is not available during seeding')
+        return get(name)
+      },
+      () => {
+        expect(() => new SeedRunner(dbh.db).runAll(seeders)).not.toThrow()
+      }
+    )
+
+    const preference = dbh.db
+      .select()
+      .from(preferenceTable)
+      .where(eq(preferenceTable.key, 'agent.skills.external_export.enabled'))
+      .get()
+    expect(preference?.value).toBe(false)
   })
 })

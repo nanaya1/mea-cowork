@@ -15,6 +15,9 @@ import type { ModelCapability } from '@shared/data/types/model'
 
 import { mockMainLoggerService } from '../../../../../../tests/__mocks__/MainLoggerService'
 
+const isAccountSpace = vi.hoisted(() => vi.fn(() => false))
+vi.mock('@main/core/preboot/userDataLocation', () => ({ isPersonalAccountSpace: isAccountSpace }))
+
 const {
   listMock,
   getByKeyMock,
@@ -73,6 +76,7 @@ const DISABLED_REASONING_PROFILE = { format: 'none', wire: { disabled: true } } 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  isAccountSpace.mockReturnValue(false)
 })
 
 describe('企业内置模型', () => {
@@ -162,6 +166,36 @@ describe('企业内置模型', () => {
 })
 
 describe('Model handler validation', () => {
+  it('allows tuning a managed model while keeping its availability under Cowork control', async () => {
+    isAccountSpace.mockReturnValue(true)
+    const patchModel = modelHandlers['/models/:uniqueModelId*'].PATCH
+    const params = { uniqueModelId: 'xuelang::assigned' } as const
+    updateMock.mockReturnValueOnce({ contextWindow: 128_000 })
+    await expect(patchModel({ params, body: { contextWindow: 128_000 } })).resolves.toEqual({
+      contextWindow: 128_000
+    })
+    await expect(patchModel({ params, body: { isEnabled: true } })).rejects.toThrow('雪浪工匠 manages this provider')
+  })
+
+  it('allows bulk local visibility changes for managed models', async () => {
+    isAccountSpace.mockReturnValue(true)
+    const patch = { isHidden: true }
+    await modelHandlers['/models'].PATCH({ body: [{ uniqueModelId: 'xuelang::assigned', patch }] })
+    expect(bulkUpdateMock).toHaveBeenCalledWith([{ providerId: 'xuelang', modelId: 'assigned', patch }])
+  })
+
+  it('rejects a batch containing a managed model before making any changes', async () => {
+    isAccountSpace.mockReturnValue(true)
+    await expect(
+      modelHandlers['/models'].PATCH({
+        body: [
+          { uniqueModelId: 'openai::local', patch: { isEnabled: false } },
+          { uniqueModelId: 'xuelang::assigned', patch: { isEnabled: false } }
+        ]
+      })
+    ).rejects.toThrow()
+    expect(bulkUpdateMock).not.toHaveBeenCalled()
+  })
   it('distinguishes setting, omitting, and clearing positive model token limits', () => {
     expect(UpdateModelSchema.parse({ contextWindow: 128_000 })).toEqual({ contextWindow: 128_000 })
     expect(UpdateModelSchema.parse({})).not.toHaveProperty('contextWindow')

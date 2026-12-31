@@ -2,6 +2,8 @@ import { join } from 'node:path'
 
 import { caseDefinition } from '../../../scripts/cherry-regression-test/cases'
 import { chooseNativeFile } from '../../../scripts/cherry-regression-test/systemAutomation'
+import { REGRESSION_SKILL_NAME } from '../../../scripts/e2e/fixtureMarkers'
+import { DEFAULT_ASSISTANT_NAME } from '../../../src/shared/data/presets/defaultAssistant'
 import type { Message } from '../../../src/shared/data/types/message'
 import { startNewAgentTask } from './agents'
 import { customAssistantName, ensureCustomAssistant } from './assistants'
@@ -127,7 +129,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   await openSettingsSection(page, 'Skills')
   if (
     !(await page
-      .getByText('cherry-regression-fixture', { exact: true })
+      .getByText(REGRESSION_SKILL_NAME, { exact: true })
       .isVisible()
       .catch(() => false))
   ) {
@@ -135,8 +137,8 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
     await page.getByText('Local import', { exact: true }).click()
     await page.getByRole('button', { name: 'Install from directory', exact: true }).click()
     await page.waitForTimeout(1_000)
-    chooseNativeFile(app.record.platform, app.paths, join(app.paths.fixtures, 'cherry-regression-fixture'))
-    await expect(page.getByText('cherry-regression-fixture', { exact: true })).toBeVisible({ timeout: 60_000 })
+    chooseNativeFile(app.record.platform, app.paths, join(app.paths.fixtures, REGRESSION_SKILL_NAME))
+    await expect(page.getByText(REGRESSION_SKILL_NAME, { exact: true })).toBeVisible({ timeout: 60_000 })
   }
 
   page = await app.restart('authenticated')
@@ -148,7 +150,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   if (await startGateway.isVisible()) await startGateway.click()
   await expect(stopGateway).toBeVisible({ timeout: 30_000 })
   await closeSettings(page)
-  await startNewAgentTask(page, 'Cherry Assistant')
+  await startNewAgentTask(page, DEFAULT_ASSISTANT_NAME)
   const agentView = page.locator('[data-ui~="agent.view"]:visible')
   await agentView
     .getByRole('button', { name: 'Select Model', exact: true })
@@ -158,7 +160,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
   await selectVisibleModel(page, app.config.customProvider.chatModel)
   await openSkillsPanel(page)
   await page.getByText('Manage skills', { exact: true }).click()
-  const skillSwitch = page.getByRole('switch', { name: 'cherry-regression-fixture', exact: true })
+  const skillSwitch = page.getByRole('switch', { name: REGRESSION_SKILL_NAME, exact: true })
   if ((await skillSwitch.getAttribute('aria-checked')) !== 'true') await skillSwitch.click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 
@@ -167,7 +169,7 @@ test(...caseDefinition('A-02'), async ({ app, mainWindow: page }) => {
     'Using the selected local skill reference, quote the Validation label field from its fixture catalog.'
   )
   await openSkillsPanel(page)
-  await page.getByText('cherry-regression-fixture', { exact: true }).click()
+  await page.getByText(REGRESSION_SKILL_NAME, { exact: true }).click()
   await expect(composer.locator('[data-composer-token-kind="skill"]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const response = agentView

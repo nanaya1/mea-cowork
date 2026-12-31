@@ -8,6 +8,8 @@ import {
   formatPhaseProfile,
   type ServiceSpan
 } from '@main/core/diagnostics'
+import { logFailure } from '@main/core/logger/logFailure'
+import { isCancellation } from '@shared/utils/errorReporting'
 
 import { SERVICE_STOP_TIMEOUT_MS } from './constants'
 import { DependencyResolver, type PhaseAdjustment } from './DependencyResolver'
@@ -127,6 +129,15 @@ export class LifecycleManager extends EventEmitter {
     LifecycleManager.instance = null
   }
 
+  public prepareNextActivation(): void {
+    this.container.releaseDestroyedInstances()
+    this.phaseInitializationOrder.clear()
+    this.serviceTiming.clear()
+    this.servicePhase.clear()
+    this.phaseTiming.clear()
+    this.serviceSpans.clear()
+  }
+
   /**
    * In-place reset of all runtime state, keeping the singleton and its container/
    * resolver references. Used by Application.prepareProfileRuntime() to rebuild the
@@ -203,15 +214,12 @@ export class LifecycleManager extends EventEmitter {
       }
       const results = await Promise.allSettled(layer.map((serviceName) => this.initializeService(serviceName)))
       for (const [index, result] of results.entries()) {
-        if (result.status === 'fulfilled' && result.value) {
+        if (result.status === 'rejected' || result.value) {
           this.initializationOrder.push(layer[index])
         }
       }
       for (const result of results) {
         if (result.status === 'rejected') {
-          // Re-throw to preserve fail-fast semantics. Successfully initialized
-          // services in this and earlier layers remain recorded for partial teardown.
-          // Graceful services won't reject (handleError doesn't throw for them).
           throw result.reason
         }
       }
@@ -266,7 +274,7 @@ export class LifecycleManager extends EventEmitter {
   public async stopAll(): Promise<TeardownSummary> {
     const summary: TeardownSummary = { timedOut: [], failed: [] }
 
-    if (!this.initialized && this.initializationOrder.length === 0) {
+    if (this.initializationOrder.length === 0) {
       logger.warn('Services not initialized')
       return summary
     }
@@ -298,8 +306,13 @@ export class LifecycleManager extends EventEmitter {
     const start = performance.now()
     const summary: TeardownSummary = { timedOut: [], failed: [] }
 
-    // Destroy in reverse order
-    const destroyOrder = [...this.initializationOrder].reverse()
+    // A failed phase may leave instances obtained lazily before their own layer ran.
+    const initializedNames = new Set(this.initializationOrder)
+    const lazyNames = this.container
+      .getAll()
+      .filter(({ instance, provider }) => instance && !initializedNames.has(provider.metadata.name))
+      .map(({ provider }) => provider.metadata.name)
+    const destroyOrder = [...this.initializationOrder, ...lazyNames].reverse()
 
     for (const serviceName of destroyOrder) {
       const outcome = await this.destroyService(serviceName, SERVICE_STOP_TIMEOUT_MS)
@@ -308,7 +321,8 @@ export class LifecycleManager extends EventEmitter {
     }
 
     this.initialized = false
-    this.initializationOrder = []
+    const remaining = new Set([...summary.timedOut, ...summary.failed])
+    this.initializationOrder = destroyOrder.filter((name) => remaining.has(name)).reverse()
     this.pausedByCascade.clear()
     this.stoppedByCascade.clear()
     logTeardownSummary('destroy', summary, performance.now() - start)
@@ -372,7 +386,7 @@ export class LifecycleManager extends EventEmitter {
    */
   private async stopSingle(serviceName: string, timeoutMs?: number): Promise<TeardownOutcome> {
     const instance = this.container.getInstance(serviceName)
-    if (!instance || instance.state === LifecycleState.Stopped) return 'completed'
+    if (!instance || instance.isDestroyed || instance.state === LifecycleState.Stopped) return 'completed'
 
     // Defensive: a service left mid-stop must not get a second concurrent
     // _doStop(). Unreachable today — the runtime path has no ceiling, so
@@ -467,7 +481,13 @@ export class LifecycleManager extends EventEmitter {
    * Handle service initialization error based on strategy
    */
   private handleError(serviceName: string, error: Error, strategy: 'fail-fast' | 'graceful' | 'custom'): void {
-    logger.error(`Service '${serviceName}' initialization failed:`, error)
+    const cancelled = isCancellation(error)
+    logFailure(logger, `Service '${serviceName}' initialization failed:`, error, 'service.initialize', {
+      source: 'application',
+      kind: cancelled ? 'expected' : 'unknown',
+      reason: cancelled ? 'cancelled' : 'service_initialization_failed',
+      outcome: cancelled ? 'cancelled' : 'failed'
+    })
 
     switch (strategy) {
       case 'fail-fast':

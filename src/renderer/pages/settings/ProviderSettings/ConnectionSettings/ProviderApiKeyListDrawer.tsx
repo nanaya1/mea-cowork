@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { v4 as uuidv4 } from 'uuid'
 
 import { Button, Input, Switch, Tooltip } from '@cherrystudio/ui'
+import { ScrollArea } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
-import Scrollbar from '@renderer/components/Scrollbar'
 import { useProviderApiKeys, useProviderMutations } from '@renderer/hooks/useProvider'
 import { toast } from '@renderer/services/toast'
 import { maskApiKey } from '@renderer/utils/api'
@@ -216,7 +216,7 @@ function ProviderApiKeyList({
   return (
     <div className="space-y-4">
       <div className={apiKeyListClasses.listWrap}>
-        <Scrollbar className={apiKeyListClasses.listScroller}>
+        <ScrollArea className={apiKeyListClasses.listScroller}>
           {apiKeys.length === 0 && (isManaged || !draft) ? (
             <div
               className="px-4 py-6 text-center text-muted-foreground text-sm"
@@ -265,7 +265,7 @@ function ProviderApiKeyList({
               />
             </div>
           ) : null}
-        </Scrollbar>
+        </ScrollArea>
       </div>
 
       {!isManaged && (

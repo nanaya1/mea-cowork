@@ -56,6 +56,7 @@ vi.mock('@main/utils/shellEnv', () => ({
   getRawShellEnv: vi.fn(async () => ({
     PATH: '/system/bin',
     CHERRY_STUDIO_CODEMATE_481BD06FDD6C_API_KEY: 'stale-inherited-key',
+    MEACOWORK_CODEMATE_GATEWAY_API_KEY: 'stale-gateway-key',
     CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY: 'stale-gateway-key',
     CHERRY_STUDIO_CODEMATE_USER_API_KEY: 'unrelated'
   })),
@@ -222,6 +223,7 @@ describe('DeepSeekHarnessService', () => {
     )
     expect(mocks.spawn.mock.calls[0][2].env).not.toHaveProperty('CHERRY_STUDIO_CODEMATE_481BD06FDD6C_API_KEY')
     expect(mocks.spawn.mock.calls[0][2].env).not.toHaveProperty('CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY')
+    expect(mocks.spawn.mock.calls[0][2].env).not.toHaveProperty('MEACOWORK_CODEMATE_GATEWAY_API_KEY')
     expect(mocks.spawn.mock.calls[0][2].env).toHaveProperty('CHERRY_STUDIO_CODEMATE_USER_API_KEY', 'unrelated')
     expect(mocks.spawn.mock.calls[0][2].env).toHaveProperty('DSH_PERMISSION_MODE', 'workspace-write')
     expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:43123/', expect.anything())
@@ -249,6 +251,47 @@ describe('DeepSeekHarnessService', () => {
     await expect(start).resolves.toEqual({ success: true, url: readyUrl })
     expect(fetch).toHaveBeenCalledWith(readyUrl, expect.objectContaining({ redirect: 'manual' }))
     await service.stop()
+  })
+
+  it.each([
+    ['./', 'relative form emitted by dsh 0.1.7-rc.2'],
+    ['http://127.0.0.1:43123/', 'absolute form targeting the same root resource']
+  ])('exchanges the token for a 303 whose Location resolves to the root: %s (%s)', async (location) => {
+    vi.useFakeTimers()
+    const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ'
+    const readyUrl = `http://127.0.0.1:43123/?token=${token}`
+    vi.mocked(fetch).mockResolvedValueOnce({
+      status: 303,
+      headers: new Headers({ location }),
+      body: { cancel: vi.fn(async () => undefined) }
+    } as unknown as Response)
+    spawnChild((child) => {
+      child.stdout.write('dsh web: http://127.0.0.1:43123/?token=abcdefghijklmnop')
+      child.stdout.write('qrstuvwxyzABCDEFGHIJKLMNOPQ\n')
+    })
+    const service = new DeepSeekHarnessService()
+    const start = service.start(startInput)
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    await expect(start).resolves.toEqual({ success: true, url: readyUrl })
+    await service.stop()
+  })
+
+  it('does not accept a 303 whose Location resolves elsewhere', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      status: 303,
+      headers: new Headers({ location: '/admin' }),
+      body: { cancel: vi.fn(async () => undefined) }
+    } as unknown as Response)
+    spawnChild((child) => child.stdout.write('dsh web: http://127.0.0.1:43123\n'))
+
+    const result = await new DeepSeekHarnessService().start(startInput)
+
+    expect(result).toEqual({
+      success: false,
+      message: expect.stringContaining('Web UI returned HTTP 303')
+    })
   })
 
   it.each([
@@ -328,7 +371,7 @@ describe('DeepSeekHarnessService', () => {
     await expect(service.start(startInput)).resolves.toEqual({ success: true, url: 'http://127.0.0.1:43123' })
     expect(mocks.writeConfig).toHaveBeenCalledWith(
       '/mock/home/.dsh',
-      expect.objectContaining({ credentialValue: 'sk-direct' })
+      expect.objectContaining({ displayName: '雪浪工匠：Anthropic', credentialValue: 'sk-direct' })
     )
     await service.stop()
   })
@@ -387,8 +430,9 @@ describe('DeepSeekHarnessService', () => {
     expect(mocks.writeConfig).toHaveBeenCalledWith(
       '/mock/home/.dsh',
       expect.objectContaining({
-        route: 'cherry-studio-codemate-gateway',
-        credentialRef: 'CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY',
+        displayName: '雪浪工匠统一网关',
+        route: 'meacowork-codemate-gateway',
+        credentialRef: 'MEACOWORK_CODEMATE_GATEWAY_API_KEY',
         credentialValue: 'gateway-key',
         protocol: 'openai-completions',
         baseUrl: 'http://127.0.0.1:24333/v1',

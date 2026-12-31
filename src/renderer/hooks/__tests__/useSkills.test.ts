@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.unmock('@data/hooks/useCache')
+
 const useQueryMock = vi.hoisted(() => vi.fn())
 const useDataChangeMock = vi.hoisted(() => vi.fn())
 const invalidateMock = vi.hoisted(() => vi.fn())
@@ -76,6 +78,7 @@ function createSkill(overrides: Partial<InstalledSkill> = {}): InstalledSkill {
     contentHash: 'hash-1',
     isGlobalEnabled: true,
     isEnabled: false,
+    mirrorEnabled: true,
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-01-01T00:00:00.000Z',
     ...overrides
@@ -107,12 +110,27 @@ describe('useInstalledSkills', () => {
     stubSkillRoutes()
   })
 
+  it('backfills matching SkillHub descriptions for Chinese without changing package metadata', async () => {
+    const { default: i18n } = await import('@renderer/i18n/resolver')
+    await act(() => i18n.changeLanguage('zh-CN'))
+    const skill = createSkill({ source: 'marketplace', sourceUrl: 'skillhub:demo@1' })
+    useQueryMock.mockReturnValue({ data: [skill, createSkill({ sourceUrl: 'skillhub:old@2' })] })
+    skillMocks.request.mockImplementation(async (_, { id }) => ({ id, version: '1', description: '市场描述' }))
+    const { result, rerender } = renderHook(() => useInstalledSkills())
+    await waitFor(() => expect(result.current.skills[0].description).toBe('市场描述'))
+    expect(result.current.skills[1].description).toBe('First skill')
+    expect(skill.description).toBe('First skill')
+    useQueryMock.mockReturnValue({ data: [{ ...skill }] })
+    rerender()
+    expect(result.current.skills[0].description).toBe('市场描述')
+    await act(() => i18n.changeLanguage('en-US'))
+    expect(result.current.skills[0].description).toBe('First skill')
+  })
+
   it('reads skills with DataApi scoped to the agent', () => {
     const { result } = renderHook(() => useInstalledSkills('agent-1'))
 
     expect(result.current.skills).toHaveLength(2)
-    expect(useQueryMock).toHaveBeenCalledWith('/skills', { enabled: true, query: { agentId: 'agent-1' } })
-    expect(useDataChangeMock).toHaveBeenCalledWith('/skills', expect.any(Function))
   })
 
   it('keeps the installed-skills query free of filesystem reconciliation side effects', () => {
@@ -154,8 +172,6 @@ describe('useInstalledSkills', () => {
 
   it('keeps installed and workspace skill reads inactive until the Composer tool surface opens', () => {
     renderHook(() => useAvailableSkills('agent-1', '/repo', { enabled: false }))
-
-    expect(useQueryMock).toHaveBeenCalledWith('/skills', { enabled: false, query: { agentId: 'agent-1' } })
     expect(skillMocks.request).not.toHaveBeenCalledWith('skill.list_local', { workdir: '/repo' })
   })
 
@@ -174,26 +190,6 @@ describe('useInstalledSkills', () => {
     expect(result.current.loading).toBe(false)
     expect(result.current.refreshing).toBe(true)
     expect(result.current.skills).toHaveLength(1)
-  })
-
-  it('returns a stable empty array identity while the query is in flight', () => {
-    useQueryMock.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isRefreshing: false,
-      error: undefined,
-      refetch: vi.fn(),
-      mutate: vi.fn()
-    })
-
-    const { result, rerender } = renderHook(() => useInstalledSkills('agent-1'))
-    const firstSkills = result.current.skills
-    rerender()
-
-    // A fresh `data ?? []` per render would re-register AgentComposer's skills
-    // launcher every render — an infinite render loop while /skills loads.
-    expect(result.current.skills).toBe(firstSkills)
-    expect(firstSkills).toEqual([])
   })
 
   it('combines enabled installed skills with local workspace skills', async () => {

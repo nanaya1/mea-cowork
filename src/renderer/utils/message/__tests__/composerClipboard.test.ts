@@ -8,6 +8,7 @@ import {
   createComposerRichClipboardContentFromPartGroups,
   createComposerRichClipboardContentFromParts,
   readComposerClipboardFragment,
+  readComposerClipboardFragmentFromDataTransfer,
   readComposerClipboardFragmentFromSessionCache,
   writeComposerRichClipboardContent
 } from '../composerClipboard'
@@ -53,6 +54,56 @@ function createSessionCacheTestContent() {
 }
 
 describe('composer clipboard', () => {
+  it('reads rich tokens only from the MEA Cowork clipboard format', () => {
+    const { fragment } = createSessionCacheTestContent()
+    const getData = vi.fn((type: string) => (type === COMPOSER_CLIPBOARD_FRAGMENT_MIME ? fragment : ''))
+    expect(readComposerClipboardFragmentFromDataTransfer({ getData })?.segments[0]).toMatchObject({ type: 'token' })
+  })
+
+  it('does not probe other private formats when the MEA Cowork fragment is absent', () => {
+    const { fragment } = createSessionCacheTestContent()
+    const getData = vi.fn((type: string) => (type === COMPOSER_CLIPBOARD_FRAGMENT_MIME ? '' : fragment))
+    expect(readComposerClipboardFragmentFromDataTransfer({ getData })).toBeNull()
+    expect(getData).toHaveBeenCalledExactlyOnceWith(COMPOSER_CLIPBOARD_FRAGMENT_MIME)
+  })
+
+  it('restores a Blob-only screenshot through an opaque handle until its retention deadline', () => {
+    vi.useFakeTimers()
+    try {
+      const blob = new Blob(['screenshot bytes'], { type: 'image/png' })
+      const token = {
+        id: 'file:screenshot-blob',
+        kind: 'file' as const,
+        label: 'screenshot.png',
+        payload: {
+          fileTokenSourceId: 'screenshot-blob',
+          name: 'screenshot.png',
+          type: 'image',
+          size: blob.size,
+          blob
+        }
+      }
+      const serialized = createComposerClipboardFragment([{ type: 'token', token, fallbackText: token.label }])
+      expect(serialized).not.toContain('screenshot bytes')
+      expect(serialized).not.toContain('"blob"')
+      const segment = readComposerClipboardFragment(serialized)?.segments[0]
+      expect(segment?.type).toBe('token')
+      if (segment?.type !== 'token') throw new Error('Missing screenshot token')
+      expect(segment.token.payload?.handle).toEqual(expect.any(String))
+      const restored = createComposerAttachmentFromComposerClipboardToken(segment.token)
+      expect(restored?.blob).toBe(blob)
+      expect(restored?.path).toBeUndefined()
+      expect(restored?.name).toBe('screenshot.png')
+      expect(createComposerAttachmentFromComposerClipboardToken({ ...segment.token, id: 'file:forged' })).toBeNull()
+      vi.advanceTimersByTime(30 * 60 * 1000 + 1)
+      expect(createComposerAttachmentFromComposerClipboardToken(segment.token)).toBeNull()
+      // The receiving draft keeps ownership after the clipboard handle expires.
+      expect(restored?.blob).toBe(blob)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the file path out of the private fragment while preserving a session restore handle', () => {
     const token = {
       id: 'file:source-image',
@@ -75,7 +126,7 @@ describe('composer clipboard', () => {
     const fragmentText = createComposerClipboardFragment([{ type: 'token', token, fallbackText: token.label }])
     const fragment = readComposerClipboardFragment(fragmentText)
 
-    expect(COMPOSER_CLIPBOARD_FRAGMENT_MIME).toBe('web application/x-cherry-composer-fragment+json')
+    expect(COMPOSER_CLIPBOARD_FRAGMENT_MIME).toBe('web application/x-meacowork-composer-fragment+json')
     expect(fragment?.segments).toEqual([
       {
         type: 'token',
@@ -431,7 +482,7 @@ describe('composer clipboard', () => {
 
     expect(content?.plainText).toBe('/pdf/ Ask #kb-1#docs')
     expect(content?.html).not.toContain('data-composer-token')
-    expect(content?.customFormats?.[COMPOSER_CLIPBOARD_FRAGMENT_MIME]).toBeTypeOf('string')
+    expect(Object.keys(content?.customFormats ?? {})).toEqual([COMPOSER_CLIPBOARD_FRAGMENT_MIME])
     expect(readComposerClipboardFragment(content!.customFormats![COMPOSER_CLIPBOARD_FRAGMENT_MIME])?.segments).toEqual([
       {
         type: 'token',

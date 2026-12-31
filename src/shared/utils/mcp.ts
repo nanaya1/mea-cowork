@@ -1,7 +1,13 @@
-import type { ContentBlock } from '@modelcontextprotocol/sdk/types.js'
-import { ContentBlockSchema } from '@modelcontextprotocol/sdk/types.js'
+import { ContentBlockSchema } from '@modelcontextprotocol/core'
+import type * as z from 'zod'
 
 import type { McpServer } from '@shared/data/types/mcpServer'
+
+type ContentBlock = z.infer<typeof ContentBlockSchema>
+
+export function getMcpServerType(url: string): 'streamableHttp' | 'sse' {
+  return /\/mcp\/?$/.test(url.split(/[?#]/, 1)[0]) ? 'streamableHttp' : 'sse'
+}
 
 export const BuiltinMcpServerNames = {
   flomo: 'flomo',
@@ -19,6 +25,12 @@ export const BuiltinMcpServerNames = {
   nowledgeMem: 'nowledge-mem',
   hub: 'hub'
 } as const
+
+export const LEGACY_MCP_AUTO_INSTALL_NAME = '@cherry/mcp-auto-install'
+
+export function isMcpAutoInstallName(name: string): boolean {
+  return name === BuiltinMcpServerNames.mcpAutoInstall || name === LEGACY_MCP_AUTO_INSTALL_NAME
+}
 
 export type BuiltinMcpServerName = (typeof BuiltinMcpServerNames)[keyof typeof BuiltinMcpServerNames]
 

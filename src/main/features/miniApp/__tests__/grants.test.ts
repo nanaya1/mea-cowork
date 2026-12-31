@@ -41,7 +41,7 @@ describe('grants', () => {
         kind: 'app',
         presetMiniAppId: null,
         name: 'App',
-        url: `cherry-miniapp://${APP_ID}/index.html`,
+        url: `meacowork-miniapp://${APP_ID}/index.html`,
         status: 'enabled',
         orderKey: 'a0'
       })

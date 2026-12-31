@@ -55,7 +55,7 @@ const LOCK_TIMEOUT_MS = 2000
 const LOCK_INITIAL_DELAY_MS = 20
 const LOCK_MAX_DELAY_MS = 200
 
-const MANAGED_CREDENTIAL_REF_RE = /^CHERRY_STUDIO_CODEMATE_(?:[A-F0-9]{12}|GATEWAY)_API_KEY$/i
+export const MANAGED_CREDENTIAL_REF_RE = /^(?:CHERRY_STUDIO|MEACOWORK)_CODEMATE_(?:[A-F0-9]{12}|GATEWAY)_API_KEY$/i
 
 const DIRECT_ENDPOINTS = [
   ENDPOINT_TYPE.ANTHROPIC_MESSAGES,
@@ -267,12 +267,19 @@ function updateManagedModel(document: Document, projection: DeepSeekHarnessProje
   else model.set('reasoningEfforts', reasoningEfforts)
 }
 
-function renderSettings(snapshot: FileSnapshot, projection: DeepSeekHarnessProjection): string {
+function renderSettings(snapshot: FileSnapshot, projection: DeepSeekHarnessProjection, legacyRef: string): string {
   const document = parseMappingDocument(snapshot)
   const routePath = ['llm-pi-ai', 'providers', projection.route]
+  const legacyRoute = projection.route.replace(/^meacowork-codemate-/, 'cherry-studio-codemate-')
+  const legacyPath = ['llm-pi-ai', 'providers', legacyRoute]
+  const ownsRoute = (ref: unknown) => ref === projection.credentialRef || ref === legacyRef
+  if (!document.hasIn(routePath) && ownsRoute(document.getIn([...legacyPath, 'apiKeyEnv']))) {
+    document.setIn(routePath, document.getIn(legacyPath, true))
+    document.deleteIn(legacyPath)
+  }
   if (document.hasIn(routePath)) {
     const credentialRef = document.getIn([...routePath, 'apiKeyEnv'])
-    if (credentialRef !== projection.credentialRef) {
+    if (!ownsRoute(credentialRef)) {
       throw new Error(`DeepSeek Harness route ${projection.route} is not owned by CodeMate`)
     }
   }
@@ -292,7 +299,12 @@ function renderSettings(snapshot: FileSnapshot, projection: DeepSeekHarnessProje
   return document.toString()
 }
 
-function renderCredentials(snapshot: FileSnapshot, credentialRef: string, credentialValue: string): string {
+function renderCredentials(
+  snapshot: FileSnapshot,
+  credentialRef: string,
+  credentialValue: string,
+  obsoleteRef?: string
+): string {
   const document = parseMappingDocument(snapshot)
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(credentialRef)) {
     throw new Error(`DeepSeek Harness credential reference ${JSON.stringify(credentialRef)} is invalid`)
@@ -313,8 +325,10 @@ function renderCredentials(snapshot: FileSnapshot, credentialRef: string, creden
         if (MANAGED_CREDENTIAL_REF_RE.test(key)) document.delete(key)
       }
     }
+    if (obsoleteRef) document.deleteIn(['refs', obsoleteRef])
     document.setIn(['refs', credentialRef], credentialValue)
   } else {
+    if (obsoleteRef) document.delete(obsoleteRef)
     document.setIn([credentialRef], credentialValue)
   }
   return document.toString()
@@ -375,8 +389,8 @@ export function createDeepSeekHarnessDirectIdentity(
 } {
   const hash = crypto.createHash('sha256').update(`${providerId}\0${protocol}`).digest('hex').slice(0, 12)
   return {
-    route: `cherry-studio-codemate-${hash}`,
-    credentialRef: `CHERRY_STUDIO_CODEMATE_${hash.toUpperCase()}_API_KEY`
+    route: `meacowork-codemate-${hash}`,
+    credentialRef: `MEACOWORK_CODEMATE_${hash.toUpperCase()}_API_KEY`
   }
 }
 
@@ -392,8 +406,17 @@ export async function writeDeepSeekHarnessConfig(
   try {
     const credentials = await readSnapshot(credentialsPath)
     const settings = await readSnapshot(settingsPath)
-    const writtenCredentials = renderCredentials(credentials, projection.credentialRef, projection.credentialValue)
-    const writtenSettings = renderSettings(settings, projection)
+    const legacyRef = projection.credentialRef.replace(/^MEACOWORK_CODEMATE_/, 'CHERRY_STUDIO_CODEMATE_')
+    const writtenSettings = renderSettings(settings, projection, legacyRef)
+    // Other routes may still share the old credential.
+    const obsoleteRef =
+      legacyRef !== projection.credentialRef && !writtenSettings.includes(legacyRef) ? legacyRef : undefined
+    const writtenCredentials = renderCredentials(
+      credentials,
+      projection.credentialRef,
+      projection.credentialValue,
+      obsoleteRef
+    )
 
     try {
       await atomicWriteFile(credentialsPath, writtenCredentials, { mode: FILE_MODE })

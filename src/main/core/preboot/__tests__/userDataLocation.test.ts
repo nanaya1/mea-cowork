@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -198,7 +200,9 @@ describe('getNormalizedExecutablePath', () => {
     const { getNormalizedExecutablePath } = await loadModule()
     // path.join is globally mocked to args.join('/'); path.dirname is real.
     // expect(getNormalizedExecutablePath()).toBe('/home/alice/Applications/cherry-studio.appimage')
-    expect(getNormalizedExecutablePath()).toBe('/home/alice/Applications/MEA-Cowork-Enterprise.appimage')
+    expect(getNormalizedExecutablePath()).toBe(
+      path.normalize('/home/alice/Applications/MEA-Cowork-Enterprise.appimage')
+    )
   })
 
   it('Windows non-portable: returns app.getPath("exe") verbatim', async () => {
@@ -220,7 +224,9 @@ describe('getNormalizedExecutablePath', () => {
     const { getNormalizedExecutablePath } = await loadModule()
     // path.join is globally mocked to args.join('/').
     // expect(getNormalizedExecutablePath()).toBe('D:\\PortableApps\\CherryStudio/cherry-studio-portable.exe')
-    expect(getNormalizedExecutablePath()).toBe('D:\\PortableApps\\CherryStudio/MEA-Cowork-Enterprise-portable.exe')
+    expect(getNormalizedExecutablePath()).toBe(
+      path.normalize('D:\\PortableApps\\CherryStudio/MEA-Cowork-Enterprise-portable.exe')
+    )
   })
 })
 
@@ -323,8 +329,10 @@ describe('resolveUserDataLocation', () => {
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
 
-      expect(mkdirSync).toHaveBeenCalledWith('/private/tmp/cherry-profile/userData', { recursive: true })
-      expect(setPathMock).toHaveBeenCalledWith('userData', '/private/tmp/cherry-profile/userData')
+      expect(mkdirSync).toHaveBeenCalledWith(path.normalize('/private/tmp/cherry-profile/userData'), {
+        recursive: true
+      })
+      expect(setPathMock).toHaveBeenCalledWith('userData', path.normalize('/private/tmp/cherry-profile/userData'))
       expect(setPathMock).toHaveBeenCalledTimes(1)
       expect(bootConfigGetMock).not.toHaveBeenCalled()
     })
@@ -409,7 +417,7 @@ describe('resolveUserDataLocation', () => {
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).toHaveBeenCalledWith('userData', 'D:\\PortableApps\\CherryStudio/data')
+      expect(setPathMock).toHaveBeenCalledWith('userData', path.normalize('D:\\PortableApps\\CherryStudio/data'))
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
@@ -430,7 +438,7 @@ describe('resolveUserDataLocation', () => {
       // Key matches the *normalized* path, not raw exe.
       stubBootConfig({
         'app.user_data_path': {
-          '/home/alice/Apps/cherry-studio.appimage': '/home/alice/cherry-data'
+          [path.normalize('/home/alice/Apps/cherry-studio.appimage')]: '/home/alice/cherry-data'
         }
       })
       stubFs({ existsSyncImpl: () => true, accessSyncImpl: () => undefined })
@@ -445,7 +453,7 @@ describe('resolveUserDataLocation', () => {
       stubElectron({ exePath: 'D:\\PortableApps\\CherryStudio\\Cherry Studio.exe' })
       stubBootConfig({
         'app.user_data_path': {
-          'D:\\PortableApps\\CherryStudio/cherry-studio-portable.exe': 'D:\\Data\\Cherry'
+          [path.normalize('D:\\PortableApps\\CherryStudio/cherry-studio-portable.exe')]: 'D:\\Data\\Cherry'
         }
       })
       stubFs({ existsSyncImpl: () => true, accessSyncImpl: () => undefined })

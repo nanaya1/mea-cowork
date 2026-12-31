@@ -12,6 +12,7 @@ import { DEFAULT_CONTEXT_SETTINGS, MIN_TRUNCATE_THRESHOLD } from '../../../src/s
 import { McpServerInstallSourceSchema, McpServerTypeSchema } from '../../../src/shared/data/types/mcpServer'
 import { CodeCli } from '../../../src/shared/types/codeCli'
 import { COMMAND_DEFINITIONS } from '../../../src/shared/utils/command/definitions'
+import { ENABLE_CHERRY_OFFICIAL_SERVICES } from '../../../src/shared/utils/constants'
 import { knowledgeFileProcessingExts, knowledgeSupportedFileExts } from '../../../src/shared/utils/file/fileExtensions'
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..', '..')
@@ -107,10 +108,13 @@ function readPackageMetadata(): ProductManifest['package'] {
 
 function readProviders(): ProductManifest['providers'] {
   const { version, providers } = JSON.parse(fs.readFileSync(PROVIDERS_FILE, 'utf-8')) as ProviderRegistryFile
+  const entries = providers
+    .filter(({ id }) => ENABLE_CHERRY_OFFICIAL_SERVICES || id !== 'cherryin')
+    .map(({ id, name }) => ({ id, name }))
   return {
     version,
-    count: providers.length,
-    entries: providers.map(({ id, name }) => ({ id, name }))
+    count: entries.length,
+    entries
   }
 }
 
@@ -252,7 +256,7 @@ export function generateProductManifest(): ProductManifest {
     package: readPackageMetadata(),
     routes: {
       primary: primaryRoutes,
-      all: readAllRoutes()
+      all: readAllRoutes().filter((route) => route !== '/settings/device-connections')
     },
     commands: JSON.parse(JSON.stringify(COMMAND_DEFINITIONS)) as ProductManifest['commands'],
     providers: readProviders(),

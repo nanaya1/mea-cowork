@@ -69,6 +69,8 @@ describe('clearCliConfig', () => {
   it('codex: strips cherry provider + model + goals + auth key, keeps user entries', async () => {
     existing['/resolved~/.codex/config.toml'] = [
       'model = "gpt-5"',
+      'model_context_window = 1000000',
+      'model_auto_compact_token_limit = 900000',
       'model_provider = "cherry-deepseek"',
       'approval_policy = "never"',
       'sandbox_mode = "danger-full-access"',
@@ -98,6 +100,8 @@ describe('clearCliConfig', () => {
 
     await clearCliConfig({ cliTool: CodeCli.OPENAI_CODEX })
 
+    expect(parseToml(writes['/resolved~/.codex/config.toml'])).not.toHaveProperty('model_context_window')
+    expect(parseToml(writes['/resolved~/.codex/config.toml'])).not.toHaveProperty('model_auto_compact_token_limit')
     expect(parseToml(writes['/resolved~/.codex/config.toml'])).toEqual({
       user_key: 'keep',
       model_providers: { userprov: { base_url: 'https://user.example' } },
@@ -168,7 +172,7 @@ describe('clearCliConfig', () => {
     existing['/resolved~/.config/opencode/opencode.json'] = JSON.stringify({
       $schema: 'https://opencode.ai/config.json',
       model: 'cherry-deepseek/deepseek-chat',
-      provider: { 'cherry-deepseek': { npm: 'x' }, userprov: { npm: 'y' } },
+      provider: { 'meacowork-old': { npm: 'z' }, 'cherry-deepseek': { npm: 'x' }, userprov: { npm: 'y' } },
       autoCompact: true,
       compaction: { auto: true, prune: false, reserved: 10000 },
       maxTurns: 30,

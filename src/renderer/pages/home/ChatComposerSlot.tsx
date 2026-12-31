@@ -71,6 +71,7 @@ function ChatComposerSlot({
         resolvedContext={assistantContext}
         resolvedProviders={providers}
         externalContextControls
+        modelControlInSendAccessory
         compactWhenSingleLine={compactWhenSingleLine}
         onConversationControlsChange={onConversationControlsChange}
       />
@@ -89,6 +90,7 @@ function ChatComposerSlot({
         resolvedContext={assistantContext}
         resolvedProviders={providers}
         externalContextControls
+        modelControlInSendAccessory
         compactWhenSingleLine={compactWhenSingleLine}
         onConversationControlsChange={onConversationControlsChange}
       />

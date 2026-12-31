@@ -27,7 +27,7 @@ function assertVectorStoreReadyBase(base: KnowledgeBase): asserts base is Comple
 
 /**
  * Owns the per-base {@link KnowledgeIndexStore} instances (each backed by that
- * base's `.cherry/index.sqlite`), caching one per base id and closing them on
+ * base's `.meacowork/index.sqlite`), caching one per base id and closing them on
  * shutdown. The cache key is the base id alone: store-shaping config (embedding
  * model / dimensions) is immutable for an existing base — to change it, callers
  * migrate into a new base rather than mutating in place.
@@ -121,7 +121,7 @@ export class KnowledgeVectorStoreService extends BaseService {
     // index.sqlite handle would later block deleting the base dir on Windows). Keeping this fully
     // synchronous (the factory and the probe are sync) preserves the single-flight open invariant
     // getIndexStore relies on: no `await` runs between its cache-miss and cache-set.
-    return createKnowledgeIndexStoreAtPath(getKnowledgeVectorStoreFilePathSync(base.id), {
+    return createKnowledgeIndexStoreAtPath(getKnowledgeVectorStoreFilePathSync(base.id, 'open'), {
       baseId: base.id,
       afterOpen: (store) => this.reportInvisibleIndexContents(store, base.id)
     })

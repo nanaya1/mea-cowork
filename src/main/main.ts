@@ -30,9 +30,9 @@ import { createProfileBootstrapWindow, setProfileLaunchContext, type ProfileLaun
 import { startBusinessRuntime } from '@main/core/profiles/businessStartup'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
 import { runDataRootRelocation } from '@main/services/dataRootRelocation'
-import { CHERRY_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
+import { initSentry } from '@main/services/errorReporting'
+import { MEACOWORK_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
 import { runProfileDataResetPreboot } from '@main/services/profileDataReset'
-import { initSentry } from '@main/services/sentry'
 
 const profileIsolationEnabled = shouldUseProfileIsolation()
 let profileLaunchContext: ProfileLaunchContext | undefined
@@ -45,7 +45,7 @@ resolveUserDataLocation()
 requireSingleInstance()
 // Privileged schemes must be declared before the app is ready, and only ONCE per
 // process — startApp() itself awaits app.whenReady(), so this cannot move in there.
-protocol.registerSchemesAsPrivileged([CHERRY_MEDIA_SCHEME_DECLARATION, MINI_APP_SCHEME_DECLARATION])
+protocol.registerSchemesAsPrivileged([MEACOWORK_MEDIA_SCHEME_DECLARATION, MINI_APP_SCHEME_DECLARATION])
 // Legacy path-registry freeze retained for launches outside profile isolation.
 if (!profileIsolationEnabled) application.initPathRegistry()
 

@@ -1,33 +1,41 @@
 /**
- * Claude Code subprocess environment: env-var assembly (model pins, config dir, proxy, user
+ * Claude Code subprocess environment: env-var assembly (config dir, proxy, user
  * overrides with a blocked list, external-CLI login handling) plus the token-budget math that
  * derives the auto-compact window and per-request output cap from the model catalog.
  */
 
-import { createRequire } from 'node:module'
 import path from 'node:path'
 
+import { app } from 'electron'
+
 import { application } from '@application'
-import { modelService } from '@data/services/ModelService'
 import { loggerService } from '@logger'
 import { isLinux, isMac, isWin } from '@main/core/platform'
 import {
   type Environment,
-  hasStaleCherryProxyMarkers,
+  hasStaleMeaCoworkProxyMarkers,
   mergeAgentLoopbackProxyBypass,
-  stripInheritedCherryProxyMarkers
+  stripInheritedMeaCoworkProxyMarkers
 } from '@main/services/proxy/agentProxyEnvironment'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
-import { toAsarUnpackedPath } from '@main/utils/asar'
 import { getBinaryPath } from '@main/utils/binaryResolver'
 import { autoDiscoverGitBash } from '@main/utils/commandResolver'
 import { getShellEnv, refreshShellEnv } from '@main/utils/shellEnv'
 import type { AgentEntity } from '@shared/data/api/schemas/agents'
-import { parseUniqueModelId } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { isExternalCliProvider } from '@shared/utils/provider'
 
 const logger = loggerService.withContext('ClaudeCodeEnvironment')
+
+export class ClaudeCodeSessionBusUnavailableError extends Error {
+  readonly i18nKey = 'claude_code_session_bus_missing'
+  readonly detailI18nKey = 'claude_code_session_bus_missing_detail'
+
+  constructor() {
+    super('Claude Code requires an active Linux session bus')
+    this.name = 'ClaudeCodeSessionBusUnavailableError'
+  }
+}
 
 const MIN_AUTO_COMPACT_WINDOW = 100_000
 const MAX_AUTO_COMPACT_WINDOW = 1_000_000
@@ -59,7 +67,6 @@ const DEFAULT_REQUESTED_OUTPUT_TOKENS = 32_000
  * agents on small windows start compacting too eagerly to make progress.
  */
 export const AUTO_COMPACT_TRIGGER_PCT = 80
-const require_ = createRequire(import.meta.url)
 
 // Providers bill `input + max_tokens` against the context limit, so history can only occupy
 // `contextWindow - requestedOutput`; the floor over-promises models whose real budget is smaller.
@@ -104,36 +111,19 @@ export function resolveRequestedOutputTokens(
 }
 
 export function resolveClaudeExecutablePath(): string {
-  const sdkRequire = createRequire(require_.resolve('@anthropic-ai/claude-agent-sdk'))
-  const extension = isWin ? '.exe' : ''
-  const nativePackages = isLinux
-    ? [
-        `@anthropic-ai/claude-agent-sdk-linux-${process.arch}-musl`,
-        `@anthropic-ai/claude-agent-sdk-linux-${process.arch}`
-      ]
-    : [`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`]
-
-  for (const packageName of nativePackages) {
-    try {
-      return toAsarUnpackedPath(sdkRequire.resolve(`${packageName}/claude${extension}`))
-    } catch {
-      // Optional native packages are platform-specific; try the next candidate.
-    }
-  }
-
-  throw new Error(
-    `Claude Code native binary not found for ${process.platform}-${process.arch}. Reinstall @anthropic-ai/claude-agent-sdk with optional dependencies.`
-  )
+  return application.get('ClaudeCodeBinaryService').requireExecutable()
 }
 
 export async function getClaudeCodeLoginShellEnvironment(
   currentProxyEnvironment: Environment
 ): Promise<Record<string, string | undefined>> {
   let loginShellEnv = await getShellEnv()
-  if (hasStaleCherryProxyMarkers(loginShellEnv, currentProxyEnvironment)) {
+  if (hasStaleMeaCoworkProxyMarkers(loginShellEnv, currentProxyEnvironment)) {
     loginShellEnv = await refreshShellEnv()
   }
-  const env = stripInheritedCherryProxyMarkers(loginShellEnv)
+  const env = stripInheritedMeaCoworkProxyMarkers(loginShellEnv)
+  delete env.CHERRY_STUDIO_BUN_PATH
+  delete env.CHERRY_STUDIO_SKILLS_DIR
   // A login shell can drop the desktop-session bus inherited by packaged Electron.
   if (isLinux && process.env.DBUS_SESSION_BUS_ADDRESS) {
     env.DBUS_SESSION_BUS_ADDRESS = process.env.DBUS_SESSION_BUS_ADDRESS
@@ -153,29 +143,6 @@ export async function buildEnvironment(
   // API key and base URL are injected by the agent-session runtime query builder.
   // This function only builds agent-specific env vars.
 
-  // agent.model is UniqueModelId ("providerId::modelId"). DB lookup for
-  // apiModelId, fall back to raw if missing.
-  if (!agent.model) {
-    throw new Error(`buildEnvironment: agent ${agent.id} has no model`)
-  }
-  const { providerId, modelId: rawModelId } = parseUniqueModelId(agent.model)
-  const { providerId: sonnetProviderId, modelId: sonnetModelId } = parseUniqueModelId(agent?.planModel ?? agent.model)
-  const { providerId: haikuProviderId, modelId: haikuModelId } = parseUniqueModelId(agent?.smallModel ?? agent.model)
-  // Resolve each model id independently: one model missing from the table must not force the others
-  // to fall back, and each falls back to its OWN raw id (not the main model's). Common for
-  // agent-specific models that aren't in the model table.
-  const resolveApiModelId = (providerKey: string, modelKey: string): string => {
-    try {
-      const model = modelService.getByKey(providerKey, modelKey)
-      return model.apiModelId ?? modelKey
-    } catch {
-      return modelKey
-    }
-  }
-  const apiModelId = resolveApiModelId(providerId, rawModelId)
-  const sonnetApiModelId = resolveApiModelId(sonnetProviderId, sonnetModelId)
-  const haikuApiModelId = resolveApiModelId(haikuProviderId, haikuModelId)
-
   const env: Record<string, string | undefined> = {
     ...loginShellEnv,
     ...proxyEnvironment,
@@ -184,23 +151,25 @@ export async function buildEnvironment(
     // Umbrella opt-out (telemetry, error reporting, autoupdater, /bug). Not blocked below, so an
     // agent env_var of '' re-enables it. https://code.claude.com/docs/en/env-vars
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    // ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL are injected by the runtime query builder,
-    // not duplicated here.
-    ANTHROPIC_MODEL: apiModelId,
-    ANTHROPIC_DEFAULT_OPUS_MODEL: apiModelId,
-    ANTHROPIC_DEFAULT_SONNET_MODEL: sonnetApiModelId,
-    ANTHROPIC_DEFAULT_HAIKU_MODEL: haikuApiModelId,
+    // On by default since SDK 0.3.284: a mid-conversation system turn per tool batch, which
+    // kills the prefix cache on endpoints that hoist system messages. Not blocked below.
+    CLAUDE_CODE_TOTAL_TOKENS_REMINDER: 'off',
     ELECTRON_RUN_AS_NODE: '1',
     ELECTRON_NO_ATTACH_CONSOLE: '1',
     CLAUDE_CONFIG_DIR: application.getPath('feature.agents.claude.root'),
     ENABLE_TOOL_SEARCH: 'auto',
     CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: '1',
     // The stream adapter's background-work release waits for `session_state_changed: idle`
-    // (streamAdapter.ts), which the CLI only emits when this flag is set.
+    // (ClaudeRuntimeState.ts), which the CLI only emits when this flag is set.
     CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1',
     CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT: '1',
-    CHERRY_STUDIO_BUN_PATH: bunPath,
-    CHERRY_STUDIO_SKILLS_DIR: application.getPath('feature.agents.skills'),
+    MEACOWORK_BUN_PATH: bunPath,
+    MEACOWORK_SKILLS_DIR: application.getPath('feature.agents.skills'),
+    // Identify MEA Cowork in the agent CLI's User-Agent (appends
+    // `client-app/meacowork/<version>`) so gateways and analytics can
+    // distinguish agent-mode traffic from a standalone Claude Code CLI.
+    // Documented in the Agent SDK `Options.env` JSDoc.
+    CLAUDE_AGENT_SDK_CLIENT_APP: `meacowork/${app.getVersion()}`,
     ...(customGitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: customGitBashPath } : {})
   }
 
@@ -222,10 +191,15 @@ export async function buildEnvironment(
       'CLAUDE_CODE_USE_VERTEX',
       'CLAUDE_CODE_GIT_BASH_PATH',
       'ENABLE_TOOL_SEARCH',
+      'MEACOWORK_NODE_PROXY_RULES',
+      'MEACOWORK_NODE_PROXY_BYPASS_RULES',
+      'MEACOWORK_BUN_PATH',
+      'MEACOWORK_SKILLS_DIR',
       'CHERRY_STUDIO_NODE_PROXY_RULES',
       'CHERRY_STUDIO_NODE_PROXY_BYPASS_RULES',
       'CHERRY_STUDIO_BUN_PATH',
       'CHERRY_STUDIO_SKILLS_DIR',
+      'CLAUDE_AGENT_SDK_CLIENT_APP',
       'NODE_OPTIONS',
       '__PROTO__',
       'CONSTRUCTOR',
@@ -249,10 +223,10 @@ export async function buildEnvironment(
   // Authorization / x-api-key), and a directly-supplied OAuth token. The
   // warm-query builder already skips injecting the API key for this provider.
   // The Agent SDK only falls through to macOS Keychain lookup when CLAUDE_CONFIG_DIR
-  // is absent; Cherry's isolated agent config dir would otherwise mask a valid
+  // is absent; MEA Cowork's isolated agent config dir would otherwise mask a valid
   // CLI login. Elsewhere credentials live in <CLAUDE_CONFIG_DIR>/.credentials.json,
   // so point at the user's real config dir (their shell's CLAUDE_CONFIG_DIR, or
-  // ~/.claude) rather than Cherry's relocated agent config.
+  // ~/.claude) rather than MEA Cowork's relocated agent config.
   if (isExternalCliProvider(provider)) {
     delete env.ANTHROPIC_API_KEY
     delete env.ANTHROPIC_AUTH_TOKEN
@@ -264,6 +238,10 @@ export async function buildEnvironment(
     } else {
       env.CLAUDE_CONFIG_DIR = loginShellEnv.CLAUDE_CONFIG_DIR || path.join(application.getPath('sys.home'), '.claude')
     }
+  }
+
+  if (isLinux && !env.DBUS_SESSION_BUS_ADDRESS?.trim()) {
+    throw new ClaudeCodeSessionBusUnavailableError()
   }
 
   return mergeAgentLoopbackProxyBypass(env)

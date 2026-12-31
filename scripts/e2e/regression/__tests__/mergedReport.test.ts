@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import type { JSONReport } from '@playwright/test/reporter'
 
 it('merges phase blobs without losing platform identity, failures, or attachments', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'cherry-merged-report-'))
+  const directory = mkdtempSync(join(tmpdir(), 'meacowork-merged-report-'))
   const require = createRequire(import.meta.url)
   const cli = require.resolve('@playwright/test/cli')
   const config = join(directory, 'playwright.config.ts')
@@ -16,7 +16,7 @@ it('merges phase blobs without losing platform identity, failures, or attachment
   const json = join(directory, 'merged.json')
   const env = {
     ...process.env,
-    CHERRY_TEST_RUN_DIR: directory,
+    MEACOWORK_TEST_RUN_DIR: directory,
     PLAYWRIGHT_HTML_OUTPUT_DIR: html,
     PLAYWRIGHT_HTML_OPEN: 'never',
     PLAYWRIGHT_JSON_OUTPUT_FILE: json

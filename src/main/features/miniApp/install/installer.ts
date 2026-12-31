@@ -23,6 +23,8 @@ import {
   declaredGrantKeys,
   declaredGrants,
   MINI_APP_BUILTIN_ID_PREFIX,
+  MINI_APP_LEGACY_BUILTIN_ID_PREFIX,
+  MINI_APP_LEGACY_OFFICIAL_ID_PREFIX,
   MINI_APP_OFFICIAL_ID_PREFIX,
   MINI_APP_OFFICIAL_ORIGINS,
   MINI_APP_SCHEME,
@@ -138,10 +140,13 @@ export function assertOfficialNamespace(
   sourceOriginCn: string | undefined
 ): void {
   if (source === 'builtin') {
-    if (!appId.startsWith(MINI_APP_BUILTIN_ID_PREFIX)) {
+    if (!appId.startsWith(MINI_APP_BUILTIN_ID_PREFIX) && !appId.startsWith(MINI_APP_LEGACY_BUILTIN_ID_PREFIX)) {
       throw new Error(`A builtin mini app must live under "${MINI_APP_BUILTIN_ID_PREFIX}", got "${appId}"`)
     }
     return
+  }
+  if (appId.startsWith(MINI_APP_LEGACY_OFFICIAL_ID_PREFIX)) {
+    throw new Error(`"${MINI_APP_LEGACY_OFFICIAL_ID_PREFIX}*" is reserved for legacy builtins`)
   }
   if (!appId.startsWith(MINI_APP_OFFICIAL_ID_PREFIX)) return
   /*
@@ -153,9 +158,7 @@ export function assertOfficialNamespace(
   const official =
     source === 'url' &&
     sourceOrigin !== undefined &&
-    [sourceOrigin, sourceOriginCn].every(
-      (origin) => origin === undefined || MINI_APP_OFFICIAL_ORIGINS.includes(origin as never)
-    )
+    [sourceOrigin, sourceOriginCn].every((origin) => origin === undefined || MINI_APP_OFFICIAL_ORIGINS.includes(origin))
   if (!official) {
     throw new Error(`"${MINI_APP_OFFICIAL_ID_PREFIX}*" is a reserved namespace and this package cannot claim it`)
   }

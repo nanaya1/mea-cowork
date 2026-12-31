@@ -10,7 +10,6 @@ import { and, asc, eq, inArray, type SQLWrapper } from 'drizzle-orm'
 import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
-import { notifyDataApiDataChange } from '@data/dataApiDataChange'
 import { appStateTable } from '@data/db/schemas/appState'
 import { providerLogoFileRefTable } from '@data/db/schemas/fileRelations'
 import { userModelTable } from '@data/db/schemas/userModel'
@@ -20,6 +19,7 @@ import { type SqliteErrorHandlers, withSqliteErrors } from '@data/db/sqliteError
 import type { DbType } from '@data/db/types'
 import { isMigratedFromV1 } from '@data/migration/v1MigrationOrigin'
 import { getDataService, registerDataService } from '@data/services/dataServiceRegistry'
+import { notifyModelsDeleted, selectSessionsUsingModelsTx } from '@data/services/modelDeletionEffects'
 import { pinService } from '@data/services/PinService'
 import type { ProviderDisplayMetadata, ReasoningProviderContext } from '@data/services/ProviderRegistryService'
 import { applyMoves, insertManyWithOrderKey, insertWithOrderKey } from '@data/services/utils/orderKey'
@@ -34,7 +34,6 @@ import { getAppEdition } from '@main/utils/appEdition'
 import { DataApiError, DataApiErrorFactory, ErrorCode } from '@shared/data/api/errors'
 import type { OrderBatchRequest, OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import type { CreateProviderDto, ListProvidersQuery, UpdateProviderDto } from '@shared/data/api/schemas/providers'
-import { isManagedCherryProviderId } from '@shared/data/presets/cherryai'
 import { XUELANG_PROVIDER_ID } from '@shared/data/presets/xuelang'
 import type { EndpointType } from '@shared/data/types/model'
 import type {
@@ -46,7 +45,13 @@ import type {
   ProviderSettings
 } from '@shared/data/types/provider'
 import { DEFAULT_PROVIDER_SETTINGS } from '@shared/data/types/provider'
+import { ProviderBillingSchema } from '@shared/data/types/providerBilling'
 import { maskApiKey } from '@shared/utils/api'
+import {
+  isBlockedCherryProvider,
+  isBlockedCherryServiceUrl,
+  MODEL_SERVICE_DISABLED_MESSAGE
+} from '@shared/utils/cherryServiceUrl'
 import { resolveEndpointDialect } from '@shared/utils/provider'
 
 import { isRetiredProvider } from '../retiredProviders'
@@ -93,30 +98,30 @@ function applyJsonMergePatch(target: unknown, patch: unknown): unknown {
 type NewUserProviderInput = Omit<InsertUserProviderRow, 'orderKey'>
 export type ProviderIdentity = Pick<UserProviderRow, 'providerId' | 'presetProviderId'>
 
-function isProviderAvailableInCurrentEdition(provider: Pick<Provider, 'availableInEditions'>): boolean {
+function isProviderAvailableInCurrentEdition(
+  provider: Pick<Provider, 'availableInEditions'>,
+  db?: Pick<DbType, 'select'>
+): boolean {
   const availableInEditions = provider.availableInEditions
-  return isMigratedFromV1() || !availableInEditions || availableInEditions.includes(getAppEdition())
+  return isMigratedFromV1(db) || !availableInEditions || availableInEditions.includes(getAppEdition())
 }
 
-function getAvailableProviderMetadata(row: ProviderIdentity): ProviderDisplayMetadata | null {
+function getAvailableProviderMetadata(
+  row: ProviderIdentity,
+  db?: Pick<DbType, 'select'>
+): ProviderDisplayMetadata | null {
   if (isRetiredProvider(row.providerId, row.presetProviderId)) return null
 
   const metadata = getDataService('ProviderRegistryService').getProviderDisplayMetadata(
     row.providerId,
     row.presetProviderId
   )
-  return isProviderAvailableInCurrentEdition(metadata) ? metadata : null
+  return isProviderAvailableInCurrentEdition(metadata, db) ? metadata : null
 }
 
-/**
- * Edition availability of a persisted provider, decided from the identity columns
- * alone: static registry metadata, the build-time edition, and the preboot v1-origin
- * flag. Callers that already hold `providerId` / `presetProviderId` — anything reading
- * inside someone else's transaction — must use this instead of a service method that
- * opens its own connection.
- */
-export function isProviderIdentityAvailable(row: ProviderIdentity): boolean {
-  return getAvailableProviderMetadata(row) !== null
+/** Edition availability from provider metadata, the build edition, and persisted v1 migration origin. */
+export function isProviderIdentityAvailable(row: ProviderIdentity, db?: Pick<DbType, 'select'>): boolean {
+  return getAvailableProviderMetadata(row, db) !== null
 }
 
 function rowToReasoningProviderContext(
@@ -176,7 +181,7 @@ function maskApiKeyForSnapshot(key: string): string {
 }
 
 function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProviderDto): void {
-  if (!isManagedCherryProviderId(providerId) || Object.keys(dto).length === 0) {
+  if (!isBlockedCherryProvider(providerId) || Object.keys(dto).length === 0) {
     return
   }
 
@@ -184,7 +189,7 @@ function assertManagedProviderPatchAllowed(providerId: string, dto: UpdateProvid
 }
 
 function assertManagedProviderMutationAllowed(providerId: string, operation: string): void {
-  if (!isManagedCherryProviderId(providerId)) {
+  if (!isBlockedCherryProvider(providerId)) {
     return
   }
 
@@ -282,6 +287,9 @@ function projectEndpointConfigOverrides(
   const result: Partial<Record<EndpointType, StoredEndpointConfigOverride>> = {}
   for (const [key, config] of Object.entries(configs)) {
     if (!config) continue
+    if (config.baseUrl && isBlockedCherryServiceUrl(config.baseUrl)) {
+      throw DataApiErrorFactory.invalidOperation('save provider endpoint', MODEL_SERVICE_DISABLED_MESSAGE)
+    }
     const ep = key as EndpointType
     const presetConfig = presetConfigs?.[ep]
     const override: StoredEndpointConfigOverride = {}
@@ -443,7 +451,7 @@ class ProviderService {
       .where(ids ? inArray(userProviderTable.providerId, ids) : undefined)
       .all()
 
-    return new Set(rows.filter(isProviderIdentityAvailable).map((row) => row.providerId))
+    return new Set(rows.filter((row) => isProviderIdentityAvailable(row)).map((row) => row.providerId))
   }
 
   /** Resolve provider registry contexts inside a caller-owned database transaction. */
@@ -466,7 +474,7 @@ class ProviderService {
       .all()
     const contexts = new Map<string, ReasoningProviderContext>()
     for (const row of rows) {
-      const metadata = getAvailableProviderMetadata(row)
+      const metadata = getAvailableProviderMetadata(row, tx)
       if (metadata) contexts.set(row.providerId, rowToReasoningProviderContext(row, metadata))
     }
     return contexts
@@ -522,6 +530,10 @@ class ProviderService {
    * Create a new provider
    */
   create(dto: CreateProviderDto): Provider {
+    if (dto.providerSettings?.billing) ProviderBillingSchema.parse(dto.providerSettings.billing)
+    if (isBlockedCherryProvider(dto.providerId, dto.presetProviderId)) {
+      throw DataApiErrorFactory.invalidOperation('create provider', MODEL_SERVICE_DISABLED_MESSAGE)
+    }
     if (isRetiredProvider(dto.providerId, dto.presetProviderId)) {
       throw DataApiErrorFactory.invalidOperation(`create provider ${dto.providerId}`, 'provider is retired')
     }
@@ -608,6 +620,9 @@ class ProviderService {
         .all()
 
       assertProviderAvailable(current, providerId)
+      if (isBlockedCherryProvider(providerId, current.presetProviderId)) {
+        throw DataApiErrorFactory.invalidOperation('update provider', MODEL_SERVICE_DISABLED_MESSAGE)
+      }
 
       const updates: Partial<InsertUserProviderRow> = {}
 
@@ -644,6 +659,7 @@ class ProviderService {
           current.providerSettings,
           dto.providerSettings
         ) as Partial<ProviderSettings>
+        if (updates.providerSettings?.billing) ProviderBillingSchema.parse(updates.providerSettings.billing)
       }
 
       if (dto.isEnabled !== undefined) updates.isEnabled = dto.isEnabled
@@ -1032,7 +1048,9 @@ class ProviderService {
   delete(providerId: string): void {
     assertManagedProviderMutationAllowed(providerId, `delete provider ${providerId}`)
 
-    const deletedModelIds = application.get('DbService').withWriteTx((tx) => {
+    const providerModelIds: string[] = []
+    let affectedSessionIds: string[] = []
+    const deletedModelCount = application.get('DbService').withWriteTx((tx) => {
       const [provider] = tx
         .select({
           providerId: userProviderTable.providerId,
@@ -1063,11 +1081,15 @@ class ProviderService {
         .where(eq(userModelTable.providerId, providerId))
         .all()
 
+      providerModelIds.push(...models.map((model) => model.id))
       pinService.purgeForEntitiesTx(
         tx,
         'model',
         models.map((model) => model.id)
       )
+      // Read affected session overrides before the provider-row delete: the FK
+      // cascade clears agent_session.model (via user_model) inside this same tx.
+      affectedSessionIds = selectSessionsUsingModelsTx(tx, providerModelIds)
 
       // DB-only: drop the logo slot's ref (the file is preserved per the
       // file layer's policy). The FK cascade would also clear it on row delete;
@@ -1084,13 +1106,11 @@ class ProviderService {
         throw DataApiErrorFactory.notFound('Provider', providerId)
       }
 
-      return models.map(({ id }) => id)
+      return models.length
     })
 
-    if (deletedModelIds.length > 0) {
-      pinService.notifyPurged()
-      notifyDataApiDataChange([{ endpoint: '/models', kind: 'membership', entityIds: deletedModelIds }])
-    }
+    if (deletedModelCount > 0) pinService.notifyPurged()
+    notifyModelsDeleted(providerModelIds, affectedSessionIds)
 
     logger.info('Deleted provider', { providerId })
   }

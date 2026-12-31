@@ -8,7 +8,13 @@ import type {
   CodeCliId,
   CodeCliToolState
 } from '@shared/data/preference/preferenceTypes'
-import { CLI_OWN_LOGIN_PROVIDER_ID, CodeCli, isApiGatewayProviderId } from '@shared/types/codeCli'
+import {
+  CLI_API_GATEWAY_PROVIDER_ID,
+  CLI_OWN_LOGIN_PROVIDER_ID,
+  CodeCli,
+  isApiGatewayProviderId
+} from '@shared/types/codeCli'
+import { Sequencer } from '@shared/utils/async'
 
 const logger = loggerService.withContext('useCodeCli')
 
@@ -16,6 +22,32 @@ const PREFERENCE_KEY = 'feature.code_cli.configs'
 const DEFAULT_TOOL = CodeCli.CLAUDE_CODE
 
 const EMPTY_TOOL_STATE: CodeCliToolState = { providers: {}, current: null }
+
+const LEGACY_PROVIDER_IDS = [
+  ['cherry:cli-own-login', CLI_OWN_LOGIN_PROVIDER_ID],
+  ['cherry:api-gateway', CLI_API_GATEWAY_PROVIDER_ID]
+] as const
+
+// Normalize all tools before selection. The next ordinary preference write persists the migration.
+function normalizeVirtualProviders(configs: CodeCliConfigs): CodeCliConfigs {
+  let result = configs
+  for (const tool of Object.keys(configs) as CodeCliId[]) {
+    const state = configs[tool]
+    if (!state) continue
+    for (const [legacy, id] of LEGACY_PROVIDER_IDS) {
+      if (state.current !== legacy && !Object.hasOwn(state.providers, legacy)) continue
+      if (result === configs) result = { ...configs }
+      const next = result[tool] === state ? { ...state, providers: { ...state.providers } } : result[tool]!
+      if (next.current === legacy) next.current = id
+      if (Object.hasOwn(next.providers, legacy)) {
+        next.providers[id] ??= next.providers[legacy]
+        delete next.providers[legacy]
+      }
+      result[tool] = next
+    }
+  }
+  return result
+}
 
 function getToolState(toolId: CodeCliId, configs: CodeCliConfigs): CodeCliToolState {
   const state = configs[toolId] ?? EMPTY_TOOL_STATE
@@ -32,14 +64,15 @@ function getToolState(toolId: CodeCliId, configs: CodeCliConfigs): CodeCliToolSt
 }
 
 export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (tool: CodeCli) => void) => {
-  const [configs, setConfigs] = usePreference(PREFERENCE_KEY)
+  const [storedConfigs, setConfigs] = usePreference(PREFERENCE_KEY)
+  const configs = useMemo(() => normalizeVirtualProviders(storedConfigs), [storedConfigs])
 
   // Mirror configs in a ref so sequential writes read the freshest value.
   // A write queue serialises patchToolState calls so two concurrent writes
   // never clobber each other (setConfigs takes a plain value, not an updater).
   const configsRef = useRef(configs)
   configsRef.current = configs
-  const writeQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const writeQueueRef = useRef(new Sequencer())
 
   const [selectedCliTool, setSelectedCliTool] = useState<CodeCli>(initialTool)
 
@@ -66,15 +99,13 @@ export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (
 
   const patchToolState = useCallback(
     (toolId: CodeCliId, patch: (prev: CodeCliToolState) => CodeCliToolState): Promise<void> => {
-      const task = writeQueueRef.current.then(async () => {
+      return writeQueueRef.current.queue(async () => {
         const latest = configsRef.current
         const prev = getToolState(toolId, latest)
         const next = { ...latest, [toolId]: patch(prev) }
         configsRef.current = next
         await setConfigs(next)
       })
-      writeQueueRef.current = task.catch(() => {})
-      return task
     },
     [setConfigs]
   )
@@ -137,7 +168,7 @@ export const useCodeCli = (initialTool: CodeCli = DEFAULT_TOOL, onToolChange?: (
           const id = orderedIds[i]
           const existing = nextProviders[id]
           if (!existing) {
-            // The virtual own-login / Cherry-gateway entries have no real config; persist a
+            // The virtual own-login / API-gateway entries have no real config; persist a
             // placeholder so their drag position sticks. Real unconfigured providers are still
             // skipped (no empty configs).
             if (id === CLI_OWN_LOGIN_PROVIDER_ID || isApiGatewayProviderId(id)) {

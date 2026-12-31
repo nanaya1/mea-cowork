@@ -31,6 +31,7 @@ function orgSkillErrorMessage(error: unknown): string {
 
 export function useOrgSkills(enabled: boolean) {
   const [skills, setSkills] = useState<OrgSkillItem[]>([])
+  const [available, setAvailable] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [installing, setInstalling] = useState<Set<string>>(() => new Set())
@@ -44,6 +45,9 @@ export function useOrgSkills(enabled: boolean) {
   const refetch = useCallback(async () => {
     const requestId = ++requestRef.current
     if (!enabled) {
+      setAvailable(false)
+      setInstalledSlugs(new Set())
+      setDisabledSlugs([])
       setSkills([])
       setError(null)
       setLoading(false)
@@ -59,6 +63,7 @@ export function useOrgSkills(enabled: boolean) {
       // MEA:enterprise-java-resources 安装状态仅按稳定资源键匹配。
       const { skills: list, installedKeys: installed } = await ipcApi.request('enterprise.skills.list_resources')
       if (requestId !== requestRef.current) return
+      setAvailable(true)
       setSkills(list)
       setInstalledSlugs(new Set(installed))
       // [enterprise] C2：并行查询停用列表（查询失败不影响目录展示）
@@ -73,7 +78,6 @@ export function useOrgSkills(enabled: boolean) {
       if (requestId !== requestRef.current) return
       const message = orgSkillErrorMessage(cause)
       logger.warn('Failed to list org skills', { error: message })
-      setSkills([])
       setError(message)
     } finally {
       if (requestId === requestRef.current) setLoading(false)
@@ -134,5 +138,5 @@ export function useOrgSkills(enabled: boolean) {
     [invalidate]
   )
 
-  return { skills, loading, error, install, installing, refetch, disabledSlugs, installedSlugs, remove }
+  return { skills, loading, available, error, install, installing, refetch, disabledSlugs, installedSlugs, remove }
 }

@@ -53,7 +53,6 @@ export function useProviders(
       : undefined
 
   const { data, isLoading, error, refetch } = useQuery('/providers', queryOptions)
-  // MEA:enterprise-model-binding 主进程登录同步绕过 renderer mutation，需订阅提交后的数据通知。
   useDataChange('/providers', () => void refetch())
 
   const {
@@ -269,11 +268,9 @@ export function useProviderAuthConfig(providerId: string) {
 }
 
 export function useProviderApiKeys(providerId: string) {
-  // return useQuery('/providers/:providerId/api-keys', { params: { providerId } })
-  const result = useQuery('/providers/:providerId/api-keys', { params: { providerId } })
-  // 自动同步可能轮换或停用 Key，设置页不能继续持有旧凭据快照。
-  useDataChange('/providers/:providerId/api-keys', () => void result.refetch(), { routeParams: { providerId } })
-  return result
+  const query = useQuery('/providers/:providerId/api-keys', { params: { providerId } })
+  useDataChange('/providers/:providerId/api-keys', () => void query.refetch(), { routeParams: { providerId } })
+  return query
 }
 
 /** Read a sparse projection of the provider's effective registry preset. */

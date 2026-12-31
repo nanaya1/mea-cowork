@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { application } from '@application'
 import { isLinux, isMac, isWin } from '@main/core/platform'
+import { isPathInside } from '@main/utils/file'
 import type { UserDataRelocationValidationReason } from '@shared/types/userDataRelocation'
 
 import type { PendingRelocation } from './types'
@@ -92,16 +93,13 @@ export function assertRelocationPaths(
     if (ACTIVE_PROFILE_MARKERS.some((marker) => entries.includes(marker))) {
       invalid(
         'target_in_use',
-        `target appears to be an active userData directory; close other MEA Cowork instances, or remove stale SingletonLock and SingletonSocket markers if none are running: ${toValue}`
+        `target appears to be an active userData directory; close other 雪浪工匠 instances, or remove stale SingletonLock and SingletonSocket markers if none are running: ${toValue}`
       )
     }
   }
 
-  if (options.taskId) {
-    const { workPath, asidePath } = relocationArtifactPaths(toValue, options.taskId)
-    if (!options.allowRelocationArtifacts && (pathEntryExists(workPath) || pathEntryExists(asidePath))) {
-      invalid('target_work_conflict', `relocation work paths already exist beside target: ${toValue}`)
-    }
+  if (options.taskId && !options.allowRelocationArtifacts && findRelocationArtifacts(toValue, options.taskId)) {
+    invalid('target_work_conflict', `relocation work paths already exist beside target: ${toValue}`)
   }
 
   return { targetExists, targetEmpty }
@@ -123,7 +121,7 @@ function assertTargetIsNotProtected(target: string, normalizedTarget: string): v
     application.getPath('app.install'),
     application.getPath('app.root'),
     application.getPath('app.extra_resources'),
-    application.getPath('cherry.home')
+    application.getPath('meacowork.home')
   ]
   for (const protectedTree of protectedApplicationTrees) {
     const normalizedProtected = normalizeForCompare(resolveEffectivePath(protectedTree))
@@ -208,24 +206,30 @@ function assertDirectory(value: string, label: string, reason: UserDataRelocatio
  * target (same volume, so promotion is a rename) and embed the task ID so
  * recovery can tell this task's artifacts from anything else.
  */
-export function relocationArtifactPaths(target: string, taskId: string): { workPath: string; asidePath: string } {
+export function relocationArtifactPaths(
+  target: string,
+  taskId: string,
+  prefix: 'meacowork' | 'cherry' = 'meacowork'
+): { workPath: string; asidePath: string } {
   const parent = path.dirname(target)
   const name = path.basename(target)
   return {
-    // workPath: path.join(parent, `.${name}.cherry-relocation-${taskId}-work`),
-    workPath: path.join(parent, `.${name}.meacowork-relocation-${taskId}-work`),
-    // asidePath: path.join(parent, `.${name}.cherry-relocation-${taskId}-aside`)
-    asidePath: path.join(parent, `.${name}.meacowork-relocation-${taskId}-aside`)
+    workPath: path.join(parent, `.${name}.${prefix}-relocation-${taskId}-work`),
+    asidePath: path.join(parent, `.${name}.${prefix}-relocation-${taskId}-aside`)
   }
 }
 
-export function legacyRelocationArtifactPaths(target: string, taskId: string): { workPath: string; asidePath: string } {
-  const parent = path.dirname(target)
-  const name = path.basename(target)
-  return {
-    workPath: path.join(parent, `.${name}.cherry-relocation-${taskId}-work`),
-    asidePath: path.join(parent, `.${name}.cherry-relocation-${taskId}-aside`)
+// Never combine work and aside directories from different naming schemes.
+export function findRelocationArtifacts(target: string, taskId: string) {
+  const current = relocationArtifactPaths(target, taskId)
+  const legacy = relocationArtifactPaths(target, taskId, 'cherry')
+  const hasCurrent = pathEntryExists(current.workPath) || pathEntryExists(current.asidePath)
+  const hasLegacy = pathEntryExists(legacy.workPath) || pathEntryExists(legacy.asidePath)
+  if (hasCurrent && hasLegacy) {
+    invalid('target_work_conflict', `conflicting relocation work paths beside target: ${target}`)
   }
+  if (hasLegacy) return legacy
+  return hasCurrent ? current : undefined
 }
 
 export function resolveEffectivePath(value: string): string {
@@ -276,14 +280,6 @@ function isRootPath(value: string): boolean {
 export function normalizeForCompare(value: string): string {
   const resolved = path.resolve(value)
   return isWin || isMac ? resolved.toLowerCase() : resolved
-}
-
-// ".." must only be excluded as a whole path segment: a child entry named
-// "..archive" also starts with ".." but IS inside the parent.
-export function isPathInside(child: string, parent: string): boolean {
-  const relative = path.relative(parent, child)
-  if (relative === '' || relative === '..' || path.isAbsolute(relative)) return false
-  return !relative.startsWith(`..${path.sep}`)
 }
 
 export function isErrno(error: unknown, code: string): error is NodeJS.ErrnoException {

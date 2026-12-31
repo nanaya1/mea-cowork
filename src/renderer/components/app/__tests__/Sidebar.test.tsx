@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type * as SwrModule from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CommandContextMenuExtraItem } from '@renderer/components/command'
@@ -46,6 +47,8 @@ type FakeConversation = {
 }
 
 const mocks = vi.hoisted(() => ({
+  toolbox: vi.fn(() => ({ data: { scope: 'test', items: [{ code: 'demo' }] } })),
+  closeTabs: vi.fn(),
   emitResourceListReveal: vi.fn(),
   openAgentConversationTab: vi.fn(),
   openAssistantConversationTab: vi.fn(),
@@ -67,6 +70,8 @@ const mocks = vi.hoisted(() => ({
   setSidebarFavorites: vi.fn(() => Promise.resolve()),
   reorderMiniAppsByStatus: vi.fn(() => Promise.resolve()),
   showUserPopup: vi.fn(),
+  personalAccount: vi.fn<() => { data?: { username: string; displayName: string | null } }>(() => ({})),
+  personalAccountStatus: vi.fn<() => { data?: { signedIn: boolean } }>(() => ({ data: { signedIn: false } })),
   showSearchPopup: vi.fn(),
   sidebarWidth: 50,
   tabs: [] as FakeTab[],
@@ -85,7 +90,7 @@ const mocks = vi.hoisted(() => ({
   platformState: { isMac: false },
   orgStatus: {
     phase: 'signed-out',
-    authMode: 'official-direct',
+    authMode: 'management-oauth',
     displayName: null,
     phone: null,
     role: null
@@ -150,6 +155,21 @@ vi.mock('@renderer/hooks/useAvatar', () => ({
 vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
   useOrgAccountSession: () => ({ status: mocks.orgStatus })
 }))
+
+vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
+  usePersonalAccountDetails: mocks.personalAccount
+}))
+vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: mocks.toolbox }))
+vi.mock('swr', async (importOriginal) => {
+  const actual = await importOriginal<typeof SwrModule>()
+  return {
+    ...actual,
+    default: (key: unknown, ...args: unknown[]) =>
+      key === 'enterprise.personal.status'
+        ? mocks.personalAccountStatus()
+        : Reflect.apply(actual.default, undefined, [key, ...args])
+  }
+})
 
 vi.mock('@renderer/hooks/resourceViewSources', () => ({
   useAssistantTopicsSource: () => ({
@@ -256,6 +276,7 @@ vi.mock('@renderer/hooks/useConversationNavigation', () => ({
 
 vi.mock('@renderer/hooks/tab', () => ({
   useTabs: () => ({
+    closeTabs: mocks.closeTabs,
     activeTab: mocks.activeTab,
     tabs: mocks.tabs,
     openTab: mocks.openTab,
@@ -336,6 +357,7 @@ vi.mock('react-i18next', () => ({
       if (key === 'launchpad.favorites') return 'Favorites'
       if (key === 'title.launchpad') return 'Launchpad'
       if (key === 'settings.scheduledTasks.title') return 'Scheduled Tasks'
+      if (key === 'knowledge.title') return 'Knowledge Base'
       if (key === 'workspace.newTask.title') return 'New task'
       if (key === 'workspace.resources.title') return 'Resource Center'
       if (key === 'workspace.skillsConnectors.title') return 'Skills & Connectors'
@@ -585,7 +607,22 @@ describe('app Sidebar', () => {
     expect(mocks.showUserPopup).not.toHaveBeenCalled()
   })
 
-  it('shows the signed-in account name without the local-user subtitle', () => {
+  it.each([null, 'alice', 'Alice Chen'])('hides the login account when the display name is %j', (displayName) => {
+    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName } })
+    render(<Sidebar />)
+    expect(getSidebarProps().user).toMatchObject({ name: displayName ?? 'User', description: undefined })
+  })
+
+  it.each([undefined, { signedIn: true }])(
+    'hides the local nickname while account details are unavailable (%j)',
+    (data) => {
+      mocks.personalAccountStatus.mockReturnValueOnce({ data })
+      render(<Sidebar />)
+      expect(getSidebarProps().user).toMatchObject({ name: 'User', description: undefined })
+    }
+  )
+
+  it('keeps the local profile name and avatar when the org account is signed in', () => {
     mocks.orgStatus = {
       phase: 'signed-in',
       generation: 1,
@@ -598,12 +635,35 @@ describe('app Sidebar', () => {
 
     render(<Sidebar />)
 
-    expect(getSidebarProps().user).toMatchObject({ name: '测试用户', description: undefined, avatar: '测' })
+    // The org displayName must not override the local profile name or avatar; the
+    // sidebar shows the local name with the local-user subtitle and the local avatar.
+    expect(getSidebarProps().user).toMatchObject({
+      name: 'JD',
+      description: 'Local user',
+      avatar: undefined
+    })
+  })
+
+  it('puts the brand beside the macOS title bar actions only in fullscreen', () => {
+    mocks.platformState.isMac = true
+    mocks.sidebarWidth = 280
+    const { rerender } = render(<Sidebar showTitleBar isFullscreen />)
+
+    const bar = screen.getByTestId('sidebar-title-bar-actions')
+    expect(bar).toHaveTextContent('雪浪工匠')
+    expect(bar.querySelector('img')).toBeInTheDocument()
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Collapse' }))
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Open global search' }))
+    expect(getSidebarProps().showHeader).toBe(false)
+
+    rerender(<Sidebar showTitleBar />)
+    expect(bar).not.toHaveTextContent('雪浪工匠')
+    expect(getSidebarProps().showHeader).toBe(true)
   })
 
   it('moves search and sidebar collapse actions into the macOS sidebar title bar', () => {
     mocks.platformState.isMac = true
-    mocks.sidebarWidth = 210
+    mocks.sidebarWidth = 280
     render(<Sidebar showTitleBar />)
 
     expect(screen.getByTestId('sidebar-title-bar-actions')).toBeInTheDocument()
@@ -616,7 +676,7 @@ describe('app Sidebar', () => {
   })
 
   it('keeps only the collapse button in the non-macOS full sidebar title bar', () => {
-    mocks.sidebarWidth = 210
+    mocks.sidebarWidth = 280
     render(<Sidebar showTitleBar />)
 
     expect(screen.getByRole('button', { name: 'Collapse' })).toBeInTheDocument()

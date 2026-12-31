@@ -3,15 +3,15 @@ import type { ApiKeyEntry } from '@shared/data/types/provider'
 import { CLI_API_GATEWAY_PROVIDER_NAME, isApiGatewayProviderId } from '@shared/types/codeCli'
 import { sanitizeProviderName } from '@shared/utils/provider'
 
-import { CHERRY_PROVIDER_PREFIX } from './constants'
+import { CLI_PROVIDER_PREFIXES, QWEN_ENV_KEYS } from './constants'
 
 export { sanitizeProviderName }
 
 /**
- * The provider-name segment Cherry writes into CLI provider keys (`cherry-<name>`) and
+ * The provider-name segment MEA Cowork writes into CLI provider keys (`meacowork-<name>`) and
  * per-tool provider display fields. Real providers derive it from their sanitized display
  * name; the synthetic API gateway uses the fixed {@link CLI_API_GATEWAY_PROVIDER_NAME} so
- * the key is a clean `cherry-gateway` instead of the `Cherry-` its localized title sanitizes to.
+ * the key is a clean `meacowork-gateway` instead of the `Cherry-` its localized title sanitizes to.
  */
 export function cliProviderKeyName(provider: { id: string; name: string }): string {
   return isApiGatewayProviderId(provider.id)
@@ -40,24 +40,34 @@ export function asRecord(value: unknown): Record<string, any> {
   return value && typeof value === 'object' ? (value as Record<string, any>) : {}
 }
 
-/** Drop every key in `record` whose name starts with `prefix`. */
-export function omitKeysByPrefix<T>(record: Record<string, T>, prefix: string): Record<string, T> {
-  return Object.fromEntries(Object.entries(record).filter(([key]) => !key.startsWith(prefix)))
+/** Drop every key in `record` whose name matches any supplied prefix. */
+export function omitKeysByPrefix<T>(record: Record<string, T>, ...prefixes: string[]): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).filter(([key]) => !prefixes.some((prefix) => key.startsWith(prefix)))
+  )
 }
 
-/** True when a model entry was injected by Cherry Studio (its `envKey` starts with `CHERRY_`). */
+/** Match only the two managed Qwen keys. */
 export function isCherryManagedModel(item: unknown): boolean {
   return Boolean(
     item &&
     typeof item === 'object' &&
     typeof (item as any).envKey === 'string' &&
-    (item as any).envKey.startsWith('CHERRY_')
+    QWEN_ENV_KEYS.includes((item as any).envKey)
   )
 }
 
-/** Find the provider key Cherry Studio manages (prefixed with `CHERRY_PROVIDER_PREFIX`). */
-export function findCherryProviderKey(providers: Record<string, any>): string | undefined {
-  return Object.keys(providers).find((key) => key.startsWith(CHERRY_PROVIDER_PREFIX))
+export function managedProviderPrefix(key: string | undefined): string | undefined {
+  return CLI_PROVIDER_PREFIXES.find((prefix) => key?.startsWith(prefix))
+}
+
+export function findManagedProviderKey(providers: Record<string, any>): string | undefined {
+  const keys = Object.keys(providers)
+  for (const prefix of CLI_PROVIDER_PREFIXES) {
+    const key = keys.find((candidate) => candidate.startsWith(prefix))
+    if (key) return key
+  }
+  return undefined
 }
 
 /** Delete `target.features.goals`, dropping the whole `features` object if it becomes empty. */

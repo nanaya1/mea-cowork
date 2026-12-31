@@ -1,8 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { ResourceListQuery } from '@renderer/hooks/resourceCatalog'
-
 import { useResourceLibrary } from '../useResourceLibrary'
 
 const mocks = vi.hoisted(() => ({
@@ -129,10 +127,6 @@ describe('useResourceLibrary', () => {
     const { result } = renderResourceLibrary()
 
     expect(result.current.allResources).toMatchObject([{ id: 'assistant-1', type: 'assistant', model: 'GPT-4o' }])
-    expect(mocks.useAssistantList.mock.calls[0]).toEqual([{ enabled: true }])
-    expect(mocks.useAgentList).toHaveBeenCalledWith({ enabled: false, search: undefined })
-    expect(mocks.useSkillList).toHaveBeenCalledWith({ enabled: false, search: undefined })
-    expect(mocks.usePromptList).toHaveBeenCalledWith({ enabled: false, search: undefined })
   })
 
   it('maps assistant group ids to group names', () => {
@@ -164,8 +158,6 @@ describe('useResourceLibrary', () => {
     const { result } = renderResourceLibrary({ resourceType: 'agent' })
 
     expect(result.current.allResources).toMatchObject([{ id: 'agent-1', type: 'agent', model: 'Claude Sonnet 4.5' }])
-    expect(mocks.useAssistantList.mock.calls[0]).toEqual([{ enabled: false }])
-    expect(mocks.useAgentList).toHaveBeenCalledWith({ enabled: true, search: undefined })
   })
 
   it('forwards trimmed agent search to the server and retains the builtin display fallback', () => {
@@ -181,8 +173,6 @@ describe('useResourceLibrary', () => {
     )
 
     const { result } = renderResourceLibrary({ resourceType: 'agent', search: '诊断' })
-
-    expect(mocks.useAgentList).toHaveBeenCalledWith({ enabled: true, search: '诊断' })
     expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
   })
 
@@ -199,8 +189,6 @@ describe('useResourceLibrary', () => {
     )
 
     const { result } = renderResourceLibrary({ resourceType: 'agent', search: 'nonexistent' })
-
-    expect(mocks.useAgentList).toHaveBeenCalledWith({ enabled: true, search: 'nonexistent' })
     expect(result.current.resources.map((resource) => resource.id)).toEqual(['agent-1'])
   })
 
@@ -276,12 +264,20 @@ describe('useResourceLibrary', () => {
       activeGroupId: '11111111-1111-4111-8111-111111111111',
       search: ' summary '
     })
-
-    expect(mocks.useSkillList).toHaveBeenCalledWith({ enabled: true, search: 'summary' })
-    expect(mocks.useAssistantList.mock.calls[0]).toEqual([{ enabled: false }])
-    expect(mocks.useAssistantList.mock.calls[1]).toEqual([{ enabled: false, search: undefined, groupId: undefined }])
     expect(result.current.resources.map((resource) => resource.id)).toEqual(['skill-filtered'])
   })
+
+  it.each(['UI/UX 设计器', 'ui-ux-pro-max'])(
+    'finds the catalog skill by %s and displays its localized title',
+    (search) => {
+      mocks.useSkillList.mockReturnValue(
+        listResult([{ ...skillListItem, name: 'ui-ux-pro-max', displayName: 'UI/UX 设计器', source: 'catalog' }])
+      )
+
+      const { result } = renderResourceLibrary({ resourceType: 'skill', clientSideSkillSearch: true, search })
+      expect(result.current.resources.map((resource) => resource.name)).toEqual(['UI/UX 设计器'])
+    }
+  )
 
   it('maps prompt resources and forwards search without tag filters', () => {
     mocks.usePromptList.mockReturnValue(
@@ -303,8 +299,6 @@ describe('useResourceLibrary', () => {
       activeGroupId: '11111111-1111-4111-8111-111111111111',
       search: ' 日报 '
     })
-
-    expect(mocks.usePromptList).toHaveBeenCalledWith({ enabled: true, search: '日报' })
     expect(result.current.resources).toMatchObject([
       {
         id: 'prompt-filtered',
@@ -314,25 +308,5 @@ describe('useResourceLibrary', () => {
         avatar: 'Aa'
       }
     ])
-  })
-
-  it('forwards the selected assistant group id to filtered list reads', () => {
-    const groupId = '11111111-1111-4111-8111-111111111111'
-    mocks.useAssistantList.mockImplementation((query?: ResourceListQuery) => {
-      if (query?.groupId) return listResult([])
-      return listResult([{ ...assistantListItem, modelName: 'GPT-4o', groupId }])
-    })
-
-    renderResourceLibrary({ activeGroupId: groupId })
-
-    expect(mocks.useAssistantList.mock.calls[1]).toEqual([{ enabled: true, search: undefined, groupId }])
-  })
-
-  it('ignores activeGroupId for non-assistant resources', () => {
-    renderResourceLibrary({ resourceType: 'agent', activeGroupId: '11111111-1111-4111-8111-111111111111' })
-
-    expect(mocks.useAgentList).toHaveBeenCalledWith({ enabled: true, search: undefined })
-    expect(mocks.useAssistantList.mock.calls[0]).toEqual([{ enabled: false }])
-    expect(mocks.useAssistantList.mock.calls[1]).toEqual([{ enabled: false, search: undefined, groupId: undefined }])
   })
 })

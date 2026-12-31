@@ -53,7 +53,7 @@ describe('DefaultAssistantSeeder', () => {
 
     expect(assistant?.id).toMatch(UUID_V4_PATTERN)
     expect(assistant).toMatchObject({
-      name: 'MEA Cowork',
+      name: '雪浪工匠',
       emoji: DEFAULT_ASSISTANT_EMOJI,
       prompt: DEFAULT_ASSISTANT_PROMPT,
       modelId: null,
@@ -76,18 +76,18 @@ describe('DefaultAssistantSeeder', () => {
     expect(messages).toHaveLength(0)
   })
 
-  it('seeds the default assistant as MEA Cowork for Chinese app locales', async () => {
+  it('seeds the default assistant as 雪浪工匠 for Chinese app locales', async () => {
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue(['zh-CN'])
     await runDefaultModelDependencySeed()
 
     new DefaultAssistantSeeder().run(dbh.db)
 
     const [assistant] = await dbh.db.select().from(assistantTable).limit(1)
-    expect(assistant?.name).toBe('MEA Cowork')
+    expect(assistant?.name).toBe('雪浪工匠')
   })
 
   it.each(['默认助手', 'Cherry 助手', '工匠助手', 'Cherry Assistant'])(
-    'renames an existing assistant named %s to MEA Cowork',
+    'renames an existing assistant named %s to 雪浪工匠',
     async (stockName) => {
       await dbh.db.insert(assistantTable).values({
         id: '55555555-5555-4555-8555-555555555555',
@@ -104,9 +104,22 @@ describe('DefaultAssistantSeeder', () => {
         .from(assistantTable)
         .where(eq(assistantTable.id, '55555555-5555-4555-8555-555555555555'))
         .limit(1)
-      expect(assistant).toMatchObject({ name: 'MEA Cowork', builtinRole: 'assistant' })
+      expect(assistant).toMatchObject({ name: '雪浪工匠', builtinRole: 'assistant' })
     }
   )
+
+  it.each([true, false])('updates the former product name only for a marked built-in (builtin=%s)', async (builtin) => {
+    await dbh.db.insert(assistantTable).values({
+      id: '55555555-5555-4555-8555-555555555555',
+      name: 'MEA Cowork',
+      builtinRole: builtin ? 'assistant' : null,
+      emoji: DEFAULT_ASSISTANT_EMOJI,
+      settings: DEFAULT_ASSISTANT_SETTINGS,
+      orderKey: generateOrderKeyBetween(null, null)
+    })
+    new DefaultAssistantSeeder().run(dbh.db)
+    expect(dbh.db.select().from(assistantTable).get()?.name).toBe(builtin ? '雪浪工匠' : 'MEA Cowork')
+  })
 
   it('does not claim an ambiguous stock-name match as the default assistant', async () => {
     await dbh.db.insert(assistantTable).values([
@@ -162,10 +175,10 @@ describe('DefaultAssistantSeeder', () => {
     expect(() => new DefaultAssistantSeeder().run(dbh.db)).not.toThrow()
 
     const [assistant] = await dbh.db.select().from(assistantTable).limit(1)
-    expect(assistant?.name).toBe('MEA Cowork')
+    expect(assistant?.name).toBe('雪浪工匠')
   })
 
-  it('falls back to the English default assistant name when preferred system languages are unavailable', async () => {
+  it('falls back to the shared display name when preferred system languages are unavailable', async () => {
     vi.mocked(app.getLocale).mockReturnValue('zh-CN')
     vi.mocked(app.getPreferredSystemLanguages).mockImplementation(() => {
       throw new Error('preferred languages unavailable')
@@ -175,10 +188,10 @@ describe('DefaultAssistantSeeder', () => {
     expect(() => new DefaultAssistantSeeder().run(dbh.db)).not.toThrow()
 
     const [assistant] = await dbh.db.select().from(assistantTable).limit(1)
-    expect(assistant?.name).toBe('MEA Cowork')
+    expect(assistant?.name).toBe('雪浪工匠')
   })
 
-  it('falls back to the English default assistant name when preferred system languages are empty', async () => {
+  it('falls back to the shared display name when preferred system languages are empty', async () => {
     vi.mocked(app.getLocale).mockReturnValue('zh-CN')
     vi.mocked(app.getPreferredSystemLanguages).mockReturnValue([])
     await runDefaultModelDependencySeed()
@@ -186,7 +199,7 @@ describe('DefaultAssistantSeeder', () => {
     new DefaultAssistantSeeder().run(dbh.db)
 
     const [assistant] = await dbh.db.select().from(assistantTable).limit(1)
-    expect(assistant?.name).toBe('MEA Cowork')
+    expect(assistant?.name).toBe('雪浪工匠')
   })
 
   it('does not seed the default assistant when an active assistant already exists', async () => {

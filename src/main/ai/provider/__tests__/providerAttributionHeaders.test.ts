@@ -130,17 +130,22 @@ describe('provider attribution headers on the chat request boundary', () => {
       })
     )
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('Cherry Studio')
+    expect(headers.get('http-referer')).toBe('https://www.meacowork.com')
+    expect(headers.get('x-title')).toBe('MEA Cowork')
   })
 
-  it('keeps default attribution for a managed provider outside the registry', async () => {
+  it('rejects a retired provider before adding attribution headers', async () => {
+    const provider = makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
+    await expect(captureRequestHeaders(provider)).rejects.toThrow('MEA Cowork 已禁用该模型服务')
+  })
+
+  it('keeps default attribution for a provider outside the registry', async () => {
     const headers = await captureRequestHeaders(
-      makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
+      makeOpenAICompatibleProvider({ id: 'external', presetProviderId: 'external' })
     )
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('Cherry Studio')
+    expect(headers.get('http-referer')).toBe('https://www.meacowork.com')
+    expect(headers.get('x-title')).toBe('MEA Cowork')
   })
 
   it('does not reclassify a fully custom provider when its id matches the registry', async () => {
@@ -155,7 +160,7 @@ describe('provider attribution headers on the chat request boundary', () => {
   it('keeps default attribution for a grouped canonical registry provider', async () => {
     const headers = await captureRequestHeaders(makeOpenAICompatibleProvider({ id: 'zai', presetProviderId: 'zhipu' }))
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('Cherry Studio')
+    expect(headers.get('http-referer')).toBe('https://www.meacowork.com')
+    expect(headers.get('x-title')).toBe('MEA Cowork')
   })
 })

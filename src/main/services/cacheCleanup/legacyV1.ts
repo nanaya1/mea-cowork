@@ -73,7 +73,7 @@ function getCleanupPaths() {
     legacyDatabase: application.getPath('v1.database.file'),
     legacyClaude: application.getPath('v1.agents.claude'),
     knowledge: application.getPath('feature.knowledgebase.data'),
-    homeConfig: application.getPath('cherry.config', 'config.json'),
+    homeConfig: application.getPath('meacowork.config', 'config.json'),
     legacyConfig: application.getPath('app.userdata', 'config.json'),
     legacyWindowStates: [
       application.getPath('app.userdata', 'window-state.json'),

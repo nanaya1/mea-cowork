@@ -159,15 +159,6 @@ describe('ModelListSyncDrawer', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the provider model management drawer', () => {
-    renderDrawer()
-
-    expect(screen.getByText('OpenAI common.models')).toBeInTheDocument()
-    expect(screen.getByText('GPT 5')).toBeInTheDocument()
-    expect(screen.getByText('Claude Sonnet')).toBeInTheDocument()
-    expect(screen.getByText('Legacy Model')).toBeInTheDocument()
-  })
-
   it('hides model controls while loading', () => {
     renderDrawer({ isLoading: true })
 
@@ -249,6 +240,17 @@ describe('ModelListSyncDrawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'settings.models.manage.add_listed.label' }))
 
     expect(onAddModels).toHaveBeenCalledWith([allModels[0], allModels[1], allModels[3]])
+  })
+
+  it('removes all managed models even when a search narrows the visible list', () => {
+    const onRemoveModels = vi.fn()
+    const ids = allModels.map(({ id }) => id)
+    renderDrawer({ bulkOnly: true, localModels: allModels, removableModelIds: ids, onRemoveModels })
+    fireEvent.change(screen.getByPlaceholderText('settings.models.manage.search_models_placeholder'), {
+      target: { value: 'legacy' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'settings.models.manage.remove_listed' }))
+    expect(onRemoveModels).toHaveBeenCalledWith(ids)
   })
 
   it('removes all filtered models when every filtered model is local', () => {
@@ -360,13 +362,6 @@ describe('ModelListSyncDrawer', () => {
     expect(screen.getByText('settings.models.manage.stale_badge')).toBeInTheDocument()
   })
 
-  it('moves model descriptions into tooltip triggers', () => {
-    renderDrawer()
-
-    expect(screen.queryByText('GPT 5 model description')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('GPT 5 model description')).toBeInTheDocument()
-  })
-
   it('shows load errors in the drawer with a refresh action', () => {
     const onRetryLoadModels = vi.fn()
     renderDrawer({
@@ -396,11 +391,7 @@ describe('ModelListSyncDrawer', () => {
     renderDrawer({ staleModelCount: 1, staleModelIds: ['openai::legacy-model'] })
 
     const tabList = screen.getByRole('tablist')
-    const tabs = screen.getAllByRole('tab')
     const staleTab = screen.getByRole('tab', { name: 'settings.models.manage.stale_filter' })
-
-    expect(tabs[0]).toHaveAccessibleName('models.all')
-    expect(tabs[1]).toBe(staleTab)
 
     fireEvent.scroll(tabList, { target: { scrollLeft: 120 } })
     await user.click(staleTab)

@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next'
 // MEA:resource-icons 保留原头像导入以便恢复。
 // import { Button, EmojiIcon } from '@cherrystudio/ui'
 import { Button } from '@cherrystudio/ui'
+import { AvailableModelSelector as ModelSelector } from '@renderer/components/availableModels/AvailableModelSelector'
 import ModelAvatar from '@renderer/components/Avatar/ModelAvatar'
-import { getProviderDisplayName, ModelSelector, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
+import { getProviderDisplayName, type ModelSelectorFilter } from '@renderer/components/ModelSelector'
 import { openResourceEditDialog } from '@renderer/components/resourceCatalog/dialogs/ResourceEditDialogEventHost'
 import { AssistantSelector } from '@renderer/components/resourceCatalog/selectors'
 // MEA:resource-icons 不再从名称提取头像。
@@ -177,6 +178,7 @@ export function ChatConversationControls({
           />
         ) : useMentionedModelSelector ? (
           <ModelSelector
+            allowPresentationSwitch
             multiple
             value={mentionedModelSelectorValue}
             onSelect={handleMentionedModelSelect}
@@ -207,6 +209,7 @@ export function ChatConversationControls({
           />
         ) : (
           <ModelSelector
+            allowPresentationSwitch
             multiple={false}
             value={model}
             onSelect={onModelSelect}

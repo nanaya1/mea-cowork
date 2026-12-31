@@ -39,7 +39,7 @@ const PRINT_CJK_FONT_LOCAL_NAMES = [
   'Arial Unicode MS'
 ]
 
-const PRINT_CJK_FONT_FACE = '"Cherry Studio Print CJK"'
+const PRINT_CJK_FONT_FACE = '"MEA Cowork Print CJK"'
 const PRINT_CJK_FONT_SOURCES = PRINT_CJK_FONT_LOCAL_NAMES.map((fontName) => `local("${fontName}")`).join(', ')
 
 const PRINT_TEXT_FONT_FAMILY = `${PRINT_CJK_FONT_FACE}, "PingFang SC", "Hiragino Sans GB", "Heiti SC", "STHeiti", "Songti SC", "Microsoft YaHei", "Microsoft YaHei UI", "Microsoft JhengHei", "SimSun", "SimHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Arial Unicode MS", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`
@@ -291,12 +291,21 @@ export class PrintService {
     }
   }
 
-  async exportToPdf(payload: PrintableDocumentPayload): Promise<boolean> {
-    const { canceled, filePath } = await dialog.showSaveDialog({
+  async exportToPdf(payload: PrintableDocumentPayload, senderId?: string | null): Promise<boolean> {
+    const dialogOptions = {
       title: t('dialog.save_as_pdf'),
       defaultPath: getDefaultPdfPath(payload.title),
       filters: [{ name: t('dialog.pdf_files'), extensions: ['pdf'] }]
-    })
+    }
+    // Parented dialog avoids the unparented-save crash with Unicode names.
+    // Missing or destroyed caller window falls back to the unparented overload.
+    const candidate: BrowserWindow | undefined = senderId
+      ? application.get('WindowManager').getWindow(senderId)
+      : undefined
+    const parent = candidate && !candidate.isDestroyed() ? candidate : undefined
+    const { canceled, filePath } = parent
+      ? await dialog.showSaveDialog(parent, dialogOptions)
+      : await dialog.showSaveDialog(dialogOptions)
 
     if (canceled || !filePath) {
       return false

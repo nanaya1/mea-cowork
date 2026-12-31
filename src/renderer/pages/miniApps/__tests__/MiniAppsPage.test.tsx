@@ -451,7 +451,7 @@ describe('MiniAppsPage', () => {
     // `stubApp` defaults `presetMiniAppId` to `appId`, which is what the installer
     // writes for an official package — the real predicate, not a stand-in.
     const installed = ['com.cherrystudio.miniapp.notes', 'com.cherrystudio.miniapp.draw'].map((appId) =>
-      stubApp({ appId, name: appId, url: `cherry-miniapp://${appId}/index.html` })
+      stubApp({ appId, name: appId, url: `meacowork-miniapp://${appId}/index.html` })
     )
     mocks.apps = installed
     mocks.allApps = installed
@@ -467,7 +467,7 @@ describe('MiniAppsPage', () => {
     // `allApps` is the load-bearing choice: `miniApps` omits disabled rows, so a
     // disabled official app would be re-offered an install that must fail on its id.
     const hidden = ['com.cherrystudio.miniapp.notes', 'com.cherrystudio.miniapp.draw'].map((appId) =>
-      stubApp({ appId, name: appId, url: `cherry-miniapp://${appId}/index.html`, status: 'disabled' })
+      stubApp({ appId, name: appId, url: `meacowork-miniapp://${appId}/index.html`, status: 'disabled' })
     )
     mocks.apps = []
     mocks.allApps = hidden

@@ -13,8 +13,8 @@ import * as path from 'node:path'
 import { serializeProductManifest } from './generators/manifest'
 
 const ROOT_DIR = path.resolve(__dirname, '..', '..')
-const ASSISTANT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-assistant')
-const SUPPORT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/cherry-support')
+const ASSISTANT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-assistant')
+const SUPPORT_DIR = path.join(ROOT_DIR, 'resources/builtin-agents/meacowork-support')
 
 interface GeneratedOutput {
   path: string
@@ -34,9 +34,9 @@ const outputs: GeneratedOutput[] = [
     content: serializeProductManifest()
   },
   {
-    path: path.join(ASSISTANT_DIR, '.claude/skills/cherry-assistant-guide/SKILL.md'),
+    path: path.join(ASSISTANT_DIR, '.claude/skills/meacowork-assistant-guide/SKILL.md'),
     content: fs.readFileSync(
-      path.join(ASSISTANT_DIR, '.claude/skills/cherry-assistant-guide/skill-zh-cn-template.md'),
+      path.join(ASSISTANT_DIR, '.claude/skills/meacowork-assistant-guide/skill-zh-cn-template.md'),
       'utf-8'
     )
   },

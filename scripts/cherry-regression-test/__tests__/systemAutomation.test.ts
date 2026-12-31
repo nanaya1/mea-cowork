@@ -14,7 +14,7 @@ import { closeExternalText, openExternalText } from '../systemAutomation'
 let directory: string
 
 beforeEach(() => {
-  directory = mkdtempSync(join(tmpdir(), 'cherry-text-fixture-'))
+  directory = mkdtempSync(join(tmpdir(), 'meacowork-text-fixture-'))
   execFileSync.mockReset()
 })
 

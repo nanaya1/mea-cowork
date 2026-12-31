@@ -1,4 +1,4 @@
-import { exec, execFile } from 'node:child_process'
+import { type ChildProcess, exec, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import * as path from 'path'
 
@@ -15,6 +15,7 @@ import {
   Phase,
   ServicePhase
 } from '@main/core/lifecycle'
+import { terminateProcessTree, waitForProcessExit } from '@main/utils/processRunner'
 
 const logger = loggerService.withContext('OvmsManager')
 
@@ -41,9 +42,15 @@ interface OvmsConfig {
 @Conditional(onPlatform('win32'), onCpuVendor('intel'))
 export class OvmsManager extends BaseService {
   private ovms: OvmsProcess | null = null
+  private launcher: ChildProcess | undefined
 
   protected async onStop() {
-    await this.stopOvms()
+    // await this.stopOvms()
+    // MEA:personal-profile-startup Space switches only await the OVMS process tree this runtime started.
+    const launcher = this.launcher
+    if (!launcher || launcher.exitCode !== null || launcher.signalCode !== null) return
+    await terminateProcessTree(launcher, true, 'OVMS')
+    if (!(await waitForProcessExit(launcher, 1000))) throw new Error('OVMS launcher did not exit')
   }
 
   /**
@@ -169,8 +176,10 @@ export class OvmsManager extends BaseService {
       }
 
       // Run run.bat without waiting for it to complete
+      if (this.launcher) return { success: true }
       logger.info(`Starting OVMS with run.bat: ${runBatPath}`)
-      exec(`"${runBatPath}"`, { cwd: ovmsDir }, (error) => {
+      this.launcher = exec(`"${runBatPath}"`, { cwd: ovmsDir }, (error) => {
+        this.launcher = undefined
         if (error) {
           logger.error(`Error running run.bat: ${error}`)
         }

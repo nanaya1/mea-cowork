@@ -60,6 +60,33 @@ export const loadChannelAdapter: ChannelAdapterLoader = async (channel, agentId)
         channelConfig: channel.config
       })
     }
+    case 'dingtalk': {
+      if (channel.config.legacy_conversation_ids) {
+        const { LegacyDingTalkAdapter } = await import('./adapters/dingtalk/LegacyDingTalkAdapter')
+        return new LegacyDingTalkAdapter({
+          channelId: channel.id,
+          channelType: channel.type,
+          agentId,
+          channelConfig: channel.config
+        })
+      }
+      const { createDingTalkAdapter } = await import('./adapters/dingtalk/DingTalkAdapter')
+      return createDingTalkAdapter({
+        channelId: channel.id,
+        channelType: channel.type,
+        agentId,
+        channelConfig: channel.config
+      })
+    }
+    case 'wecom': {
+      const { createWeComAdapter } = await import('./adapters/wecom/WeComAdapter')
+      return createWeComAdapter({
+        channelId: channel.id,
+        channelType: channel.type,
+        agentId,
+        channelConfig: channel.config
+      })
+    }
     case 'wechat': {
       const { createWeChatAdapter } = await import('./adapters/wechat/WeChatAdapter')
       return createWeChatAdapter({

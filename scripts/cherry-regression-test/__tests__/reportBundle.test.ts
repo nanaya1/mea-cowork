@@ -29,7 +29,7 @@ describe('single regression artifact bundle', () => {
     })
 
   beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), 'cherry-report-bundle-'))
+    directory = mkdtempSync(join(tmpdir(), 'meacowork-report-bundle-'))
   })
   afterEach(() => rmSync(directory, { recursive: true, force: true }))
 

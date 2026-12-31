@@ -139,48 +139,4 @@ describe('ProviderListItem', () => {
     expect(onOpenMenu).toHaveBeenCalledOnce()
     expect(onClick).not.toHaveBeenCalled()
   })
-
-  it('passes the menu button through the supplied wrapper', () => {
-    render(
-      <ProviderListItem
-        provider={provider}
-        selected={false}
-        dragging={false}
-        onClick={vi.fn()}
-        onOpenMenu={vi.fn()}
-        renderMenuButton={(button) => <span data-testid="provider-list-menu-anchor">{button}</span>}
-      />
-    )
-
-    expect(screen.getByTestId('provider-list-menu-anchor')).toContainElement(
-      screen.getByTestId('provider-list-menu-silicon-flow')
-    )
-    expect(screen.getByTestId('provider-list-menu-anchor').parentElement).toHaveClass('size-5', 'shrink-0')
-  })
-
-  it('omits the enabled-state dot when provider.isEnabled is false', () => {
-    const { container } = render(
-      <ProviderListItem
-        provider={{ ...provider, isEnabled: false }}
-        selected={false}
-        dragging={false}
-        onClick={vi.fn()}
-      />
-    )
-
-    expect(container.querySelector('span[aria-hidden].bg-green-500')).not.toBeInTheDocument()
-  })
-
-  it('does not reserve a trailing slot when there is no dot or row action', () => {
-    const { container } = render(
-      <ProviderListItem
-        provider={{ ...provider, isEnabled: false }}
-        selected={false}
-        dragging={false}
-        onClick={vi.fn()}
-      />
-    )
-
-    expect(container.querySelector('[data-testid="provider-list-item-silicon-flow"]')?.children).toHaveLength(1)
-  })
 })

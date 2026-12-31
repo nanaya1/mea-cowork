@@ -1,3 +1,10 @@
+vi.mock('@renderer/components/availableModels/AvailableModelSelector', async () => {
+  const selector = await import('@renderer/components/ModelSelector')
+  return {
+    AvailableModelSelector: selector.ModelSelector
+  }
+})
+
 import { render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

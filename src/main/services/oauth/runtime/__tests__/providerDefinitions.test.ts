@@ -14,7 +14,6 @@ import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
 import { GROK_CLI_PROVIDER_ID } from '@shared/data/presets/grokCli'
 
 import { oauthProviderDefinitions } from '../providerDefinitions'
-import { cherryInOAuthProvider } from '../providers/cherryin'
 
 function discoveryResponse(authorizationEndpoint: string, tokenEndpoint: string): Response {
   return {
@@ -73,18 +72,12 @@ describe('Grok OIDC discovery host-pinning', () => {
       signal: controller.signal
     })
   })
-
-  it('caches discovery after the first successful fetch', async () => {
-    vi.mocked(net.fetch).mockResolvedValue(
-      discoveryResponse('https://auth.x.ai/oauth2/auth', 'https://auth.x.ai/oauth2/token')
-    )
-    await oauthProviderDefinitions[GROK_CLI_PROVIDER_ID].createClient()
-    await oauthProviderDefinitions[GROK_CLI_PROVIDER_ID].createClient()
-    expect(net.fetch).toHaveBeenCalledTimes(1)
-  })
 })
 
-describe('CherryIN HTTP callback contract', () => {
+import { createGatewayOAuthProvider } from '../providers/xuelang'
+
+describe('Xuelang gateway callback contract', () => {
+  const gateway = createGatewayOAuthProvider('xuelang')
   afterEach(() => vi.restoreAllMocks())
 
   it.each(['headers', 'body'])('times out a stalled API-key response at the %s stage', async (stage) => {
@@ -106,8 +99,8 @@ describe('CherryIN HTTP callback contract', () => {
       )
     })
     let result: unknown = 'pending'
-    expect(cherryInOAuthProvider.afterPersistTokens).toBeDefined()
-    void cherryInOAuthProvider.afterPersistTokens?.({ access_token: 'private-token' }, {}).catch((error) => {
+    expect(gateway.afterPersistTokens).toBeDefined()
+    void gateway.afterPersistTokens?.({ access_token: 'private-token' }, {}).catch((error) => {
       result = error
     })
     timeout.abort(timeoutError)
@@ -116,35 +109,29 @@ describe('CherryIN HTTP callback contract', () => {
     expect(timeoutSpy).toHaveBeenCalledWith(30_000)
   })
 
-  it('uses the registered loopback URI for both authorization and token exchange', async () => {
-    const client = await cherryInOAuthProvider.createClient({ oauthServer: 'https://open.cherryin.dev' })
+  it('uses the registered deep link for authorization and token exchange', async () => {
+    const client = await gateway.createClient({})
     const request = client.createAuthorizationRequest()
     const url = new URL(request.authUrl)
-    expect(url.origin).toBe('https://open.cherryin.dev')
-    expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:29873/oauth/callback')
+    expect(url.searchParams.get('redirect_uri')).toBe('meacowork://oauth/callback')
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
-    expect(request.state).not.toBe('')
-    expect(cherryInOAuthProvider.transport).toMatchObject({
-      type: 'loopback',
-      config: {
-        hosts: ['127.0.0.1'],
-        port: 29873,
-        path: '/oauth/callback'
-      }
-    })
     vi.mocked(net.fetch).mockImplementationOnce(async (_url, options) => {
       const body = new URLSearchParams(String(options?.body))
       expect(body.get('redirect_uri')).toBe(url.searchParams.get('redirect_uri'))
       expect(body.get('code_verifier')).toBe(request.codeVerifier)
       expect(body.get('code')).toBe('test-code')
-      return new Response(JSON.stringify({ access_token: 'test-token' }))
+      return new Response(
+        JSON.stringify({ access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600 })
+      )
     })
     await expect(client.exchangeCode('test-code', request.codeVerifier)).resolves.toMatchObject({
       access_token: 'test-token'
     })
   })
 
-  it('rejects an untrusted authorization host before opening a browser', () => {
-    expect(() => cherryInOAuthProvider.createClient({ oauthServer: 'https://evil.example' })).toThrow(/Unauthorized/)
+  it('does not register retired providers', () => {
+    for (const id of ['cherryin', 'cherryai', 'cherryai-subscription'])
+      expect(oauthProviderDefinitions).not.toHaveProperty(id)
+    expect(oauthProviderDefinitions).not.toHaveProperty('xuelang')
   })
 })

@@ -26,6 +26,7 @@ function orgConnectorErrorMessage(error: unknown): string {
 
 export function useOrgConnectors(enabled: boolean) {
   const [connectors, setConnectors] = useState<OrgConnectorItem[]>([])
+  const [available, setAvailable] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [installing, setInstalling] = useState<Set<string>>(() => new Set())
@@ -35,6 +36,7 @@ export function useOrgConnectors(enabled: boolean) {
   const refetch = useCallback(async () => {
     const generation = ++requestGeneration.current
     if (!enabled) {
+      setAvailable(false)
       setConnectors([])
       setInstalledKeys(new Set())
       setError(null)
@@ -47,13 +49,13 @@ export function useOrgConnectors(enabled: boolean) {
       // const { connectors: list } = await ipcApi.request('enterprise.connectors.list')
       const { connectors: list, installedKeys: keys } = await ipcApi.request('enterprise.connectors.list_resources')
       if (generation !== requestGeneration.current) return
+      setAvailable(true)
       setConnectors(list)
       setInstalledKeys(new Set(keys))
     } catch (cause) {
       if (generation !== requestGeneration.current) return
       const message = orgConnectorErrorMessage(cause)
       logger.warn('Failed to list org connectors', { error: message })
-      setConnectors([])
       setError(message)
     } finally {
       if (generation === requestGeneration.current) setLoading(false)
@@ -83,5 +85,5 @@ export function useOrgConnectors(enabled: boolean) {
     }
   }, [])
 
-  return { connectors, loading, error, install, installing, installedKeys, refetch }
+  return { connectors, loading, available, error, install, installing, installedKeys, refetch }
 }

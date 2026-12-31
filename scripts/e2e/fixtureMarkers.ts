@@ -1,0 +1,12 @@
+export const KNOWLEDGE_MARKER = 'MEACOWORK_KNOWLEDGE_58597'
+export const TRANSLATION_MARKER = 'MEACOWORK Neptune 27182 TRANSLATION_MARKER'
+export const PDF_TRANSLATION_MARKER = 'PDF_TRANSLATION_MARKER_314159'
+export const PDF_TRANSLATION_TEXT = `MEACOWORK regression PDF: ${PDF_TRANSLATION_MARKER}`
+export const REGRESSION_SKILL_NAME = 'meacowork-regression-fixture'
+export const CUSTOM_CHAT_PROVIDER = '雪浪工匠回归测试服务商'
+export const EMBEDDING_PROVIDER = '雪浪工匠回归测试嵌入服务商'
+export const REGRESSION_ASSISTANT_DESCRIPTION = '雪浪工匠回归测试助手'
+export const REGRESSION_ASSISTANT_NAME = `${REGRESSION_ASSISTANT_DESCRIPTION} 31415`
+export const REGRESSION_KNOWLEDGE_NAME = '雪浪工匠回归测试知识库 31415'
+export const REGRESSION_NOTE_TITLE = '雪浪工匠回归测试笔记 31415'
+export const REGRESSION_CLAUDE_AGENT_NAME = '雪浪工匠回归测试 Claude 智能体 31415'

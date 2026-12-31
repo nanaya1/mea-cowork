@@ -10,7 +10,9 @@ import { application } from '@application'
 import { mcpServerService } from '@data/services/McpServerService'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { DEV_PROFILE_ROOT } from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
+import { getWindowRenderer } from '@main/core/window/MainWindowContent'
 import { WindowType } from '@main/core/window/types'
 import { openSettingsInMainWindow } from '@main/services/mainWindowNavigation'
 import type { ProtocolMcpInstallRequest } from '@shared/data/types/mcpProtocolInstall'
@@ -21,8 +23,8 @@ import { parseMcpInstallProtocolUrl } from './handlers/mcpInstall'
 import { handleNavigateProtocolUrl } from './handlers/navigate'
 import { handleProvidersProtocolUrl } from './handlers/providersImport'
 
-// export const CHERRY_STUDIO_PROTOCOL = 'meacowork'
-export const CHERRY_STUDIO_PROTOCOL = APP_PROTOCOL_SCHEME
+export const MEACOWORK_PROTOCOL = APP_PROTOCOL_SCHEME
+export const CHERRY_STUDIO_PROTOCOL = MEACOWORK_PROTOCOL
 
 // const DESKTOP_FILE_NAME = 'meacowork-url-handler.desktop'
 const DESKTOP_FILE_NAME = `${CHERRY_STUDIO_PROTOCOL}-url-handler.desktop`
@@ -55,10 +57,10 @@ export class ProtocolService extends BaseService {
     }
     this.registerDisposable(
       windowManager.onWindowCreatedByType(WindowType.Main, ({ window }) => {
-        window.webContents.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
+        getWindowRenderer(window)?.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
           if (isMainFrame && !isInPlace) markMainRendererNotReady()
         })
-        window.webContents.on('render-process-gone', markMainRendererNotReady)
+        getWindowRenderer(window)?.on('render-process-gone', markMainRendererNotReady)
       })
     )
     this.registerDisposable(windowManager.onWindowDestroyedByType(WindowType.Main, markMainRendererNotReady))
@@ -79,7 +81,7 @@ export class ProtocolService extends BaseService {
     //      the app is running); surface the main window. MainWindowService is
     //      WhenReady, fully alive by the time any 'second-instance' can fire.
     const secondInstanceHandler = (_event: Electron.Event, argv: string[]) => {
-      const url = argv.find((arg) => arg.startsWith(`${CHERRY_STUDIO_PROTOCOL}://`))
+      const url = argv.find((arg) => arg.startsWith(`${MEACOWORK_PROTOCOL}://`))
       if (url) {
         this.handleProtocolUrl(url)
       } else {
@@ -145,6 +147,8 @@ export class ProtocolService extends BaseService {
   }
 
   private registerProtocolScheme() {
+    if (DEV_PROFILE_ROOT) return
+
     // In dev, Electron needs the app entry as an absolute path; launchers often
     // pass "." as argv[1], which becomes invalid when the OS invokes the
     // protocol handler from a different cwd.
@@ -152,12 +156,12 @@ export class ProtocolService extends BaseService {
       if (process.argv.length >= 2) {
         const entry = process.argv[1]
         const absoluteEntry = path.isAbsolute(entry) ? entry : path.resolve(process.cwd(), entry)
-        app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.execPath, [absoluteEntry])
+        app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL, process.execPath, [absoluteEntry])
       }
     } else if (isWin && isPortable && process.env.PORTABLE_EXECUTABLE_FILE) {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, [])
+      app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, [])
     } else {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL)
+      app.setAsDefaultProtocolClient(MEACOWORK_PROTOCOL)
     }
   }
 
@@ -255,7 +259,7 @@ export class ProtocolService extends BaseService {
   }
 
   private handleArgvForUrl(args: string[]) {
-    const url = args.find((arg) => arg.startsWith(CHERRY_STUDIO_PROTOCOL + '://'))
+    const url = args.find((arg) => arg.startsWith(MEACOWORK_PROTOCOL + '://'))
     if (url) this.handleProtocolUrl(url)
   }
 
@@ -265,7 +269,7 @@ export class ProtocolService extends BaseService {
    */
   private async setupAppImageDeepLink(): Promise<void> {
     // Only run on Linux and when packaged as an AppImage
-    if (!isLinux || !process.env.APPIMAGE) {
+    if (DEV_PROFILE_ROOT || !isLinux || !process.env.APPIMAGE) {
       return
     }
 
@@ -279,12 +283,11 @@ export class ProtocolService extends BaseService {
       }
 
       const desktopFileContent = `[Desktop Entry]
-# Name=MEA Cowork
 Name=MEA Cowork 企业版
 Exec=${escapePathForExec(appPath)} %U
 Terminal=false
 Type=Application
-MimeType=x-scheme-handler/${CHERRY_STUDIO_PROTOCOL};
+MimeType=x-scheme-handler/${MEACOWORK_PROTOCOL};
 NoDisplay=true
 `
 

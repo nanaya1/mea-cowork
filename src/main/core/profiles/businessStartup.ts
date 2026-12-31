@@ -7,8 +7,9 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'
+import { blockUnfinishedReleasedRestore, runBackupRestoreGate } from '@main/core/preboot/backupRestoreGate'
 import { BrandDataFileMigrationError, migrateBrandDataFiles } from '@main/core/preboot/brandDataFileMigration'
+import { checkEnterpriseProfileForUpgrade } from '@main/core/preboot/legacyUpgradeGate'
 import {
   applyProfileIsolationPaths,
   type ProfileIsolationElectronApi
@@ -20,7 +21,6 @@ import {
   migrateProfileSensitiveData,
   verifyBusinessCandidate
 } from '@main/core/preboot/profileIsolationRuntime'
-import { runV2MigrationGate } from '@main/core/preboot/v2MigrationGate'
 // Static import disabled: serviceRegistry imports the profiles barrel, which can
 // observe uninitialized service classes while this module is loaded from it.
 // import { getServiceListForProfileMode, serviceList } from '@main/core/application/serviceRegistry'
@@ -236,6 +236,10 @@ async function completeBusinessStartup(
   context: ProfileLaunchContext | undefined,
   options: StartBusinessRuntimeOptions
 ): Promise<void> {
+  if (await blockUnfinishedReleasedRestore()) {
+    if (options.rebuildRuntime) throw new Error('Business startup blocked by a pending backup restore')
+    return
+  }
   // Import legacy device-level sensitive data before reset, backup, migration,
   // or services open the selected profile. Authenticated profiles never auto-import.
   if (context?.mode === 'business') await migrateProfileSensitiveData(context)
@@ -277,7 +281,7 @@ async function completeBusinessStartup(
   // stays live and the app starts normally.
   await runBackupRestoreGate(context)
   // 'handled' = migration window took over OR fatal error already quit the app.
-  const migrationResult = await runV2MigrationGate()
+  const migrationResult = await checkEnterpriseProfileForUpgrade()
   if (migrationResult === 'handled') {
     if (options.rebuildRuntime) throw new Error('Business startup was taken over by migration')
     return

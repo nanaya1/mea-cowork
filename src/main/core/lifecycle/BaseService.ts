@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 
 import { loggerService } from '@logger'
 import { DIAGNOSTICS_ENABLED, SLOW_THRESHOLD_MS } from '@main/core/diagnostics'
+import { isDataSpaceSender, trackDataSpaceRequest } from '@main/core/security/dataSpaceSenders'
 
 import { getServiceName } from './decorators'
 import { type Disposable, toDisposable } from './event'
@@ -12,7 +13,7 @@ const logger = loggerService.withContext('Lifecycle')
 /**
  * Abstract base class for all lifecycle-managed services
  * Provides lifecycle hooks and state management.
- * All services are singletons - attempting to instantiate twice will throw an error.
+ * Each service class can have only one live instance.
  */
 export abstract class BaseService {
   /** Track instantiated service classes to prevent duplicate instantiation */
@@ -150,7 +151,10 @@ export abstract class BaseService {
           }
         }
       : listener
-    ipcMain.handle(channel, handler)
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!isDataSpaceSender(event?.sender)) throw new Error('IPC sender belongs to an inactive data space')
+      return trackDataSpaceRequest(() => handler(event, ...args))
+    })
     return this.registerDisposable(() => ipcMain.removeHandler(channel))
   }
 
@@ -192,6 +196,10 @@ export abstract class BaseService {
    * Register a disposable for automatic cleanup on service stop/destroy.
    * Accepts either a Disposable object or a plain cleanup function.
    * Returns the registered disposable for optional inline assignment.
+   * Disposing a cleanup-function registration early also stops tracking it.
+   *
+   * Do not register an `Emitter` the service owns: stop would dispose it for good,
+   * and a later start reuses this instance. Dispose it in `onDestroy()` instead.
    *
    * @example
    * // Disposable object (e.g., Emitter subscription)
@@ -199,14 +207,19 @@ export abstract class BaseService {
    *
    * // Plain cleanup function (e.g., PreferenceService.subscribeChange)
    * this.registerDisposable(preferenceService.subscribeChange('key', handler))
-   *
-   * // Inline assignment
-   * this.emitter = this.registerDisposable(new Emitter<void>())
    */
   protected registerDisposable<T extends Disposable>(disposable: T): T
   protected registerDisposable(dispose: () => void): Disposable
   protected registerDisposable<T extends Disposable>(disposableOrFn: T | (() => void)): T | Disposable {
-    const disposable = typeof disposableOrFn === 'function' ? toDisposable(disposableOrFn) : disposableOrFn
+    if (typeof disposableOrFn !== 'function') {
+      this._disposables.push(disposableOrFn)
+      return disposableOrFn
+    }
+    const disposable = toDisposable(() => {
+      const index = this._disposables.indexOf(disposable)
+      if (index !== -1) this._disposables.splice(index, 1)
+      disposableOrFn()
+    })
     this._disposables.push(disposable)
     return disposable
   }
@@ -216,10 +229,8 @@ export abstract class BaseService {
    * Called automatically after onStop() and in _doDestroy().
    */
   private _cleanupDisposables(): void {
-    for (const disposable of this._disposables) {
-      disposable.dispose()
-    }
-    this._disposables = []
+    let disposable: Disposable | undefined
+    while ((disposable = this._disposables.shift())) disposable.dispose()
   }
 
   /**

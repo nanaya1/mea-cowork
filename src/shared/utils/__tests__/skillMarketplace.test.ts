@@ -1,6 +1,34 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildGithubSkillResult, parseGithubSkillUrl, parseSkillSourceUrl } from '@shared/utils/skillMarketplace'
+import {
+  localizeMarketplaceText,
+  buildGithubSkillResult,
+  parseGithubSkillUrl,
+  parseSkillSourceUrl
+} from '@shared/utils/skillMarketplace'
+import { normalizeSubscriptionUrl } from '@shared/utils/skillSubscription'
+
+describe('normalizeSubscriptionUrl', () => {
+  it.each([
+    ['http://www.github.com/o/r.git/?tab=readme#skills', 'https://github.com/o/r'],
+    ['https://github.com/o/r/tree/main/tools.git', 'https://github.com/o/r/tree/main/tools.git'],
+    ['https://github.com/o/r/tree/release.git', 'https://github.com/o/r/tree/release.git'],
+    ['https://github.com/o/r.git/tree/feature/foo/tools.git/', 'https://github.com/o/r/tree/feature/foo/tools.git']
+  ])('normalizes only the repository clone suffix in %s', (input, expected) => {
+    expect(normalizeSubscriptionUrl(input)).toBe(expected)
+  })
+})
+
+describe('marketplace metadata', () => {
+  it.each([
+    ['zh-CN', { en: 'English', zh: '中文' }, '中文'],
+    ['zh-TW', { en: 'English', zh: '' }, 'English'],
+    ['zh-CN', { en: 'English', zh: null }, 'English'],
+    ['fr-FR', { en: 'English', zh: '中文' }, 'English']
+  ])('localizes marketplace data for %s with a populated fallback', (language, value, expected) => {
+    expect(localizeMarketplaceText(value, language)).toBe(expected)
+  })
+})
 
 describe('parseGithubSkillUrl', () => {
   it('reads owner, repo and the undivided ref-and-path from a blob URL', () => {

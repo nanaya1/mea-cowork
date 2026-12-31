@@ -1,13 +1,13 @@
 import type { PaddleOCRClient as PaddleOCRClientType } from '@paddleocr/api-sdk'
-import { net } from 'electron'
 
+import { fetchFromDataSpace } from '@main/core/window/dataSpaceSession'
 import { sanitizeRemoteUrl } from '@main/utils/remoteUrlSafety'
 import { MB } from '@shared/utils/constants'
 
 export const PADDLE_MAX_FILE_SIZE = 50 * MB
 
 /** Identifies Cherry Studio to the PaddleOCR API gateway (Client-Platform header). */
-export const PADDLE_CLIENT_PLATFORM = 'cherrystudio'
+export const PADDLE_CLIENT_PLATFORM = 'meacowork'
 
 type PaddleOcrClientLike = typeof PaddleOCRClientType
 
@@ -38,7 +38,7 @@ export async function createPaddleClient(apiHost: string, apiKey: string) {
   const safeFetch: typeof fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
 
-    return net.fetch(sanitizeRemoteUrl(url, apiHost), {
+    return fetchFromDataSpace(sanitizeRemoteUrl(url, apiHost), {
       ...init,
       redirect: 'error'
     })

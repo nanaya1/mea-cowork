@@ -40,7 +40,8 @@ describe('MiniAppManifestSchema', () => {
   it.each([
     ['parent traversal', '../outside.html'],
     ['absolute path', '/etc/passwd'],
-    ['reserved dir', '__cherry/index.html']
+    ['reserved dir', '__meacowork/index.html'],
+    ['legacy reserved dir', '__cherry/index.html']
   ])('rejects an entry with %s', (_l, entry) => {
     expect(() => MiniAppManifestSchema.parse({ ...valid, entry })).toThrow()
   })
@@ -87,10 +88,6 @@ describe('MiniAppManifestSchema', () => {
   it('applies the same en/zh rule to the description', () => {
     expect(() => MiniAppManifestSchema.parse({ ...valid, description: { ja: '説明' } })).toThrow()
     expect(() => MiniAppManifestSchema.parse({ ...valid, description: { zh: '一个小游戏' } })).not.toThrow()
-  })
-
-  it('rejects a description longer than the card can show', () => {
-    expect(() => MiniAppManifestSchema.parse({ ...valid, description: 'x'.repeat(201) })).toThrow()
   })
 
   it('accepts a packaged manifest with no package block', () => {

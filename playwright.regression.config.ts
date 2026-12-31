@@ -2,14 +2,14 @@ import { join } from 'node:path'
 
 import { defineConfig } from '@playwright/test'
 
-const runDirectory = process.env.CHERRY_TEST_RUN_DIR
-if (!runDirectory) throw new Error('CHERRY_TEST_RUN_DIR is required')
+const runDirectory = process.env.MEACOWORK_TEST_RUN_DIR
+if (!runDirectory) throw new Error('MEACOWORK_TEST_RUN_DIR is required')
 
-const phase = process.env.CHERRY_TEST_PHASE ?? 'all'
+const phase = process.env.MEACOWORK_TEST_PHASE ?? 'all'
 
 export default defineConfig({
   testDir: './tests/e2e/regression',
-  testMatch: '**/*.test.ts',
+  testMatch: 'phases/*.test.ts',
   timeout: 10 * 60 * 1000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
@@ -18,6 +18,8 @@ export default defineConfig({
   retries: 0,
   projects: [{ name: process.platform === 'win32' ? 'Windows' : 'macOS' }],
   reporter: [
+    ['./scripts/e2e/regression/RedactionReporter.ts'],
+    ...(process.env.MEACOWORK_TEST_GITHUB_REPORTER === 'true' ? [['github'] as ['github']] : []),
     ['./scripts/e2e/regression/RegressionReporter.ts'],
     ['list'],
     ['html', { open: 'never', outputFolder: join(runDirectory, 'report', `playwright-${phase}`) }],
