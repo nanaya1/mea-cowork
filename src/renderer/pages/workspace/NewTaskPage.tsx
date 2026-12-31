@@ -1363,7 +1363,9 @@ export default function NewTaskPage() {
                         modelControlInSendAccessory
                         hideBelowControls
                         onDraftAssistantChange={handleChatAssistantChange}
-                        leadingControl={<NewTaskAddMenu />}
+                        leadingControl={({ inputAdapter, unifiedPanelControl }) => (
+                          <NewTaskAddMenu inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
+                        )}
                         onSend={handleChatSend}
                         onDraftCleared={() => handleDraftCleared('chat')}
                       />
@@ -1393,12 +1395,16 @@ export default function NewTaskPage() {
                         sendMessage={handleAgentSend}
                         stop={async () => undefined}
                         onAgentChange={handleAgentChange}
-                        leadingControl={
+                        leadingControl={({ inputAdapter, unifiedPanelControl }) => (
                           <>
-                            <NewTaskAddMenu engineerLauncherId="engineers" />
+                            <NewTaskAddMenu
+                              inputAdapter={inputAdapter}
+                              unifiedPanelControl={unifiedPanelControl}
+                              engineerLauncherId="engineers"
+                            />
                             {engineerSelectionControl}
                           </>
-                        }
+                        )}
                         additionalToolLaunchers={engineerToolLaunchers}
                         onDraftModelSelect={handleDraftModelSelect}
                         agentChanging={agentLoading}

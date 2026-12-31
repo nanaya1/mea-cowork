@@ -2281,12 +2281,12 @@ const AgentComposerInner = ({
     }) => (
       <ComposerToolbarShortcuts
         scope={TopicType.Session}
-        pinnedIds={pinnedToolIds}
+        pinnedIds={hideSkillsToolbar ? pinnedToolIds.filter((id) => id !== 'skills' && id !== 'agent-skills') : pinnedToolIds}
         temporaryId={mcpToolbarActive ? ComposerPanelSymbol.McpStatus : undefined}
         onPinnedIdsChange={setPinnedToolIds}
         onResetPinnedIds={resetPinnedToolIds}
         isDefault={pinnedToolsAtDefault}
-        customTools={toolbarCustomTools}
+        customTools={hideSkillsToolbar ? toolbarCustomTools.filter((tool) => tool.id !== 'skills') : toolbarCustomTools}
         hiddenIds={[
           ...(showsPermissionModeToolbar ? [] : ['permission-mode']),
           ...(supportsKnowledgeBases ? [] : ['knowledge-base']),

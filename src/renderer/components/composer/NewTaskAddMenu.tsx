@@ -1,11 +1,12 @@
-import { BookOpen, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
+import { BookOpen, Check, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 
 import { useComposerToolLauncherController } from '@renderer/components/composer/ComposerToolRuntime'
 import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
+import type { ComposerToolLauncher } from '@renderer/components/composer/toolLauncher'
 import { ATTACHMENT_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools/toolbarManifests'
-import type { QuickPanelInputAdapter } from '@renderer/components/QuickPanel'
+import { type QuickPanelInputAdapter, type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
 import { CatalogAvatar } from '@renderer/components/resourceCatalog/CatalogCard'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { cn } from '@renderer/utils/style'
@@ -40,6 +41,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
   const submenuLeaveTimerRef = useRef<number | null>(null)
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
+  const quickPanel = useQuickPanel()
   const launchers = getLaunchers()
   const itemsByKind = useMemo(() => {
     const find = (id: string) => launchers.find((launcher) => launcher.id === id)
@@ -75,6 +77,18 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   }
 
   const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
+  const selectItem = (kind: NewTaskAddMenuKind, item: QuickPanelListItem | ComposerToolLauncher) => {
+    if (kind === 'engineer') {
+      const launcher = item as ComposerToolLauncher
+      launcher.action?.({ quickPanel, inputAdapter, source: 'popover' })
+    } else {
+      const quickPanelItem = item as QuickPanelListItem
+      quickPanelItem.action?.({ context: quickPanel, action: 'click', item: quickPanelItem, inputAdapter })
+    }
+    inputAdapter?.focus()
+    setOpen(false)
+    setActiveKind(null)
+  }
   const browse = (kind: NewTaskAddMenuKind) => {
     setOpen(false)
     setActiveKind(null)
@@ -194,22 +208,32 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                           const text = typeof item.label === 'string' ? item.label : ''
                           return !search || text.toLowerCase().includes(search.toLowerCase())
                         })
-                        .map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#26373b] hover:bg-[#edf6f3]"
-                            onClick={() => handleRowClick(kind)}>
-                            <span className="flex size-[23px] shrink-0 items-center justify-center overflow-hidden [&>span]:!size-[23px] [&>span]:!rounded-[6px] [&>span]:!text-[13.5px] [&_svg]:!size-3.5">
-                              {item.resourceAvatar ? (
-                                <CatalogAvatar {...item.resourceAvatar} />
-                              ) : (
-                                (item.icon ?? <Icon size={16} />)
-                              )}
-                            </span>
-                            <span className="min-w-0 truncate">{item.label}</span>
-                          </button>
-                        ))}
+                        .map((item) => {
+                          const selected =
+                            ('isSelected' in item && item.isSelected) || ('active' in item && Boolean(item.active))
+                          const suffix = 'suffix' in item ? item.suffix : undefined
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              disabled={item.disabled}
+                              aria-pressed={'isSelected' in item ? selected : undefined}
+                              className="flex min-h-[37px] w-full shrink-0 items-center gap-[9px] rounded-[9px] px-[9px] py-[5px] text-left text-[13.5px] text-[#26373b] hover:bg-[#edf6f3]"
+                              onClick={() => selectItem(kind, item)}>
+                              <span className="flex size-[23px] shrink-0 items-center justify-center overflow-hidden [&>span]:!size-[23px] [&>span]:!rounded-[6px] [&>span]:!text-[13.5px] [&_svg]:!size-3.5">
+                                {'resourceAvatar' in item && item.resourceAvatar ? (
+                                  <CatalogAvatar {...item.resourceAvatar} />
+                                ) : (
+                                  (item.icon ?? <Icon size={16} />)
+                                )}
+                              </span>
+                              <span className="min-w-0 truncate">{item.label}</span>
+                              <span className="ml-auto flex shrink-0 items-center text-[#6b7d82] [&>svg]:size-3.5">
+                                {suffix ?? (selected ? <Check /> : null)}
+                              </span>
+                            </button>
+                          )
+                        })}
                       {itemsByKind[kind].length === 0 ? (
                         <div className="px-2.5 py-4 text-center text-xs text-[#8a9a9e]">暂无可用{label}</div>
                       ) : null}
