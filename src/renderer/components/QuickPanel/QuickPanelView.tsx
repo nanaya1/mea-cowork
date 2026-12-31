@@ -244,9 +244,7 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
   }, [consumeInputQuery])
 
   useLayoutEffect(() => {
-    const anchorTopInStack = ctx.triggerInfo?.anchorPlacement === 'below'
-      ? ctx.triggerInfo?.anchorRect?.bottom
-      : ctx.triggerInfo?.anchorRect?.top
+    const anchorTopInStack = ctx.triggerInfo?.anchorRect?.top
     const stack = panelRef.current?.parentElement
     if (anchorTopInStack === undefined || !stack) {
       setAnchorTop(null)
@@ -259,7 +257,7 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
     syncAnchor()
     window.addEventListener('resize', syncAnchor)
     return () => window.removeEventListener('resize', syncAnchor)
-  }, [ctx.triggerInfo?.anchorPlacement, ctx.triggerInfo?.anchorRect?.bottom, ctx.triggerInfo?.anchorRect?.top])
+  }, [ctx.triggerInfo?.anchorRect?.top])
 
   useLayoutEffect(() => {
     if (!ctx.isVisible && !ctx.symbol) {
@@ -1136,8 +1134,7 @@ export const QuickPanelView: React.FC<Props> = ({ inputAdapter }) => {
       ref={panelRef}
       style={{ maxHeight: panelMaxHeight, ...(anchorTop == null ? {} : { top: anchorTop }) }}
       className={classNames(
-        'absolute right-2 left-2 flex flex-col justify-end',
-        ctx.triggerInfo?.anchorPlacement === 'below' ? 'top-1 origin-top' : '-top-1 -translate-y-full origin-bottom',
+        '-top-1 -translate-y-full absolute right-2 left-2 flex origin-bottom flex-col justify-end',
         ctx.isVisible
           ? 'transition-[max-height] duration-200 ease-in-out motion-reduce:transition-none'
           : 'transition-none',

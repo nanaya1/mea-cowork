@@ -224,8 +224,7 @@ export const ComposerToolbarShortcuts = ({
               unifiedPanelControl?.open({
                 launcherId: launcher.id,
                 searchText: typeof label === 'string' ? label : undefined,
-                anchor,
-                anchorPlacement: launcher.id === 'permission-mode' ? 'below' : undefined
+                anchor
               })
           : () => dispatchLauncher(launcher, { source: 'popover', inputAdapter })
       }
