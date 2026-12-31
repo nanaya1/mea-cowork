@@ -399,14 +399,16 @@ function SkillCard({
         actions={
           <div className="flex shrink-0 items-center gap-2 self-start" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('library.action.uninstall')}
-                onClick={onDelete}
-                className="text-muted-foreground opacity-0 hover:bg-error-subtle hover:text-error-subtle-foreground focus-visible:opacity-100 group-hover:opacity-100">
-                <Trash2 className="size-4" strokeWidth={2} />
-              </Button>
+              {!isBuiltin ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('library.action.uninstall')}
+                  onClick={onDelete}
+                  className="text-muted-foreground opacity-0 hover:bg-error-subtle hover:text-error-subtle-foreground focus-visible:opacity-100 group-hover:opacity-100">
+                  <Trash2 className="size-4" strokeWidth={2} />
+                </Button>
+              ) : null}
               {resource.raw.isGlobalEnabled && <CatalogTryButton target={{ skillId: resource.raw.id }} />}
             </div>
             <SkillGlobalToggle resource={resource} />

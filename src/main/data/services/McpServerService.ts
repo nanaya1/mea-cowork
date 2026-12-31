@@ -306,7 +306,10 @@ export class McpServerService {
    * agents for event emission; FK ON DELETE CASCADE is a safety net.
    */
   delete(id: string): void {
-    this.getById(id)
+    const server = this.getById(id)
+    if (server.installSource === 'builtin') {
+      throw DataApiErrorFactory.invalidOperation('Delete built-in MCP server', 'Built-in MCP servers are read-only')
+    }
 
     let affectedAgentIds: string[] = []
     application.get('DbService').withWriteTx((tx) => {

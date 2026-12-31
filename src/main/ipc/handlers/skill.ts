@@ -122,7 +122,12 @@ export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
   //     await reportOrgSkillDeletedIfManaged(skillId)
   //     return skillService.uninstall(skillId)
   //   }, 'Failed to uninstall skill'),
-  'skill.uninstall': ({ skillId }) => toSkillResult(() => skillService.uninstall(skillId), 'Failed to uninstall skill'),
+  'skill.uninstall': ({ skillId }) =>
+    toSkillResult(async () => {
+      const skill = await skillService.getById(skillId)
+      if (skill?.source === 'builtin') throw new Error(`Built-in Skill is read-only: ${skill.folderName}`)
+      return skillService.uninstall(skillId)
+    }, 'Failed to uninstall skill'),
   'skill.set_mirror_enabled': async ({ skillId, mirrorEnabled }) => {
     const updated = await skillService.setMirrorEnabled(skillId, mirrorEnabled)
     if (!updated) throw new Error(`Skill not found: ${skillId}`)
