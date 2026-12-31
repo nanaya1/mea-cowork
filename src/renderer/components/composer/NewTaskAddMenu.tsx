@@ -37,7 +37,6 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   const [search, setSearch] = useState('')
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
   const submenuLeaveTimerRef = useRef<number | null>(null)
-  const preparedRef = useRef(false)
   const { getLaunchers, dispatchLauncher } = useComposerToolLauncherController()
   const launchers = getLaunchers()
   const itemsByKind = useMemo(() => {
@@ -60,12 +59,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     : 0
 
   useEffect(() => {
-    if (!open) {
-      preparedRef.current = false
-      return
-    }
-    if (preparedRef.current) return
-    preparedRef.current = true
+    if (!open) return
     if (itemsByKind.skill.length === 0) launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
     if (itemsByKind.connector.length === 0) launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
     if (itemsByKind.knowledge.length === 0) launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
@@ -79,6 +73,9 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
   }
 
   const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
+  const portalStyle = openBelow
+    ? { left: menuLeft, top: (anchorRect?.bottom ?? 0) + 6 }
+    : { left: menuLeft, bottom: window.innerHeight - (anchorRect?.top ?? 0) + 6 }
 
   useEffect(() => () => {
     if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
@@ -110,11 +107,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
             <div
               onPointerDown={(event) => event.stopPropagation()}
               className="fixed z-[100] flex max-h-[calc(100vh-16px)] items-start gap-0"
-              style={{
-                left: menuLeft,
-                top: openBelow ? (anchorRect?.bottom ?? 0) + 6 : (anchorRect?.top ?? 0) - 6,
-                transform: openBelow ? undefined : 'translateY(-100%)'
-              }}>
+              style={portalStyle}>
           <div className="max-h-[calc(100vh-16px)] w-[184px] overflow-visible rounded-[15px] border border-[#e0e6e7] bg-white p-1.5 shadow-[0_8px_30px_rgba(22,41,47,0.07),0_1px_5px_rgba(22,41,47,0.03)]">
             <button
               type="button"
