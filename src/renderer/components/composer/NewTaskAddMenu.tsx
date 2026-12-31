@@ -1,11 +1,12 @@
-import { BookOpen, Check, ChevronRight, FileUp, Hammer, Plug, Plus, Search, Wrench } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
+import { BookOpen, Check, ChevronRight, FileUp, Hammer, Plus, Search, Wrench } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
+import { Popover, PopoverContent, PopoverTrigger } from '@cherrystudio/ui'
 import { useComposerToolLauncherController } from '@renderer/components/composer/ComposerToolRuntime'
 import type { ComposerUnifiedPanelControl } from '@renderer/components/composer/quickPanel'
 import type { ComposerToolLauncher } from '@renderer/components/composer/toolLauncher'
 import { ATTACHMENT_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools/toolbarManifests'
+import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { type QuickPanelInputAdapter, type QuickPanelListItem, useQuickPanel } from '@renderer/components/QuickPanel'
 import { CatalogAvatar } from '@renderer/components/resourceCatalog/CatalogCard'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
@@ -17,24 +18,25 @@ export interface NewTaskAddMenuProps {
   inputAdapter?: QuickPanelInputAdapter
   unifiedPanelControl?: ComposerUnifiedPanelControl
   engineerLauncherId?: string
+  /** MEA:new-task-add-menu 任务对话框不提供技能入口，新建任务页仍保留。 */
+  hideSkills?: boolean
 }
 
-const rows: Array<{ kind: NewTaskAddMenuKind; label: string; icon: typeof Wrench }> = [
-  { kind: 'engineer', label: '工程师', icon: Wrench },
-  { kind: 'skill', label: '技能', icon: Hammer },
-  { kind: 'connector', label: '连接器', icon: Plug },
-  { kind: 'knowledge', label: '知识库', icon: BookOpen }
+const rows: Array<{ kind: NewTaskAddMenuKind; label: string; icon: ReactNode }> = [
+  { kind: 'engineer', label: '工程师', icon: <Wrench size={17} /> },
+  { kind: 'skill', label: '技能', icon: <Hammer size={17} /> },
+  // MEA:new-task-add-menu 连接器与输入框工具栏保持一致，使用默认 MCP 图标。
+  { kind: 'connector', label: '连接器', icon: <McpLogo width={17} height={17} /> },
+  { kind: 'knowledge', label: '知识库', icon: <BookOpen size={17} /> }
 ]
 
-const panelLauncherIds: Record<NewTaskAddMenuKind, string> = {
-  engineer: 'engineers',
-  skill: 'agent-skills',
-  connector: 'mcp-status',
-  knowledge: 'knowledge-base'
-}
-
 /** 新建任务页专用的添加菜单，保持通用 QuickPanel 的行为与样式不变。 */
-export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLauncherId }: NewTaskAddMenuProps) {
+export function NewTaskAddMenu({
+  inputAdapter,
+  unifiedPanelControl,
+  engineerLauncherId,
+  hideSkills
+}: NewTaskAddMenuProps) {
   const [open, setOpen] = useState(false)
   const [activeKind, setActiveKind] = useState<NewTaskAddMenuKind | null>(null)
   const [search, setSearch] = useState('')
@@ -53,30 +55,31 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     }
   }, [engineerLauncherId, launchers])
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const visibleRows = rows.filter((row) => row.kind !== 'engineer' || engineerLauncherId)
+  const visibleRows = rows.filter(
+    (row) => (row.kind !== 'engineer' || engineerLauncherId) && !(hideSkills && row.kind === 'skill')
+  )
   const menuWidth = 184
-  const submenuSide =
-    anchorRect && anchorRect.left + menuWidth + 278 + 8 <= window.innerWidth ? 'right' : 'left'
+  const submenuSide = anchorRect && anchorRect.left + menuWidth + 278 + 8 <= window.innerWidth ? 'right' : 'left'
 
   // Only kick off lazy data loading once per menu opening. `getLaunchers()` may
   // return a new array after every store update, so including it in this effect's
   // dependency list can repeatedly call `prepare()` while the list is still empty.
   useEffect(() => {
     if (!open) return
-    launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
+    if (!hideSkills) launchers.find((launcher) => launcher.id === 'agent-skills')?.prepare?.()
     launchers.find((launcher) => launcher.id === 'mcp-status')?.prepare?.()
     launchers.find((launcher) => launcher.id === 'knowledge-base')?.prepare?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [open, hideSkills])
 
-  const openPanel = (kind: NewTaskAddMenuKind) => {
-    unifiedPanelControl?.open({ launcherId: kind === 'engineer' ? engineerLauncherId : panelLauncherIds[kind], searchText: '' })
-    inputAdapter?.focus()
-    setOpen(false)
-    setActiveKind(null)
+  // MEA:new-task-add-menu 一级项点击只展开现有二级菜单，不再打开统一面板弹窗。
+  const handleRowClick = (kind: NewTaskAddMenuKind) => {
+    if (submenuLeaveTimerRef.current) {
+      window.clearTimeout(submenuLeaveTimerRef.current)
+      submenuLeaveTimerRef.current = null
+    }
+    setActiveKind(kind)
   }
-
-  const handleRowClick = (kind: NewTaskAddMenuKind) => openPanel(kind)
   const selectItem = (kind: NewTaskAddMenuKind, item: QuickPanelListItem | ComposerToolLauncher) => {
     if (kind === 'engineer') {
       const launcher = item as ComposerToolLauncher
@@ -112,20 +115,25 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
     setActiveKind(kind)
   }
 
-  useEffect(() => () => {
-    if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
-  }, [])
+  useEffect(
+    () => () => {
+      if (submenuLeaveTimerRef.current) window.clearTimeout(submenuLeaveTimerRef.current)
+    },
+    []
+  )
 
   return (
-    <Popover open={open} onOpenChange={(nextOpen) => {
-      setOpen(nextOpen)
-      if (!nextOpen) setActiveKind(null)
-    }}>
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setActiveKind(null)
+      }}>
       <div
         className="relative shrink-0"
-      onPointerLeave={() => {
-        if (!open) setActiveKind(null)
-      }}>
+        onPointerLeave={() => {
+          if (!open) setActiveKind(null)
+        }}>
         <PopoverTrigger asChild>
           <button
             ref={triggerRef}
@@ -148,7 +156,9 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               type="button"
               className="flex h-[39px] w-full items-center gap-[9px] rounded-[9px] px-[11px] text-left text-sm text-[#26373b] hover:bg-[#f0f4f4]"
               onClick={() => {
-                const attachmentLauncher = launchers.find((launcher) => launcher.id === ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id)
+                const attachmentLauncher = launchers.find(
+                  (launcher) => launcher.id === ATTACHMENT_TOOLBAR_MANIFEST.toolbar.id
+                )
                 if (attachmentLauncher) {
                   dispatchLauncher(attachmentLauncher, { source: 'popover', inputAdapter })
                 } else {
@@ -161,7 +171,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
               <span>添加文件</span>
             </button>
             <div className="mx-0.5 mb-1.5 mt-2 h-px bg-[#edf1f2]" />
-            {visibleRows.map(({ kind, label, icon: Icon }) => (
+            {visibleRows.map(({ kind, label, icon }) => (
               <div key={kind} className="relative" onMouseEnter={() => handleRowEnter(kind)}>
                 <button
                   type="button"
@@ -172,7 +182,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                   )}
                   onFocus={() => handleRowEnter(kind)}
                   onClick={() => handleRowClick(kind)}>
-                  <Icon size={17} />
+                  {icon}
                   <span>{label}</span>
                   <span className="ml-auto">
                     <ChevronRight size={14} />
@@ -224,7 +234,7 @@ export function NewTaskAddMenu({ inputAdapter, unifiedPanelControl, engineerLaun
                                 {'resourceAvatar' in item && item.resourceAvatar ? (
                                   <CatalogAvatar {...item.resourceAvatar} />
                                 ) : (
-                                  (item.icon ?? <Icon size={16} />)
+                                  (item.icon ?? icon)
                                 )}
                               </span>
                               <span className="min-w-0 truncate">{item.label}</span>

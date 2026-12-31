@@ -1250,3 +1250,16 @@ customizations:
       - src/renderer/pages/workspace/NewTaskPage.test.tsx
       - src/renderer/components/composer/variants/__tests__/AgentComposer.test.tsx
       - src/renderer/components/composer/tools/definitions/__tests__/mcpStatusTool.test.tsx
+
+  - id: new-task-add-menu
+    title: 任务输入框添加菜单定制
+    owner: renderer
+    behavior: 任务输入框的添加菜单统一提供添加文件、工程师、技能、连接器和知识库入口，连接器行使用输入框工具栏的默认 MCP 图标。历史任务对话框（任务会话编辑器）隐藏技能行，不再提供技能入口；新建任务页保留技能入口。
+    markers:
+      - MEA:new-task-add-menu
+    touchpoints:
+      - src/renderer/components/composer/NewTaskAddMenu.tsx
+      - src/renderer/pages/agents/AgentComposerSlot.tsx
+    tests:
+      - src/renderer/pages/agents/__tests__/AgentComposerSlot.test.tsx
+      - src/renderer/pages/workspace/NewTaskPage.test.tsx

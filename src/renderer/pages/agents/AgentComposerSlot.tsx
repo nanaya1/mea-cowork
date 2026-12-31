@@ -173,8 +173,8 @@ function AgentComposerSlot({
         resolvedModel={activeModel}
         resolvedWorkspaceWarning={workspaceWarning ?? null}
         externalContextControls
-          modelControlInSendAccessory
-          onDraftModelSelect={onModelSelect}
+        modelControlInSendAccessory
+        onDraftModelSelect={onModelSelect}
         canChangeModel={!isEditing && !isStreaming}
         sendMessage={isEditing ? (isQueuedEdit ? saveQueuedEdit : resendEditedMessage) : sendMessage}
         stop={stop}
@@ -182,8 +182,9 @@ function AgentComposerSlot({
         messages={isEditing ? undefined : messages}
         sendDisabled={binary.blocked || sendDisabled || (isEditing && !isQueuedEdit && (isStreaming || editBusy))}
         onCreateEmptySession={isEditing ? undefined : onCreateEmptySession}
+        // MEA:new-task-add-menu 历史任务对话框隐藏技能入口，连接器保留默认工具栏图标。
         leadingControl={({ inputAdapter, unifiedPanelControl }) => (
-          <NewTaskAddMenu inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} />
+          <NewTaskAddMenu inputAdapter={inputAdapter} unifiedPanelControl={unifiedPanelControl} hideSkills />
         )}
         compactWhenSingleLine={compactWhenSingleLine}
         previewInputFile={
