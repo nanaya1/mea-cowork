@@ -14,6 +14,7 @@ import {
   ensureAgentStorageDirectory
 } from '@main/ai/agents/agentDataDirectory'
 import { withAgentMemoryFileLock } from '@main/ai/agents/agentMemoryFileLock'
+import { readPersonalMemoryFiles, writePersonalMemoryFile } from '@main/ai/agents/personalMemoryFiles'
 import { previewAgentSystemPrompt, resolveAgentPromptInstructions } from '@main/ai/runtime/agentPromptPreview'
 import { logFailure } from '@main/core/logger/logFailure'
 import { agentAvatarService } from '@main/services/AgentAvatarService'
@@ -247,6 +248,15 @@ export const agentHandlers: IpcHandlersFor<typeof agentRequestSchemas> = {
     const { directory } = await resolveAgentDirectory(agentId)
     const errorMessage = await shell.openPath(directory)
     if (errorMessage) throw new Error(`Failed to open agent memory folder: ${errorMessage}`)
+  },
+  'agent.personal_memory.read': async ({ agentId }) => {
+    const { directory } = await resolveAgentDirectory(agentId)
+    const files = await readPersonalMemoryFiles(agentId, directory)
+    return { directory: path.join(directory, 'memory', 'personal'), files }
+  },
+  'agent.personal_memory.write': async ({ agentId, key, content, expectedVersion }) => {
+    const { directory } = await resolveAgentDirectory(agentId)
+    return writePersonalMemoryFile(agentId, directory, key, content, expectedVersion)
   },
   'agent.system_prompt.preview': (draft) => previewAgentSystemPrompt(draft),
   'agent.system_prompt.resolve_instructions': (draft) => resolveAgentPromptInstructions(draft)

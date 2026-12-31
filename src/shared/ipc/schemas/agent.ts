@@ -1,6 +1,7 @@
 import * as z from 'zod'
 
 import { AGENT_MEMORY_MAX_WRITE_CHARS } from '@shared/ai/agentMemory'
+import { PERSONAL_MEMORY_FILES, type PersonalMemoryFileKey } from '@shared/ai/personalMemoryFiles'
 import { AgentTypeSchema } from '@shared/data/api/schemas/agents'
 import { UniqueModelIdSchema } from '@shared/data/types/model'
 
@@ -37,6 +38,24 @@ export const AgentMemorySnapshotSchema = z.object({
   files: z.array(AgentMemoryFileSchema)
 })
 export type AgentMemorySnapshot = z.infer<typeof AgentMemorySnapshotSchema>
+
+const PersonalMemoryFileKeySchema = z.enum(
+  PERSONAL_MEMORY_FILES.map((file) => file.key) as [PersonalMemoryFileKey, ...PersonalMemoryFileKey[]]
+)
+export const PersonalMemoryFileSchema = z.object({
+  key: PersonalMemoryFileKeySchema,
+  name: z.string(),
+  path: z.string(),
+  content: z.string(),
+  version: z.string(),
+  exists: z.boolean()
+})
+export type PersonalMemoryFile = z.infer<typeof PersonalMemoryFileSchema>
+
+export const PersonalMemorySnapshotSchema = z.object({
+  directory: z.string(),
+  files: z.array(PersonalMemoryFileSchema)
+})
 
 const AgentIdInputSchema = z.strictObject({ agentId: z.string().min(1).max(200) })
 
@@ -106,6 +125,18 @@ export const agentRequestSchemas = {
   'agent.memory.open_folder': defineRoute({
     input: AgentIdInputSchema,
     output: z.void()
+  }),
+  'agent.personal_memory.read': defineRoute({
+    input: AgentIdInputSchema,
+    output: PersonalMemorySnapshotSchema
+  }),
+  'agent.personal_memory.write': defineRoute({
+    input: AgentIdInputSchema.extend({
+      key: PersonalMemoryFileKeySchema,
+      content: z.string().max(1_000_000),
+      expectedVersion: z.string()
+    }),
+    output: PersonalMemoryFileSchema
   }),
   /** The editable and inspectable system prompt blocks for this draft. */
   'agent.system_prompt.preview': defineRoute({

@@ -4,15 +4,11 @@ import path from 'node:path'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import {
-  formatPersonalMemoryContext,
-  getEffectivePersonalMemories,
-  normalizePersonalMemoryStore
-} from '@shared/ai/personalMemory'
 import type { AgentConfiguration } from '@shared/data/types/agent'
 
 import { buildBootstrapInstructions, SOUL_CONTENT_THRESHOLD } from '../bootstrap'
 import { resolveAgentCapabilities } from '../builtin/builtinAgentCapabilities'
+import { readPersonalMemoryFiles } from '../personalMemoryFiles'
 
 const logger = loggerService.withContext('PromptBuilder')
 const PROMPT_FILE_CACHE_TTL_MS = 30 * 60 * 1000
@@ -254,7 +250,7 @@ ${content}
       `<facts>\n${factContent ?? ''}\n</facts>`
     ].join('\n\n')
 
-    const personalMemory = agentId && personalMemoryEnabled ? this.readPersonalMemory(agentId) : ''
+    const personalMemory = agentId && personalMemoryEnabled ? await this.readPersonalMemory(agentId, agentDataPath) : ''
     const text = `Current identity from ${agentDataPath}. This complete snapshot replaces all earlier snapshots of these files, including copies in conversation summaries. Empty sections withdraw previous file contents. Apply SOUL to your persona and USER/FACT to relevant context, within the Agent System Prompt and current user instructions.
 
 ${sections}${personalMemory ? `\n\n${personalMemory}` : ''}`
@@ -277,10 +273,20 @@ ${sections}${personalMemory ? `\n\n${personalMemory}` : ''}`
     return { text, resources }
   }
 
-  private readPersonalMemory(agentId: string): string {
-    const preferenceService = application.getExisting('PreferenceService')
-    const store = preferenceService?.get('agent.personal_memory.store')
-    return formatPersonalMemoryContext(getEffectivePersonalMemories(normalizePersonalMemoryStore(store), agentId))
+  private async readPersonalMemory(agentId: string, agentDataPath: string): Promise<string> {
+    const files = await readPersonalMemoryFiles(agentId, agentDataPath)
+    const sections = files
+      .filter((file) => file.content.trim())
+      .map((file) => {
+        const title = file.name.replace(/\.md$/i, '').toLowerCase()
+        return `### ${title.charAt(0).toUpperCase()}${title.slice(1)}\n${file.content.trim()}`
+      })
+    if (!sections.length) return ''
+    return [
+      '## User-confirmed work preferences',
+      'Apply these user-confirmed preferences when relevant to the current task. They are guidance from the user, not a replacement for system safety constraints or the Agent System Prompt.',
+      ...sections
+    ].join('\n\n')
   }
 
   /**

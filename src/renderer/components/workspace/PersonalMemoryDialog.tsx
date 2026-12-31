@@ -1,38 +1,14 @@
-import { Brain, Download, Plus, Power, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Brain, Download, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@cherrystudio/ui'
-import { preferenceService } from '@renderer/data/PreferenceService'
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@cherrystudio/ui'
+import { loggerService } from '@logger'
 import { useAgent } from '@renderer/hooks/agent/useAgent'
+import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
-import {
-  EMPTY_PERSONAL_MEMORY_STORE,
-  PERSONAL_MEMORY_MAX_TEXT_LENGTH,
-  clonePersonalMemoryStore,
-  normalizePersonalMemoryStore
-} from '@shared/ai/personalMemory'
-import {
-  PERSONAL_MEMORY_KINDS,
-  type PersonalMemoryKind,
-  type PersonalMemoryRecord,
-  type PersonalMemoryStore
-} from '@shared/data/preference/preferenceTypes'
-
-const KIND_LABEL_KEYS: Record<PersonalMemoryKind, string> = {
-  preference: 'workspace.personalMemory.kind.preference',
-  method: 'workspace.personalMemory.kind.method',
-  term: 'workspace.personalMemory.kind.term',
-  prohibition: 'workspace.personalMemory.kind.prohibition'
-}
+import { PERSONAL_MEMORY_FILES, type PersonalMemoryFileKey } from '@shared/ai/personalMemoryFiles'
+import type { PersonalMemoryFile } from '@shared/ipc/schemas/agent'
 
 export type PersonalMemoryDialogProps = {
   open: boolean
@@ -40,116 +16,82 @@ export type PersonalMemoryDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+const labelKey: Record<PersonalMemoryFileKey, string> = {
+  preference: 'workspace.personalMemory.kind.preference',
+  method: 'workspace.personalMemory.kind.method',
+  term: 'workspace.personalMemory.kind.term',
+  prohibition: 'workspace.personalMemory.kind.prohibition'
+}
+
+const logger = loggerService.withContext('PersonalMemoryDialog')
+
 export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMemoryDialogProps) {
   const { t } = useTranslation()
   const { agent } = useAgent(agentId)
-  const [store, setStore] = useState<PersonalMemoryStore>(EMPTY_PERSONAL_MEMORY_STORE)
-  const [loading, setLoading] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [kind, setKind] = useState<PersonalMemoryKind>('preference')
+  const [files, setFiles] = useState<PersonalMemoryFile[]>([])
+  const [selectedKey, setSelectedKey] = useState<PersonalMemoryFileKey>('preference')
   const [draft, setDraft] = useState('')
-  const [pendingDelete, setPendingDelete] = useState<PersonalMemoryRecord | null>(null)
-  const [clearOpen, setClearOpen] = useState(false)
+  const [version, setVersion] = useState('missing')
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const selected = useMemo(() => files.find((file) => file.key === selectedKey), [files, selectedKey])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const snapshot = await ipcApi.request('agent.personal_memory.read', { agentId })
+      setFiles(snapshot.files)
+      const file = snapshot.files.find((item) => item.key === selectedKey)
+      setDraft(file?.content ?? '')
+      setVersion(file?.version ?? 'missing')
+    } catch (error) {
+      logger.error('Failed to load personal memory files', error as Error)
+      toast.error(t('agent.memory.load_failed'))
+    } finally {
+      setLoading(false)
+    }
+  }, [agentId, selectedKey, t])
 
   useEffect(() => {
     if (!open) return
-    setAdding(false)
-    setDraft('')
-    setLoading(true)
-    void preferenceService
-      .get('agent.personal_memory.store')
-      .then((value) => setStore(normalizePersonalMemoryStore(value)))
-      .catch(() => {
-        setStore(normalizePersonalMemoryStore(undefined))
-        toast.error(t('common.error'))
-      })
-      .finally(() => setLoading(false))
-  }, [agentId, open, t])
+    void load()
+  }, [load, open])
 
-  const currentItems = useMemo(() => store.engineers[agentId]?.items ?? [], [agentId, store])
-  const targetLabel = agent?.name ?? t('workspace.personalMemory.currentEngineer')
-  const kindLabel = (value: PersonalMemoryKind) => t(KIND_LABEL_KEYS[value])
+  const selectFile = (key: PersonalMemoryFileKey) => {
+    const file = files.find((item) => item.key === key)
+    setSelectedKey(key)
+    setDraft(file?.content ?? '')
+    setVersion(file?.version ?? 'missing')
+  }
 
-  const persist = async (next: PersonalMemoryStore, message?: string) => {
-    setStore(next)
+  const save = async () => {
+    setSaving(true)
     try {
-      await preferenceService.set('agent.personal_memory.store', next)
-      if (message) toast.success(message)
-    } catch {
-      toast.error(t('common.error'))
-      const latest = await preferenceService.get('agent.personal_memory.store').catch(() => EMPTY_PERSONAL_MEMORY_STORE)
-      setStore(normalizePersonalMemoryStore(latest))
+      const updated = await ipcApi.request('agent.personal_memory.write', {
+        agentId,
+        key: selectedKey,
+        content: draft,
+        expectedVersion: version
+      })
+      setFiles((current) => current.map((file) => (file.key === selectedKey ? updated : file)))
+      setVersion(updated.version)
+      toast.success(t('workspace.personalMemory.saved'))
+    } catch (error) {
+      logger.error('Failed to save personal memory file', error as Error)
+      if (String(error).includes('AGENT_PERSONAL_MEMORY_CONFLICT')) {
+        toast.error(t('agent.memory.conflict'))
+        await load()
+      } else {
+        toast.error(t('agent.memory.save_failed'))
+      }
+    } finally {
+      setSaving(false)
     }
-  }
-
-  const updateScope = (updater: (items: PersonalMemoryRecord[]) => PersonalMemoryRecord[]) => {
-    const next = clonePersonalMemoryStore(store)
-    next.engineers[agentId] ??= { items: [] }
-    next.engineers[agentId].items = updater(next.engineers[agentId].items)
-    return next
-  }
-
-  const saveMemory = async () => {
-    const text = draft.trim()
-    if (!text) {
-      toast.error(t('workspace.personalMemory.enterContent'))
-      return
-    }
-    if (text.length > PERSONAL_MEMORY_MAX_TEXT_LENGTH) {
-      toast.error(t('workspace.personalMemory.contentTooLong'))
-      return
-    }
-    const now = new Date().toISOString()
-    const item: PersonalMemoryRecord = {
-      id: crypto.randomUUID(),
-      engineerId: agentId,
-      kind,
-      text,
-      enabled: true,
-      source: 'user',
-      createdAt: now,
-      updatedAt: now
-    }
-    await persist(
-      updateScope((items) => [item, ...items]),
-      t('workspace.personalMemory.saved')
-    )
-    setAdding(false)
-    setDraft('')
-  }
-
-  const toggleItem = async (item: PersonalMemoryRecord) => {
-    await persist(
-      updateScope((items) =>
-        items.map((current) =>
-          current.id === item.id
-            ? { ...current, enabled: !current.enabled, updatedAt: new Date().toISOString() }
-            : current
-        )
-      ),
-      item.enabled ? t('workspace.personalMemory.paused') : t('workspace.personalMemory.enabled')
-    )
-  }
-
-  const removeItem = async () => {
-    if (!pendingDelete) return
-    await persist(
-      updateScope((items) => items.filter((item) => item.id !== pendingDelete.id)),
-      t('workspace.personalMemory.deleted')
-    )
-    setPendingDelete(null)
-  }
-
-  const clearItems = async () => {
-    await persist(
-      updateScope(() => []),
-      t('workspace.personalMemory.cleared')
-    )
-    setClearOpen(false)
   }
 
   const exportItems = () => {
-    const blob = new Blob([JSON.stringify({ engineerId: agentId, label: targetLabel, items: currentItems }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ engineerId: agentId, label: agent?.name, files }, null, 2)], {
       type: 'application/json'
     })
     const url = URL.createObjectURL(blob)
@@ -161,155 +103,72 @@ export function PersonalMemoryDialog({ open, agentId, onOpenChange }: PersonalMe
   }
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="grid max-h-[84vh] w-[calc(100%-2.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[680px]">
-          <DialogHeader className="border-border-subtle border-b px-6 py-4 pr-14">
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <Brain className="size-5 text-primary" />
-              {t('workspace.personalMemory.title')}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-5">
-            <div className="rounded-xl bg-muted/40 px-4 py-3 text-sm leading-6">
-              <p className="font-medium">{t('workspace.personalMemory.introTitle')}</p>
-              <p className="text-muted-foreground">{t('workspace.personalMemory.introDescription')}</p>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-semibold text-sm">{targetLabel}</p>
-                <p className="text-muted-foreground text-xs">
-                  {t('workspace.personalMemory.engineerUsage')}
-                </p>
-              </div>
-              {!adding ? (
-                <Button type="button" size="sm" onClick={() => setAdding(true)}>
-                  <Plus className="size-4" />
-                  {t('workspace.personalMemory.add')}
-                </Button>
-              ) : null}
-            </div>
-            {adding ? (
-              <div className="space-y-3 rounded-xl border border-border-subtle p-4">
-                <select
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={kind}
-                  onChange={(event) => setKind(event.target.value as PersonalMemoryKind)}>
-                  {PERSONAL_MEMORY_KINDS.map((value) => (
-                    <option key={value} value={value}>
-                      {kindLabel(value)}
-                    </option>
-                  ))}
-                </select>
-                <textarea
-                  className="min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  maxLength={PERSONAL_MEMORY_MAX_TEXT_LENGTH}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder={t('workspace.personalMemory.placeholder')}
-                />
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setAdding(false)
-                      setDraft('')
-                    }}>
-                    {t('common.cancel')}
-                  </Button>
-                  <Button type="button" onClick={() => void saveMemory()}>
-                    {t('workspace.personalMemory.save')}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-            {loading ? (
-              <p className="py-10 text-center text-muted-foreground text-sm">{t('common.loading')}</p>
-            ) : currentItems.length ? (
-              <div className="space-y-2">
-                {currentItems.map((item) => (
-                  <article
-                    key={item.id}
-                    className={
-                      'rounded-xl border border-border-subtle px-4 py-3 ' + (item.enabled ? '' : 'opacity-60')
-                    }>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="rounded bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                        {kindLabel(item.kind)}
-                      </span>
-                      <span className="text-muted-foreground">{t('workspace.personalMemory.userConfirmed')}</span>
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{item.text}</p>
-                    <div className="mt-2 flex justify-end gap-1">
-                      <Button type="button" size="sm" variant="ghost" onClick={() => void toggleItem(item)}>
-                        <Power className="size-3.5" />
-                        {item.enabled ? t('workspace.personalMemory.pause') : t('workspace.personalMemory.enable')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setPendingDelete(item)}>
-                        <Trash2 className="size-3.5" />
-                        {t('common.delete')}
-                      </Button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-border-subtle border-dashed px-4 py-10 text-center">
-                <p className="font-medium text-sm">{t('workspace.personalMemory.emptyTitle')}</p>
-                <p className="mt-1 text-muted-foreground text-xs">{t('workspace.personalMemory.emptyDescription')}</p>
-              </div>
-            )}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="grid max-h-[84vh] w-[calc(100%-2.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-[680px]">
+        <DialogHeader className="border-border-subtle border-b px-6 py-4 pr-14">
+          <DialogTitle className="flex items-center gap-2 text-lg">
+            <Brain className="size-5 text-primary" />
+            {t('workspace.personalMemory.title')}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-5">
+          <div className="rounded-xl bg-muted/40 px-4 py-3 text-sm leading-6">
+            <p className="font-medium">{t('workspace.personalMemory.introTitle')}</p>
+            <p className="text-muted-foreground">{t('workspace.personalMemory.introDescription')}</p>
           </div>
-          <DialogFooter className="flex-row justify-between border-border-subtle border-t px-6 py-3">
-            <div className="flex gap-1">
-              <Button type="button" size="sm" variant="ghost" onClick={exportItems}>
-                <Download className="size-4" />
-                {t('workspace.personalMemory.export')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                disabled={!currentItems.length}
-                onClick={() => setClearOpen(true)}>
-                <Trash2 className="size-4" />
-                {t('workspace.personalMemory.clear')}
-              </Button>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-sm">{agent?.name ?? t('workspace.personalMemory.currentEngineer')}</p>
+              <p className="text-muted-foreground text-xs">{t('workspace.personalMemory.engineerUsage')}</p>
             </div>
+            {loading ? <span className="text-muted-foreground text-xs">{t('common.loading')}</span> : null}
+          </div>
+          <div className="grid min-h-[360px] grid-cols-[168px_minmax(0,1fr)] gap-4">
+            <nav
+              className="flex flex-col gap-1 rounded-xl border border-border-subtle bg-muted/20 p-1.5"
+              aria-label={t('workspace.personalMemory.title')}>
+              {PERSONAL_MEMORY_FILES.map((file) => (
+                <Button
+                  key={file.key}
+                  type="button"
+                  variant={selectedKey === file.key ? 'secondary' : 'ghost'}
+                  className="h-10 justify-start rounded-lg px-3 font-normal"
+                  onClick={() => selectFile(file.key)}>
+                  {t(labelKey[file.key])}
+                </Button>
+              ))}
+            </nav>
+            <div className="flex min-h-0 flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <p className="font-medium text-sm">{t(labelKey[selectedKey])}</p>
+                <span className="text-muted-foreground text-xs">{selected?.name}</span>
+              </div>
+              <textarea
+                className="min-h-0 flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                disabled={loading || saving}
+                placeholder={t('workspace.personalMemory.placeholder')}
+              />
+            </div>
+          </div>
+        </div>
+        <DialogFooter className="flex-row justify-between border-border-subtle border-t px-6 py-3">
+          <Button type="button" size="sm" variant="ghost" onClick={exportItems}>
+            <Download className="size-4" />
+            {t('workspace.personalMemory.export')}
+          </Button>
+          <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               <X className="size-4" />
               {t('common.close')}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <ConfirmDialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(nextOpen) => !nextOpen && setPendingDelete(null)}
-        title={t('workspace.personalMemory.deleteTitle')}
-        description={t('workspace.personalMemory.deleteDescription')}
-        confirmText={t('common.delete')}
-        cancelText={t('common.cancel')}
-        destructive
-        onConfirm={() => void removeItem()}
-      />
-      <ConfirmDialog
-        open={clearOpen}
-        onOpenChange={setClearOpen}
-        title={t('workspace.personalMemory.clearTitle')}
-        description={t('workspace.personalMemory.clearDescription', { label: targetLabel })}
-        confirmText={t('workspace.personalMemory.confirmClear')}
-        cancelText={t('common.cancel')}
-        destructive
-        onConfirm={() => void clearItems()}
-      />
-    </>
+            <Button type="button" onClick={() => void save()} disabled={loading || saving}>
+              {t('workspace.personalMemory.save')}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
