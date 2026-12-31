@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 
 import { loggerService } from '@logger'
+import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
 import { ipcApi } from '@renderer/ipc'
 
 const logger = loggerService.withContext('useOrgConnectors')
@@ -25,6 +26,7 @@ function orgConnectorErrorMessage(error: unknown): string {
 }
 
 export function useOrgConnectors(enabled: boolean, options: { resetKey?: string } = {}) {
+  const invalidate = useInvalidateCache()
   const [connectors, setConnectors] = useState<OrgConnectorItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +61,9 @@ export function useOrgConnectors(enabled: boolean, options: { resetKey?: string 
       const { connectors: list } = await ipcApi.request('enterprise.connectors.list')
       if (requestId !== requestRef.current) return
       setConnectors(list)
+      // The main process backfills icons for previously installed copies while loading the catalog.
+      // Refresh the local server projection so the composer submenu sees the same icon immediately.
+      void invalidate('/mcp-servers')
       // 目录实际请求成功即标记可用（空数组也成功）
       availableRef.current = true
       setAvailable(true)
@@ -76,7 +81,7 @@ export function useOrgConnectors(enabled: boolean, options: { resetKey?: string 
     } finally {
       if (requestId === requestRef.current) setLoading(false)
     }
-  }, [enabled, resetKey])
+  }, [enabled, invalidate, resetKey])
 
   useEffect(() => {
     void refetch()

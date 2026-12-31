@@ -31,6 +31,7 @@ function toCreateDto(item: OrgConnectorCatalogItem): CreateMcpServerDto {
     ...fromConfig,
     name: item.name,
     description: item.description,
+    iconUrl: item.iconUrl ?? undefined,
     type: item.type,
     // stdio 无 baseUrl：不写空串，避免与本地行的 undefined 形成每次同步的假 drift
     ...(item.baseUrl ? { baseUrl: item.baseUrl } : {}),
@@ -46,7 +47,21 @@ export class OrgMcpCatalog {
   async list(): Promise<OrgConnectorCatalogItem[]> {
     const { connectors } = await this.auth.apiClient.listConnectors()
     this.backfillCopyTags(connectors)
+    this.backfillCopyIcons(connectors)
     return connectors
+  }
+
+  private backfillCopyIcons(catalog: OrgConnectorCatalogItem[]): void {
+    const local = mcpServerService.list({}).items
+    for (const server of local) {
+      const item = catalog.find(
+        (connector) =>
+          connector.name === server.name && connector.type === server.type && connector.baseUrl === server.baseUrl
+      )
+      if (item?.iconUrl && item.iconUrl !== server.logoUrl) {
+        mcpServerService.update(server.id, { logoUrl: item.iconUrl })
+      }
+    }
   }
 
   private backfillCopyTags(catalog: OrgConnectorCatalogItem[]): void {

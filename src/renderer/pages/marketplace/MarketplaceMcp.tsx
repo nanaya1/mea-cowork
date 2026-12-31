@@ -1,28 +1,9 @@
-import {
-  BookOpen,
-  BrainCircuit,
-  Car,
-  CodeXml,
-  Database,
-  ExternalLink,
-  Folder,
-  Globe,
-  Loader2,
-  NotebookPen,
-  PackagePlus,
-  Plus,
-  Search,
-  SearchCode,
-  Settings2,
-  Workflow,
-  Wrench
-} from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { ExternalLink, Loader2, Plus, Search, Settings2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@cherrystudio/ui'
-import { getIconDisplayConfig } from '@renderer/components/icons/iconDisplayConfig'
+import { BuiltinMcpIcon } from '@renderer/components/mcp/BuiltinMcpIcon'
 import { ProviderAvatarPrimitive } from '@renderer/components/ProviderAvatar'
 import type { useBuiltinMcpCatalog } from '@renderer/hooks/useBuiltinMcpCatalog'
 import { useExitPresence } from '@renderer/hooks/useExitPresence'
@@ -38,7 +19,6 @@ import {
   type McpProviderKey
 } from '@renderer/utils/mcpDiscovery'
 import type { McpServerPreset } from '@shared/data/presets/mcpServers'
-import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 import {
   MarketplaceCard,
@@ -52,34 +32,6 @@ import {
 } from './MarketplaceComponents'
 import MarketplaceMcpProvider from './MarketplaceMcpProvider'
 import { providers as providerConfigs } from './providers/config'
-
-const builtinMcpIcons: Partial<Record<McpServerPreset['name'], LucideIcon>> = {
-  [BuiltinMcpServerNames.flomo]: NotebookPen,
-  [BuiltinMcpServerNames.qveris]: SearchCode,
-  [BuiltinMcpServerNames.mcpAutoInstall]: PackagePlus,
-  [BuiltinMcpServerNames.sequentialThinking]: Workflow,
-  [BuiltinMcpServerNames.fetch]: Globe,
-  [BuiltinMcpServerNames.memory]: BrainCircuit,
-  [BuiltinMcpServerNames.filesystem]: Folder,
-  [BuiltinMcpServerNames.braveSearch]: Search,
-  [BuiltinMcpServerNames.difyKnowledge]: BookOpen,
-  [BuiltinMcpServerNames.python]: CodeXml,
-  [BuiltinMcpServerNames.didiMcp]: Car,
-  [BuiltinMcpServerNames.nowledgeMem]: Database
-}
-
-function BuiltinMcpIcon({ name, large = false }: { name: McpServerPreset['name']; large?: boolean }) {
-  const Icon = builtinMcpIcons[name] ?? Wrench
-  const displayConfig = getIconDisplayConfig('mini-app', 'mcp')
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center overflow-hidden bg-muted text-foreground ${large ? 'size-14' : 'size-10'}`}
-      style={{ borderRadius: displayConfig?.borderRadius }}>
-      <Icon className={large ? 'size-10' : 'size-7'} strokeWidth={1.75} />
-    </span>
-  )
-}
 
 function McpSourceIcon({ logo, name }: { logo: string; name: string }) {
   return (
