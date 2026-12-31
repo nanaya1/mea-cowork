@@ -243,6 +243,40 @@ describe('Application shutdown', () => {
     await expect(application.bootstrap()).resolves.toBe(false)
   })
 
+  it.each(['shutdown', 'prepareProfileLogout'] as const)('waits for started phases before %s', async (stopRuntime) => {
+    const application = Application.getInstance()
+    const manager = application.getLifecycleManager()
+    const background = Promise.withResolvers<void>()
+    const beforeReady = Promise.withResolvers<void>()
+    application.__setPathMapForTesting({} as never)
+    vi.spyOn(app, 'whenReady').mockResolvedValue(undefined)
+    const startPhase = vi.spyOn(manager, 'startPhase').mockImplementation((phase) => {
+      if (phase === Phase.Background) return background.promise
+      if (phase === Phase.BeforeReady) return beforeReady.promise
+      return Promise.resolve()
+    })
+    const allReady = vi.spyOn(manager, 'allReady')
+    const stop = vi.spyOn(manager, 'stopAll').mockResolvedValue({ timedOut: [], failed: [] })
+    const destroy = vi.spyOn(manager, 'destroyAll').mockResolvedValue({ timedOut: [], failed: [] })
+
+    const startup = application.bootstrap()
+    const teardown = application[stopRuntime]()
+    expect(startPhase.mock.calls).toEqual([[Phase.Background], [Phase.BeforeReady]])
+
+    beforeReady.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stop).not.toHaveBeenCalled()
+    expect(destroy).not.toHaveBeenCalled()
+
+    background.resolve()
+    await expect(startup).resolves.toBe(false)
+    await teardown
+    expect(startPhase).not.toHaveBeenCalledWith(Phase.WhenReady)
+    expect(allReady).not.toHaveBeenCalled()
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(destroy).toHaveBeenCalledTimes(1)
+  })
+
   it('returns structured teardown failures for a profile switch without finishing the logger', async () => {
     const application = Application.getInstance()
     const manager = application.getLifecycleManager()

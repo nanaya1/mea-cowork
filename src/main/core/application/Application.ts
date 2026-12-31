@@ -57,6 +57,7 @@ export class Application {
   private container: ServiceContainer
   private lifecycleManager: LifecycleManager
   private isBootstrapped = false
+  private serviceStartup?: Promise<void>
   private isShuttingDown = false
   private _isQuitting = false
   private _isRelaunching = false
@@ -178,7 +179,7 @@ export class Application {
   /**
    * Bootstrap the application
    * Initializes services in three phases with maximum parallelization:
-   * 1. Background: fire-and-forget, independent services
+   * 1. Background: independent services running alongside foreground startup
    * 2. BeforeReady: services that don't need Electron API (parallel with app.whenReady)
    * 3. WhenReady: services that require Electron API
    *
@@ -190,6 +191,7 @@ export class Application {
    * fix location.
    */
   public async bootstrap(): Promise<boolean> {
+    if (this.isShuttingDown) return false
     if (this.isBootstrapped) {
       logger.warn('Already bootstrapped')
       return true
@@ -229,51 +231,58 @@ export class Application {
       // If we reach here, user chose "Continue with Defaults"
     }
 
+    if (this.isShuttingDown) return false
+
     const bootstrapStart = performance.now()
-
+    const startup = this.startServices()
+    this.serviceStartup = startup
     try {
-      // 1. Background phase - fire-and-forget, does not block BeforeReady/WhenReady
-      const backgroundPromise = this.lifecycleManager.startPhase(Phase.Background)
-
-      // 2. BeforeReady phase and app.whenReady() in parallel
-      await Promise.all([this.lifecycleManager.startPhase(Phase.BeforeReady), app.whenReady()])
-
-      // Setup Electron event handlers after app is ready. Same once-only guard as
-      // the signal/quit handlers above — re-bootstrap must not re-register them.
-      if (!this.bootstrapElectronHandlersRegistered) {
-        this.setupElectronHandlers()
-        this.bootstrapElectronHandlersRegistered = true
-      }
-
-      // 3. WhenReady phase - services requiring Electron API
-      await this.lifecycleManager.startPhase(Phase.WhenReady)
-
-      this.isBootstrapped = true
-
-      // 4. Wait for Background to finish, then notify all services.
-      // ServiceInitError = fail-fast service failure → must propagate to
-      // handleFatalServiceError() via the outer catch block.
-      // Non-ServiceInitError = graceful/unexpected failure in a background
-      // service — log and continue, as background services are non-critical.
-      await backgroundPromise.catch((err) => {
-        if (err instanceof ServiceInitError) {
-          throw err
-        }
-        logger.error('Background phase failed:', err)
-      })
-      this.lifecycleManager.allReady()
+      await startup
     } catch (error) {
+      if (this.isShuttingDown) return false
       if (error instanceof ServiceInitError) {
         await this.handleFatalServiceError(error)
         return false
       }
       throw error
+    } finally {
+      this.serviceStartup = undefined
     }
 
+    if (this.isShuttingDown) return false
+    this.isBootstrapped = true
+    this.lifecycleManager.allReady()
     const totalDuration = performance.now() - bootstrapStart
     logger.info(`Bootstrap complete (${totalDuration.toFixed(3)}ms)`)
     logger.debug(`\n${this.lifecycleManager.getBootstrapSummary(totalDuration, regSummary.excluded)}`)
     return true
+  }
+
+  private async startServices(): Promise<void> {
+    const background = this.lifecycleManager.startPhase(Phase.Background)
+    const foreground = async () => {
+      const [beforeReady, electronReady] = await Promise.allSettled([
+        this.lifecycleManager.startPhase(Phase.BeforeReady),
+        app.whenReady()
+      ])
+      if (beforeReady.status === 'rejected') throw beforeReady.reason
+      if (electronReady.status === 'rejected') throw electronReady.reason
+      if (this.isShuttingDown) return
+
+      if (!this.bootstrapElectronHandlersRegistered) {
+        this.setupElectronHandlers()
+        this.bootstrapElectronHandlersRegistered = true
+      }
+      await this.lifecycleManager.startPhase(Phase.WhenReady)
+    }
+
+    // Teardown uses the lifecycle manager's record of every started service.
+    const [foregroundResult, backgroundResult] = await Promise.allSettled([foreground(), background])
+    if (foregroundResult.status === 'rejected') throw foregroundResult.reason
+    if (backgroundResult.status === 'rejected') {
+      if (backgroundResult.reason instanceof ServiceInitError) throw backgroundResult.reason
+      logger.error('Background phase failed:', backgroundResult.reason)
+    }
   }
 
   /**
@@ -420,6 +429,7 @@ export class Application {
   }
 
   private async teardownServices(): Promise<ShutdownResult> {
+    await this.serviceStartup?.catch(() => {})
     const stop = await this.lifecycleManager.stopAll()
     const destroy = await this.lifecycleManager.destroyAll()
     const clean = [stop, destroy].every((summary) => summary.timedOut.length === 0 && summary.failed.length === 0)

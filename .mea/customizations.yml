@@ -131,6 +131,7 @@ customizations:
     behavior: Java技能、连接器、技能包与图标仅使用/api/v1/client/skill、mcp及file专用入口，请求省略scope，所有角色及平台公共资源由服务端按有效分组授权，失败不回退PC入口。Java目录使用原生token传输及服务实例、资源类型、资源ID稳定键；实例接受32位十六进制及带横杠UUID并原样保留，目录与安装卸载IPC规则一致；新连接器安装绑定实际本地ID与租约，重复安装保留本地配置，不按名称认领普通资源。Java技能及连接器缺少可信授权时拒绝运行；保留旧字段，不迁移历史资源。安装和公共UI完整接线尚在实施。
     markers:
       - MEA:enterprise-java-resources
+    # 我的技能详情读取本地安装记录。企业共享分类栏固定「全部」在首位、「待分类」在末位，滚动条不挤压卡片。
     touchpoints:
       - src/main/enterprise/JavaResourceClient.ts
       - src/main/enterprise/JavaResourceIdentity.ts
@@ -144,6 +145,7 @@ customizations:
       - src/renderer/hooks/useOrgConnectors.ts
       - src/renderer/hooks/useOrgSkills.ts
       - src/renderer/components/resourceCatalog/catalog/OrgSkillCatalogView.tsx
+      - src/renderer/components/resourceCatalog/catalog/SkillCatalogView.tsx
       - src/renderer/pages/workspace/SkillsConnectorsPage.tsx
       - src/renderer/pages/settings/McpSettings/OrgConnectorList.tsx
       - src/renderer/pages/settings/McpSettings/McpCatalog.tsx
@@ -156,6 +158,7 @@ customizations:
       - src/main/enterprise/__tests__/OrgSkillCatalog.test.ts
       - src/renderer/hooks/__tests__/useOrgSkills.test.ts
       - src/renderer/components/resourceCatalog/catalog/__tests__/OrgSkillCatalogView.test.tsx
+      - src/renderer/components/resourceCatalog/catalog/__tests__/SkillCatalogView.test.tsx
       - src/renderer/pages/workspace/SkillsConnectorsPage.test.tsx
       - src/main/enterprise/__tests__/OrgStateStore.test.ts
       - src/main/ai/skills/__tests__/SkillService.test.ts
@@ -216,6 +219,7 @@ customizations:
     behavior: 正常退出登录保持同进程返回登录页；MCP 停止时先取消网络启动及 OAuth 授权等待、关闭连接中 transport，禁止 fallback 和 ping 后重连及迟到缓存写入，真实等待底层清理完成，不用 race 假成功。底层不可取消时保留外层生命周期超时，signed-out teardown 异常或不 clean 自动 relaunch，不弹 teardown 选择框；记录原异常，relaunch 抛错安全退出且不取消 journal 或回滚 logout intent。持久化、登录损坏和其他恢复边界不自动重启，不改其他服务。
     markers:
       - MEA:profile-logout-robustness
+    # 退出应用和切换账号共用清理流程，先等待已开始的服务初始化完成再执行清理。
     # 2026-11-12：SDK 1.29.0 SSE start 在 close 后仍 pending；eventsource 吞掉 AbortError。
     # ESM/CJS 版本化补丁共用终止信号，拒绝全部启动等待并阻止迟到 OAuth 重连，正常 endpoint 语义不变。
     # 合成集成回归覆盖正常 listTools/echo、OAuth token、长调用取消、新 runtime 重建与停止竞态；不等同真实重登录。
@@ -227,12 +231,14 @@ customizations:
       - src/main/ai/mcp/mcpTransport.ts
       - src/main/ai/mcp/oauth/callback.ts
       - src/main/core/profiles/ProfileSwitchCoordinator.ts
+      - src/main/core/application/Application.ts
     tests:
       - src/main/ai/mcp/__tests__/McpRuntimeService.sse.integration.test.ts
       - src/main/ai/mcp/__tests__/McpRuntimeService.test.ts
       - src/main/ai/mcp/__tests__/mcpTransport.test.ts
       - src/main/ai/mcp/oauth/__tests__/callback.test.ts
       - src/main/core/profiles/__tests__/ProfileSwitchCoordinator.test.ts
+      - src/main/core/application/__tests__/Application.shutdown.test.ts
       - src/main/core/profiles/__tests__/ProfileSessionService.test.ts
       - src/main/enterprise/__tests__/OrgAuthManager.test.ts
   - id: second-instance-window-reveal
@@ -950,6 +956,16 @@ customizations:
       - src/renderer/i18n/locales/zh-cn.json
     tests:
       - src/renderer/pages/miniApps/components/__tests__/MinimalToolbar.test.tsx
+
+  - id: enterprise-toolbox
+    title: 企业版工具箱入口
+    owner: renderer
+    behavior: 企业版工具箱展示原有八项应用，沿用企业版原链接并通过系统默认浏览器打开。
+    touchpoints:
+      - src/renderer/routes/app/toolbox.tsx
+      - src/renderer/pages/workspace/ToolboxPage.tsx
+    tests:
+      - src/renderer/pages/workspace/ToolboxPage.test.tsx
 
   - id: api-gateway-listener-isolation
     title: 对外网关与 Agent 内部网关独立

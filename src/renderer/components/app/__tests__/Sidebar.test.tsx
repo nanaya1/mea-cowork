@@ -2,7 +2,6 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type * as SwrModule from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CommandContextMenuExtraItem } from '@renderer/components/command'
@@ -70,8 +69,6 @@ const mocks = vi.hoisted(() => ({
   setSidebarFavorites: vi.fn(() => Promise.resolve()),
   reorderMiniAppsByStatus: vi.fn(() => Promise.resolve()),
   showUserPopup: vi.fn(),
-  personalAccount: vi.fn<() => { data?: { username: string; displayName: string | null } }>(() => ({})),
-  personalAccountStatus: vi.fn<() => { data?: { signedIn: boolean } }>(() => ({ data: { signedIn: false } })),
   showSearchPopup: vi.fn(),
   sidebarWidth: 50,
   tabs: [] as FakeTab[],
@@ -156,20 +153,7 @@ vi.mock('@renderer/hooks/useOrgAccountSession', () => ({
   useOrgAccountSession: () => ({ status: mocks.orgStatus })
 }))
 
-vi.mock('@renderer/hooks/usePersonalAccountDetails', () => ({
-  usePersonalAccountDetails: mocks.personalAccount
-}))
 vi.mock('@renderer/hooks/useToolbox', () => ({ useToolbox: mocks.toolbox }))
-vi.mock('swr', async (importOriginal) => {
-  const actual = await importOriginal<typeof SwrModule>()
-  return {
-    ...actual,
-    default: (key: unknown, ...args: unknown[]) =>
-      key === 'enterprise.personal.status'
-        ? mocks.personalAccountStatus()
-        : Reflect.apply(actual.default, undefined, [key, ...args])
-  }
-})
 
 vi.mock('@renderer/hooks/resourceViewSources', () => ({
   useAssistantTopicsSource: () => ({
@@ -607,40 +591,23 @@ describe('app Sidebar', () => {
     expect(mocks.showUserPopup).not.toHaveBeenCalled()
   })
 
-  it.each([null, 'alice', 'Alice Chen'])('hides the login account when the display name is %j', (displayName) => {
-    mocks.personalAccount.mockReturnValueOnce({ data: { username: 'alice', displayName } })
-    render(<Sidebar />)
-    expect(getSidebarProps().user).toMatchObject({ name: displayName ?? 'User', description: undefined })
-  })
-
-  it.each([undefined, { signedIn: true }])(
-    'hides the local nickname while account details are unavailable (%j)',
-    (data) => {
-      mocks.personalAccountStatus.mockReturnValueOnce({ data })
-      render(<Sidebar />)
-      expect(getSidebarProps().user).toMatchObject({ name: 'User', description: undefined })
-    }
-  )
-
-  it('keeps the local profile name and avatar when the org account is signed in', () => {
+  it.each([null, ' ', ' 测试用户 '])('uses the enterprise display name when it is %j', (displayName) => {
     mocks.orgStatus = {
       phase: 'signed-in',
       generation: 1,
       groupId: null,
-      authMode: 'official-direct',
-      displayName: '测试用户',
-      phone: '13900000000',
+      authMode: 'management-java',
+      displayName,
+      phone: null,
       role: ''
     }
 
     render(<Sidebar />)
 
-    // The org displayName must not override the local profile name or avatar; the
-    // sidebar shows the local name with the local-user subtitle and the local avatar.
     expect(getSidebarProps().user).toMatchObject({
-      name: 'JD',
-      description: 'Local user',
-      avatar: undefined
+      name: displayName?.trim() || 'JD',
+      description: displayName?.trim() ? undefined : 'Local user',
+      avatar: displayName?.trim()[0] || undefined
     })
   })
 
@@ -650,14 +617,14 @@ describe('app Sidebar', () => {
     const { rerender } = render(<Sidebar showTitleBar isFullscreen />)
 
     const bar = screen.getByTestId('sidebar-title-bar-actions')
-    expect(bar).toHaveTextContent('雪浪工匠')
+    expect(bar).toHaveTextContent('MEA Cowork 企业版')
     expect(bar.querySelector('img')).toBeInTheDocument()
     expect(bar).toContainElement(screen.getByRole('button', { name: 'Collapse' }))
     expect(bar).toContainElement(screen.getByRole('button', { name: 'Open global search' }))
     expect(getSidebarProps().showHeader).toBe(false)
 
     rerender(<Sidebar showTitleBar />)
-    expect(bar).not.toHaveTextContent('雪浪工匠')
+    expect(bar).not.toHaveTextContent('MEA Cowork 企业版')
     expect(getSidebarProps().showHeader).toBe(true)
   })
 

@@ -26,6 +26,7 @@ import { cn } from '@renderer/utils/style'
 
 import { ResourceCatalogSearchInput } from '../ResourceCatalogSearchInput'
 import { SkillGlobalToggle } from './ResourceCards'
+import { SkillCatalogDetailDialog } from './SkillCatalogDetailDialog'
 
 const ResourceCatalogDialogs = lazy(() =>
   import('./ResourceCatalogDialogs').then((module) => ({ default: module.ResourceCatalogDialogs }))
@@ -166,7 +167,9 @@ export function SkillCatalogView({
   const [sourceFilter, setSourceFilter] = useState<SkillSourceFilter>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all')
   const [iconUrls, setIconUrls] = useState<Record<string, string>>({})
+  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null)
   const resources = gridProps.resources.filter((resource): resource is SkillResource => resource.type === 'skill')
+  const selectedSkill = resources.find(({ id }) => id === selectedSkillId)
   const iconSkillIds = useMemo(
     () =>
       gridProps.resources
@@ -328,7 +331,7 @@ export function SkillCatalogView({
                     key={resource.id}
                     resource={resource}
                     iconUrl={iconUrls[resource.id]}
-                    onOpen={() => gridProps.onEdit(resource)}
+                    onOpen={() => setSelectedSkillId(resource.id)}
                     onDelete={() => gridProps.onDelete(resource)}
                   />
                 ))}
@@ -338,6 +341,18 @@ export function SkillCatalogView({
         </>
       )}
 
+      {selectedSkill && (
+        <SkillCatalogDetailDialog
+          name={selectedSkill.name}
+          avatar={{ name: selectedSkill.name, colorKey: selectedSkill.id, iconUrl: iconUrls[selectedSkill.id] }}
+          description={selectedSkill.description}
+          version={selectedSkill.raw.version}
+          fields={[[t('marketplace.author'), selectedSkill.raw.author]]}
+          installed
+          installing={false}
+          onClose={() => setSelectedSkillId(null)}
+        />
+      )}
       {showDialogs ? <SkillCatalogDialogs controller={controller} /> : null}
     </div>
   )

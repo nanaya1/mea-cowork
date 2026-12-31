@@ -1,7 +1,7 @@
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
+
+import ToolboxPage from '@renderer/pages/workspace/ToolboxPage'
 
 export const Route = createFileRoute('/app/toolbox')({
-  beforeLoad: () => {
-    throw redirect({ to: '/app/new-task' })
-  }
+  component: ToolboxPage
 })

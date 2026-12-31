@@ -140,6 +140,17 @@ it('filters installed skills by global enablement', async () => {
   expect(screen.getByText('Marketplace skill')).toBeVisible()
 })
 
+it('opens read-only details from the installed skill card', async () => {
+  const user = userEvent.setup()
+  render(<SkillCatalogView controller={controller() as never} secondary showDialogs={false} />)
+
+  await user.click(screen.getByRole('listitem', { name: 'Marketplace skill' }))
+  const dialog = screen.getByRole('dialog', { name: 'Marketplace skill' })
+  expect(within(dialog).getByText('Marketplace skill description')).toBeVisible()
+  expect(within(dialog).getByText('v1.0.0')).toBeVisible()
+  expect(mocks.ipcRequest).not.toHaveBeenCalledWith('skill.skillhub.detail', expect.anything())
+})
+
 function skill(id: string, name: string, source: string, iconFileName?: string, sourceUrl?: string) {
   return {
     id,
@@ -261,7 +272,7 @@ describe('SkillCatalogView', () => {
     await user.click(toggles[0])
 
     expect(mocks.updateGlobalEnabled).toHaveBeenCalledWith(false)
-    expect(testController.gridProps.onEdit).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('resolves only skills carrying icon metadata', async () => {

@@ -21,6 +21,8 @@ interface OrgConnectorListProps {
   toolbarStart?: ReactNode
 }
 
+const catalogStatusClassName = 'flex flex-1 items-center justify-center py-10 text-center text-muted-foreground text-sm'
+
 // const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', toolbarStart }) => {
 const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', search = '' }) => {
   const { t } = useTranslation()
@@ -60,7 +62,7 @@ const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', sear
   if (!isCatalog) return null
 
   return (
-    <div className="mb-5">
+    <div className="flex flex-1 flex-col pb-5">
       {/* <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-between gap-3">
         {toolbarStart}
         <div className={cn('flex min-w-0 items-center gap-2', !toolbarStart && 'ml-auto')}>
@@ -78,11 +80,15 @@ const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', sear
       </div> */}
 
       {loading && connectors.length === 0 ? (
-        <div className="py-10 text-center text-muted-foreground text-sm">{t('common.loading')}</div>
+        <div className={catalogStatusClassName} role="status">
+          {t('common.loading')}
+        </div>
       ) : error ? (
-        <div className="py-10 text-center text-muted-foreground text-sm">{error}</div>
+        <div className={catalogStatusClassName} role="alert">
+          {error}
+        </div>
       ) : filteredConnectors.length === 0 ? (
-        <div className="py-10 text-center text-muted-foreground text-sm">{t('library.org_skill.empty_title')}</div>
+        <div className={catalogStatusClassName}>{t('library.org_skill.empty_title')}</div>
       ) : (
         <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
           {filteredConnectors.map((connector) => {

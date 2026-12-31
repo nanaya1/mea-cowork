@@ -548,6 +548,8 @@ export default function Sidebar({
     onEntriesReorder: handleReorder
   }
 
+  const showBrandInTitleBar = isMac && isFullscreen && showTitleBar && layout === 'full'
+
   return (
     <div
       ref={ref}
@@ -560,8 +562,11 @@ export default function Sidebar({
           style={{ width: getSidebarDisplayWidth(activeSidebarWidth) }}
           className={cn(
             'flex h-11 shrink-0 items-center gap-1 [-webkit-app-region:drag]',
-            layout === 'full' ? 'justify-end pr-2' : 'justify-center'
+            showBrandInTitleBar && 'justify-between px-2',
+            layout === 'full' && !showBrandInTitleBar && 'justify-end pr-2',
+            layout !== 'full' && 'justify-center'
           )}>
+          {showBrandInTitleBar && <SidebarTitleBarIdentity />}
           {(layout === 'full' || !isMac) && (
             <div className="flex items-center gap-1 [-webkit-app-region:no-drag]">
               <SidebarCollapseButton onClick={() => setSidebarWidth(0)} />
@@ -574,7 +579,7 @@ export default function Sidebar({
         <UISidebar
           width={activeSidebarWidth}
           setWidth={setSidebarWidth}
-          showHeader={isMac}
+          showHeader={isMac && !showBrandInTitleBar}
           onHoverChange={setHoverVisible}
           onResizePreview={setPreviewSidebarWidth}
           {...sidebarProps}

@@ -2,7 +2,7 @@ import { Check, Download, LoaderCircle, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Button, EmptyState, Spinner, Tooltip } from '@cherrystudio/ui'
+import { Button, EmptyState, ScrollArea, Spinner, Tooltip } from '@cherrystudio/ui'
 import { useOrgSkills, type OrgSkillFacet, type OrgSkillItem } from '@renderer/hooks/useOrgSkills'
 import { toast } from '@renderer/services/toast'
 
@@ -10,7 +10,7 @@ import { SkillDimensionTags } from './RecommendedSkillCatalogView'
 
 // [enterprise] 组织技能卡片视图（技能首页「组织」二级 tab）
 // 卡片形态对齐 RecommendedSkillCatalogView：网格 + 右上角操作按钮 + 已装 ✓ 状态。
-// [enterprise] 分类/标签对齐推荐视图分工：categories 做筛选 tab（全部/待分类/并集），tags 做卡片标签行。
+// [enterprise] categories 用于分类筛选，tags 用于卡片标签。
 const FALLBACK_COLORS = [
   ['#eaf6ed', '#39734b'],
   ['#eaf1fa', '#496c94'],
@@ -38,7 +38,7 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
   // [enterprise] 分类筛选（'all' | 'uncategorized' | 分类 code）
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
 
-  // [enterprise] 遍历技能收集分类并集（按 code 去重，保持首次出现顺序），「全部/待分类」固定
+  // [enterprise] 按 code 去重，保持分类首次出现的顺序。
   const categoryFacets = useMemo(() => {
     const byCode = new Map<string, OrgSkillFacet>()
     for (const skill of skills) {
@@ -125,7 +125,6 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
 
   return (
     <div className="mx-auto flex h-full w-full flex-col px-6 pt-3 pb-4">
-      {/* [enterprise] 分类筛选 tab：全部 / 待分类 固定，其余为分类并集（对齐推荐视图 tab 栏形态） */}
       {skills.length > 0 ? (
         <div className="mb-4 flex shrink-0 gap-1 overflow-x-auto">
           <Button
@@ -136,18 +135,6 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
               categoryFilter === 'all' ? 'h-8 bg-muted px-2.5 text-xs' : 'h-8 px-2.5 text-muted-foreground text-xs'
             }>
             {t('workspace.skill_catalog.all')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setCategoryFilter('uncategorized')}
-            aria-pressed={categoryFilter === 'uncategorized'}
-            className={
-              categoryFilter === 'uncategorized'
-                ? 'h-8 bg-muted px-2.5 text-xs'
-                : 'h-8 px-2.5 text-muted-foreground text-xs'
-            }>
-            {t('workspace.skill_catalog.uncategorized')}
           </Button>
           {categoryFacets.map((item) => (
             <Button
@@ -163,6 +150,18 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
               {item.name}
             </Button>
           ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setCategoryFilter('uncategorized')}
+            aria-pressed={categoryFilter === 'uncategorized'}
+            className={
+              categoryFilter === 'uncategorized'
+                ? 'h-8 bg-muted px-2.5 text-xs'
+                : 'h-8 px-2.5 text-muted-foreground text-xs'
+            }>
+            {t('workspace.skill_catalog.uncategorized')}
+          </Button>
         </div>
       ) : null}
       {skills.length === 0 ? (
@@ -174,7 +173,9 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
       ) : visibleSkills.length === 0 ? (
         <EmptyState title={t('common.no_results')} className="flex-1" />
       ) : (
-        <div className="grid grid-cols-1 gap-3 overflow-y-auto pb-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <ScrollArea
+          className="flex-1"
+          contentProps={{ className: 'grid grid-cols-1 gap-3 pb-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4' }}>
           {visibleSkills.map((skill, index) => {
             // const busy = installing.has(skill.slug)
             // const isInstalled = installedSlugs.has(skill.slug)
@@ -269,7 +270,7 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
               </article>
             )
           })}
-        </div>
+        </ScrollArea>
       )}
     </div>
   )

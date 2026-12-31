@@ -96,7 +96,9 @@ export default function McpCatalog({
           {showPublicCatalog && (
             <>
               <TabsContent value="connectors" className="min-h-0">
-                <ScrollArea className="@container/mcp-discover h-full px-6 py-5">
+                <ScrollArea
+                  className="@container/mcp-discover h-full px-6 py-5"
+                  contentProps={{ className: 'flex min-h-full flex-col' }}>
                   <OrgConnectorList variant="catalog" search={search} />
                 </ScrollArea>
               </TabsContent>
