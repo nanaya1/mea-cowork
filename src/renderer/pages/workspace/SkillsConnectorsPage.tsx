@@ -26,6 +26,8 @@ interface SkillsConnectorsPageProps {
 
 const discoveryTabClassName =
   'h-8 rounded-md px-2.5 py-0 text-xs after:hidden hover:bg-muted data-[state=active]:bg-muted'
+const primaryTabClassName =
+  'h-8 flex-none gap-2 border-0 px-2.5 py-1.5 text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground [&_.lucide]:text-inherit data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-foreground dark:data-[state=active]:text-background'
 
 export default function SkillsConnectorsPage({
   connectorView,
@@ -46,15 +48,11 @@ export default function SkillsConnectorsPage({
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex h-full min-h-0 flex-col gap-0">
       <header className="mt-4 flex h-(--navbar-height) shrink-0 items-center justify-between gap-4 px-6">
         <TabsList className="h-9 shrink-0 gap-1 bg-transparent p-0">
-          <TabsTrigger
-            value="skill"
-            className="h-8 flex-none gap-2 border-0 px-2.5 py-1.5 text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-foreground dark:data-[state=active]:text-background">
+          <TabsTrigger value="skill" className={primaryTabClassName}>
             <Blocks className="size-3.5" />
             {t('settings.skills.title')}
           </TabsTrigger>
-          <TabsTrigger
-            value="connector"
-            className="h-8 flex-none gap-2 border-0 px-2.5 py-1.5 text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background data-[state=active]:shadow-none dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-foreground dark:data-[state=active]:text-background">
+          <TabsTrigger value="connector" className={primaryTabClassName}>
             <Plug className="size-3.5" />
             {t('workspace.resources.connectors')}
           </TabsTrigger>
@@ -64,7 +62,9 @@ export default function SkillsConnectorsPage({
           <ResourceCatalogSearchInput
             value={search}
             onValueChange={onSearchChange}
-            placeholder={t('library.toolbar.search_placeholder')}
+            placeholder={
+              activeTab === 'skill' ? t('workspace.resources.searchSkills') : t('workspace.resources.searchConnectors')
+            }
             className="w-64 max-w-[32vw] max-lg:w-40"
           />
           {activeTab === 'skill' ? (

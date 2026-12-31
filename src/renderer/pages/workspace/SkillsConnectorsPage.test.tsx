@@ -113,7 +113,7 @@ describe('SkillsConnectorsPage', () => {
     orgSessionMock.authMode = 'management-java'
     const user = userEvent.setup()
     render(<SkillsConnectorsPage connectorView={(search) => <div>connector catalog {search}</div>} />)
-    await user.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
+    await user.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     await user.click(screen.getByRole('tab', { name: 'Shared by Company' }))
     expect(screen.getByText('org skills: 周报')).toBeVisible()
     expect(screen.getByRole('tab', { name: 'My Skills' })).toBeVisible()
@@ -134,7 +134,7 @@ describe('SkillsConnectorsPage', () => {
     render(
       <SkillsConnectorsPage
         connectorView={(search) => <div>connector catalog {search}</div>}
-        connectorActions={<button>Add connector</button>}
+        connectorActions={<button type="button">Add connector</button>}
       />
     )
 
@@ -143,14 +143,14 @@ describe('SkillsConnectorsPage', () => {
     expect(screen.queryByRole('tab', { name: 'Shared by Company' })).not.toBeInTheDocument()
     expect(screen.getByText('recommended skills:')).toBeVisible()
 
-    await user.type(screen.getByPlaceholderText('library.toolbar.search_placeholder'), '周报')
+    await user.type(screen.getByPlaceholderText('workspace.resources.searchSkills'), '周报')
     expect(screen.getByText('recommended skills: 周报')).toBeVisible()
     expect(screen.getByText('skill dialogs:')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'My Skills' })).toBeVisible()
 
     await user.click(screen.getByRole('tab', { name: 'My Skills' }))
     expect(screen.getByText('installed skills: shared dialogs')).toBeVisible()
-    expect(screen.getByPlaceholderText('library.toolbar.search_placeholder')).toHaveValue('周报')
+    expect(screen.getByPlaceholderText('workspace.resources.searchSkills')).toHaveValue('周报')
     expect(screen.getByRole('button', { name: 'import' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Discover' }))
 
@@ -171,7 +171,10 @@ describe('SkillsConnectorsPage', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Connectors' }))
     expect(screen.getByText('connector catalog 周报')).toBeVisible()
-    expect(screen.getByPlaceholderText('library.toolbar.search_placeholder')).toHaveValue('周报')
+    expect(screen.getByPlaceholderText('workspace.resources.searchConnectors')).toHaveValue('周报')
     expect(screen.getByRole('button', { name: 'Add connector' })).toBeVisible()
+
+    await user.click(screen.getByRole('tab', { name: 'Skills' }))
+    expect(screen.getByPlaceholderText('workspace.resources.searchSkills')).toHaveValue('周报')
   })
 })
