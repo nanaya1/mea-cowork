@@ -326,7 +326,8 @@ function createUnifiedPanelListItem(
           ...options,
           ancestorLauncherIds: nextAncestorLauncherIds,
           parentPanel,
-          queryAnchor: nextQueryAnchor
+          queryAnchor: nextQueryAnchor,
+          triggerInfo: triggerInfo?.type === 'button' ? triggerInfo : undefined
         })
         return
       }
@@ -407,7 +408,11 @@ export function createUnifiedPanelSubmenuItems(
 
 function openUnifiedPanelSubmenu(
   launcher: ComposerToolLauncher,
-  options: UnifiedPanelSubmenuItemOptions & { parentPanel?: QuickPanelOpenOptions; queryAnchor?: number }
+  options: UnifiedPanelSubmenuItemOptions & {
+    parentPanel?: QuickPanelOpenOptions
+    queryAnchor?: number
+    triggerInfo?: QuickPanelTriggerInfo
+  }
 ) {
   const childItems = createUnifiedPanelSubmenuItems(launcher, options)
   options.quickPanel.open({
@@ -420,7 +425,7 @@ function openUnifiedPanelSubmenu(
     parentPanel: options.parentPanel,
     queryAnchor: options.queryAnchor,
     // A submenu is opened by a selection, so its query starts empty and is typed, not triggered.
-    triggerInfo: { type: 'button' },
+    triggerInfo: options.triggerInfo ?? { type: 'button' },
     trackInputQuery: true,
     consumeQueryOnDismiss: true
   })
