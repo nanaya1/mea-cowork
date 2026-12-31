@@ -133,7 +133,12 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
             {props.renderQuickPanelShortcuts?.({
               inputAdapter,
               unifiedPanelControl,
-              labeledPinnedIds: ['permission-mode']
+              labeledPinnedIds: ['permission-mode'],
+              hiddenPinnedIds: props.hideSkillsAndMcpToolbar
+                ? ['permission-mode', 'skills', 'agent-skills', ComposerPanelSymbol.McpStatus]
+                : props.hideSkillsToolbar
+                  ? ['skills', 'agent-skills']
+                  : undefined
             })}
           </>
         }
@@ -146,7 +151,12 @@ export const renderAgentInputControls: AgentComposerControlsRenderer = (props) =
       props.renderQuickPanelShortcuts?.({
         inputAdapter,
         unifiedPanelControl,
-        labeledPinnedIds: ['permission-mode']
+        labeledPinnedIds: ['permission-mode'],
+        hiddenPinnedIds: props.hideSkillsAndMcpToolbar
+          ? ['permission-mode', 'skills', 'agent-skills', ComposerPanelSymbol.McpStatus]
+          : props.hideSkillsToolbar
+            ? ['skills', 'agent-skills']
+            : undefined
       })
   }
 }
