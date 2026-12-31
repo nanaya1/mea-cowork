@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ScrollArea } from '@cherrystudio/ui'
+import { catalogPreviewCardClass, getCatalogInitial } from '@renderer/components/resourceCatalog/CatalogCard'
 import { cn } from '@renderer/utils/style'
 
 /**
@@ -104,49 +105,62 @@ const ToolboxPage: FC = () => {
           <p className="mt-1.5 text-muted-foreground text-sm leading-6">{t('workspace.toolbox.subtitle')}</p>
         </div>
 
-        <ScrollArea className="@container/toolbox min-h-0 flex-1 px-6 pb-6">
+        <ScrollArea className="min-h-0 flex-1" contentProps={{ className: '@container/toolbox px-6' }}>
           <div
             className="grid @[1120px]/toolbox:grid-cols-4 @[560px]/toolbox:grid-cols-2 @[840px]/toolbox:grid-cols-3 grid-cols-1 gap-3"
             role="list">
-            {PRODUCTS.map((product) => (
-              <button
-                key={product.id}
-                type="button"
-                disabled={!product.url}
-                onClick={() => openProduct(product)}
-                className="group relative flex min-h-36 cursor-pointer flex-col rounded-lg border border-border-subtle bg-card p-4 text-left transition-[background-color,border-color,box-shadow] hover:border-border-strong hover:bg-background-subtle hover:shadow-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-70 disabled:hover:border-border-subtle disabled:hover:bg-card disabled:hover:shadow-none">
-                <span className="flex w-full min-w-0 items-start gap-3">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'flex size-10 shrink-0 items-center justify-center rounded-lg font-semibold text-base',
-                      product.toneClass
-                    )}>
-                    {t(product.nameKey).slice(0, 1)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-base leading-5">{t(product.nameKey)}</span>
-                    <span className="mt-1 line-clamp-2 block text-muted-foreground text-xs leading-4">
-                      {t(product.taglineKey)}
+            {PRODUCTS.map((product) => {
+              const name = t(product.nameKey)
+              const tagline = t(product.taglineKey)
+
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  disabled={!product.url}
+                  onClick={() => openProduct(product)}
+                  className={cn(
+                    catalogPreviewCardClass,
+                    'cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-70 disabled:hover:border-border disabled:hover:bg-background'
+                  )}>
+                  <span className="flex w-full min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'grid size-8 shrink-0 place-items-center rounded-lg font-medium',
+                        product.toneClass
+                      )}>
+                      {getCatalogInitial(name)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('flex min-w-0 items-center gap-1.5', product.url && 'pe-6')}>
+                        <span className="truncate font-semibold text-sm leading-5" title={name}>
+                          {name}
+                        </span>
+                        {!product.url && (
+                          <span className="shrink-0 rounded-md bg-background-subtle px-2 py-1 text-[10px] text-foreground-tertiary">
+                            {t('agent.channels.comingSoon')}
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-1 block truncate text-muted-foreground text-xs leading-4" title={tagline}>
+                        {tagline}
+                      </span>
                     </span>
                   </span>
-                  {product.url ? (
+                  {product.url && (
                     <ArrowUpRight
                       size={15}
                       aria-hidden
-                      className="group-hover:-translate-y-0.5 mt-0.5 shrink-0 text-foreground-tertiary opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100"
+                      className="pointer-events-none absolute end-4 top-4 text-foreground-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
                     />
-                  ) : (
-                    <span className="shrink-0 rounded-md bg-background-subtle px-2 py-1 text-[10px] text-foreground-tertiary">
-                      {t('agent.channels.comingSoon')}
-                    </span>
                   )}
-                </span>
-                <span className="mt-4 line-clamp-2 text-muted-foreground text-sm leading-5">
-                  {t(product.descriptionKey)}
-                </span>
-              </button>
-            ))}
+                  <span className="mt-3 line-clamp-2 min-h-10 text-muted-foreground text-xs leading-5">
+                    {t(product.descriptionKey)}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </ScrollArea>
       </main>

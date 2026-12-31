@@ -191,7 +191,7 @@ const BuiltinMcpServerList: FC<BuiltinMcpServerListProps> = ({ variant = 'settin
       </div>
 
       {isCatalog ? (
-        <ScrollArea className="@container/mcp-discover flex-1 px-6" contentProps={{ className: 'pb-5' }}>
+        <ScrollArea className="flex-1" contentProps={{ className: '@container/mcp-discover px-6' }}>
           <div className="grid @[1120px]/mcp-discover:grid-cols-4 @[560px]/mcp-discover:grid-cols-2 @[840px]/mcp-discover:grid-cols-3 grid-cols-1 gap-3">
             {cards}
           </div>

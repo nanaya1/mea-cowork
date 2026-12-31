@@ -194,7 +194,7 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full flex-col pt-3 pb-4">
+    <div className="mx-auto flex h-full min-h-0 w-full flex-col pt-3">
       <div className="mx-6 mb-4 flex shrink-0 gap-1 overflow-x-auto">
         <Button
           variant="ghost"
@@ -227,7 +227,7 @@ export function RecommendedSkillCatalogView({ search, onViewInstalled }: Recomme
         ))}
       </div>
 
-      <ScrollArea className="flex-1 px-6">
+      <ScrollArea className="flex-1" contentProps={{ className: 'px-6' }}>
         {skills.length === 0 ? (
           <div className="py-24 text-center text-muted-foreground text-sm">{t('workspace.skill_catalog.empty')}</div>
         ) : (

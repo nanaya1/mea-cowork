@@ -120,7 +120,7 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
   }
 
   return (
-    <div className="mx-auto flex h-full w-full flex-col pt-3 pb-4">
+    <div className="mx-auto flex h-full w-full flex-col pt-3">
       {skills.length > 0 ? (
         <div className="mx-6 mb-4 flex shrink-0 gap-1 overflow-x-auto">
           <Button
@@ -169,7 +169,7 @@ export function OrgSkillCatalogView({ search = '' }: OrgSkillCatalogViewProps) {
       ) : visibleSkills.length === 0 ? (
         <EmptyState title={t('common.no_results')} className="mx-6 flex-1" />
       ) : (
-        <ScrollArea className="flex-1 px-6" contentProps={{ className: `${catalogPreviewGridClass} pb-4` }}>
+        <ScrollArea className="flex-1" contentProps={{ className: `${catalogPreviewGridClass} px-6` }}>
           {visibleSkills.map((skill) => {
             // const busy = installing.has(skill.slug)
             // const isInstalled = installedSlugs.has(skill.slug)

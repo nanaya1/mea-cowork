@@ -16,6 +16,7 @@ import OrgConnectorList from './OrgConnectorList'
 type CatalogTab = 'discover' | 'providers' | 'mine'
 
 const catalogPanelClassName = 'min-h-0 flex-1 pt-3'
+const discoverContentClassName = '@container/mcp-discover px-6 pt-5'
 const publicSubtabClassName =
   'h-8 rounded-md px-2.5 py-0 text-xs after:hidden hover:bg-muted data-[state=active]:bg-muted'
 
@@ -95,13 +96,13 @@ export default function McpCatalog({
             <>
               <TabsContent value="connectors" className="min-h-0">
                 <ScrollArea
-                  className="@container/mcp-discover h-full px-6 py-5"
-                  contentProps={{ className: 'flex min-h-full flex-col' }}>
+                  className="h-full"
+                  contentProps={{ className: cn(discoverContentClassName, 'flex min-h-full flex-col') }}>
                   <OrgConnectorList variant="catalog" search={search} />
                 </ScrollArea>
               </TabsContent>
               <TabsContent value="external" className="min-h-0">
-                <ScrollArea className="@container/mcp-discover h-full px-6 py-5">
+                <ScrollArea className="h-full" contentProps={{ className: discoverContentClassName }}>
                   <ExternalKnowledgeConnectorList visit={externalVisit} search={search} />
                 </ScrollArea>
               </TabsContent>
@@ -109,7 +110,7 @@ export default function McpCatalog({
           )}
           {showExtendedCatalog && (
             <TabsContent value="marketplace" className="min-h-0">
-              <ScrollArea className="@container/mcp-discover h-full px-6 py-5">
+              <ScrollArea className="h-full" contentProps={{ className: discoverContentClassName }}>
                 <McpMarketList variant="catalog" />
               </ScrollArea>
             </TabsContent>

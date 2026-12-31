@@ -341,8 +341,8 @@ const McpServersList: FC<McpServersListProps> = ({
   return (
     <div
       className={cn(
-        'flex w-full min-w-0 flex-1 flex-col overflow-hidden pb-6',
-        isCatalog ? 'h-full' : 'h-[calc(100vh-var(--navbar-height))] gap-2 px-6 pt-3'
+        'flex w-full min-w-0 flex-1 flex-col overflow-hidden',
+        isCatalog ? 'h-full' : 'h-[calc(100vh-var(--navbar-height))] gap-2 px-6 pt-3 pb-6'
       )}>
       <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col', isCatalog ? 'max-w-none' : 'max-w-3xl')}>
         {isCatalog ? (
@@ -419,7 +419,8 @@ const McpServersList: FC<McpServersListProps> = ({
             <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
               <ScrollArea
                 viewportProps={{ ref: scrollRef }}
-                className={cn('min-h-0 flex-1', isCatalog && '@container/catalog px-6')}>
+                className="min-h-0 flex-1"
+                contentProps={isCatalog ? { className: '@container/catalog px-6' } : undefined}>
                 {filteredMcpServers.length > 0 ? (
                   <Sortable
                     className={cn(

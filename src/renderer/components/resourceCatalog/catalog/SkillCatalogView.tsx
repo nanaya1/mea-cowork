@@ -290,7 +290,7 @@ export function SkillCatalogView({
             )}
           </div>
 
-          <ScrollArea className="min-h-0 flex-1 px-6 pb-6">
+          <ScrollArea className="min-h-0 flex-1" contentProps={{ className: cn('px-6', !secondary && 'pb-6') }}>
             {gridProps.isLoading ? (
               <SkillGridLoading />
             ) : visibleResources.length === 0 ? (

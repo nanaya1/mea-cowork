@@ -62,7 +62,7 @@ const OrgConnectorList: FC<OrgConnectorListProps> = ({ variant = 'catalog', sear
   if (!isCatalog) return null
 
   return (
-    <div className="flex flex-1 flex-col pb-5">
+    <div className="flex flex-1 flex-col">
       {loading && connectors.length === 0 ? (
         <div className={catalogStatusClassName} role="status">
           {t('common.loading')}
