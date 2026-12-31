@@ -15,7 +15,6 @@ import {
 import { agentSessionMessageTable } from '@data/db/schemas/agentSessionMessage'
 import { type AgentWorkspaceRow, agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
 import { artifactTable } from '@data/db/schemas/artifact'
-import { agentMcpServerTable } from '@data/db/schemas/assistantRelations'
 import { agentOfficialProfileTable, agentOfficialSnapshotTable } from '@data/db/schemas/officialEngineer'
 import { pinTable } from '@data/db/schemas/pin'
 import { defaultHandlersFor, withSqliteErrors } from '@data/db/sqliteErrors'
@@ -33,7 +32,7 @@ import { Emitter, type Event } from '@main/core/lifecycle'
 import { getAppLanguage } from '@main/i18n'
 import { parseJsonSortKey, selectNamePage } from '@main/utils/listOrdering'
 import { buildSearchSnippet } from '@main/utils/searchSnippet'
-import { BUILTIN_AGENT_ROLE, SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
+import { SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { type LocalAgentModelSelection, LocalAgentModelSelectionSchema } from '@shared/ai/localAgent'
 import { isPiCompatibleModel } from '@shared/ai/piModelCompatibility'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
@@ -875,17 +874,11 @@ export class AgentSessionService {
       () =>
         application.get('DbService').withWriteTx((tx) => {
           assertSessionTargetAvailable(dto.agentId)
-          const agent = this.assertAgentExistsTx(tx, dto.agentId)
-          const selectedMcpIds =
-            agent.configuration.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT
-              ? tx
-                  .select({ id: agentMcpServerTable.mcpServerId })
-                  .from(agentMcpServerTable)
-                  .where(eq(agentMcpServerTable.agentId, dto.agentId))
-                  .orderBy(asc(agentMcpServerTable.createdAt))
-                  .all()
-                  .map(({ id }) => id)
-              : []
+          this.assertAgentExistsTx(tx, dto.agentId)
+          // MEA:task-mcp-selection New tasks start with no connector selected; the composer
+          // writes the user's explicit selection on send. An explicit [] keeps the runtime from
+          // falling back to the agent's full bindings, which an undefined value would do.
+          const selectedMcpIds: string[] = []
 
           const workspaceFilter = (() => {
             if (dto.workspace.type === AGENT_WORKSPACE_TYPE.SYSTEM) {

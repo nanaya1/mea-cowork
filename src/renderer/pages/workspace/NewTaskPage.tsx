@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog, Skeleton, Tabs, TabsContent } from '@cherrystudio/ui'
 import { loggerService } from '@logger'
+import { NewTaskAddMenu } from '@renderer/components/composer/NewTaskAddMenu'
 import type {
   ComposerToolLauncher,
   ComposerToolLauncherActionOptions
@@ -27,7 +28,6 @@ import { agentSkillToComposerToken } from '@renderer/components/composer/variant
 import { ChatPlacementComposer } from '@renderer/components/composer/variants/ChatComposer'
 import { useMcpServerTrust } from '@renderer/components/mcp/useMcpServerTrust'
 import { QuickPanelProvider, useQuickPanel } from '@renderer/components/QuickPanel'
-import { NewTaskAddMenu } from '@renderer/components/composer/NewTaskAddMenu'
 import { CatalogAvatar } from '@renderer/components/resourceCatalog/CatalogCard'
 import { EngineerHomeModule, type HomeEngineer } from '@renderer/components/workspace/EngineerHomeModule'
 import {
@@ -281,9 +281,9 @@ export default function NewTaskPage() {
   const [draftMcpIds, setDraftMcpIds] = useState<string[] | undefined>()
   const selectedMcpIds = useMemo(() => {
     if (draftMcpIds) return draftMcpIds
-    const isEngineer = Boolean(getEngineerAgentMetadata(agent))
-    const bound =
-      isEngineer || agent?.configuration?.builtin_role === BUILTIN_AGENT_ROLE.ASSISTANT ? (agent?.mcps ?? []) : []
+    // MEA:task-mcp-selection Only engineers start with their bindings checked; the builtin
+    // assistant starts empty so an untouched send carries no MCP.
+    const bound = getEngineerAgentMetadata(agent) ? (agent?.mcps ?? []) : []
     return connector && !bound.includes(connector.id) ? [...bound, connector.id] : bound
   }, [draftMcpIds, agent, connector])
   const [agentWorkspaceId, setAgentWorkspaceId] = useState<string | null>(null)

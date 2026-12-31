@@ -699,7 +699,7 @@ describe('NewTaskPage', () => {
     expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
-  it('starts with all builtin bindings and saves the draft selection only on the task', async () => {
+  it('starts the builtin assistant with no bindings checked and saves the draft selection only on the task', async () => {
     mocks.bindings = ['weather', 'other']
     render(<NewTaskPage />)
     await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
@@ -707,7 +707,7 @@ describe('NewTaskPage', () => {
       selectedMcpIds: string[]
       onDraftMcpChange: (ids: string[]) => void
     }
-    expect(draft.selectedMcpIds).toEqual(mocks.bindings)
+    expect(draft.selectedMcpIds).toEqual([])
     act(() => draft.onDraftMcpChange(['weather']))
     expect(mocks.updateSession).not.toHaveBeenCalled()
     await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
@@ -718,7 +718,17 @@ describe('NewTaskPage', () => {
     expect(mocks.updateAgent).not.toHaveBeenCalled()
   })
 
-  it('respects deselecting all and restores builtin defaults when switching back', async () => {
+  it('sends a builtin task without MCP when the user checks nothing', async () => {
+    mocks.bindings = ['weather', 'other']
+    render(<NewTaskPage />)
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+    await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
+    expect(mocks.reuseOrCreateSession).toHaveBeenCalledWith('craftsman-agent', expect.anything())
+    expect(mocks.updateSession).not.toHaveBeenCalled()
+    expect(mocks.updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('keeps the builtin assistant unchecked when switching agents and back', async () => {
     mocks.bindings = ['weather']
     render(<NewTaskPage />)
     await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
@@ -727,15 +737,31 @@ describe('NewTaskPage', () => {
         selectedMcpIds: string[]
         onDraftMcpChange: (ids: string[]) => void
       }
-    act(() => draft().onDraftMcpChange([]))
-    expect(draft().selectedMcpIds).toEqual([])
+    act(() => draft().onDraftMcpChange(['weather']))
+    expect(draft().selectedMcpIds).toEqual(['weather'])
     act(() => getAgentOnChange()('agent-1'))
     expect(draft().selectedMcpIds).toEqual([])
     act(() => getAgentOnChange()('craftsman-agent'))
-    expect(draft().selectedMcpIds).toEqual(['weather'])
+    expect(draft().selectedMcpIds).toEqual([])
   })
 
-  it('adds an active connector only on send and keeps other bindings', async () => {
+  it('still starts an engineer with all of its bindings checked', async () => {
+    mocks.agents = [
+      {
+        id: 'agent-1',
+        name: '本地工程师',
+        configuration: { engineer: { source: 'local', enabled: true } }
+      }
+    ]
+    mocks.bindings = ['weather', 'other']
+    render(<NewTaskPage />)
+    await selectAgent()
+    await waitFor(() => expect(mocks.agentProps?.sendDisabled).toBe(false))
+    const draft = mocks.agentProps?.sessionOverride as { selectedMcpIds: string[] }
+    expect(draft.selectedMcpIds).toEqual(['weather', 'other'])
+  })
+
+  it('adds only the launched connector to a builtin task on send and keeps the other bindings on the agent', async () => {
     mocks.routeSearch = { mode: 'agent', mcpServerId: 'weather' }
     mocks.servers = [{ id: 'weather', name: 'Weather', isActive: true }]
     mocks.bindings = ['other']
@@ -746,7 +772,7 @@ describe('NewTaskPage', () => {
     await getAgentOnSend()(undefined, { body: { userMessageParts: [{ type: 'text', text: 'hello' }] } })
     expect(mocks.updateAgent).toHaveBeenCalledWith({ mcps: ['other', 'weather'] })
     expect(mocks.updateSession).toHaveBeenCalledWith(
-      { id: 'session-1', selectedMcpIds: ['other', 'weather'] },
+      { id: 'session-1', selectedMcpIds: ['weather'] },
       { showSuccessToast: false }
     )
   })
